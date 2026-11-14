@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5d28b88bad974061fa5242e5fcaee756",
+    "content-hash": "ab4c99b2555de3faa4278d716462226e",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -201,12 +201,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/damarbob/StarDust.git",
-                "reference": "f9b1c1f83fcf960bc61afde3c892bb283de71208"
+                "reference": "c8167012008e612ce2b8151465340ca09524187a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/damarbob/StarDust/zipball/f9b1c1f83fcf960bc61afde3c892bb283de71208",
-                "reference": "f9b1c1f83fcf960bc61afde3c892bb283de71208",
+                "url": "https://api.github.com/repos/damarbob/StarDust/zipball/c8167012008e612ce2b8151465340ca09524187a",
+                "reference": "c8167012008e612ce2b8151465340ca09524187a",
                 "shasum": ""
             },
             "require": {
@@ -261,8 +261,8 @@
                 "issues": "https://github.com/damarbob/StarDust/issues",
                 "source": "https://github.com/damarbob/StarDust"
             },
-            "time": "2026-11-08T13:03:30+00:00",
-            "published-time": "2026-11-08T13:05:31+00:00"
+            "time": "2026-11-12T04:50:42+00:00",
+            "published-time": "2026-11-12T04:50:46+00:00"
         },
         {
             "name": "dasprid/enum",
@@ -3681,7 +3681,8 @@
                 "issues": "https://github.com/php-fig/clock/issues",
                 "source": "https://github.com/php-fig/clock/tree/1.0.0"
             },
-            "time": "2022-11-25T14:36:26+00:00"
+            "time": "2022-11-25T14:36:26+00:00",
+            "published-time": "2022-11-25T14:59:22+00:00"
         },
         {
             "name": "psr/container",
@@ -3994,7 +3995,8 @@
             "support": {
                 "source": "https://github.com/php-fig/log/tree/3.0.2"
             },
-            "time": "2024-09-11T13:17:53+00:00"
+            "time": "2024-09-11T13:17:53+00:00",
+            "published-time": "2024-09-11T13:21:14+00:00"
         },
         {
             "name": "psr/simple-cache",
