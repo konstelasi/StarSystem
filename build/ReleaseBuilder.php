@@ -35,7 +35,7 @@ final class ReleaseBuilder
      * Tracked top-level entries that a release ships.
      */
     public const SHIP = [
-        '.env.example', '.htaccess', 'VERSION', 'app', 'artisan', 'bootstrap', 'composer.json',
+        '.env.example', '.htaccess', 'LICENSE', 'VERSION', 'app', 'artisan', 'bootstrap', 'composer.json',
         'composer.lock', 'config', 'database', 'index.php', 'modules', 'public', 'resources', 'routes',
         'storage', 'themes',
     ];
