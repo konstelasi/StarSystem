@@ -268,6 +268,19 @@ class EntryManagerTest extends TestCase
         $this->drain();
     }
 
+    public function test_get_many_reads_a_list_longer_than_one_call_takes()
+    {
+        $model = $this->registerModel('authors');
+        $ada = $this->manager()->create($model, ['name' => 'Ada']);
+        $grace = $this->manager()->create($model, ['name' => 'Grace']);
+
+        $ids = [$ada, ...range(900_000, 901_099), $grace];
+
+        $this->assertSame([$ada, $grace], array_keys($this->manager()->getMany($model, $ids)));
+
+        $this->drain();
+    }
+
     public function test_get_many_leaves_out_missing_and_other_models_entries()
     {
         $authors = $this->registerModel('authors');

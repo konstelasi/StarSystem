@@ -12,6 +12,7 @@ use StarDust\Exception\EntryNotFoundException;
 use StarDust\Filter\Ast\FilterNode;
 use StarDust\Read\Cursor;
 use StarDust\Read\Entry;
+use StarDust\Read\EntryBatchReader;
 use StarDust\Read\EntryPage;
 use StarDust\Read\EntryQuery;
 use StarDust\Read\SortSpec;
@@ -326,9 +327,10 @@ class StarDustService
      * exist, belongs to another site or model, or is soft-deleted is left
      * out, as in getEntry().
      *
-     * It reads one entry per call because StarDust has no batch read by id
-     * yet. Callers come through here, so a batch read replaces the loop in
-     * one place.
+     * StarDust reads the whole list in one statement and takes at most
+     * `EntryBatchReader::MAX_IDS` ids, so a longer list is read in chunks.
+     * It answers for every model of the site, which is why the model is
+     * checked here.
      *
      * @param  list<int>  $entryIds
      * @return array<int, Entry>
@@ -337,13 +339,14 @@ class StarDustService
     {
         $this->owned($modelId);
 
+        $ids = array_values(array_unique(array_filter($entryIds, fn (int $id) => $id > 0)));
         $entries = [];
 
-        foreach (array_unique(array_filter($entryIds, fn (int $id) => $id > 0)) as $entryId) {
-            $entry = $this->engine()->get($this->site->tenantId(), $entryId);
-
-            if ($entry !== null && $entry->modelId === $modelId) {
-                $entries[$entryId] = $entry;
+        foreach (array_chunk($ids, EntryBatchReader::MAX_IDS) as $chunk) {
+            foreach ($this->engine()->getMany($this->site->tenantId(), $chunk) as $entryId => $entry) {
+                if ($entry->modelId === $modelId) {
+                    $entries[$entryId] = $entry;
+                }
             }
         }
 

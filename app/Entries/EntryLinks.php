@@ -15,8 +15,8 @@ use StarDust\Read\Entry;
  * account may see, whether the entries it picked can be linked, and the
  * text that names each linked entry.
  *
- * StarDust can't join models, so a linked entry is read by id, one read per
- * entry through EntryManager::getMany(). Every model lookup here goes
+ * StarDust can't join models, so linked entries are read by id, all of one
+ * model in one call through EntryManager::getMany(). Every model lookup here goes
  * through SchemaModel, which sees the current site only, and an entry id of
  * another site reads as no entry at all.
  */
