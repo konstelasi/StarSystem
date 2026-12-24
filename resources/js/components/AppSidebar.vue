@@ -4,6 +4,7 @@ import {
     Activity,
     Blocks,
     Download,
+    FileInput,
     FileText,
     Globe,
     Images,
@@ -29,6 +30,7 @@ import {
 import { useAbilities } from '@/composables/useAbilities';
 import { dashboard } from '@/routes';
 import { activity, files, health, updates } from '@/routes/admin';
+import { index as imports } from '@/routes/admin/import';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
@@ -129,6 +131,13 @@ const groups = computed<NavGroup[]>(() => {
                     href: activity(),
                     icon: ScrollText,
                     ability: 'activity.view',
+                },
+                {
+                    title: 'Import',
+                    href: imports(),
+                    icon: FileInput,
+                    ability: 'import.run',
+                    matchPrefix: true,
                 },
                 {
                     title: 'Users',

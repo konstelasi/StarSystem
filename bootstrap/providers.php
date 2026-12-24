@@ -11,6 +11,7 @@ use App\Providers\BuilderServiceProvider;
 use App\Providers\DistributionServiceProvider;
 use App\Providers\EntriesServiceProvider;
 use App\Providers\FortifyServiceProvider;
+use App\Providers\ImportServiceProvider;
 use App\Schema\SchemaServiceProvider;
 use App\StarDust\StarDustServiceProvider;
 
@@ -28,4 +29,5 @@ return [
     BuilderServiceProvider::class,
     EntriesServiceProvider::class,
     FrontendServiceProvider::class,
+    ImportServiceProvider::class,
 ];
