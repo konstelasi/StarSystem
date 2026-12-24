@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\UserBulkController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserSessionController;
 use App\Http\Controllers\Admin\UserSuspensionController;
+use App\Http\Controllers\Auth\OwnerRecoveryController;
 use App\Http\Controllers\InvitationController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,17 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('throttle:20,1')->group(function () {
     Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
     Route::post('invitations/{token}', [InvitationController::class, 'accept'])->name('invitations.accept');
+});
+
+// A locked-out install owner's way back, so it needs no sign-in. See the
+// controller for what stands in for one.
+Route::controller(OwnerRecoveryController::class)->prefix('owner-recovery')->name('owner-recovery')->group(function () {
+    Route::get('/', 'show')->middleware('throttle:30,1,owner-recovery-page');
+
+    Route::middleware('throttle:10,1,owner-recovery')->group(function () {
+        Route::post('check', 'check')->name('.check');
+        Route::post('/', 'store')->name('.store');
+    });
 });
 
 Route::middleware(['auth', 'site.member', 'verified'])->group(function () {

@@ -91,6 +91,8 @@ final class ActivityAction
 
     public const INSTALL_OWNERSHIP = 'install.ownership_transferred';
 
+    public const INSTALL_RECOVERY_USED = 'install.recovery_used';
+
     /**
      * The install log's actions, with their labels. A site's Activity page
      * never lists them.
@@ -111,6 +113,7 @@ final class ActivityAction
             self::INSTALL_MAIL_CHANGED => 'Changed the mail settings',
             self::INSTALL_MAIL_REMOVED => 'Removed the saved mail settings',
             self::INSTALL_OWNERSHIP => 'Handed over ownership of the installation',
+            self::INSTALL_RECOVERY_USED => 'Used the owner recovery file',
         ];
     }
 
