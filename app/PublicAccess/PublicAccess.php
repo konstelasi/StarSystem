@@ -13,9 +13,9 @@ use App\StarDust\StarDustService;
  * listed is private.
  *
  * It sits in the settings, and not on each model, so copying or importing a
- * model never makes the copy public. A row whose model or published field has
- * since gone is left out when read, so that model is private again. Reading
- * it without its field would show every draft.
+ * model never makes the copy public. A row whose model has gone, or whose
+ * published field can no longer do its job, is left out when read, so that
+ * model is private again. Reading it without its field would show every draft.
  */
 final class PublicAccess
 {
@@ -44,10 +44,10 @@ final class PublicAccess
             ->flip();
 
         $published = array_values(array_filter(array_map(fn (PublicModel $row) => $row->publishedField, $rows)));
-        $fields = $published === [] ? collect() : SchemaField::query()->whereIn('id', $published)->pluck('model_id', 'id');
+        $fields = $published === [] ? collect() : SchemaField::query()->whereIn('id', $published)->get()->keyBy('id');
 
         return array_values(array_filter($rows, fn (PublicModel $row) => $models->has($row->modelId)
-            && ($row->publishedField === null || (int) $fields->get($row->publishedField) === $row->modelId)));
+            && ($row->publishedField === null || $this->fieldProblem($row, $fields->get($row->publishedField)) === null)));
     }
 
     /**
@@ -86,17 +86,10 @@ final class PublicAccess
 
         /** @var SchemaField|null $field */
         $field = $model->fields->firstWhere('id', $row->publishedField);
+        $problem = $this->fieldProblem($row, $field);
 
-        if ($field === null) {
-            return ["The field that marks an entry as published wasn't found. Pick another, or none."];
-        }
-
-        if ($field->type !== 'checkbox') {
-            return ["\"{$field->label}\" isn't a checkbox. Pick a checkbox field, or none."];
-        }
-
-        if (! $field->filterable) {
-            return ["Make \"{$field->label}\" filterable in the builder so unpublished entries can be left out."];
+        if ($field === null || $problem !== null) {
+            return [(string) $problem];
         }
 
         return $this->stardust->describeModel($model->stardust_model_id)?->field($field->key)->isIndexed ?? false
@@ -137,6 +130,21 @@ final class PublicAccess
     public function forget(int $modelId): void
     {
         $this->store(array_filter($this->stored(), fn (PublicModel $row) => $row->modelId !== $modelId));
+    }
+
+    /**
+     * Why $field can't be what publishes the model's entries, or null when it
+     * can.
+     */
+    private function fieldProblem(PublicModel $row, ?SchemaField $field): ?string
+    {
+        return match (true) {
+            $field === null || $field->model_id !== $row->modelId => "The field that marks an entry as published wasn't found. Pick another, or none.",
+            $field->type !== 'checkbox' => "\"{$field->label}\" isn't a checkbox. Pick a checkbox field, or none.",
+            $field->required => "\"{$field->label}\" is required, so it is ticked on every entry and there could be no drafts. Pick another, or none.",
+            ! $field->filterable => "Make \"{$field->label}\" filterable in the builder so unpublished entries can be left out.",
+            default => null,
+        };
     }
 
     /**

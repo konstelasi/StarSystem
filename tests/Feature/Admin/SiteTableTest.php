@@ -13,6 +13,7 @@ use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CrossSite;
@@ -82,7 +83,11 @@ class SiteTableTest extends TestCase
         $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [[...$row, 'path' => 'login']]])
             ->assertSessionHasErrors(['routes.0' => 'This address is used by StarSystem. Pick another.']);
 
+        $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [[...$row, 'published_field' => $title]]])
+            ->assertSessionHasErrors(['routes.0' => '"Title" isn\'t a checkbox. Pick a checkbox field, or none.']);
+
         $this->assertNull($this->site->refresh()->settings['frontend'] ?? null);
+        $this->assertNull($this->site->settings['public_access'] ?? null);
 
         // A good table is saved, and the change is logged with the addresses.
         $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [$row]])
@@ -90,14 +95,16 @@ class SiteTableTest extends TestCase
             ->assertInertiaFlash('toast.message', 'Site saved.');
 
         // MySQL 8 re-sorts the keys of a JSON column, so compare without key order.
-        $this->assertEquals([$row], $this->site->refresh()->settings['frontend']['routes']);
+        $this->assertEquals([Arr::except($row, 'published_field')], $this->site->refresh()->settings['frontend']['routes']);
+        $this->assertEquals([Arr::only($row, ['model_id', 'published_field'])], $this->site->settings['public_access']['models']);
         $this->assertSame(['addresses' => ['/blog']], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->latest('id')->firstOrFail()->properties);
 
-        $this->get($this->url('admin.site.index'))->assertInertia(fn (Assert $page) => $page->where('routes.0.path', 'blog')->where('routes.0.label', 'Journal'));
+        $this->get($this->url('admin.site.index'))->assertInertia(fn (Assert $page) => $page->where('routes.0.path', 'blog')->where('routes.0.label', 'Journal')->where('routes.0.published_field', $published));
 
         // Clearing it stops publishing the model.
         $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => []])->assertSessionHasNoErrors();
         $this->assertSame([], $this->site->refresh()->settings['frontend']['routes']);
+        $this->assertSame([], $this->site->settings['public_access']['models']);
         $this->assertSame(['addresses' => []], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->latest('id')->firstOrFail()->properties);
 
         // Another site does not see this site's models or table.

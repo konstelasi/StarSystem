@@ -4,6 +4,7 @@ namespace Tests\Feature\PublicAccess;
 
 use App\Models\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,13 @@ class PublicAccessMigrationTest extends TestCase
         // Running it again changes nothing.
         $copy->up();
         $this->assertEquals($models, $site->refresh()->settings['public_access']['models']);
+
+        // The address table then gives up its copy, and gets it back when the change is undone.
+        $drop = require database_path('migrations/2026_12_25_110002_drop_published_switch_from_site_addresses.php');
+        $drop->up();
+        $this->assertEquals([Arr::except($pages, 'published_field'), Arr::except($posts, 'published_field')], $site->refresh()->settings['frontend']['routes']);
+        $drop->down();
+        $this->assertEquals([...$settings, 'public_access' => ['models' => $models]], $site->refresh()->settings);
 
         $copy->down();
         $this->assertEquals($settings, $site->refresh()->settings);
