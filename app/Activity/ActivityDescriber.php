@@ -33,6 +33,8 @@ final class ActivityDescriber
             ActivityAction::ROLE_DUPLICATED => self::copied($with),
             ActivityAction::TWO_FACTOR_REQUIREMENT_CHANGED => self::twoFactor($with),
             ActivityAction::SITE_UPDATED => self::site($with),
+            ActivityAction::MODEL_MADE_PUBLIC,
+            ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
             ActivityAction::SESSIONS_ENDED,
             ActivityAction::USER_SIGNED_OUT => self::devices($with),
             ActivityAction::USER_RESET_LINK => self::resetLink($with),
@@ -55,6 +57,17 @@ final class ActivityDescriber
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function publishedBox(array $with): array
+    {
+        $box = self::string($with, 'published_box');
+
+        return [$box === null ? 'showing every entry' : "showing entries with {$box} ticked"];
     }
 
     /**

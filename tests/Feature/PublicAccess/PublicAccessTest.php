@@ -93,7 +93,9 @@ class PublicAccessTest extends TestCase
         // A switch that is no longer a checkbox, however that came to be, makes the model private.
         SchemaField::query()->where('id', $this->field($posts, 'published'))->update(['type' => 'text']);
         $this->assertNull($this->access()->forModel($posts));
+        $this->assertSame([$posts->id => '"Published" isn\'t a checkbox. Pick a checkbox field, or none.'], $this->access()->lost());
         SchemaField::query()->where('id', $this->field($posts, 'published'))->update(['type' => 'checkbox']);
+        $this->assertSame([], $this->access()->lost());
         $this->assertNotNull($this->access()->forModel($posts));
 
         // A model whose switch is gone is private again, since its drafts could no longer be told apart.

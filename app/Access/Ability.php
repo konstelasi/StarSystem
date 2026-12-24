@@ -57,6 +57,10 @@ final class Ability
 
     public const MEDIA_DELETE = 'media.delete';
 
+    public const PUBLIC_ACCESS_VIEW = 'public_access.view';
+
+    public const PUBLIC_ACCESS_UPDATE = 'public_access.update';
+
     public const SITE_VIEW = 'site.view';
 
     public const SITE_UPDATE = 'site.update';
@@ -133,6 +137,10 @@ final class Ability
                 self::MEDIA_UPLOAD => 'Upload files',
                 self::MEDIA_UPDATE => 'Rename and move files',
                 self::MEDIA_DELETE => 'Delete files',
+            ],
+            'Public access' => [
+                self::PUBLIC_ACCESS_VIEW => 'See which models are open to everyone',
+                self::PUBLIC_ACCESS_UPDATE => 'Open models to everyone or make them private',
             ],
             'Site' => [
                 self::SITE_VIEW => 'See the site\'s theme and addresses',
