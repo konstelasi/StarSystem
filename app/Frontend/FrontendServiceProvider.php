@@ -3,6 +3,7 @@
 namespace App\Frontend;
 
 use App\Entries\EntryChecks;
+use App\Schema\SchemaGuards;
 use Illuminate\Support\ServiceProvider;
 
 class FrontendServiceProvider extends ServiceProvider
@@ -24,5 +25,6 @@ class FrontendServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(base_path('routes/frontend.php'));
 
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
+        $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
     }
 }

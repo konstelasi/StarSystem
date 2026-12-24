@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Schema;
+namespace App\Frontend;
 
-use App\Frontend\FrontendRoute;
-use App\Frontend\FrontendSettings;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Schema\ModelSchema;
+use App\Schema\SchemaGuard;
 
 /**
  * What the builder may not do to a model the site publishes, checked when a
@@ -14,10 +14,10 @@ use App\Models\SchemaModel;
  * finds an entry, the title field names it, and the published switch keeps
  * drafts out. Break one and a page disappears, or worse, a draft appears.
  *
- * Like RelationCheck this reads other tables, so SchemaManager adds its
- * errors to the pure diff's.
+ * It is one of the SchemaGuards, whose errors SchemaManager adds to the pure
+ * diff's.
  */
-final class FrontendCheck
+final class FrontendCheck implements SchemaGuard
 {
     public function __construct(private readonly FrontendSettings $settings) {}
 
