@@ -37,6 +37,8 @@ final class Ability
 
     public const ENTRIES_DELETE_OWN = 'entries.delete_own';
 
+    public const ENTRIES_PUBLISH = 'entries.publish';
+
     public const MODELS_VIEW = 'models.view';
 
     public const MODELS_CREATE = 'models.create';
@@ -119,6 +121,7 @@ final class Ability
                 self::ENTRIES_RESTORE_OWN => 'Restore entries they created',
                 self::ENTRIES_DELETE => 'Delete entries for good',
                 self::ENTRIES_DELETE_OWN => 'Delete entries they created for good',
+                self::ENTRIES_PUBLISH => 'Publish and unpublish the entries they may create or edit',
             ],
             'Models' => [
                 self::MODELS_VIEW => 'See the list of models',
