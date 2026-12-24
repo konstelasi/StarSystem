@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ModuleController;
+use App\Http\Controllers\Admin\ModulePageController;
 use App\Http\Controllers\ModuleAssetController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +11,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('/_modules/{slug}/{path}', ModuleAssetController::class)
     ->where('path', '.*')
     ->name('modules.asset');
+
+// The admin pages modules list. The controller checks the page's own
+// ability, which differs from page to page.
+Route::middleware(['web', 'auth', 'site.member', 'verified'])
+    ->get('admin/pages/{module}/{page}', [ModulePageController::class, 'show'])
+    ->where(['module' => '[a-z][a-z0-9-]*', 'page' => '[a-z][a-z-]*'])
+    ->name('admin.module-pages.show');
 
 // Installing or enabling a module runs its PHP with full access to the
 // install, so every page here needs the owner and a fresh password.
