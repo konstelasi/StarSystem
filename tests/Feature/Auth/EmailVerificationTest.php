@@ -48,6 +48,14 @@ class EmailVerificationTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertOk();
     }
 
+    public function test_the_install_owner_is_let_in_without_a_confirmed_address()
+    {
+        $this->realMail();
+
+        $this->actingAs(User::factory()->unverified()->installOwner()->create())->get(route('dashboard'))->assertOk();
+        $this->actingAs(User::factory()->unverified()->create())->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    }
+
     public function test_without_mail_nobody_is_asked_to_confirm()
     {
         $this->actingAs(User::factory()->unverified()->create())->get(route('dashboard'))->assertOk();
