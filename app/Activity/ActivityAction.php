@@ -69,6 +69,51 @@ final class ActivityAction
 
     public const ACCOUNT_DELETED = 'account.deleted';
 
+    public const INSTALL_UPDATE_STARTED = 'install.update_started';
+
+    public const INSTALL_UPDATE_FINISHED = 'install.update_finished';
+
+    public const INSTALL_UPDATE_FAILED = 'install.update_failed';
+
+    public const INSTALL_MODULE_UPLOADED = 'install.module_uploaded';
+
+    public const INSTALL_MODULE_ENABLED = 'install.module_enabled';
+
+    public const INSTALL_MODULE_DISABLED = 'install.module_disabled';
+
+    public const INSTALL_MODULE_UPGRADED = 'install.module_upgraded';
+
+    public const INSTALL_MODULE_REMOVED = 'install.module_removed';
+
+    public const INSTALL_MAIL_CHANGED = 'install.mail_changed';
+
+    public const INSTALL_MAIL_REMOVED = 'install.mail_removed';
+
+    public const INSTALL_OWNERSHIP = 'install.ownership_transferred';
+
+    /**
+     * The install log's actions, with their labels. A site's Activity page
+     * never lists them.
+     *
+     * @return array<string, string>
+     */
+    public static function install(): array
+    {
+        return [
+            self::INSTALL_UPDATE_STARTED => 'Started an update',
+            self::INSTALL_UPDATE_FINISHED => 'An update finished',
+            self::INSTALL_UPDATE_FAILED => 'An update failed',
+            self::INSTALL_MODULE_UPLOADED => 'Uploaded a module',
+            self::INSTALL_MODULE_ENABLED => 'Enabled a module',
+            self::INSTALL_MODULE_DISABLED => 'Disabled a module',
+            self::INSTALL_MODULE_UPGRADED => 'Updated a module',
+            self::INSTALL_MODULE_REMOVED => 'Removed a module',
+            self::INSTALL_MAIL_CHANGED => 'Changed the mail settings',
+            self::INSTALL_MAIL_REMOVED => 'Removed the saved mail settings',
+            self::INSTALL_OWNERSHIP => 'Handed over ownership of the installation',
+        ];
+    }
+
     /**
      * The actions by area, each with its label.
      *
@@ -133,6 +178,6 @@ final class ActivityAction
      */
     public static function label(string $action): string
     {
-        return array_merge(...array_values(self::groups()))[$action] ?? $action;
+        return array_merge(self::install(), ...array_values(self::groups()))[$action] ?? $action;
     }
 }
