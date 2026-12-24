@@ -1,5 +1,6 @@
 <?php
 
+use App\Api\Http\RefuseApiErrors;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
 use App\Http\Middleware\HandleAppearance;
@@ -30,6 +31,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // it carries its own signature.
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'laravel_maintenance']);
 
+        // The content API stores what an app sends as it was sent.
+        $api = fn (Request $request) => $request->is('api/*');
+        $middleware->trimStrings(except: [$api]);
+        $middleware->convertEmptyStringsToNull(except: [$api]);
+
         $middleware->alias([
             'site.member' => EnsureSiteMember::class,
             'verified' => EnsureEmailIsVerified::class,
@@ -48,12 +54,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // A signed-in account that follows a link its role doesn't allow gets a
         // page inside the admin, not the framework's bare error screen.
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
-            if ($response->getStatusCode() === 403 && ! $request->expectsJson() && $request->user() !== null) {
+            if ($response->getStatusCode() === 403 && ! $request->is('api/*') && ! $request->expectsJson() && $request->user() !== null) {
                 return Inertia::render('errors/Forbidden')->toResponse($request)->setStatusCode(403);
             }
 
             return $response;
         });
+
+        $exceptions->render(fn (Throwable $e, Request $request) => app(RefuseApiErrors::class)($e, $request));
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

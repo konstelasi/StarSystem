@@ -55,6 +55,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Content API
+    |--------------------------------------------------------------------------
+    |
+    | How many requests a minute one network address may send without a key,
+    | and one key may send. Answers without a key may be kept by browsers and
+    | caches for this many seconds, so an entry that was just unpublished can
+    | be seen that much longer. 0 means they ask every time.
+    |
+    */
+
+    'api' => [
+        'requests_without_key' => (int) env('STARSYSTEM_API_REQUESTS_WITHOUT_KEY', 120),
+        'requests_with_key' => (int) env('STARSYSTEM_API_REQUESTS_WITH_KEY', 300),
+        'cache_seconds' => (int) env('STARSYSTEM_API_CACHE_SECONDS', 60),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Activity log
     |--------------------------------------------------------------------------
     |
