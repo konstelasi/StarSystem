@@ -2,12 +2,15 @@
 
 namespace App\Import\WordPress;
 
+use App\Access\AbilityRegistry;
+use App\Access\SiteAccess;
 use App\Entries\EntryManager;
 use App\Files\File;
 use App\Files\FileRejected;
 use App\Files\FileStore;
 use App\Frontend\FrontendSlugs;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
@@ -34,13 +37,32 @@ final class Importer
 
     private const FOLDER = 'wordpress';
 
+    private const PUBLISH = 'entries.publish';
+
     public function __construct(
         private readonly EntryManager $entries,
         private readonly FileStore $files,
         private readonly MediaDownloader $downloader,
         private readonly ContentConverter $converter,
         private readonly FrontendSlugs $slugs,
+        private readonly AbilityRegistry $abilities,
+        private readonly SiteAccess $access,
     ) {}
+
+    /**
+     * Whether the person who started an import may publish on a model. Where
+     * no ability for publishing exists, whoever may import may publish.
+     */
+    public function mayPublish(?int $userId, SchemaModel $model): bool
+    {
+        if (! $this->abilities->exists(self::PUBLISH)) {
+            return true;
+        }
+
+        $user = $userId === null ? null : User::query()->find($userId);
+
+        return $user !== null && $this->access->allows($user, self::PUBLISH, $model->id);
+    }
 
     /**
      * Brings in the next waiting row, files before posts so that content can
@@ -285,6 +307,11 @@ final class Importer
             $post['status'] === 'future' => $notes[] = 'It was scheduled in WordPress, so it was not published.',
             default => null,
         };
+
+        if ($published && isset($mapping['published']) && ! $this->mayPublish($import->created_by, $model)) {
+            $published = false;
+            $notes[] = 'You may not publish in this model, so it was not published.';
+        }
 
         $source = [
             'title' => (string) $post['title'],

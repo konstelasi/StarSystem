@@ -8,6 +8,7 @@ use App\Import\WordPress\ImportRunner;
 use App\Import\WordPress\ModelPlanner;
 use App\Import\WordPress\UrlGuard;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
@@ -25,6 +26,7 @@ class ImportRunnerTest extends TestCase
     private function scanned(): WordPressImport
     {
         $import = WordPressImport::create([
+            'created_by' => User::factory()->installOwner()->create()->id,
             'status' => WordPressImport::SCANNING,
             'file_name' => 'wordpress-export.xml',
             'path' => base_path('tests/Fixtures/wordpress-export.xml'),
