@@ -152,6 +152,7 @@ class ManifestTest extends TestCase
             'ability label not text' => [['abilities' => ['view' => 5]], 'needs a label'],
             'ability label too long' => [['abilities' => ['view' => str_repeat('x', 121)]], 'needs a label'],
             'too many abilities' => [['abilities' => array_combine(array_map(fn (int $n) => "ability_{$n}", range(1, 21)), array_fill(0, 21, 'Does something'))], 'at most 20'],
+            'bundled as text' => [['bundled' => 'yes'], '"bundled"'],
             'slug is one of the core areas' => [['slug' => 'users', 'abilities' => ['view' => 'See submissions']], "StarSystem's own abilities"],
         ];
     }

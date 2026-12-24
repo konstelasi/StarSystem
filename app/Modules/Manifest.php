@@ -23,6 +23,7 @@ use JsonException;
  *         "abilities": {                     // optional, what a role can be given for this module
  *             "view": "See submissions"      // becomes the ability "example.view"
  *         },
+ *         "bundled": false,                  // optional, true in a module that ships with StarSystem
  *         "ui": 1,                           // required with "pages", the UI contract they were built for
  *         "pages": [{                        // optional, admin pages at /admin/pages/example/…
  *             "key": "submissions",
@@ -76,6 +77,7 @@ final class Manifest
         public readonly array $abilities,
         public readonly int $ui,
         public readonly array $pages,
+        public readonly bool $bundled,
         public readonly string $path,
     ) {}
 
@@ -173,6 +175,12 @@ final class Manifest
             throw new InvalidManifest('"ui" must be a whole number from 1 in a module with pages. It says which version of the UI contract they were built for.');
         }
 
+        $bundled = $data['bundled'] ?? false;
+
+        if (! is_bool($bundled)) {
+            throw new InvalidManifest('"bundled" must be true or false.');
+        }
+
         return new self(
             name: $name,
             slug: $slug,
@@ -186,6 +194,7 @@ final class Manifest
             abilities: $abilities,
             ui: $pages === [] ? 0 : $ui,
             pages: $pages,
+            bundled: $bundled,
             path: $directory,
         );
     }

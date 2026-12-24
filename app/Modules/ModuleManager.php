@@ -145,6 +145,44 @@ class ModuleManager
         return $module;
     }
 
+    /**
+     * Switches on every module that ships with StarSystem and that this
+     * install has never switched on or off. An install that should stay
+     * headless turns this off before installing.
+     *
+     * @return list<string> The slugs it switched on.
+     *
+     * @throws ModuleException
+     */
+    public function enableBundled(): array
+    {
+        // Read with a default, since an update can run with a config cached
+        // before the key existed.
+        if ($this->container->make(SafeMode::class)->isOn() || ! config('modules.enable_bundled', true)) {
+            return [];
+        }
+
+        $known = Module::query()->pluck('slug')->all();
+        $enabled = [];
+
+        foreach ($this->discover() as $manifest) {
+            if (! $manifest instanceof Manifest || ! $manifest->bundled || in_array($manifest->slug, $known, true)) {
+                continue;
+            }
+
+            // enable() would start the migrator inside the migration that
+            // calls this.
+            if (is_dir($manifest->migrationsPath())) {
+                throw new ModuleException("{$manifest->name} has migrations, which a bundled module can't have.");
+            }
+
+            $this->enable($manifest->slug);
+            $enabled[] = $manifest->slug;
+        }
+
+        return $enabled;
+    }
+
     public function disable(string $slug): void
     {
         Module::query()->where('slug', $slug)->update(['enabled' => false]);
