@@ -2,6 +2,7 @@
 
 use App\Frontend\Http\FrontendController;
 use App\Http\Controllers\ThemeAssetController;
+use App\Http\Middleware\RedirectToMainDomain;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Support\Facades\Route;
 
@@ -18,7 +19,7 @@ Route::get('/_themes/{name}/{path}', ThemeAssetController::class)
 // so each page is the same for every visitor and can be kept for the next.
 // The fallback answers any other GET address, after every other route had
 // its chance, and shows a published entry or the theme's 404 page.
-Route::middleware(ResolveSite::class)->group(function () {
+Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(function () {
     Route::get('/', [FrontendController::class, 'home'])->name('home');
     Route::fallback([FrontendController::class, 'show']);
 });
