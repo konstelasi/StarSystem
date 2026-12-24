@@ -3,7 +3,8 @@
 namespace App\Frontend;
 
 /**
- * One row of the address table: a model the site publishes and where.
+ * One row of the address table: where the site shows a public model. Which
+ * of the model's entries are public is PublicAccess's to say.
  *
  * The row names the model and its fields by id, not by name, so renaming
  * a field or a model leaves the address working. $path is one segment such
@@ -16,7 +17,6 @@ final class FrontendRoute
      * @param  int  $modelId  The ss_models id.
      * @param  string  $slugField  The uuid of the text field that holds an entry's address.
      * @param  string  $titleField  The uuid of the field that names an entry.
-     * @param  string|null  $publishedField  The uuid of a checkbox field that must be ticked, or null when every entry that isn't trashed is public.
      * @param  bool  $list  Whether the address itself lists the model's entries.
      */
     public function __construct(
@@ -24,7 +24,6 @@ final class FrontendRoute
         public readonly string $path,
         public readonly string $slugField,
         public readonly string $titleField,
-        public readonly ?string $publishedField,
         public readonly bool $list,
         public readonly ?string $homeSlug,
         public readonly string $label,
@@ -46,7 +45,6 @@ final class FrontendRoute
             path: trim($text('path'), '/'),
             slugField: $text('slug_field'),
             titleField: $text('title_field'),
-            publishedField: $optional('published_field'),
             list: filter_var($row['list'] ?? false, FILTER_VALIDATE_BOOL),
             homeSlug: $optional('home_slug'),
             label: $text('label'),
@@ -54,7 +52,7 @@ final class FrontendRoute
     }
 
     /**
-     * @return array{model_id: int, path: string, slug_field: string, title_field: string, published_field: string|null, list: bool, home_slug: string|null, label: string}
+     * @return array{model_id: int, path: string, slug_field: string, title_field: string, list: bool, home_slug: string|null, label: string}
      */
     public function toArray(): array
     {
@@ -63,7 +61,6 @@ final class FrontendRoute
             'path' => $this->path,
             'slug_field' => $this->slugField,
             'title_field' => $this->titleField,
-            'published_field' => $this->publishedField,
             'list' => $this->list,
             'home_slug' => $this->homeSlug,
             'label' => $this->label,

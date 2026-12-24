@@ -10,6 +10,8 @@ use App\Frontend\ThemeManager;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Http\RedirectResponse;
@@ -19,14 +21,16 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * How the site looks and what it publishes: the theme it shows and the
- * address table that says which models are public and where.
+ * How the site looks and what it shows: the theme, and the address table.
+ * Giving a model an address here makes it public, and taking its address away
+ * makes it private again.
  */
 class SiteController extends Controller
 {
     public function __construct(
         private readonly ThemeManager $themes,
         private readonly FrontendSettings $settings,
+        private readonly PublicAccess $public,
         private readonly CurrentSite $site,
         private readonly StarDustService $stardust,
         private readonly ActivityLog $activity,
@@ -47,7 +51,7 @@ class SiteController extends Controller
             'broken' => collect($this->themes->problems())->map(fn ($message, $folder) => ['folder' => $folder, 'message' => $message])->values(),
             'theme' => $site->theme !== null && $this->themes->find($site->theme) !== null ? $site->theme : null,
             'defaultTheme' => config()->string('starsystem.themes.default'),
-            'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->routes()),
+            'routes' => $this->rows(),
             'models' => $this->models(),
             'editable' => $request->user()?->can('site.update') ?? false,
         ]);
@@ -70,20 +74,37 @@ class SiteController extends Controller
             $errors['theme'] = 'Pick one of the installed themes.';
         }
 
-        foreach ($this->settings->problems($rows) as $position => $messages) {
-            $errors["routes.{$position}"] = implode(' ', $messages);
+        $problems = $this->settings->problems($rows);
+        $public = array_map(fn (array $row) => PublicModel::fromArray($row), array_values($rows));
+
+        foreach ($public as $position => $model) {
+            // A row without a model has one thing wrong with it, already said.
+            $access = $model->modelId === 0 ? [] : $this->public->problems($model);
+            $messages = array_unique([...$problems[$position] ?? [], ...$access]);
+
+            if ($messages !== []) {
+                $errors["routes.{$position}"] = implode(' ', $messages);
+            }
         }
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
 
-        $before = ['theme' => $site->theme, 'addresses' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->routes())];
+        $before = ['theme' => $site->theme, 'addresses' => $this->rows()];
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
         $this->settings->save($rows);
 
-        $after = array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->routes());
+        foreach ($public as $model) {
+            $this->public->put($model);
+        }
+
+        foreach (array_diff(array_column($before['addresses'], 'model_id'), array_column($public, 'modelId')) as $id) {
+            $this->public->forget($id);
+        }
+
+        $after = $this->rows();
 
         $changes = [
             ...($before['theme'] === $site->theme ? [] : ['theme' => $site->theme ?? config()->string('starsystem.themes.default')]),
@@ -97,6 +118,19 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Site saved.']);
 
         return to_route('admin.site.index');
+    }
+
+    /**
+     * The address table, each row with the checkbox that publishes the
+     * model's entries, which the page edits in one place.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function rows(): array
+    {
+        $published = array_column(array_map(fn (PublicModel $model) => $model->toArray(), $this->public->models()), 'published_field', 'model_id');
+
+        return array_map(fn (FrontendRoute $route) => [...$route->toArray(), 'published_field' => $published[$route->modelId] ?? null], $this->settings->routes());
     }
 
     /**

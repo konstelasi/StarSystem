@@ -11,6 +11,7 @@ use App\Providers\BuilderServiceProvider;
 use App\Providers\DistributionServiceProvider;
 use App\Providers\EntriesServiceProvider;
 use App\Providers\FortifyServiceProvider;
+use App\PublicAccess\PublicAccessServiceProvider;
 use App\Schema\SchemaServiceProvider;
 use App\StarDust\StarDustServiceProvider;
 
@@ -27,5 +28,6 @@ return [
     DistributionServiceProvider::class,
     BuilderServiceProvider::class,
     EntriesServiceProvider::class,
+    PublicAccessServiceProvider::class,
     FrontendServiceProvider::class,
 ];
