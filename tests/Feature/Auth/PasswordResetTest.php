@@ -39,6 +39,46 @@ class PasswordResetTest extends TestCase
         Notification::assertSentTo($user, ResetPassword::class);
     }
 
+    public function test_every_address_gets_the_same_answer()
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+        $answer = 'If that address has an account, a link to choose a new password is on its way. It works for 60 minutes.';
+
+        foreach ([$user->email, 'nobody@example.com', $user->email] as $email) {
+            $this->from(route('password.request'))
+                ->post(route('password.email'), ['email' => $email])
+                ->assertRedirect(route('password.request'))
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('status', $answer);
+        }
+
+        Notification::assertSentToTimes($user, ResetPassword::class, 1);
+    }
+
+    public function test_a_mail_that_fails_answers_the_same_and_leaves_no_token()
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+        $user = User::factory()->create();
+
+        $this->from(route('password.request'))
+            ->post(route('password.email'), ['email' => $user->email])
+            ->assertRedirect(route('password.request'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(0, DB::table('password_reset_tokens')->where('email', $user->email)->count());
+    }
+
+    public function test_one_address_can_ask_only_five_times_a_minute()
+    {
+        foreach (range(1, 5) as $try) {
+            $this->post(route('password.email'), ['email' => "nobody{$try}@example.com"])->assertRedirect();
+        }
+
+        $this->post(route('password.email'), ['email' => 'nobody@example.com'])->assertTooManyRequests();
+    }
+
     public function test_reset_password_screen_can_be_rendered()
     {
         Notification::fake();
