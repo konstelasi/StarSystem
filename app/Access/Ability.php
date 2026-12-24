@@ -89,6 +89,14 @@ final class Ability
 
     public const ACTIVITY_VIEW = 'activity.view';
 
+    public const KEYS_VIEW = 'keys.view';
+
+    public const KEYS_CREATE = 'keys.create';
+
+    public const KEYS_UPDATE = 'keys.update';
+
+    public const KEYS_REVOKE = 'keys.revoke';
+
     /**
      * The form of an ability that covers only the entries the account
      * created, for each ability that has one. Holding the full ability covers
@@ -155,6 +163,12 @@ final class Ability
                 self::ROLES_CREATE => 'Create roles',
                 self::ROLES_UPDATE => 'Change what a role can do',
                 self::ROLES_DELETE => 'Delete roles',
+            ],
+            'API keys' => [
+                self::KEYS_VIEW => 'See the API keys and what each may do',
+                self::KEYS_CREATE => 'Create API keys',
+                self::KEYS_UPDATE => 'Change API keys and give them a new secret',
+                self::KEYS_REVOKE => 'Revoke API keys',
             ],
             'System' => [
                 self::HEALTH_VIEW => 'See the Health page',

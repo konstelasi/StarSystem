@@ -8,10 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
 use App\Security\TwoFactorRequirement;
-use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -25,7 +23,6 @@ class TwoFactorRequirementController extends Controller
 {
     public function __construct(
         private readonly TwoFactorRequirement $requirement,
-        private readonly CurrentSite $site,
         private readonly ActivityLog $activity,
     ) {}
 
@@ -36,9 +33,7 @@ class TwoFactorRequirementController extends Controller
 
         $request->validate([
             'roles' => ['present', 'array'],
-            'roles.*' => ['integer', Rule::exists('ss_roles', 'id')->where(
-                fn ($query) => $query->whereNull('tenant_id')->orWhere('tenant_id', $this->site->tenantId()),
-            )],
+            'roles.*' => ['integer', Role::existsHere()],
         ]);
 
         $ids = array_values(array_unique(array_map(intval(...), $request->array('roles'))));
