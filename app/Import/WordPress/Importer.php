@@ -331,6 +331,10 @@ final class Importer
             $input[$key] = $value === '' ? null : $value;
         }
 
+        if ($model->fields->contains(fn ($field) => $field->required && ($input[$field->key] ?? null) === null)) {
+            $notes[] = 'Some required fields are empty. Fill them in when you next edit it.';
+        }
+
         return [$this->entries->normalizeFields($model, $input), $notes];
     }
 
@@ -371,6 +375,11 @@ final class Importer
      */
     private function copyOf(WordPressImport $import, string $url): ?string
     {
+        // Some sites write their uploads without the host.
+        if (str_starts_with($url, '/wp-content/')) {
+            $url = 'https://'.strtok($import->source, '/').$url;
+        }
+
         if (! preg_match('/^(https?:)?\/\//i', $url)) {
             return null;
         }

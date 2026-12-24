@@ -82,6 +82,11 @@ final class ImportRunner
     {
         do {
             if (! $one($import)) {
+                // An undo asked for while this request worked must not be overwritten.
+                if (WordPressImport::query()->whereKey($import->id)->value('status') !== $import->status) {
+                    return;
+                }
+
                 $import->status = $finished;
                 $import->save();
                 $this->activity->record($action, $import->file_name, actor: User::query()->find($import->created_by));
