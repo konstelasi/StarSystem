@@ -153,7 +153,11 @@ class Updater
                 return $state;
             }
 
-            @set_time_limit(120);
+            // A host may switch these functions off, and calling one that is
+            // off throws an Error that @ doesn't silence.
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(120);
+            }
 
             $step = (string) $state['step'];
 
@@ -294,7 +298,7 @@ class Updater
         $have = self::fileSize($part);
 
         if ($have === 0) {
-            $free = @disk_free_space($this->work);
+            $free = function_exists('disk_free_space') ? @disk_free_space($this->work) : false;
 
             if ($free !== false && $free < self::MIN_FREE_BYTES) {
                 throw new UpdateException(sprintf(
