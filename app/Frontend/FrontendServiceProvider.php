@@ -2,6 +2,7 @@
 
 namespace App\Frontend;
 
+use App\Entries\EntryChecks;
 use Illuminate\Support\ServiceProvider;
 
 class FrontendServiceProvider extends ServiceProvider
@@ -21,5 +22,7 @@ class FrontendServiceProvider extends ServiceProvider
         // Registered before routes/web.php, so a catch-all page route there
         // can never shadow /_themes.
         $this->loadRoutesFrom(base_path('routes/frontend.php'));
+
+        $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
     }
 }

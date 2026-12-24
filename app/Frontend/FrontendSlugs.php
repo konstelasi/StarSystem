@@ -2,6 +2,7 @@
 
 namespace App\Frontend;
 
+use App\Entries\EntryCheck;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use StarDust\Read\Entry;
@@ -15,7 +16,7 @@ use StarDust\Read\Entry;
  *
  * A model that is not published has no rule: any text is fine as a slug.
  */
-class FrontendSlugs
+class FrontendSlugs implements EntryCheck
 {
     /** The longest slug, in characters. */
     public const MOST = 120;
@@ -27,12 +28,7 @@ class FrontendSlugs
     ) {}
 
     /**
-     * What is wrong with the slug in these values, in sentences for the
-     * admin, under the key of the form field they belong to.
-     *
-     * @param  array<string, mixed>  $fields  The values to be saved, keyed by field key.
-     * @param  Entry|null  $stored  The entry being saved, or null for a new one.
-     * @return array<string, list<string>>
+     * What is wrong with the slug in these values.
      */
     public function problems(SchemaModel $model, array $fields, ?Entry $stored): array
     {
