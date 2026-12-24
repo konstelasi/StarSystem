@@ -7,9 +7,11 @@ use App\Update\Release;
 use App\Update\UpdateException;
 use App\Update\Updater;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Foundation\Events\MaintenanceModeEnabled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 use ZipArchive;
@@ -166,6 +168,46 @@ class UpdaterTest extends TestCase
         $this->assertFalse(app()->isDownForMaintenance());
         $this->assertFalse(app(TickPause::class)->active());
         $this->assertDirectoryDoesNotExist("{$this->work}/backup");
+    }
+
+    public function test_a_pause_cut_after_the_site_went_down_still_brings_it_up(): void
+    {
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'pause');
+
+        // What a request killed right after `down` leaves behind.
+        $state = $updater->state();
+        $state['was_down'] = false;
+        $state['secret'] = 'a-secret-from-the-first-try';
+        file_put_contents("{$this->work}/state.json", json_encode($state));
+        Artisan::call('down', ['--secret' => $state['secret']]);
+
+        $this->drive($updater);
+
+        $this->assertSame('done', $updater->state()['status']);
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_the_pause_is_on_disk_before_the_site_goes_down(): void
+    {
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'pause');
+
+        $saved = null;
+        Event::listen(MaintenanceModeEnabled::class, function () use ($updater, &$saved) {
+            $saved = $updater->state();
+        });
+
+        $updater->step();
+
+        $this->assertFalse($saved['was_down']);
+        $this->assertSame(40, strlen((string) $saved['secret']));
     }
 
     public function test_starting_an_older_or_equal_version_is_refused(): void
@@ -353,6 +395,15 @@ class UpdaterTest extends TestCase
         $this->assertStringContainsString('changed on disk', $final['error']);
         $this->assertDirectoryDoesNotExist("{$this->work}/staging");
         $this->assertSame("1.0.0\n", file_get_contents("{$this->root}/VERSION"));
+    }
+
+    private function stepUntil(Updater $updater, string $step): void
+    {
+        for ($i = 0; $i < 50 && $updater->state()['step'] !== $step; $i++) {
+            $updater->step();
+        }
+
+        $this->assertSame($step, $updater->state()['step']);
     }
 
     private function drive(Updater $updater, int $max = 50): void

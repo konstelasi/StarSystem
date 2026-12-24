@@ -267,6 +267,17 @@ class UpdateControllerTest extends TestCase
             ->assertJsonPath('state.download_size', 6);
     }
 
+    public function test_the_owner_can_sign_in_and_finish_while_the_site_is_down(): void
+    {
+        // Another browser than the one that started the update, so no bypass cookie.
+        Artisan::call('down');
+
+        $this->get('/')->assertStatus(503);
+        $this->get(route('login'))->assertOk();
+        $this->asConfirmedUser()->get(route('admin.updates'))->assertOk();
+        $this->post(route('admin.updates.step'))->assertOk();
+    }
+
     private function asConfirmedUser(): static
     {
         $this->actingAs(User::factory()->installOwner()->create());

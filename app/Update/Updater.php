@@ -513,10 +513,14 @@ class Updater
         }
 
         $state['waiting'] = null;
+        // Saved before the site goes down. A request killed after `down`
+        // would otherwise read the site as down before the update, leave it
+        // that way at the end and hold no secret for the bypass cookie.
         $state['was_down'] ??= app()->isDownForMaintenance();
+        $state['secret'] ??= $state['was_down'] ? null : Str::random(40);
+        $this->save($state);
 
         if (! $state['was_down'] && ! app()->isDownForMaintenance()) {
-            $state['secret'] ??= Str::random(40);
             Artisan::call('down', ['--secret' => $state['secret'], '--retry' => 60]);
         }
 
