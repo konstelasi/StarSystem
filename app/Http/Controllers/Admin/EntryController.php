@@ -100,7 +100,7 @@ class EntryController extends Controller
         $this->authorize($request, $model, Ability::ENTRIES_TRASH, $found);
 
         if (! $this->entries->isTrashed($found)) {
-            $this->entries->trash($model, $found);
+            $this->entries->trash($model, $found, $request->user()?->id);
         }
 
         Inertia::flash('toast', [
@@ -131,7 +131,7 @@ class EntryController extends Controller
                 return back(fallback: route('admin.models.entries.trash', $model));
             }
 
-            $this->entries->restore($model, $found);
+            $this->entries->restore($model, $found, $request->user()?->id);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry restored.']);
@@ -154,7 +154,7 @@ class EntryController extends Controller
             return to_route('admin.models.entries.index', $model);
         }
 
-        $this->entries->delete($model, $found);
+        $this->entries->delete($model, $found, $request->user()?->id);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry deleted for good.']);
 

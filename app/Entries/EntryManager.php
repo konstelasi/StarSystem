@@ -2,6 +2,7 @@
 
 namespace App\Entries;
 
+use App\Hooks\Hook;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Schema\FieldTypes\FieldTypeRegistry;
@@ -17,11 +18,13 @@ use StarDust\Read\Entry;
 use StarDust\Read\EntryPage;
 use StarDust\Read\SortDirection;
 use StarDust\Read\SortSpec;
+use Throwable;
 
 /**
  * Entry reads and writes for a model, on top of the thin StarDustService
  * wrapper. Owns the conventions StarDust itself knows nothing about: the
- * reserved trash flag every entry carries.
+ * reserved trash flag every entry carries. Every write that succeeds is
+ * announced as an EntryWritten.
  */
 class EntryManager
 {
@@ -76,6 +79,8 @@ class EntryManager
             $this->stardust->ensureReservedIntField($model->stardust_model_id, self::CREATED_BY_FIELD);
         }
 
+        $this->announce(new EntryWritten($model, $entryId, EntryChange::Created, $userId));
+
         return $entryId;
     }
 
@@ -123,37 +128,60 @@ class EntryManager
             ...($createdBy === null ? [] : [self::CREATED_BY_FIELD => $createdBy]),
             ...($updatedBy === null ? [] : [self::UPDATED_BY_FIELD => $updatedBy]),
         ]);
+
+        $this->announce(new EntryWritten($model, $entryId, EntryChange::Updated, $userId));
     }
 
     /**
      * Moves an entry to the trash, carrying every other value forward.
+     *
+     * @param  int|null  $by  Who is doing it, for whoever hears of the write.
      */
-    public function trash(SchemaModel $model, Entry $entry): void
+    public function trash(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
         $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
             ...$entry->fields,
             self::TRASH_FIELD => CarbonImmutable::now()->getTimestamp(),
         ]);
+
+        $this->announce(new EntryWritten($model, $entry->id, EntryChange::Trashed, $by));
     }
 
     /**
      * Takes an entry back out of the trash.
      */
-    public function restore(SchemaModel $model, Entry $entry): void
+    public function restore(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
         $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
             ...$entry->fields,
             self::TRASH_FIELD => 0,
         ]);
+
+        $this->announce(new EntryWritten($model, $entry->id, EntryChange::Restored, $by));
     }
 
     /**
      * Deletes an entry for good: StarDust's delete has no restore. Callers
      * only offer it for entries already in the trash.
      */
-    public function delete(SchemaModel $model, Entry $entry): void
+    public function delete(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
         $this->stardust->deleteEntry($model->stardust_model_id, $entry->id);
+
+        $this->announce(new EntryWritten($model, $entry->id, EntryChange::Deleted, $by));
+    }
+
+    /**
+     * The entry is stored by now, so a listener that throws is reported and
+     * doesn't turn a good save into an error.
+     */
+    private function announce(EntryWritten $event): void
+    {
+        try {
+            Hook::doAction(EntryWritten::class, $event);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**
