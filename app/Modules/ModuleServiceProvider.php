@@ -30,7 +30,7 @@ abstract class ModuleServiceProvider extends ServiceProvider
      */
     protected function asset(string $path): string
     {
-        return url('_modules/'.$this->module->slug.'/'.ltrim($path, '/')).'?v='.rawurlencode($this->module->version);
+        return $this->module->assetUrl($path);
     }
 
     /**
