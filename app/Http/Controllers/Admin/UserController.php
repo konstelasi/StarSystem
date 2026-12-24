@@ -15,11 +15,9 @@ use App\Models\SiteInvite;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Security\Sessions;
-use App\Sites\CurrentSite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,7 +33,6 @@ class UserController extends Controller
 
     public function __construct(
         private readonly SiteAccess $access,
-        private readonly CurrentSite $site,
         private readonly Invitations $invitations,
         private readonly ActivityLog $activity,
     ) {}
@@ -179,9 +176,7 @@ class UserController extends Controller
         abort_unless($this->mayChange($actor, $member), 403);
 
         $request->validate([
-            'role_id' => ['required', 'integer', Rule::exists('ss_roles', 'id')->where(
-                fn ($query) => $query->whereNull('tenant_id')->orWhere('tenant_id', $this->site->tenantId()),
-            )],
+            'role_id' => ['required', 'integer', Role::existsHere()],
         ]);
 
         $role = Role::query()->findOrFail($request->integer('role_id'));
