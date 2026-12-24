@@ -9,6 +9,7 @@ use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Security\Sessions;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -52,6 +53,9 @@ class SecurityController extends Controller
 
         // Whoever else held the old password is signed out with it.
         $sessions->endOthers($request->user(), $request->session()->getId());
+
+        // A reset link asked for earlier would still open the account.
+        PasswordBroker::broker()->deleteToken($request->user());
 
         $this->activity->record(ActivityAction::PASSWORD_CHANGED);
 
