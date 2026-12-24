@@ -18,6 +18,7 @@ defineOptions({
 
 defineProps<{
     status?: string;
+    mailReady: boolean;
 }>();
 </script>
 
@@ -32,7 +33,12 @@ defineProps<{
     </div>
 
     <div class="space-y-6">
-        <Form v-bind="email.form()" v-slot="{ errors, processing }">
+        <p v-if="!mailReady" class="text-center text-sm">
+            Email isn't set up on this site, so a reset link can't be sent to
+            you. Ask an administrator of the site for a new one.
+        </p>
+
+        <Form v-else v-bind="email.form()" v-slot="{ errors, processing }">
             <div class="grid gap-2">
                 <Label for="email">Email address</Label>
                 <Input
