@@ -157,15 +157,20 @@ class RoleController extends Controller
         abort_unless($this->mayChange($this->actor($request), $role), 403);
 
         $inUse = SiteUser::withoutGlobalScopes()->where('role_id', $role->id)->exists()
-            || SiteInvite::withoutGlobalScopes()->where('role_id', $role->id)->exists();
+            || SiteInvite::withoutGlobalScopes()->where('role_id', $role->id)->whereNull('accepted_at')->exists();
 
         if ($inUse) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => "{$role->name} is still given to someone, or to an invitation. Change that first."]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => "{$role->name} is still given to someone, or to an open invitation. Change that first."]);
 
             return to_route('admin.roles.index');
         }
 
-        $role->delete();
+        // An invitation that was taken up is only a record, but it still
+        // points at the role.
+        DB::transaction(function () use ($role) {
+            SiteInvite::withoutGlobalScopes()->where('role_id', $role->id)->whereNotNull('accepted_at')->delete();
+            $role->delete();
+        });
 
         $this->activity->record(ActivityAction::ROLE_DELETED, $role);
 

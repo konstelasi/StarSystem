@@ -315,6 +315,23 @@ class RoleControllerTest extends TestCase
         $this->assertTrue(Role::query()->whereKey($role->id)->exists());
     }
 
+    public function test_a_role_whose_invitations_were_all_taken_up_can_be_deleted()
+    {
+        $role = $this->custom('Proofreader', [Ability::ENTRIES_VIEW]);
+        SiteInvite::create([
+            'email' => 'ana@example.com',
+            'role_id' => $role->id,
+            'token_hash' => hash('sha256', 'token'),
+            'expires_at' => now()->addDay(),
+            'accepted_at' => now(),
+        ]);
+
+        $this->actingConfirmed($this->admin())->delete(route('admin.roles.destroy', $role))->assertRedirect(route('admin.roles.index'));
+
+        $this->assertFalse(Role::query()->whereKey($role->id)->exists());
+        $this->assertSame(0, SiteInvite::query()->count());
+    }
+
     public function test_a_built_in_role_is_copied_into_a_custom_one()
     {
         $response = $this->actingConfirmed($this->admin())->post(route('admin.roles.duplicate', Role::builtIn(Role::EDITOR)));
