@@ -28,7 +28,7 @@ class StarDustServiceTest extends TestCase
 
         $this->assertNotSame(DB::connection()->getPdo(), $pdo);
         $this->assertSame(PDO::ERRMODE_EXCEPTION, $pdo->getAttribute(PDO::ATTR_ERRMODE));
-        $this->assertFalse((bool) $pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES));
+        $this->assertSame(config('stardust.emulate_prepares'), (bool) $pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES));
     }
 
     public function test_the_test_database_server_is_supported()

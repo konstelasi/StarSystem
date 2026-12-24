@@ -25,13 +25,18 @@ return [
     |--------------------------------------------------------------------------
     |
     | StarDust gets its own PDO, built from this Laravel connection's
-    | credentials. It never shares Laravel's PDO: StarDust requires
-    | ERRMODE_EXCEPTION and EMULATE_PREPARES=false, and opens its own
-    | transactions.
+    | credentials. It never shares Laravel's PDO, because StarDust requires
+    | ERRMODE_EXCEPTION and opens its own transactions.
+    |
+    | Emulated prepares are a development switch. They make the test suite
+    | much faster where each round trip to the database is slow, such as
+    | Docker on Windows. Laravel's own connection follows the same switch.
     |
     */
 
     'connection' => env('STARDUST_DB_CONNECTION', env('DB_CONNECTION', 'mysql')),
+
+    'emulate_prepares' => (bool) env('DB_EMULATE_PREPARES', false),
 
     /*
     |--------------------------------------------------------------------------
