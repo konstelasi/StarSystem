@@ -11,7 +11,10 @@ Route::middleware(['auth', 'site.member'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    // Both ask for the current password. The counter is their own.
+    Route::patch('settings/profile', [ProfileController::class, 'update'])
+        ->middleware('throttle:6,1,account-password')
+        ->name('profile.update');
 
     // The link in the email that confirms a new address. Signed, so it can't
     // be altered, and throttled like the other links that carry a secret.
@@ -22,7 +25,9 @@ Route::middleware(['auth', 'site.member'])->group(function () {
 });
 
 Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('settings/profile', [ProfileController::class, 'destroy'])
+        ->middleware('throttle:6,1,account-password')
+        ->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)

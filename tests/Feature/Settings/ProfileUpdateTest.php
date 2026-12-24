@@ -191,6 +191,19 @@ class ProfileUpdateTest extends TestCase
         $this->assertNotNull($user->fresh());
     }
 
+    public function test_guesses_at_the_current_password_are_limited()
+    {
+        $user = User::factory()->create();
+        User::factory()->create();
+
+        foreach (range(1, 6) as $try) {
+            $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'wrong-password'])->assertRedirect();
+        }
+
+        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertTooManyRequests();
+        $this->assertNotNull($user->fresh());
+    }
+
     public function test_a_refused_delete_is_not_logged()
     {
         $user = User::factory()->create();

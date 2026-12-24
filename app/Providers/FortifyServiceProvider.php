@@ -28,6 +28,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private const LIMITED = [
         'password.email' => 'throttle:password-email',
+        'password.confirm.store' => 'throttle:6,1,confirm-password',
     ];
 
     /**
