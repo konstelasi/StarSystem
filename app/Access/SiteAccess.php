@@ -231,8 +231,7 @@ class SiteAccess
 
     /**
      * Whether the account may sign in on the current site: it belongs here,
-     * or it holds an invitation here, for an email it confirmed, that it has
-     * yet to accept.
+     * or it holds an invitation here that it has yet to accept.
      */
     public function maySignIn(User $user): bool
     {
@@ -245,9 +244,9 @@ class SiteAccess
             return false;
         }
 
-        // A profile email can be changed without being confirmed, so an invitation
-        // only opens the door for an address the account has confirmed.
-        return $user->email_verified_at !== null && $this->site->has() && SiteInvite::query()
+        // Signing in opens nothing but the invitation. Accepting it still asks
+        // for a confirmed address.
+        return $this->site->has() && SiteInvite::query()
             ->where('email', $user->email)
             ->whereNull('accepted_at')
             ->where('expires_at', '>', now())
