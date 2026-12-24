@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\MailSetup;
 use App\Models\SiteUser;
 use App\Models\User;
+use App\Sites\SiteLinks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
@@ -31,6 +32,7 @@ class PasswordResetLinkController extends Controller
     public function __construct(
         private readonly SiteAccess $access,
         private readonly ActivityLog $activity,
+        private readonly SiteLinks $links,
     ) {}
 
     public function store(Request $request, SiteUser $member): RedirectResponse
@@ -71,7 +73,7 @@ class PasswordResetLinkController extends Controller
         Inertia::flash('reset', [
             'name' => $user->name,
             'email' => $user->email,
-            'link' => route('password.reset', ['token' => $token, 'email' => $user->email]),
+            'link' => $this->links->make(fn () => route('password.reset', ['token' => $token, 'email' => $user->email])),
             'minutes' => config()->integer('auth.passwords.users.expire'),
         ]);
 

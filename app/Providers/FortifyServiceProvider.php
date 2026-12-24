@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Access\SiteAccess;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
+use App\Sites\SiteLinks;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -42,6 +44,10 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+
+        ResetPassword::createUrlUsing(fn (User $user, string $token) => app(SiteLinks::class)->make(
+            fn () => route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]),
+        ));
 
         // An account signs in only on a site it belongs to (or holds an
         // invitation to). The refusal is the same as a wrong password, so the
