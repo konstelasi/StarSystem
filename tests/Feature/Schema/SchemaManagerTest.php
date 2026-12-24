@@ -12,6 +12,8 @@ use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaException;
+use App\Schema\SchemaGuard;
+use App\Schema\SchemaGuards;
 use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
@@ -435,6 +437,36 @@ class SchemaManagerTest extends TestCase
         foreach ($states as $state) {
             $this->assertContains($state, ['ready', 'indexing', 'renaming', 'retyping', 'deleting', 'waiting']);
         }
+    }
+
+    public function test_creating_importing_and_copying_a_model_ask_the_guards()
+    {
+        $model = $this->create();
+        app(SchemaGuards::class)->add('refuses_new_models', new class implements SchemaGuard
+        {
+            public function errors(?SchemaModel $current, ModelSchema $desired): array
+            {
+                return $current === null ? [['field_uuid' => null, 'message' => 'No new models.']] : [];
+            }
+
+            public function deleteProblem(SchemaModel $model): ?string
+            {
+                return null;
+            }
+        });
+
+        $results = [
+            $this->manager()->createModel(new ModelSchema('notes', 'Notes')),
+            $this->manager()->import($this->manager()->export($model), 'imported', 'Imported'),
+            $this->manager()->duplicate($model, 'copied', 'Copied'),
+        ];
+
+        foreach ($results as $result) {
+            $this->assertSame(SaveResult::INVALID, $result->status);
+            $this->assertSame('No new models.', $result->error());
+        }
+
+        $this->assertSame(1, SchemaModel::query()->count());
     }
 
     public function test_a_save_is_refused_while_another_save_of_the_model_runs()

@@ -55,7 +55,7 @@ class SchemaManager
             $plan = $plan->withError(null, $taken);
         }
 
-        foreach ($this->relations->errors(null, $schema, $by) as $error) {
+        foreach ([...$this->relations->errors(null, $schema, $by), ...$this->guards->errors(null, $schema)] as $error) {
             $plan = $plan->withError($error['field_uuid'], $error['message']);
         }
 
