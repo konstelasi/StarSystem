@@ -37,7 +37,7 @@ Then open the app in your browser. With no `.env` yet, or one with no `APP_KEY`,
 
 ## Admin pages from a module
 
-A module adds pages to the admin by listing them in its `module.json`. StarSystem puts each one in the sidebar, checks who may open it, asks the module's PHP for its data and draws the module's Vue component inside the admin.
+[Build your first module](docs/modules.md) walks through one from an empty folder. A module adds pages to the admin by listing them in its `module.json`. StarSystem puts each one in the sidebar, checks who may open it, asks the module's PHP for its data and draws the module's Vue component inside the admin.
 
 ```json
 {
