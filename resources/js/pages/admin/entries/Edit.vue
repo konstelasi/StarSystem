@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Save } from '@lucide/vue';
+import { AlertTriangle, Save } from '@lucide/vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
@@ -45,10 +46,15 @@ const { can } = useAbilities();
 
 const canUpdate = props.entry.can_update;
 
-const { values, errors, processing, updateValue, submit } = useEntryForm(
-    props.schema,
-    props.values,
-);
+const {
+    schema: openedSchema,
+    values,
+    errors,
+    formError,
+    processing,
+    updateValue,
+    submit,
+} = useEntryForm(props.schema, props.values);
 
 const created = new Date(props.entry.created_at).toLocaleString();
 
@@ -80,8 +86,14 @@ const description = (() => {
             change only the entries you created.
         </p>
 
+        <Alert v-if="formError" variant="destructive" role="alert">
+            <AlertTriangle />
+            <AlertTitle>This entry wasn't saved</AlertTitle>
+            <AlertDescription>{{ formError }}</AlertDescription>
+        </Alert>
+
         <EntryForm
-            :schema="schema"
+            :schema="openedSchema"
             :values="values"
             :errors="errors"
             :links="links"
