@@ -11,6 +11,7 @@ import {
     Puzzle,
     ScrollText,
     ShieldCheck,
+    Sparkles,
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
@@ -29,6 +30,7 @@ import {
 import { useAbilities } from '@/composables/useAbilities';
 import { dashboard } from '@/routes';
 import { activity, files, health, updates } from '@/routes/admin';
+import { show as aiHelp } from '@/routes/admin/ai';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
@@ -142,6 +144,12 @@ const groups = computed<NavGroup[]>(() => {
                     icon: ShieldCheck,
                     ability: 'roles.view',
                     matchPrefix: true,
+                },
+                {
+                    title: 'AI help',
+                    href: aiHelp(),
+                    icon: Sparkles,
+                    ability: 'ai.manage',
                 },
                 {
                     title: 'Updates',

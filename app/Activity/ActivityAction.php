@@ -63,6 +63,10 @@ final class ActivityAction
 
     public const SITE_UPDATED = 'site.updated';
 
+    public const AI_CONNECTED = 'ai.connected';
+
+    public const AI_REMOVED = 'ai.removed';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
@@ -110,6 +114,8 @@ final class ActivityAction
             ],
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
+                self::AI_CONNECTED => 'Set up AI help',
+                self::AI_REMOVED => 'Turned off AI help',
             ],
             'Account' => [
                 self::ACCOUNT_UPDATED => 'Changed their profile',

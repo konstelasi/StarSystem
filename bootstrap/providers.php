@@ -28,6 +28,6 @@ return [
     DistributionServiceProvider::class,
     BuilderServiceProvider::class,
     EntriesServiceProvider::class,
-    FrontendServiceProvider::class,
     AiServiceProvider::class,
+    FrontendServiceProvider::class,
 ];
