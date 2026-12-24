@@ -30,6 +30,14 @@ class Site extends Model
         ];
     }
 
+    /**
+     * The domain StarSystem writes into links, which is the first one listed.
+     */
+    public function mainDomain(): ?string
+    {
+        return $this->domains[0] ?? null;
+    }
+
     public static function forHost(string $host): ?self
     {
         return static::query()->whereJsonContains('domains', strtolower($host))->first();

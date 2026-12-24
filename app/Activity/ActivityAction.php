@@ -109,7 +109,7 @@ final class ActivityAction
                 self::TWO_FACTOR_REQUIREMENT_CHANGED => 'Changed which roles must use two-factor sign-in',
             ],
             'Site' => [
-                self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
+                self::SITE_UPDATED => 'Changed the site\'s settings',
             ],
             'Account' => [
                 self::ACCOUNT_UPDATED => 'Changed their profile',

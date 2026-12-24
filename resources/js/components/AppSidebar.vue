@@ -10,6 +10,7 @@ import {
     LayoutGrid,
     Puzzle,
     ScrollText,
+    Settings,
     ShieldCheck,
     Users,
 } from '@lucide/vue';
@@ -34,6 +35,7 @@ import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
 import { index as roles } from '@/routes/admin/roles';
 import { index as site } from '@/routes/admin/site';
+import { edit as siteSettings } from '@/routes/admin/site-settings';
 import { index as users } from '@/routes/admin/users';
 import type { NavGroup, NavItem } from '@/types';
 
@@ -129,6 +131,12 @@ const groups = computed<NavGroup[]>(() => {
                     href: activity(),
                     icon: ScrollText,
                     ability: 'activity.view',
+                },
+                {
+                    title: 'Site settings',
+                    href: siteSettings(),
+                    icon: Settings,
+                    ability: 'site.view',
                 },
                 {
                     title: 'Users',

@@ -135,8 +135,8 @@ final class Ability
                 self::MEDIA_DELETE => 'Delete files',
             ],
             'Site' => [
-                self::SITE_VIEW => 'See the site\'s theme and addresses',
-                self::SITE_UPDATE => 'Change the site\'s theme and addresses',
+                self::SITE_VIEW => 'See the site\'s settings, theme and addresses',
+                self::SITE_UPDATE => 'Change the site\'s settings, theme and addresses',
             ],
             'Users' => [
                 self::USERS_VIEW => 'See who has access',

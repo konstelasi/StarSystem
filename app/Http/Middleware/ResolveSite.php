@@ -29,6 +29,10 @@ class ResolveSite
 
         $this->current->set($site);
 
+        // Browser titles and emails name the site as it is called now, not as
+        // it was called when it was installed.
+        config(['app.name' => $site->name]);
+
         return $next($request);
     }
 }

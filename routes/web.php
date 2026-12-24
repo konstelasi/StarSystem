@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
+use App\Http\Controllers\Admin\SiteSettingsController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserBulkController;
@@ -35,6 +36,13 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:'.Ability::SITE_VIEW)->name('index');
+        Route::put('/', 'update')->middleware('can:'.Ability::SITE_UPDATE)->name('update');
+    });
+
+    // The site's name and domains. A domain ends up in emailed links, so
+    // changing them asks for the password again.
+    Route::middleware(RequirePassword::class)->prefix('admin/site-settings')->name('admin.site-settings.')->controller(SiteSettingsController::class)->group(function () {
+        Route::get('/', 'edit')->middleware('can:'.Ability::SITE_VIEW)->name('edit');
         Route::put('/', 'update')->middleware('can:'.Ability::SITE_UPDATE)->name('update');
     });
 
