@@ -4,6 +4,7 @@ use App\Access\Ability;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InviteController;
+use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
 use App\Http\Controllers\Admin\RoleController;
@@ -75,6 +76,18 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
             Route::put('{role}', 'update')->middleware('can:'.Ability::ROLES_UPDATE)->name('update');
             Route::delete('{role}', 'destroy')->middleware('can:'.Ability::ROLES_DELETE)->name('destroy');
             Route::post('{role}/duplicate', 'duplicate')->middleware('can:'.Ability::ROLES_CREATE)->name('duplicate');
+        });
+
+    // One mail server serves every site, so it is the install owner's.
+    Route::controller(MailController::class)
+        ->prefix('admin/mail')
+        ->name('admin.mail')
+        ->middleware(['can:manage-install', RequirePassword::class])
+        ->group(function () {
+            Route::get('/', 'edit');
+            Route::put('/', 'update')->name('.update');
+            Route::delete('/', 'destroy')->name('.destroy');
+            Route::post('test', 'test')->middleware('throttle:6,1')->name('.test');
         });
 
     // Updating replaces the program's files for every site, so it belongs to

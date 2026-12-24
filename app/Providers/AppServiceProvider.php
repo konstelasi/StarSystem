@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Mail\StoredMailSettings;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -17,6 +18,11 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentSite::class);
+
+        // Settings saved on the Mail page go in before the first mailer is
+        // built, whether a request or the scheduled run asks for it.
+        $this->app->singleton(StoredMailSettings::class);
+        $this->app->resolving('mail.manager', fn () => $this->app->make(StoredMailSettings::class)->apply());
     }
 
     /**

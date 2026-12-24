@@ -8,6 +8,7 @@ import {
     Globe,
     Images,
     LayoutGrid,
+    Mail,
     Puzzle,
     ScrollText,
     ShieldCheck,
@@ -28,7 +29,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useAbilities } from '@/composables/useAbilities';
 import { dashboard } from '@/routes';
-import { activity, files, health, updates } from '@/routes/admin';
+import { activity, files, health, mail, updates } from '@/routes/admin';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
@@ -142,6 +143,12 @@ const groups = computed<NavGroup[]>(() => {
                     icon: ShieldCheck,
                     ability: 'roles.view',
                     matchPrefix: true,
+                },
+                {
+                    title: 'Mail',
+                    href: mail(),
+                    icon: Mail,
+                    ownerOnly: true,
                 },
                 {
                     title: 'Updates',
