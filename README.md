@@ -35,6 +35,57 @@ composer dev      # serves the app, queue listener and Vite dev server together
 
 Then open the app in your browser. With no `.env` yet, or one with no `APP_KEY`, every request redirects to `/install`. The installer walks through requirements, database details, migrations and the first administrator, still with no shell.
 
+## Admin pages from a module
+
+A module adds pages to the admin by listing them in its `module.json`. StarSystem puts each one in the sidebar, checks who may open it, asks the module's PHP for its data and draws the module's Vue component inside the admin.
+
+```json
+{
+    "assets": "dist",
+    "abilities": { "view": "See the notes" },
+    "ui": 1,
+    "pages": [
+        {
+            "key": "notes",
+            "title": "Notes",
+            "icon": "file-text",
+            "group": "Content",
+            "ability": "view",
+            "script": "page.js",
+            "style": "page.css",
+            "component": "NotesPage",
+            "props": "Modules\\Notes\\NotesProps"
+        }
+    ]
+}
+```
+
+A module can list up to 10 pages. Each one opens at `/admin/pages/<module slug>/<key>`.
+
+| Key         | What it holds                                                                                                                                                |
+| :---------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`       | Lowercase words joined by hyphens, up to 32 characters, unique in the module.                                                                                |
+| `title`     | Up to 60 characters.                                                                                                                                         |
+| `icon`      | Optional, `puzzle` unless set. One of `globe`, `puzzle`, `file-text`, `layout-grid`, `settings`, `users`, `shield-check`, `images`, `blocks` and `activity`. |
+| `group`     | Optional, the sidebar group, `Build` unless set. One of `Content`, `Build` and `System`.                                                                     |
+| `ability`   | One of the module's own abilities, by its short name. Only accounts that hold it see the page.                                                               |
+| `script`    | A prebuilt `.js` file inside the `assets` folder.                                                                                                            |
+| `style`     | Optional, a `.css` file inside the same folder.                                                                                                              |
+| `component` | The name the script exports the page under.                                                                                                                  |
+| `props`     | A class in the module's namespace that implements `App\Modules\ModulePageProps` and returns the page's data.                                                 |
+
+### The UI contract
+
+StarSystem's stylesheet and scripts are built before your module is installed, so a page can only use what core hands to it. `ui` says which version of that set the page was built for. The current version is 1. A page built for a newer version than the install has, or for one the install no longer supports, shows a message instead of loading.
+
+Version 1 hands over these components, on `window.StarSystem.ui`: `Button`, `Checkbox`, `Input`, `InputError`, `Label`, `PageBody`, `PageHeader`, `RadioGroup`, `RadioGroupItem`, `Select`, `SelectContent`, `SelectItem`, `SelectTrigger`, `SelectValue` and `Spinner`. `Head` and `useForm` from Inertia are on `window.StarSystem.inertia`, and Vue is on `window.StarSystem.Vue`.
+
+A version 1 page uses no utility classes, because core's stylesheet holds only the classes core itself uses. It brings plain CSS that may use these colour variables: `--background`, `--foreground`, `--card`, `--card-foreground`, `--popover`, `--popover-foreground`, `--primary`, `--primary-foreground`, `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--destructive`, `--destructive-foreground`, `--success`, `--warning`, `--warning-line`, `--warning-wash`, `--border`, `--hairline`, `--input`, `--ring` and `--radius`.
+
+Adding a name to the set keeps the version. Removing or renaming a name, or changing what a component takes, raises `UI_VERSION` in `resources/js/module-kit/names.ts`, and core keeps the previous version working for one release.
+
+A module whose pages are built with Vite can use the plugin in `resources/js/module-kit/vite.ts`, which lets the source import `vue`, `@inertiajs/vue3` and `@starsystem/ui` as usual.
+
 ## Sending mail
 
 Mail is optional. Invitations, password-reset links and email changes use it when it's set up, and a host with no outgoing mail still works. Without it, the invitation dialog shows the link so you can pass it on yourself, and an email change takes effect at once instead of waiting for a confirmation link. StarSystem counts mail as set up once `MAIL_MAILER` is anything other than `log` or `array`. With mail set up, an account whose address was never confirmed has to open a link sent to it before it can use the admin, which only happens to an address changed while mail was off. Without mail nobody is asked to confirm.
