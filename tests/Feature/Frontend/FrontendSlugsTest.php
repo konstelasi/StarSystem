@@ -123,13 +123,14 @@ class FrontendSlugsTest extends TestCase
     }
 
     /**
-     * Writes rows into the current site's settings as they are.
+     * Writes rows into the current site's settings as they are. A row holds the
+     * address and the published field, so it is stored for both.
      *
      * @param  list<array<string, mixed>>  $rows
      */
     private function store(array $rows): void
     {
-        $this->site->update(['settings' => [...($this->site->settings ?? []), 'frontend' => ['routes' => $rows]]]);
+        $this->site->update(['settings' => [...($this->site->settings ?? []), 'frontend' => ['routes' => $rows], 'public_access' => ['models' => $rows]]]);
     }
 
     /**
@@ -139,7 +140,7 @@ class FrontendSlugsTest extends TestCase
     private function row(SchemaModel $model, array $changes = []): array
     {
         return [
-            ...(new FrontendRoute($model->id, 'blog', $this->field($model, 'slug'), $this->field($model, 'title'), null, false, null, $model->label))->toArray(),
+            ...(new FrontendRoute($model->id, 'blog', $this->field($model, 'slug'), $this->field($model, 'title'), false, null, $model->label))->toArray(),
             ...$changes,
         ];
     }

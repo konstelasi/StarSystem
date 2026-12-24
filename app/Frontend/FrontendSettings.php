@@ -4,19 +4,21 @@ namespace App\Frontend;
 
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use StarDust\Schema\ModelDescription;
 
 /**
- * Which of the site's models are public and at which address: the address
- * table, kept in the current site's settings under `frontend.routes`.
+ * At which address the site shows each of its public models: the address
+ * table, kept in the current site's settings under `frontend.routes`. Which
+ * models are public is PublicAccess's to say.
  *
  * It sits in the settings, and not on each model, so copying or importing a
  * model never carries an address with it and two models can't fight for one.
- * A row names its model and fields by id, and a row whose model or field
- * has since gone is left out when read, never half used. A published model
- * that lost its "published" switch would otherwise show every draft.
+ * A row names its model and fields by id, and a row whose field has since
+ * gone, or whose model is not public any more, is left out when read.
  */
 class FrontendSettings
 {
@@ -35,6 +37,7 @@ class FrontendSettings
         private readonly CurrentSite $site,
         private readonly StarDustService $stardust,
         private readonly AddressConflicts $conflicts,
+        private readonly PublicAccess $public,
     ) {}
 
     /**
@@ -51,14 +54,13 @@ class FrontendSettings
         }
 
         $ids = array_values(array_unique(array_map(fn (FrontendRoute $route) => $route->modelId, $routes)));
-        $models = SchemaModel::query()->whereIn('id', $ids)->where('status', SchemaModel::ACTIVE)->pluck('id')->all();
+        $public = array_map(fn (PublicModel $model) => $model->modelId, $this->public->models());
         $fields = $this->fieldsByModel($ids);
 
-        return array_values(array_filter($routes, function (FrontendRoute $route) use ($models, $fields) {
-            $has = fn (?string $uuid) => $uuid === null || isset($fields[$route->modelId][$uuid]);
+        return array_values(array_filter($routes, function (FrontendRoute $route) use ($public, $fields) {
+            $has = fn (string $uuid) => isset($fields[$route->modelId][$uuid]);
 
-            return in_array($route->modelId, $models, true)
-                && $has($route->slugField) && $has($route->titleField) && $has($route->publishedField);
+            return in_array($route->modelId, $public, true) && $has($route->slugField) && $has($route->titleField);
         }));
     }
 
@@ -108,7 +110,6 @@ class FrontendSettings
                 ...$this->pathProblems($route, $taken, $position),
                 ...$this->slugFieldProblems($route, $fields[$model->id] ?? [], $description),
                 ...$this->titleFieldProblems($route, $fields[$model->id] ?? []),
-                ...$this->publishedFieldProblems($route, $fields[$model->id] ?? [], $description),
                 ...$this->pageProblems($route),
             ] as $message) {
                 $problems[$position][] = $message;
@@ -119,7 +120,8 @@ class FrontendSettings
     }
 
     /**
-     * Saves the table.
+     * Saves the table. A row for a model that isn't public is kept and shows
+     * nothing until it is.
      *
      * @param  array<array-key, mixed>  $rows
      *
@@ -245,33 +247,6 @@ class FrontendSettings
         return in_array($field->type, self::TITLE_TYPES, true)
             ? []
             : ["\"{$field->label}\" can't name entries. Pick a text, text area, email or URL field."];
-    }
-
-    /**
-     * @param  array<string, SchemaField>  $fields
-     * @return list<string>
-     */
-    private function publishedFieldProblems(FrontendRoute $route, array $fields, ?ModelDescription $description): array
-    {
-        if ($route->publishedField === null) {
-            return [];
-        }
-
-        $field = $fields[$route->publishedField] ?? null;
-
-        if ($field === null) {
-            return ["The field that marks an entry as published wasn't found. Pick another, or none."];
-        }
-
-        if ($field->type !== 'checkbox') {
-            return ["\"{$field->label}\" isn't a checkbox. Pick a checkbox field, or none."];
-        }
-
-        if (! $field->filterable) {
-            return ["Make \"{$field->label}\" filterable in the builder so unpublished entries can be left out."];
-        }
-
-        return $this->indexed($field, $description) ? [] : [$this->stillIndexing($field)];
     }
 
     /**

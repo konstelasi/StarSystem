@@ -42,6 +42,7 @@ class PublicAccessGuardTest extends TestCase
         $this->assertSame($only("it can't be removed."), $errors([]));
         $this->assertSame($only("its type can't change."), $errors($change($switch, ['type' => 'text'])));
         $this->assertSame($only('it must stay filterable.'), $errors($change($switch, ['filterable' => false])));
+        $this->assertSame($only("it can't become required."), $errors($change($switch, ['required' => true])));
         $this->assertSame([], $errors($change($switch, ['label' => 'Live', 'key' => 'live'])));
         $this->assertSame([], $errors($change($title, ['type' => 'textarea'])));
         $this->assertSame([], $guard->errors(null, new ModelSchema('news', 'News')));

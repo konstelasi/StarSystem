@@ -3,12 +3,14 @@
 namespace Tests\Feature\Frontend;
 
 use App\Entries\EntryManager;
+use App\Frontend\AddressLookup;
 use App\Frontend\FrontendMatch;
 use App\Frontend\FrontendRoute;
 use App\Frontend\FrontendRouter;
-use App\Frontend\PublicEntries;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicEntries;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
@@ -190,30 +192,39 @@ class FrontendRouterTest extends TestCase
     private function checkPublicEntries(SchemaModel $posts, int $hello, int $draft, int $gone): void
     {
         $public = app(PublicEntries::class);
+        $addresses = app(AddressLookup::class);
         $entries = app(EntryManager::class);
-        $route = FrontendRoute::fromArray($this->row($posts, ['path' => 'blog', 'published_field' => $this->field($posts, 'published')]));
-        $withoutSwitch = FrontendRoute::fromArray($this->row($posts, ['path' => 'blog']));
+        $route = FrontendRoute::fromArray($this->row($posts, ['path' => 'blog']));
+        $withSwitch = new PublicModel($posts->id, $this->field($posts, 'published'));
+        $withoutSwitch = new PublicModel($posts->id, null);
 
         // A slug is taken by any entry not in the trash, published or not.
-        $this->assertTrue($public->slugTaken($posts, $route, 'hello', null));
-        $this->assertFalse($public->slugTaken($posts, $route, 'hello', $hello), 'An entry does not clash with itself.');
-        $this->assertTrue($public->slugTaken($posts, $route, 'draft', null));
-        $this->assertFalse($public->slugTaken($posts, $route, 'gone', null), 'A slug in the trash can be used again.');
-        $this->assertFalse($public->slugTaken($posts, $route, 'nothing', null));
+        $this->assertTrue($addresses->taken($posts, $route, 'hello', null));
+        $this->assertFalse($addresses->taken($posts, $route, 'hello', $hello), 'An entry does not clash with itself.');
+        $this->assertTrue($addresses->taken($posts, $route, 'draft', null));
+        $this->assertFalse($addresses->taken($posts, $route, 'gone', null), 'A slug in the trash can be used again.');
+        $this->assertFalse($addresses->taken($posts, $route, 'nothing', null));
 
         // The same rule applied to an entry already read.
-        $this->assertTrue($public->isVisible($entries->get($posts, $hello), $posts, $route));
-        $this->assertFalse($public->isVisible($entries->get($posts, $draft), $posts, $route));
-        $this->assertFalse($public->isVisible($entries->get($posts, $gone), $posts, $route));
+        $this->assertTrue($public->isVisible($entries->get($posts, $hello), $posts, $withSwitch));
+        $this->assertFalse($public->isVisible($entries->get($posts, $draft), $posts, $withSwitch));
+        $this->assertFalse($public->isVisible($entries->get($posts, $gone), $posts, $withSwitch));
         $this->assertTrue($public->isVisible($entries->get($posts, $draft), $posts, $withoutSwitch), 'Without a published field every entry not in the trash is public.');
         $this->assertFalse($public->isVisible($entries->get($posts, $gone), $posts, $withoutSwitch));
 
+        // And to an entry asked for by its id.
+        $this->assertSame($hello, $public->find($posts, $withSwitch, $hello)?->id);
+
+        foreach ([$draft, $gone, 999999] as $hidden) {
+            $this->assertNull($public->find($posts, $withSwitch, $hidden));
+        }
+
         // StarDust compares text without regard to case. The exact slug is the one that counts.
-        $this->assertNotNull($public->bySlug($posts, $route, 'hello'));
-        $this->assertNull($public->bySlug($posts, $route, 'HELLO'));
+        $this->assertNotNull($addresses->bySlug($posts, $withSwitch, $route, 'hello'));
+        $this->assertNull($addresses->bySlug($posts, $withSwitch, $route, 'HELLO'));
 
         // With no published field named, a draft is public.
-        $this->assertNotNull($public->bySlug($posts, $withoutSwitch, 'draft'));
+        $this->assertNotNull($addresses->bySlug($posts, $withoutSwitch, $route, 'draft'));
     }
 
     private function router(): FrontendRouter
@@ -222,14 +233,15 @@ class FrontendRouterTest extends TestCase
     }
 
     /**
-     * Writes rows into the current site's settings as they are.
+     * Writes rows into the current site's settings as they are. A row holds the
+     * address and the published field, so it is stored for both.
      *
      * @param  list<array<string, mixed>>  $rows
      */
     private function store(array $rows): void
     {
         $site = app(CurrentSite::class)->get();
-        $site->update(['settings' => [...($site->settings ?? []), 'frontend' => ['routes' => $rows]]]);
+        $site->update(['settings' => [...($site->settings ?? []), 'frontend' => ['routes' => $rows], 'public_access' => ['models' => $rows]]]);
     }
 
     /**

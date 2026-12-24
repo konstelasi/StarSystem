@@ -9,8 +9,8 @@ use App\Schema\SchemaGuard;
 
 /**
  * What the builder may not do to a public model. The checkbox that publishes
- * an entry has to stay a checkbox StarDust can filter on, and the model can't
- * be deleted while visitors read it.
+ * an entry has to stay an optional checkbox StarDust can filter on, and the
+ * model can't be deleted while anyone may read it.
  */
 final class PublicAccessGuard implements SchemaGuard
 {
@@ -31,6 +31,7 @@ final class PublicAccessGuard implements SchemaGuard
         $message = match (true) {
             $now === null => "\"{$saved->label}\" is the switch that publishes an entry, so it can't be removed.",
             $now->type !== $saved->type => "\"{$saved->label}\" is the switch that publishes an entry, so its type can't change.",
+            $now->required => "\"{$saved->label}\" is the switch that publishes an entry, so it can't become required.",
             ! $now->filterable => "\"{$saved->label}\" is the switch that publishes an entry, so it must stay filterable.",
             default => null,
         };
