@@ -2,6 +2,7 @@
 
 use App\Access\AccessServiceProvider;
 use App\Activity\ActivityServiceProvider;
+use App\AiApps\AiAppsServiceProvider;
 use App\Files\FilesServiceProvider;
 use App\Frontend\FrontendServiceProvider;
 use App\Hooks\HooksServiceProvider;
@@ -27,5 +28,6 @@ return [
     DistributionServiceProvider::class,
     BuilderServiceProvider::class,
     EntriesServiceProvider::class,
+    AiAppsServiceProvider::class,
     FrontendServiceProvider::class,
 ];
