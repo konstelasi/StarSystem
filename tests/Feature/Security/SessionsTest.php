@@ -5,6 +5,7 @@ namespace Tests\Feature\Security;
 use App\Models\User;
 use App\Security\Sessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -95,7 +96,23 @@ class SessionsTest extends TestCase
         $this->assertSame(0, DB::table('sessions')->count());
     }
 
-    public function test_it_does_nothing_when_sessions_are_not_kept_in_the_database()
+    public function test_ending_the_others_forgets_remembered_browsers()
+    {
+        foreach (['database', 'file'] as $driver) {
+            config(['session.driver' => $driver]);
+            $user = User::factory()->create();
+            $other = User::factory()->create();
+            $token = $user->getRememberToken();
+            $theirs = $other->getRememberToken();
+
+            $this->sessions()->endOthers($user, 'current');
+
+            $this->assertNull(Auth::getProvider()->retrieveByToken($user->id, $token), $driver);
+            $this->assertNotNull(Auth::getProvider()->retrieveByToken($other->id, $theirs), $driver);
+        }
+    }
+
+    public function test_it_ends_no_session_when_they_are_not_kept_in_the_database()
     {
         config(['session.driver' => 'file']);
         $user = User::factory()->create();
