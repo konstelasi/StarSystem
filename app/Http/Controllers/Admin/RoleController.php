@@ -73,6 +73,8 @@ class RoleController extends Controller
                 // would have every save refused.
                 'roles' => array_values(array_intersect($this->twoFactor->roleIds(), $roles->modelKeys())),
                 'editable' => $actor->can(Ability::ROLES_UPDATE),
+                // Only a role this account could give may be added or lifted.
+                'changeable' => $roles->filter(fn (Role $role) => $this->access->canAssign($actor, $role))->pluck('id')->values(),
                 'yours' => $actor->hasEnabledTwoFactorAuthentication(),
             ],
         ]);

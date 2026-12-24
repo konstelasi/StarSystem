@@ -14,6 +14,8 @@ const props = defineProps<{
     selected: number[];
     /** Whether this account may change the list. */
     editable: boolean;
+    /** The roles this account may add to the list or lift from it. */
+    changeable: number[];
     /** Whether this account has two-factor on itself. */
     yours: boolean;
 }>();
@@ -61,7 +63,9 @@ function save() {
                 >
                     <Checkbox
                         :model-value="form.roles.includes(role.id)"
-                        :disabled="!editable"
+                        :disabled="
+                            !editable || !changeable.includes(role.id)
+                        "
                         @update:model-value="
                             (on) => toggle(role.id, on === true)
                         "
@@ -70,6 +74,16 @@ function save() {
                 </Label>
             </div>
 
+            <p
+                v-if="
+                    editable &&
+                    roles.some((role) => !changeable.includes(role.id))
+                "
+                class="text-sm text-muted-foreground"
+            >
+                You can change this only for roles whose every ability you hold
+                yourself.
+            </p>
             <InputError :message="form.errors.roles" />
             <p v-if="editable && !yours" class="text-sm text-muted-foreground">
                 You haven't turned on two-factor yourself. Do that first if you

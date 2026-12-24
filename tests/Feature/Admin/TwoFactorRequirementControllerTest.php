@@ -138,6 +138,37 @@ class TwoFactorRequirementControllerTest extends TestCase
         $this->actingConfirmed($this->memberAs($custom))->put(route('admin.roles.two-factor'), ['roles' => []])->assertForbidden();
     }
 
+    public function test_a_role_is_listed_or_lifted_only_by_someone_who_could_give_it()
+    {
+        $manager = Role::create(['tenant_id' => 1, 'name' => 'Role manager']);
+        $manager->syncAbilities([Ability::ROLES_VIEW, Ability::ROLES_UPDATE]);
+        $weaker = Role::create(['tenant_id' => 1, 'name' => 'Looker']);
+        $weaker->syncAbilities([Ability::ROLES_VIEW]);
+        $user = $this->memberAs($manager, twoFactor: true);
+        $administrator = $this->id(Role::ADMINISTRATOR);
+
+        $this->actingConfirmed($user)
+            ->put(route('admin.roles.two-factor'), ['roles' => [$administrator]])
+            ->assertForbidden();
+        $this->assertSame([], $this->saved());
+
+        app(TwoFactorRequirement::class)->setRoleIds([$administrator]);
+        $this->actingConfirmed($user)->put(route('admin.roles.two-factor'), ['roles' => []])->assertForbidden();
+        $this->assertSame([$administrator], $this->saved());
+
+        $this->actingConfirmed($user)
+            ->put(route('admin.roles.two-factor'), ['roles' => [$administrator, $weaker->id]])
+            ->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing([$administrator, $weaker->id], $this->saved());
+
+        $this->actingConfirmed($user)
+            ->get(route('admin.roles.index'))
+            ->assertInertia(fn (Assert $page) => $page->where(
+                'twoFactor.changeable',
+                fn ($ids) => $ids->contains($weaker->id) && ! $ids->contains($administrator),
+            ));
+    }
+
     public function test_the_password_is_asked_for_first()
     {
         $this->actingAs($this->memberAs(Role::ADMINISTRATOR))
