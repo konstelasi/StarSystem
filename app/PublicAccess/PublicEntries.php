@@ -8,9 +8,11 @@ use App\Models\SchemaModel;
 use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
+use StarDust\Filter\Ast\FilterNode;
 use StarDust\Filter\Ast\LeafNode;
 use StarDust\Read\Entry;
 use StarDust\Read\EntryPage;
+use StarDust\Read\SortSpec;
 
 /**
  * The one place that decides which entries of a public model anyone may
@@ -33,16 +35,17 @@ class PublicEntries
     public function __construct(private readonly EntryManager $entries) {}
 
     /**
-     * One page of the model's public entries, newest first. $match is more
-     * filters that must hold, on fields that are filterable.
+     * One page of the model's public entries, newest first unless $sort says
+     * otherwise. $match is more filters that must hold, on fields that are
+     * filterable.
      *
-     * @param  LeafNode|list<LeafNode>|null  $match
+     * @param  FilterNode|list<FilterNode>|null  $match
      *
      * @throws InvalidCursorException when $cursor isn't one StarDust issued
      * @throws FieldNotFilterableException when a field it filters by has no slot yet
      * @throws FieldNotIndexedException when a field it filters by is still filling its slot
      */
-    public function page(SchemaModel $model, PublicModel $public, ?string $cursor, int $size = 12, LeafNode|array|null $match = null): EntryPage
+    public function page(SchemaModel $model, PublicModel $public, ?string $cursor, int $size = 12, FilterNode|array|null $match = null, ?SortSpec $sort = null): EntryPage
     {
         $filters = $this->filters($model, $public);
 
@@ -50,9 +53,9 @@ class PublicEntries
             return new EntryPage([], null, $size);
         }
 
-        $match = $match instanceof LeafNode ? [$match] : ($match ?? []);
+        $match = $match instanceof FilterNode ? [$match] : ($match ?? []);
 
-        return $this->entries->page($model, $cursor, match: [...$match, ...$filters], pageSize: $size);
+        return $this->entries->page($model, $cursor, match: [...$match, ...$filters], pageSize: $size, sort: $sort);
     }
 
     /**

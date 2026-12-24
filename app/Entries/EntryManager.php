@@ -15,6 +15,7 @@ use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
 use StarDust\Filter\Ast\AndNode;
+use StarDust\Filter\Ast\FilterNode;
 use StarDust\Filter\Ast\LeafNode;
 use StarDust\Read\Cursor;
 use StarDust\Read\Entry;
@@ -386,15 +387,16 @@ class EntryManager
      * removed are dropped here, so a page can come back short; the cursor
      * still moves on correctly. $createdBy asks for one person's entries.
      * $match is more filters the caller already knows StarDust can run, all
-     * of which must hold. $pageSize defaults to PAGE_SIZE.
+     * of which must hold. $pageSize defaults to PAGE_SIZE and $sort to newest
+     * first. A cursor only works with the sort it was made under.
      *
-     * @param  LeafNode|list<LeafNode>|null  $match
+     * @param  FilterNode|list<FilterNode>|null  $match
      *
      * @throws InvalidCursorException when $cursor isn't one StarDust issued
      * @throws FieldNotFilterableException when $match names a field that has no slot yet
      * @throws FieldNotIndexedException when $match names a field that is still filling its slot
      */
-    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, LeafNode|array|null $match = null, ?int $pageSize = null): EntryPage
+    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, FilterNode|array|null $match = null, ?int $pageSize = null, ?SortSpec $sort = null): EntryPage
     {
         $indexed = $this->trashIndexed($model);
         $authorIndexed = $createdBy === null || $this->createdByIndexed($model);
@@ -412,7 +414,7 @@ class EntryManager
                 1 => $filters[0],
                 default => new AndNode($filters),
             },
-            sort: SortSpec::byId(SortDirection::Desc),
+            sort: $sort ?? SortSpec::byId(SortDirection::Desc),
             pageSize: $pageSize ?? self::PAGE_SIZE,
             cursor: $cursor === null ? null : new Cursor($cursor),
         );
