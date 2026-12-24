@@ -69,7 +69,9 @@ class RoleController extends Controller
             // Which roles must sign in with two-factor, and whether this
             // account may change that and has two-factor on itself.
             'twoFactor' => [
-                'roles' => $this->twoFactor->roleIds(),
+                // A role deleted since is still listed, and sending it back
+                // would have every save refused.
+                'roles' => array_values(array_intersect($this->twoFactor->roleIds(), $roles->modelKeys())),
                 'editable' => $actor->can(Ability::ROLES_UPDATE),
                 'yours' => $actor->hasEnabledTwoFactorAuthentication(),
             ],

@@ -181,6 +181,24 @@ class TwoFactorRequirementControllerTest extends TestCase
         $this->assertSame(['roles' => ['Administrator', 'Editor']], $row->properties);
     }
 
+    public function test_a_deleted_role_drops_out_of_the_list_and_the_rest_can_still_be_saved()
+    {
+        $custom = Role::create(['tenant_id' => 1, 'name' => 'Proofreader']);
+        app(TwoFactorRequirement::class)->setRoleIds([$custom->id, $this->id(Role::EDITOR)]);
+        $admin = $this->memberAs(Role::ADMINISTRATOR, twoFactor: true);
+
+        $this->actingConfirmed($admin)->delete(route('admin.roles.destroy', $custom->id))->assertRedirect();
+
+        $this->actingConfirmed($admin)
+            ->get(route('admin.roles.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('twoFactor.roles', [$this->id(Role::EDITOR)]));
+
+        $this->actingConfirmed($admin)
+            ->put(route('admin.roles.two-factor'), ['roles' => [$this->id(Role::EDITOR)]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([$this->id(Role::EDITOR)], $this->saved());
+    }
+
     public function test_the_roles_page_carries_the_list_and_what_this_account_may_do()
     {
         app(TwoFactorRequirement::class)->setRoleIds([$this->id(Role::EDITOR)]);
