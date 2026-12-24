@@ -63,8 +63,15 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::authenticateUsing(function (Request $request) {
             $user = User::query()->where(Fortify::username(), $request->input(Fortify::username()))->first();
 
-            if ($user !== null
-                && Hash::check((string) $request->input('password'), $user->password)
+            if ($user === null) {
+                // Takes as long as checking a real password, so the wait
+                // doesn't say whether the account exists.
+                Hash::make('nobody has this password');
+
+                return null;
+            }
+
+            if (Hash::check((string) $request->input('password'), $user->password)
                 && app(SiteAccess::class)->maySignIn($user)) {
                 return $user;
             }
