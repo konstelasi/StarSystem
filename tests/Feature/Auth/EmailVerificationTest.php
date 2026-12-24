@@ -56,6 +56,17 @@ class EmailVerificationTest extends TestCase
         $this->actingAs(User::factory()->unverified()->create())->get(route('dashboard'))->assertRedirect(route('verification.notice'));
     }
 
+    public function test_a_confirm_email_that_cannot_be_sent_is_said_on_the_page()
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+
+        $this->actingAs(User::factory()->unverified()->create())
+            ->from(route('verification.notice'))
+            ->post(route('verification.send'))
+            ->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('status', 'verification-link-failed');
+    }
+
     public function test_without_mail_nobody_is_asked_to_confirm()
     {
         $this->actingAs(User::factory()->unverified()->create())->get(route('dashboard'))->assertOk();
