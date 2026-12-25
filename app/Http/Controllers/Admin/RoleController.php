@@ -335,7 +335,7 @@ class RoleController extends Controller
         $abilities = array_values(array_unique($data['abilities']));
 
         if ($this->access->lacks($this->actor($request), $abilities) !== []) {
-            throw ValidationException::withMessages(['abilities' => 'You can only give abilities you hold yourself.']);
+            throw ValidationException::withMessages(['abilities' => 'You can only give permissions you hold yourself.']);
         }
 
         return [
@@ -369,7 +369,7 @@ class RoleController extends Controller
             }
 
             if ($this->access->lacks($actor, $abilities, (int) $modelId) !== []) {
-                throw ValidationException::withMessages(['models' => 'You can only give abilities you hold yourself.']);
+                throw ValidationException::withMessages(['models' => 'You can only give permissions you hold yourself.']);
             }
 
             $grants[(int) $modelId] = $abilities;

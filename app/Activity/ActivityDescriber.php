@@ -226,9 +226,9 @@ final class ActivityDescriber
         $models = count(self::maps($with, 'models'));
 
         $lines = [match ($count) {
-            0 => 'with no abilities',
-            1 => 'with 1 ability',
-            default => "with {$count} abilities",
+            0 => 'with no permissions',
+            1 => 'with 1 permission',
+            default => "with {$count} permissions",
         }];
 
         if ($models > 0) {

@@ -24,7 +24,7 @@ const props = withDefaults(
         /** What one and several of the choices are called. */
         unit?: [string, string];
     }>(),
-    { empty: 'Nothing extra', unit: () => ['ability', 'abilities'] },
+    { empty: 'Nothing extra', unit: () => ['permission', 'permissions'] },
 );
 
 const emit = defineEmits<{

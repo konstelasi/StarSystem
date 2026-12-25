@@ -261,7 +261,7 @@ class RoleModelGrantsTest extends TestCase
 
         $created = Activity::query()->where('action', ActivityAction::ROLE_CREATED)->sole();
         $this->assertSame(['Posts' => ['added' => [Ability::ENTRIES_VIEW]]], $created->properties['models']);
-        $this->assertSame(['with no abilities', 'and grants for 1 model'], ActivityDescriber::details($created));
+        $this->assertSame(['with no permissions', 'and grants for 1 model'], ActivityDescriber::details($created));
 
         $this->acting($admin)->put(route('admin.roles.update', $role), [
             'name' => 'Blogger',

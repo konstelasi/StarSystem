@@ -66,7 +66,7 @@ const { can } = useAbilities();
                     <tr>
                         <th class="px-4 py-2">Role</th>
                         <th class="px-4 py-2 max-sm:hidden">People</th>
-                        <th class="px-4 py-2 max-sm:hidden">Abilities</th>
+                        <th class="px-4 py-2 max-sm:hidden">Permissions</th>
                         <th class="px-4 py-2">
                             <span class="sr-only">Actions</span>
                         </th>

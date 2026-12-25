@@ -47,7 +47,7 @@ Create `modules/Notes/module.json`.
 }
 ```
 
-`name` has to match the folder. `slug` is the module's name in addresses and abilities, so the ability `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) in StarSystem's source code lists every key a page can have.
+`name` has to match the folder. `slug` is the module's name in addresses and permissions, so the permission `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) in StarSystem's source code lists every key a page can have.
 
 ## Write the PHP
 
@@ -87,7 +87,7 @@ class NotesProps implements ModulePageProps
 }
 ```
 
-StarSystem checks the page's ability before it calls this class. The data is sent to the browser, so return only what that person may see.
+StarSystem checks the page's permission before it calls this class. The data is sent to the browser, so return only what that person may see.
 
 ## Write the page
 
@@ -351,7 +351,7 @@ After `composer require you/starsystem-notes` the module is on the Modules page,
 
 ## Saving from a page
 
-A page saves through an address the module adds itself, under `admin/pages/{slug}/`. The `module-admin` middleware group asks for a signed-in member of the site, and `can()` adds one of the module's abilities. This goes in the provider.
+A page saves through an address the module adds itself, under `admin/pages/{slug}/`. The `module-admin` middleware group asks for a signed-in member of the site, and `can()` adds one of the module's permissions. This goes in the provider.
 
 ```php
 public function boot(): void
@@ -367,7 +367,7 @@ public function boot(): void
 }
 ```
 
-On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.errors` holds what validation refused. A module that changes something should declare a second ability for that and ask for it here.
+On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.errors` holds what validation refused. A module that changes something should declare a second permission for that and ask for it here.
 
 ## When something is wrong
 

@@ -431,7 +431,7 @@ const sentence = (row: Row) =>
                         here.
                     </template>
                     <template v-else>
-                        Their role holds abilities you don't, so you can't
+                        Their role holds permissions you don't, so you can't
                         change them.
                     </template>
                 </p>

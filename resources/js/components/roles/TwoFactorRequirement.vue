@@ -47,7 +47,7 @@ function save() {
         <div class="space-y-1">
             <h2 class="text-base">Two-factor sign-in</h2>
             <p class="text-sm text-muted-foreground">
-                Someone in a checked role has to turn on two-factor sign-in
+                Someone in a ticked role has to turn on two-factor sign-in
                 before they can use the site, and is sent to their security
                 settings until they do. The install owner counts as an
                 Administrator.
@@ -79,8 +79,8 @@ function save() {
                 "
                 class="text-sm text-muted-foreground"
             >
-                You can change this only for roles whose every ability you hold
-                yourself.
+                You can change this only for roles whose every permission you
+                hold yourself.
             </p>
             <InputError :message="form.errors.roles" />
             <p v-if="editable && !yours" class="text-sm text-muted-foreground">
