@@ -413,6 +413,8 @@ class ZipInstaller
 
         if (! is_dir($target)) {
             $this->move($new, $target);
+            // A module removed and uploaded again has files at the same paths.
+            $this->forgetCompiledFiles();
 
             return;
         }
@@ -429,8 +431,14 @@ class ZipInstaller
         }
 
         File::deleteDirectory($old);
+        $this->forgetCompiledFiles();
+    }
 
-        // Hosts that never check for changed files would run the old ones.
+    /**
+     * Hosts that never check for changed files would run the old ones.
+     */
+    private function forgetCompiledFiles(): void
+    {
         if (function_exists('opcache_reset')) {
             @opcache_reset();
         }

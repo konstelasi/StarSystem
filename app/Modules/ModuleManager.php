@@ -434,11 +434,30 @@ class ModuleManager
 
         $this->autoloader->removeModule($manifest);
 
-        // deleteDirectory() doesn't follow symlinks, so a link inside the
-        // module can't take files outside it along.
-        if (! File::deleteDirectory($manifest->path)) {
+        // An old copy that an upgrade left behind goes first. Without the
+        // module's folder it would be put back as a stopped upgrade.
+        $old = $this->replacedPath($manifest->name);
+
+        if (is_dir($old) && ! $this->deleteFolder($old)) {
+            throw new ModuleException("{$manifest->name} was switched off, but an old copy of it couldn't be deleted. Delete modules/.old-{$manifest->name} and modules/{$manifest->name} over FTP.");
+        }
+
+        if (! $this->deleteFolder($manifest->path)) {
             throw new ModuleException("{$manifest->name} was switched off, but its folder couldn't be deleted. Delete modules/{$manifest->name} over FTP.");
         }
+    }
+
+    /**
+     * Whether the folder is gone afterwards. deleteDirectory() says yes even
+     * when something stayed, so the folder is looked for. It doesn't follow
+     * symlinks, so a link inside can't take files outside it along.
+     */
+    private function deleteFolder(string $folder): bool
+    {
+        File::deleteDirectory($folder);
+        clearstatcache();
+
+        return ! is_dir($folder);
     }
 
     public function dismissError(string $slug): void

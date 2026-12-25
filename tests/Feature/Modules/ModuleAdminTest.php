@@ -223,6 +223,19 @@ class ModuleAdminTest extends TestCase
         $this->assertSame(0, Module::count());
     }
 
+    public function test_uninstalling_leaves_no_old_copy_to_come_back()
+    {
+        $path = $this->addFixtureModule('Example');
+        // What an upgrade leaves when its clean-up is stopped.
+        File::copyDirectory($path, $this->modulesPath.'/.old-Example');
+
+        app(ModuleManager::class)->uninstall('example', deleteData: false);
+
+        $this->assertSame([], app(ModuleManager::class)->discover());
+        $this->assertDirectoryDoesNotExist($path);
+        $this->assertDirectoryDoesNotExist($this->modulesPath.'/.old-Example');
+    }
+
     private function asOwner(): static
     {
         return $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()]);
