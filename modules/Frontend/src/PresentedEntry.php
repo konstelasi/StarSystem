@@ -98,7 +98,8 @@ final class PresentedEntry
     /**
      * The picture that stands for the entry, such as in a shared link. It is
      * the one in the chosen field, else the first picture in any file field,
-     * else the first in a block, else the first in the start of its rich text.
+     * else the first in a block, else the first in the start of a text in the
+     * blocks or of its rich text.
      */
     public function picture(): ?PresentedFile
     {
@@ -122,8 +123,20 @@ final class PresentedEntry
             }
         }
 
+        foreach (array_keys($this->fields) as $key) {
+            foreach ($this->blocks((string) $key) as $block) {
+                foreach ($block->fields() as $field) {
+                    $picture = $field['type'] === 'rich_text' ? $this->pictureInText($block->raw($field['key'])) : null;
+
+                    if ($picture !== null) {
+                        return $picture;
+                    }
+                }
+            }
+        }
+
         foreach ($this->fields as $key => $field) {
-            $picture = $field['type'] === 'rich_text' ? $this->pictureInText($key) : null;
+            $picture = $field['type'] === 'rich_text' ? $this->pictureInText($this->raw($key)) : null;
 
             if ($picture !== null) {
                 return $picture;
@@ -133,9 +146,9 @@ final class PresentedEntry
         return null;
     }
 
-    private function pictureInText(string $key): ?PresentedFile
+    private function pictureInText(mixed $value): ?PresentedFile
     {
-        if (preg_match('/<img\b[^>]*>/', $this->cleanStart($key), $tag) !== 1 || preg_match('/\bsrc="([^"]+)"/', $tag[0], $src) !== 1) {
+        if (preg_match('/<img\b[^>]*>/', $this->cleanStart($value), $tag) !== 1 || preg_match('/\bsrc="([^"]+)"/', $tag[0], $src) !== 1) {
             return null;
         }
 
@@ -384,14 +397,15 @@ final class PresentedEntry
     }
 
     /**
-     * The first text in the blocks that isn't a hero's large title, which says
-     * what the page is called and little about it.
+     * The first text in the blocks that says something about the page. A hero's
+     * large title says what it is called, and the words on a button say what
+     * the button does.
      */
     private function firstWords(string $key): string
     {
         foreach ($this->blocks($key) as $block) {
             foreach ($block->words() as $value => $words) {
-                if ($block->type !== 'hero' || $value !== 'title') {
+                if (($block->type !== 'hero' || $value !== 'title') && ! $block->holdsLinkWords($value)) {
                     return $words;
                 }
             }
@@ -406,13 +420,11 @@ final class PresentedEntry
             return PlainText::oneLine($this->text($key));
         }
 
-        return PlainText::fromHtml($this->cleanStart($key));
+        return PlainText::fromHtml($this->cleanStart($this->raw($key)));
     }
 
-    private function cleanStart(string $key): string
+    private function cleanStart(mixed $value): string
     {
-        $value = $this->raw($key);
-
         return is_string($value) ? $this->cleaner->clean(mb_substr($value, 0, self::READ_AT_START)) : '';
     }
 

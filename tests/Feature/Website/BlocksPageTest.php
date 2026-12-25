@@ -79,6 +79,25 @@ class BlocksPageTest extends TestCase
         $this->assertSame(1, substr_count($html, 'loading="lazy"'));
     }
 
+    public function test_the_words_on_a_button_are_no_description()
+    {
+        $html = $this->page([
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open again', 'button_text' => 'Visit us', 'button_link' => '/contact']],
+            ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>We bake at six.</p>']],
+        ]);
+
+        $this->assertStringContainsString('<meta name="description" content="We bake at six.">', $html);
+    }
+
+    public function test_a_picture_inside_a_text_stands_for_the_page()
+    {
+        $html = $this->page([
+            ['id' => 'aaaaaaaa', 'type' => 'text', 'data' => ['body' => '<p>Our oven.</p><p><img src="/files/abc/oven.png" alt="The oven"></p>']],
+        ]);
+
+        $this->assertMatchesRegularExpression('~<meta property="og:image" content="[^"]*/files/abc/oven\.png">~', $html);
+    }
+
     public function test_an_address_that_could_run_a_script_is_no_link_and_the_title_stays()
     {
         $html = $this->page([

@@ -113,8 +113,14 @@ To draw a type your own way, add a template to `views/blocks/`. The name is the 
 
 `$block` has `id`, `type`, `label` and `leads`, which is true for the hero at the top of the page. Ask for its values by key with `has()`, `text()`, `html()`, `raw()`, `file()`, `files()` and `fields()`, as on an entry. `href('button_link')` gives the address when a page may link to it, else an empty string, and `linkText('button_link')` gives the words for that link.
 
+A hero at the top of a page is told so by `leads`, and its title has to be the `<h1>` then, since the page prints no other.
+
 ```blade
-<h2>{{ $block->text('title') }}</h2>
+@if ($block->leads)
+    <h1>{{ $block->text('title') }}</h1>
+@else
+    <h2>{{ $block->text('title') }}</h2>
+@endif
 @if ($picture = $block->file('picture'))
     <img src="{{ $picture->url }}" alt="{{ $picture->alt }}">
 @endif

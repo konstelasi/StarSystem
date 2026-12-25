@@ -92,6 +92,15 @@ final class PresentedBlock
     }
 
     /**
+     * Whether the value is where a link's words are written, with or without
+     * the link.
+     */
+    public function holdsLinkWords(string $key): bool
+    {
+        return in_array($key, $this->wordKeys, true);
+    }
+
+    /**
      * Whether the value is the words of a link that is there, so it isn't
      * printed a second time on its own.
      */

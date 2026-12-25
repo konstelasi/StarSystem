@@ -38,6 +38,8 @@ class ThemeGuideTest extends TestCase
             }
 
             $manager = new ThemeManager($root, 'plain');
+            // A hero that leads is the only main heading, so the example has to draw one.
+            $this->assertStringContainsString("@if (\$block->leads)\n    <h1>", $guide);
             $this->assertSame([], $manager->problems());
             $theme = $manager->installed()['plain'];
             View::replaceNamespace('theme', [$theme->viewsPath()]);
