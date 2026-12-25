@@ -167,12 +167,30 @@ class SiteAccess
      * Whether $actor may hand out $role: only a role whose every ability
      * the actor holds too, for every model and for each model it names.
      * Without this, someone allowed to change roles could make themselves,
-     * or a friend, an administrator.
+     * or a friend, an administrator. Only an Administrator or the install
+     * owner hands out the Administrator role, which holds abilities added
+     * later too.
      */
     public function canAssign(User $actor, Role $role): bool
     {
-        // Only abilities that exist now count. A role may still hold one of a
-        // module that is switched off, which nobody can use and so nobody lacks.
+        $own = $this->role($actor);
+
+        if ($actor->is_install_owner || $own?->isAdministrator()) {
+            return true;
+        }
+
+        if ($role->isAdministrator()) {
+            return false;
+        }
+
+        // The abilities of a switched off module count as if it were on, or
+        // switching it on would reveal that more was given than the giver had.
+        $dormant = array_diff($role->abilities(), $this->registry->all());
+
+        if (array_diff($dormant, $own?->abilities() ?? []) !== []) {
+            return false;
+        }
+
         if ($this->lacks($actor, $this->registry->known($role->abilities())) !== []) {
             return false;
         }
@@ -231,8 +249,7 @@ class SiteAccess
 
     /**
      * Whether the account may sign in on the current site: it belongs here,
-     * or it holds an invitation here, for an email it confirmed, that it has
-     * yet to accept.
+     * or it holds an invitation here that it has yet to accept.
      */
     public function maySignIn(User $user): bool
     {
@@ -245,9 +262,9 @@ class SiteAccess
             return false;
         }
 
-        // A profile email can be changed without being confirmed, so an invitation
-        // only opens the door for an address the account has confirmed.
-        return $user->email_verified_at !== null && $this->site->has() && SiteInvite::query()
+        // Signing in opens nothing but the invitation. Accepting it still asks
+        // for a confirmed address.
+        return $this->site->has() && SiteInvite::query()
             ->where('email', $user->email)
             ->whereNull('accepted_at')
             ->where('expires_at', '>', now())

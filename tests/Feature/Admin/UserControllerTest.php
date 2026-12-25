@@ -132,6 +132,8 @@ class UserControllerTest extends TestCase
         $owner = User::factory()->installOwner()->create(['name' => 'Olga']);
         $ada = $this->memberAs(Role::ADMINISTRATOR, 'Ada');
         $this->memberAs(Role::EDITOR, 'Ben');
+        $paused = $this->memberAs(Role::ADMINISTRATOR, 'Cy');
+        SiteUser::query()->where('user_id', $paused->id)->update(['suspended_at' => now()]);
 
         $this->actingConfirmed($owner)
             ->get(route('admin.users.index'))
