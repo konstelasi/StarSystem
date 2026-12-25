@@ -9,10 +9,12 @@ use App\Files\TrashPurger;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\UnableToWriteFile;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakeUploads;
 use Tests\TestCase;
@@ -220,6 +222,28 @@ class FileStoreTest extends TestCase
         $this->disk->assertMissing([$old->path, $otherOld->path]);
         $this->disk->assertExists($recent->path);
         $this->assertSame(1, File::withoutGlobalScope('site')->withTrashed()->count());
+    }
+
+    public function test_a_file_that_cannot_be_removed_does_not_stop_the_purge()
+    {
+        [$stuck, $second, $third] = [$this->store()->store($this->png()), $this->store()->store($this->png()), $this->store()->store($this->png())];
+
+        foreach ([$stuck, $second, $third] as $file) {
+            $file->deleted_at = now()->subDays(31);
+            $file->save();
+        }
+
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('delete')->andReturnUsing(fn (string $path) => $path === $stuck->path
+            ? throw new RuntimeException('Permission denied')
+            : true);
+        Storage::set('files', $disk);
+        Exceptions::fake();
+
+        $this->assertSame(2, app(TrashPurger::class)->purge(limit: 2));
+
+        $this->assertSame([$stuck->id], File::withTrashed()->pluck('id')->all());
+        Exceptions::assertReported(RuntimeException::class);
     }
 
     public function test_the_purge_command_runs()
