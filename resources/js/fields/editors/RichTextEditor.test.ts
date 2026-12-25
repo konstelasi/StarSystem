@@ -8,9 +8,42 @@ import RichTextEditor from '@/fields/editors/RichTextEditor.vue';
 vi.mock('@/composables/useAbilities', () => ({
     useAbilities: () => ({ can: () => true }),
 }));
-vi.mock('@/components/files/FilePicker.vue', () => ({
-    default: { render: () => null },
-}));
+vi.mock('@/components/files/FilePicker.vue', async () => {
+    const { h: create } = await import('vue');
+
+    // Stands in for the dialog, with one file to choose.
+    return {
+        default: {
+            emits: ['select', 'update:open'],
+            setup:
+                (
+                    _: unknown,
+                    {
+                        emit,
+                    }: { emit: (name: string, ...rest: unknown[]) => void },
+                ) =>
+                () =>
+                    create(
+                        'button',
+                        {
+                            onClick: () =>
+                                emit(
+                                    'select',
+                                    ['1'],
+                                    [
+                                        {
+                                            uuid: '1',
+                                            url: 'https://old.test/files/1/roti%20sobek.jpg',
+                                            alt: 'Bread',
+                                        },
+                                    ],
+                                ),
+                        },
+                        'Pick the file',
+                    ),
+        },
+    };
+});
 
 await loadRichText();
 
@@ -65,7 +98,9 @@ async function open(stored: string, disabled = false) {
             ).editor,
         press: async (label: string) => {
             const button = [...page.querySelectorAll('button')].find((item) =>
-                item.textContent?.includes(label),
+                (item.getAttribute('aria-label') ?? item.textContent)?.includes(
+                    label,
+                ),
             );
             expect(button, label).toBeDefined();
             button!.click();
@@ -181,4 +216,81 @@ test('"## " at the start of a line makes a heading', async () => {
     );
     page.editor().commands.insertContent('Title');
     expect(page.value.value).toBe('<h2>Title</h2>');
+});
+
+test('the buttons format the text', async () => {
+    const page = await open('<p>a</p>');
+
+    page.editor().commands.selectAll();
+    await page.press('Bold');
+    await page.press('Bullet list');
+    expect(page.value.value).toBe('<ul><li><strong>a</strong></li></ul>');
+
+    // The toolbar follows the text two frames later.
+    const undo =
+        page.page.querySelector<HTMLButtonElement>('[aria-label=Undo]')!;
+    await vi.waitFor(() => expect(undo.disabled).toBe(false));
+    undo.click();
+    page.editor().commands.undo();
+    expect(page.value.value).toBe('<p>a</p>');
+});
+
+test('a link gets the address that was meant', async () => {
+    const page = await open('<p>a</p>');
+    const type = async (id: string, text: string) => {
+        const input = page.page.querySelector<HTMLInputElement>(
+            `input[id$=${id}]`,
+        )!;
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+        await page.settle();
+    };
+
+    page.editor().commands.selectAll();
+    await page.press('Link');
+    await type('address', 'javascript:x()');
+    await page.press('Add link');
+    expect(page.page.querySelector('[role=alert]')).not.toBeNull();
+    expect(page.sent).toEqual([]);
+
+    await type('address', 'example.com');
+    await page.press('Add link');
+    expect(page.value.value).toBe('<p><a href="https://example.com">a</a></p>');
+});
+
+test('a picture brings its alternative text, which can be changed', async () => {
+    const page = await open('');
+
+    await page.press('Pick the file');
+    expect(page.value.value).toBe(
+        '<p><img src="/files/1/roti%20sobek.jpg" alt="Bread"></p>',
+    );
+
+    // The toolbar follows the selection two frames later.
+    await vi.waitFor(() =>
+        expect(page.page.querySelector('input[id$=alt]')).not.toBeNull(),
+    );
+    const alt = page.page.querySelector<HTMLInputElement>('input[id$=alt]')!;
+    expect(alt.value).toBe('Bread');
+    alt.value = 'Torn bread';
+    alt.dispatchEvent(new Event('input'));
+    alt.dispatchEvent(new Event('change'));
+    expect(page.value.value).toContain('alt="Torn bread"');
+
+    await page.press('Remove picture');
+    expect(page.value.value).toBe('');
+});
+
+test('a table is added and grows', async () => {
+    const page = await open('');
+
+    page.editor().commands.insertTable({
+        rows: 2,
+        cols: 1,
+        withHeaderRow: true,
+    });
+    page.editor().commands.addRowAfter();
+    expect(page.value.value).toBe(
+        '<table><thead><tr><th></th></tr></thead><tbody><tr><td></td></tr><tr><td></td></tr></tbody></table>',
+    );
 });

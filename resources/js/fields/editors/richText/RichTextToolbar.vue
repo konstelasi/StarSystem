@@ -314,17 +314,18 @@ function insertPicture(files: StoredFile[]) {
         .run();
 }
 
-function saveAlt() {
+function saveAlt(event: Event) {
     const current = picture.value;
+    const typed = (event.target as HTMLInputElement).value.trim();
 
-    if (current === null || current.alt === alt.value) {
+    if (current === null || current.alt === typed) {
         return;
     }
 
     props.editor
         .chain()
         .command(({ tr }) => {
-            tr.setNodeAttribute(current.at, 'alt', alt.value.trim());
+            tr.setNodeAttribute(current.at, 'alt', typed);
 
             return true;
         })
