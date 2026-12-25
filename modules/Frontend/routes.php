@@ -1,10 +1,13 @@
 <?php
 
+use App\Access\Ability;
 use App\Http\Middleware\RedirectToMainDomain;
+use App\Http\Middleware\RefuseDeletingModel;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Support\Facades\Route;
 use Modules\Frontend\Http\CrawlerController;
 use Modules\Frontend\Http\FrontendController;
+use Modules\Frontend\Http\PreviewController;
 use Modules\Frontend\Http\SiteController;
 use Modules\Frontend\Http\StartController;
 use Modules\Frontend\Http\ThemeAssetController;
@@ -38,6 +41,12 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
 Route::middleware(['module-admin', 'can:frontend.update'])
     ->put('admin/pages/frontend/site', [SiteController::class, 'update'])
     ->name('frontend.site.update');
+
+// A saved entry drawn as a page of the site, drafts too.
+Route::middleware(['module-admin', RefuseDeletingModel::class, 'can:'.Ability::ENTRIES_VIEW.',model'])
+    ->get('admin/pages/frontend/preview/{model}/{entry}', PreviewController::class)
+    ->whereNumber(['model', 'entry'])
+    ->name('frontend.preview');
 
 // The starter site the dashboard offers on a site with no models.
 Route::middleware(['module-admin', 'can:frontend.update'])->group(function () {
