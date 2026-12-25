@@ -79,7 +79,7 @@ class EntryChecksTest extends TestCase
      */
     private function problems(): array
     {
-        return $this->checks()->problems(new SchemaModel, [], null);
+        return $this->checks()->problems(new SchemaModel, [], null, null);
     }
 
     /**

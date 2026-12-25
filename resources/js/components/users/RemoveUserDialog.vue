@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { UserMinus } from '@lucide/vue';
 import { ref } from 'vue';
+import KnownKeysNote from '@/components/keys/KnownKeysNote.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,9 +16,10 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { destroy } from '@/routes/admin/users';
+import type { KnownKeys } from '@/types/keys';
 
 const props = defineProps<{
-    member: { id: number; name: string };
+    member: { id: number; name: string; keys: KnownKeys | null };
 }>();
 
 const open = ref(false);
@@ -52,6 +54,12 @@ function remove() {
                     site they belong to.
                 </DialogDescription>
             </DialogHeader>
+
+            <KnownKeysNote
+                v-if="member.keys"
+                :keys="member.keys"
+                :who="member.name"
+            />
 
             <DialogFooter class="mt-6 gap-2">
                 <DialogClose as-child>

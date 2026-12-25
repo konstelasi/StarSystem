@@ -17,6 +17,9 @@ final class KeyAbility
 {
     public const ENTRIES_VIEW_PUBLISHED = 'entries.view_published';
 
+    /** Publishing reaches the entries these reach, and does nothing without one. */
+    public const WRITING = [Ability::ENTRIES_CREATE, Ability::ENTRIES_UPDATE, Ability::ENTRIES_UPDATE_OWN];
+
     /**
      * @return array<string, string> Label by ability.
      */
@@ -73,6 +76,57 @@ final class KeyAbility
         return in_array(Ability::ENTRIES_VIEW, $abilities, true) && ! in_array(self::ENTRIES_VIEW_PUBLISHED, $abilities, true)
             ? [...$abilities, self::ENTRIES_VIEW_PUBLISHED]
             : $abilities;
+    }
+
+    /**
+     * The same permissions without what adds nothing: a narrower form beside
+     * its wide one, and publishing where the key can't write.
+     *
+     * @param  list<string>  $abilities
+     * @return list<string>
+     */
+    public static function tidy(array $abilities): array
+    {
+        foreach (self::narrower() as $wide => $narrow) {
+            if (in_array($wide, $abilities, true)) {
+                $abilities = array_diff($abilities, [$narrow]);
+            }
+        }
+
+        if (array_intersect(self::WRITING, $abilities) === []) {
+            $abilities = array_diff($abilities, [Ability::ENTRIES_PUBLISH]);
+        }
+
+        return array_values(array_unique($abilities));
+    }
+
+    /**
+     * What a key with these permissions may do, one sentence each, in the
+     * order the form has them.
+     *
+     * @param  list<string>  $abilities
+     * @param  string  $model  The label of the model the entry permissions are for.
+     * @return list<string>
+     */
+    public static function sentences(array $abilities, string $model = ''): array
+    {
+        $sentences = [
+            Ability::ENTRIES_VIEW => "See all {$model}, drafts too",
+            self::ENTRIES_VIEW_PUBLISHED => "See published {$model}",
+            Ability::ENTRIES_CREATE => "Create {$model}",
+            Ability::ENTRIES_UPDATE => "Edit {$model}",
+            Ability::ENTRIES_UPDATE_OWN => "Edit {$model} it created",
+            Ability::ENTRIES_TRASH => "Move {$model} to the trash",
+            Ability::ENTRIES_TRASH_OWN => "Move {$model} it created to the trash",
+            Ability::ENTRIES_RESTORE => "Restore {$model} from the trash",
+            Ability::ENTRIES_RESTORE_OWN => "Restore {$model} it created",
+            Ability::ENTRIES_DELETE => "Delete {$model} for good",
+            Ability::ENTRIES_DELETE_OWN => "Delete {$model} it created for good",
+            Ability::ENTRIES_PUBLISH => "Publish and unpublish the {$model} it may create or edit",
+            ...self::files(),
+        ];
+
+        return array_values(array_intersect_key($sentences, array_flip($abilities)));
     }
 
     /**

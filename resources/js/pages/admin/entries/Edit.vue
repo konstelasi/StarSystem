@@ -25,8 +25,11 @@ const props = defineProps<{
         saved_by: string | null;
         /** Whether this account may save changes to this entry. */
         can_update: boolean;
+        refused: string | null;
+        published: boolean;
     };
     values: Record<string, unknown>;
+    publishLocked: string | null;
     /** How the entries this one links to read, by field key, then entry id. */
     links: Record<string, Record<string, LinkLabel>>;
 }>();
@@ -82,8 +85,14 @@ const description = (() => {
             v-if="!canUpdate"
             class="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
         >
-            You can look at this entry but not change it. Your role lets you
-            change only the entries you created.
+            <template v-if="entry.refused">{{ entry.refused }}</template>
+            <template v-else>
+                You can look at this entry but not change it. Your role lets you
+                change only the entries you created.
+            </template>
+        </p>
+        <p v-else-if="entry.published" class="text-sm text-muted-foreground">
+            This entry is published, so what you save is public at once.
         </p>
 
         <Alert v-if="formError" variant="destructive" role="alert">
@@ -98,6 +107,7 @@ const description = (() => {
             :errors="errors"
             :links="links"
             :disabled="processing || !canUpdate"
+            :publish-locked="canUpdate ? publishLocked : null"
             :builder-href="
                 can('models.update', model.id)
                     ? builder(model.id).url
