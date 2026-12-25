@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Activity\ActivityAction;
 use App\Activity\InstallLog;
+use App\Backup\LastCopy;
 use App\Http\Controllers\Controller;
 use App\Update\CompatibilityReport;
 use App\Update\ReleaseFeed;
@@ -34,7 +35,7 @@ class UpdateController extends Controller
         private readonly CompatibilityReport $compatibility,
     ) {}
 
-    public function show(): Response
+    public function show(LastCopy $lastCopy): Response
     {
         $latest = $this->feed->latest();
         $current = $this->updater->currentVersion();
@@ -58,6 +59,7 @@ class UpdateController extends Controller
             'composerModules' => $composerModules,
             'state' => $this->present($this->updater->state()),
             'steps' => ['update' => Updater::STEPS, 'rollback' => Updater::ROLLBACK_STEPS],
+            'lastCopy' => $lastCopy->state(),
         ]);
     }
 
