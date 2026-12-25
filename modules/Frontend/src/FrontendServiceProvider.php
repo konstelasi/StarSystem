@@ -61,6 +61,7 @@ class FrontendServiceProvider extends ModuleServiceProvider
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);
         DashboardSlot::add('frontend.messages', UnreadPart::class);
+        DashboardSlot::add('frontend.home', HomeMissingPart::class);
         DashboardSlot::add('frontend.start', StartPart::class);
         DashboardSlot::add('frontend.contact', HiddenFormPart::class, 20);
         EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(OldAddresses::class)->note($event));

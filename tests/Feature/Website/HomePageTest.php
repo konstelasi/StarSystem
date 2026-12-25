@@ -2,9 +2,13 @@
 
 namespace Tests\Feature\Website;
 
+use App\Access\SiteAccess;
 use App\Entries\EntryManager;
+use App\Models\Role;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\SiteUser;
+use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
@@ -17,8 +21,8 @@ use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 /**
- * The home page is named by its address, and must not be lost when that
- * address changes.
+ * The home page is named by its address. It must not be lost when that address
+ * changes, and the owner is told when visitors find none.
  */
 class HomePageTest extends TestCase
 {
@@ -85,6 +89,56 @@ class HomePageTest extends TestCase
         $this->drain();
         $this->assertSame('front', $chosen());
         $this->visit('/')->assertOk()->assertSee('New front');
+    }
+
+    public function test_the_dashboard_says_when_visitors_find_no_home_page()
+    {
+        $entries = app(EntryManager::class);
+        $pages = $this->pages();
+        $home = $entries->create($pages, ['slug' => 'home', 'title' => 'Home', 'published' => 1]);
+        $this->drain();
+        $owner = User::factory()->installOwner()->create();
+        $this->actingAs($owner);
+
+        // What the dashboard says about the home page, or null when it says nothing.
+        $told = function (): ?array {
+            $parts = $this->get($this->address('/dashboard'))->assertOk()->inertiaProps('hookSlots.dashboard');
+
+            return array_column($parts, 'props', 'component')['frontend::HomeMissing'] ?? null;
+        };
+
+        // A site without a root address has no home page to miss.
+        $this->assertNull($told());
+
+        $this->publish($pages);
+        $this->assertNull($told());
+
+        $missing = ['address' => 'home', 'url' => '/admin/pages/frontend/site'];
+        $entries->update($pages, $home, ['slug' => 'home', 'title' => 'Home', 'published' => 0]);
+        $this->drain();
+        $this->assertEquals($missing, $told());
+
+        $entries->update($pages, $home, ['slug' => 'home', 'title' => 'Home', 'published' => 1]);
+        $this->drain();
+        $this->assertNull($told());
+
+        $entries->trash($pages, $entries->get($pages, $home));
+        $this->assertEquals($missing, $told());
+
+        // The box of the starter site says it while that is being made.
+        $settings = $this->site->refresh()->settings;
+        $this->site->update(['settings' => array_replace_recursive($settings, ['frontend' => ['start' => ['state' => 'working']]])]);
+        $this->assertNull($told());
+
+        $this->publish($pages, null);
+        $this->assertSame('', $told()['address']);
+
+        // Someone who may neither see nor change the Website page is not told.
+        $editor = User::factory()->create();
+        SiteUser::query()->where('user_id', $editor->id)->update(['role_id' => Role::builtIn(Role::EDITOR)->id]);
+        app(SiteAccess::class)->forget();
+        $this->actingAs($editor);
+        $this->assertNull($told());
     }
 
     private function pages(): SchemaModel
