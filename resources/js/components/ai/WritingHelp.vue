@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Sparkles, Undo2, X } from '@lucide/vue';
 import { computed, ref, useId } from 'vue';
-import { useWritingHelpModel } from '@/components/ai/writingHelpContext';
+import { useWritingHelp } from '@/components/ai/writingHelpContext';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,7 +34,7 @@ type Action = 'draft' | 'shorten' | 'improve' | 'translate';
 /** Same as WritingHelp::LONGEST_TEXT on the server. */
 const LONGEST_TEXT = 5000;
 
-const modelId = useWritingHelpModel();
+const context = useWritingHelp();
 const available = useAiHelp();
 const id = useId();
 
@@ -69,7 +69,7 @@ const canUndo = computed(
 );
 
 async function ask(action: Action) {
-    if (modelId === null) {
+    if (context === null) {
         return;
     }
 
@@ -77,8 +77,11 @@ async function ask(action: Action) {
     error.value = '';
 
     try {
-        const answer = await askAi<{ text: string }>(textRoute(modelId).url, {
-            field: props.field.uuid,
+        const { model, inside } = context;
+        const answer = await askAi<{ text: string }>(textRoute(model).url, {
+            ...(inside === null
+                ? { field: props.field.uuid }
+                : { ...inside, value: props.field.key }),
             action,
             text: props.text,
             request: action === 'draft' ? request.value : null,
@@ -112,7 +115,7 @@ function undo() {
 </script>
 
 <template>
-    <div v-if="available && modelId !== null && !disabled" class="grid gap-2">
+    <div v-if="available && context !== null && !disabled" class="grid gap-2">
         <div v-if="!open" class="flex flex-wrap items-center gap-1">
             <Button
                 type="button"

@@ -182,4 +182,31 @@ class WritingHelpTest extends TestCase
 
         $this->assertStringNotContainsString('cURL', $this->ask($this->field('text'))->assertUnprocessable()->json('message'));
     }
+
+    public function test_a_text_inside_a_block_is_named_by_its_block()
+    {
+        $this->connectAi();
+        Http::fake(['*' => $this->anthropicAnswer(['text' => "We are\nopen."])]);
+        $field = $this->field('blocks');
+        $inside = ['block' => 'hero', 'value' => 'title'];
+
+        $this->ask($field, $inside)->assertOk()->assertExactJson(['text' => 'We are open.']);
+        $this->assertSame('Title of a Hero', json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true)['field']);
+
+        foreach ([
+            ['block' => 'hero', 'value' => 'picture'],
+            ['block' => 'hero', 'value' => 'subtitle'],
+            ['block' => 'shop.product', 'value' => 'title'],
+        ] as $wrong) {
+            $this->ask($field, $wrong)->assertNotFound();
+        }
+
+        $this->ask($field, ['block' => 'hero'])->assertStatus(422)->assertJsonValidationErrors('value');
+        // A blocks field has no text of its own, and another field no blocks.
+        $this->ask($field)->assertNotFound();
+        $this->ask($this->field('textarea'), $inside)->assertNotFound();
+
+        $this->as(Role::VIEWER);
+        $this->ask($field, $inside)->assertForbidden();
+    }
 }
