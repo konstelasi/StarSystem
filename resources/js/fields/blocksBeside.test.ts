@@ -1,6 +1,6 @@
 // @vitest-environment page
 import { expect, test, vi } from 'vite-plus/test';
-import { createApp, h } from 'vue';
+import { createApp, h, nextTick } from 'vue';
 import BlocksField from '@/fields/blocks.vue';
 import type { BlockTypeJson, FieldSpecJson } from '@/types/schema';
 
@@ -61,8 +61,41 @@ test('a block clicked in the page opens and its first input gets the focus', asy
 
     open('k3f9a2c1');
     await vi.waitFor(() =>
-        expect(document.activeElement?.id).toBe('field-k3f9a2c1-caption'),
+        expect(document.activeElement?.id).toBe(
+            'field-content-k3f9a2c1-caption',
+        ),
     );
+
+    app.unmount();
+    root.remove();
+});
+
+test('two fields with the same block id give the page no id twice', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const value = [{ id: 'imported', type: 'picture', data: { caption: '' } }];
+    const app = createApp({
+        render: () =>
+            ['body', 'footnote'].map((key) =>
+                h(BlocksField, {
+                    field: { ...field, uuid: key, key },
+                    modelValue: value,
+                }),
+            ),
+    });
+    app.mount(root);
+
+    for (const head of root.querySelectorAll<HTMLElement>(
+        '[data-part="toggle"]',
+    )) {
+        head.click();
+    }
+
+    await nextTick();
+
+    const ids = [...root.querySelectorAll('[id]')].map((found) => found.id);
+    expect(root.querySelectorAll('input')).toHaveLength(2);
+    expect(new Set(ids).size).toBe(ids.length);
 
     app.unmount();
     root.remove();

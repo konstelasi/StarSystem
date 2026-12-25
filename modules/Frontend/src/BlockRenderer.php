@@ -16,6 +16,9 @@ final class BlockRenderer
     /** @var array<string, mixed> */
     private array $shared = [];
 
+    /** @var array<string, int> How often each block id was printed on this page. */
+    private array $printed = [];
+
     /**
      * @param  array<string, mixed>  $shared  The variables every block's template gets besides the block.
      */
@@ -23,6 +26,7 @@ final class BlockRenderer
     {
         $this->theme = $theme;
         $this->shared = $shared;
+        $this->printed = [];
     }
 
     /**
@@ -40,8 +44,11 @@ final class BlockRenderer
                 continue;
             }
 
+            // Two fields can hold the same id, and a page may not.
+            $times = $this->printed[$block->id] = ($this->printed[$block->id] ?? 0) + 1;
+            $id = $times === 1 ? $block->id : "{$block->id}-{$times}";
             $class = str_replace('.', '-', $block->type);
-            $html .= '<div id="block-'.e($block->id).'" class="block block--'.e($class).'">'."\n".$inside."</div>\n";
+            $html .= '<div id="block-'.e($id).'" class="block block--'.e($class).'">'."\n".$inside."</div>\n";
         }
 
         return new HtmlString($html);

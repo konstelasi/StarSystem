@@ -100,13 +100,21 @@ async function focusRow(id: string, part: string) {
 }
 
 /**
+ * What the ids on the page are made from. A block's id is only its own within
+ * its field, and two fields can hold the same one.
+ */
+const onPage = (id: string) => `${props.field.uuid}-${id}`;
+
+/**
  * Focuses an input of a block. The formatted text editor is loaded when it is
  * first needed, so it can take a moment to be there.
  */
 async function focusInput(blockId: string, key: string) {
     for (let tries = 0; tries < 60; tries++) {
         await nextTick();
-        const input = document.getElementById(`field-${blockId}-${key}`);
+        const input = document.getElementById(
+            `field-${onPage(blockId)}-${key}`,
+        );
 
         if (input !== null) {
             input.scrollIntoView({ block: 'center' });
@@ -174,7 +182,7 @@ function head(block: Block) {
         is: 'button',
         type: 'button',
         'aria-expanded': open,
-        'aria-controls': open ? `block-panel-${block.id}` : undefined,
+        'aria-controls': open ? `block-panel-${onPage(block.id)}` : undefined,
         onClick: () => toggle(block.id),
     };
 }
@@ -566,7 +574,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
 
                             <div
                                 v-else-if="opened.has(entry.block.id)"
-                                :id="`block-panel-${entry.block.id}`"
+                                :id="`block-panel-${onPage(entry.block.id)}`"
                                 class="grid gap-4 border-t px-3 py-3"
                             >
                                 <WritingHelpInBlock
@@ -580,7 +588,10 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                         )!.fields"
                                         :key="value.key"
                                         :field="
-                                            blockField(entry.block.id, value)
+                                            blockField(
+                                                onPage(entry.block.id),
+                                                value,
+                                            )
                                         "
                                         :model-value="shown(entry.block, value)"
                                         :error="

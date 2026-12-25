@@ -142,20 +142,35 @@ class BlocksPageTest extends TestCase
         $this->assertStringNotContainsString('**Content**', $markdown);
     }
 
-    /**
-     * @param  list<array<string, mixed>>  $blocks
-     */
-    private function match(array $blocks): FrontendMatch
+    public function test_two_fields_never_give_the_page_the_same_id()
     {
-        $entry = new Entry(1, $this->model->tenant_id ?? 1, 1, ['slug' => 'about', 'title' => 'Welcome', 'content' => $blocks], CarbonImmutable::parse('2026-10-22'), null);
+        $footnote = (new SchemaField)->forceFill(['id' => (string) Str::uuid(), 'key' => 'footnote', 'label' => 'Footnote', 'type' => 'blocks', 'settings' => []]);
+        $this->model->setRelation('fields', $this->model->fields->push($footnote));
+
+        // Every text from before its field was blocks has the same id.
+        $html = app(PageRenderer::class)->html($this->match('<p>Body.</p>', ['footnote' => '<p>Note.</p>']));
+
+        $this->assertSame(1, substr_count($html, 'id="block-imported"'));
+        $this->assertSame(1, substr_count($html, 'id="block-imported-2"'));
+        // The next page starts again.
+        $this->assertStringContainsString('id="block-imported"', $this->page('<p>Again.</p>'));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>|string  $blocks
+     * @param  array<string, mixed>  $more
+     */
+    private function match(array|string $blocks, array $more = []): FrontendMatch
+    {
+        $entry = new Entry(1, $this->model->tenant_id ?? 1, 1, ['slug' => 'about', 'title' => 'Welcome', 'content' => $blocks, ...$more], CarbonImmutable::parse('2026-10-22'), null);
 
         return new FrontendMatch(FrontendMatch::ENTRY, $this->route, $this->model, $entry, routes: [$this->route]);
     }
 
     /**
-     * @param  list<array<string, mixed>>  $blocks
+     * @param  list<array<string, mixed>>|string  $blocks
      */
-    private function page(array $blocks): string
+    private function page(array|string $blocks): string
     {
         $this->app->forgetInstance(EntryPresenter::class);
 
