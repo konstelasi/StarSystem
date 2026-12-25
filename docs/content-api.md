@@ -153,6 +153,8 @@ curl -X PATCH http://localhost:8000/api/v1/entries/pages/3 \
 
 Every block you read has an `id`. Sending the field replaces the whole list, so send back the blocks you want to keep, with their ids. A value left out of `data` is emptied. A block of a kind the site no longer has is read with `"data": null`. Send it back like that to keep it, since its values can't be changed. A picture that was deleted is read as null. Sending the block back keeps its place, in case the file is restored.
 
+A block with `"hidden": true` is kept but not shown to visitors. A key that sees only what is published, and a caller without a key, don't get such a block at all, and it stays where it was when such a key sends the list back. It still counts toward the block limit. For a key that sees drafts, leaving `hidden` out keeps the block as it is, `true` hides it and `false` shows it.
+
 ## When the answer is no
 
 Every refusal has the same four names.

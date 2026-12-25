@@ -4,6 +4,7 @@ namespace App\Api\Content;
 
 use App\Api\Refusal;
 use App\Blocks\BlockList;
+use App\Blocks\BlocksRule;
 use App\Entries\AddressFill;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
@@ -98,6 +99,7 @@ final class EntryInput
             if ($field->type === 'blocks' && is_array($read)) {
                 $read = $this->blocks->keep($read, $stored?->fields[$field->key] ?? null);
                 $read = $this->files->keepUnseen($read, $stored?->fields[$field->key] ?? null);
+                $read = $this->stayHidden($read, $stored?->fields[$field->key] ?? null);
             }
 
             if ($wrong === []) {
@@ -139,6 +141,25 @@ final class EntryInput
         }
         $fields = [...$kept, ...$new];
 
+        // Put back into what is saved and not into $new, so the place a
+        // message gives for a block is the place it was sent at.
+        if (! $view->caller->seesDrafts($model->id)) {
+            foreach ($model->fields->where('type', 'blocks') as $field) {
+                if (! array_key_exists($field->key, $new)) {
+                    continue;
+                }
+
+                $fields[$field->key] = $this->withHidden($new[$field->key], $kept[$field->key] ?? null);
+                $count = count($fields[$field->key] ?? []);
+                $most = (int) ($field->settings['max'] ?? BlocksRule::MOST_BLOCKS);
+
+                // The rule counted only what was sent.
+                if ($count > $most && $count > count($kept[$field->key] ?? [])) {
+                    $errors[] = self::error([$field->key], "This page can hold at most {$most} ".($most === 1 ? 'block' : 'blocks').', hidden ones included.');
+                }
+            }
+        }
+
         if (! $proposal) {
             $this->mayPublish($model, $fields, $stored, $by);
         }
@@ -168,6 +189,56 @@ final class EntryInput
         }
 
         return $fields;
+    }
+
+    /**
+     * An app that doesn't know the key sends a hidden block back without it,
+     * which must not put the block online. False shows it.
+     *
+     * @param  array<array-key, mixed>  $sent
+     * @return array<array-key, mixed>
+     */
+    private function stayHidden(array $sent, mixed $stored): array
+    {
+        $hidden = array_column(array_filter(BlockList::read($stored), fn (array $block) => isset($block['hidden'])), 'id', 'id');
+
+        return array_map(
+            fn (mixed $block) => is_array($block) && is_string($block['id'] ?? null) && isset($hidden[$block['id']]) && ! array_key_exists('hidden', $block)
+                ? [...$block, 'hidden' => true]
+                : $block,
+            $sent,
+        );
+    }
+
+    /**
+     * The list a caller sent, with the hidden blocks it couldn't see, each
+     * after the block it followed. One whose block is gone comes first, and
+     * several of those keep their order.
+     *
+     * @param  list<array<string, mixed>>|null  $blocks  Normalized.
+     * @param  list<array<string, mixed>>|null  $stored  Normalized.
+     * @return list<array<string, mixed>>|null
+     */
+    private function withHidden(?array $blocks, ?array $stored): ?array
+    {
+        $blocks ??= [];
+        $before = null;
+        $front = 0;
+
+        foreach ($stored ?? [] as $block) {
+            $ids = array_column($blocks, 'id');
+
+            if (isset($block['hidden']) && ! in_array($block['id'], $ids, true)) {
+                $at = array_search($before, $ids, true);
+                $to = $at === false ? $front : $at + 1;
+                $front += $to <= $front ? 1 : 0;
+                array_splice($blocks, $to, 0, [$block]);
+            }
+
+            $before = $block['id'];
+        }
+
+        return $blocks === [] ? null : $blocks;
     }
 
     /**

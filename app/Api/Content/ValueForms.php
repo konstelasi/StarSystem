@@ -153,7 +153,7 @@ final class ValueForms
      * is cleaned. A block of a kind the site doesn't have gives no values.
      *
      * @param  array<string, array<string, mixed>>  $files
-     * @return list<array{id: string, type: string, data: array<string, mixed>|null}>
+     * @return list<array{id: string, type: string, data: array<string, mixed>|null, hidden?: true}>
      */
     private function blocksOut(mixed $stored, array $files): array
     {
@@ -169,7 +169,7 @@ final class ValueForms
                 }
             }
 
-            return ['id' => $block['id'], 'type' => $block['type'], 'data' => $data];
+            return ['id' => $block['id'], 'type' => $block['type'], 'data' => $data, ...(isset($block['hidden']) ? ['hidden' => true] : [])];
         }, BlockList::read($stored));
     }
 

@@ -3,8 +3,11 @@
 namespace Tests\Feature\Api;
 
 use App\Access\Ability;
+use App\Access\KeyAbility;
 use App\Entries\EntryManager;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -68,6 +71,64 @@ class BlocksInApiTest extends TestCase
 
         $this->keepsAnUnknownBlock($pages, $id, $key);
         $this->keepsWhatAnAppCannotSee($pages, $id, $key);
+        $this->keepsHiddenBlocksFromThoseWhoOnlyReadWhatIsPublished($pages);
+    }
+
+    /**
+     * A key that sees what is published only, and a caller without a key, get
+     * no hidden block, and a change by such a key leaves each where it was.
+     */
+    private function keepsHiddenBlocksFromThoseWhoOnlyReadWhatIsPublished(SchemaModel $pages): void
+    {
+        app(PublicAccess::class)->put(new PublicModel($pages->id, null));
+        $drafts = $this->keyFor([$pages->id => [Ability::ENTRIES_VIEW, Ability::ENTRIES_CREATE, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]]);
+        $reader = $this->keyFor([$pages->id => [KeyAbility::ENTRIES_VIEW_PUBLISHED, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]]);
+        $photo = $this->photo();
+        $text = fn (string $id, string $words) => ['id' => $id, 'type' => 'text', 'data' => ['body' => "<p>{$words}</p>"]];
+        $away = ['id' => 'away0001', 'type' => 'hero', 'data' => ['title' => 'Marzipan week', 'picture' => $photo->uuid], 'hidden' => true];
+        $last = [...$text('last0001', 'Marzipan again.'), 'hidden' => true];
+        $id = $this->api('POST', 'entries/pages', ['fields' => ['title' => 'Holidays', 'body' => [$text('open0001', 'Open.'), $away, $text('rest0001', 'Rest.'), $last]]], $drafts)
+            ->assertCreated()->assertJsonPath('data.fields.body.1.hidden', true)->assertJsonMissingPath('data.fields.body.0.hidden')->json('data.id');
+        $stored = fn () => array_map(
+            fn (array $block) => $block['id'].(isset($block['hidden']) ? ' hidden' : ''),
+            app(EntryManager::class)->get($pages, $id)->fields['body'],
+        );
+
+        foreach ([null, $reader] as $caller) {
+            foreach (["entries/pages/{$id}", 'entries/pages'] as $address) {
+                $answer = $this->api('GET', $address, key: $caller)->assertOk()->getContent();
+                $this->assertStringContainsString('Rest.', $answer);
+                $this->assertStringNotContainsString('Marzipan', $answer);
+                $this->assertStringNotContainsString('away0001', $answer);
+                $this->assertStringNotContainsString($photo->uuid, $answer);
+            }
+        }
+
+        // What it was given goes back with a change, which keeps the rest.
+        $body = $this->api('GET', "entries/pages/{$id}", key: $reader)->json('data.fields.body');
+        $body[1]['data']['body'] = '<p>Rest well.</p>';
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => $body]], $reader)->assertOk();
+        $this->assertSame(['open0001', 'away0001 hidden', 'rest0001', 'last0001 hidden'], $stored());
+        // The block it followed is gone, so it comes first.
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => [$body[1]]]], $reader)->assertOk();
+        $this->assertSame(['away0001 hidden', 'rest0001', 'last0001 hidden'], $stored());
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => null]], $reader)->assertOk();
+        $this->assertSame(['away0001 hidden', 'last0001 hidden'], $stored());
+        // Ten are the most here, and the two nobody sent count too.
+        $full = array_map(fn (int $n) => $text(sprintf('full%04d', $n), 'More.'), range(1, 10));
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => $full]], $reader)
+            ->assertStatus(422)->assertJsonPath('message', 'This page can hold at most 10 blocks, hidden ones included.');
+
+        // Sent back without the key a block stays hidden, and false shows it.
+        $bare = ['id' => 'last0001', 'type' => 'text', 'data' => ['body' => '<p>Marzipan later.</p>']];
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => [$bare]]], $drafts)->assertOk();
+        $this->assertSame(['last0001 hidden'], $stored());
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => [[...$bare, 'hidden' => false]]]], $drafts)
+            ->assertOk()->assertJsonMissingPath('data.fields.body.0.hidden');
+        $this->assertSame(['last0001'], $stored());
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => [[...$bare, 'hidden' => 'yes']]]], $drafts)
+            ->assertStatus(422)->assertJsonPath('pointer', '/body/fields/body/0')
+            ->assertJsonPath('message', 'Block 1 says neither yes nor no to being hidden. Send true or false.');
     }
 
     private function keepsAnUnknownBlock(SchemaModel $pages, int $id, string $key): void

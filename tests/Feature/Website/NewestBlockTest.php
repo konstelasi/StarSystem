@@ -103,7 +103,7 @@ class NewestBlockTest extends TestCase
             $this->assertStringNotContainsString('Marzipan', $given);
         }
 
-        $this->assertStringContainsString('Rye bread.', $list);
+        $this->assertStringContainsString('>Bread 5</a>', $list);
         $this->assertStringNotContainsString('Which list', $markdown);
         $this->assertStringNotContainsString('Nowhere', $markdown);
     }
