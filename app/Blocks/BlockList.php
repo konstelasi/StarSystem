@@ -63,16 +63,26 @@ final class BlockList
      */
     public function normalize(mixed $value): ?array
     {
+        $read = self::read($value);
         $blocks = [];
         $taken = [];
+        $sent = [];
 
-        foreach (self::read($value) as $position => $block) {
+        // An id a block came with is never made for another one, or a link
+        // to the first would lead to the second.
+        foreach ($read as $block) {
+            if (preg_match(self::ID, $block['id']) === 1) {
+                $sent[$block['id']] = true;
+            }
+        }
+
+        foreach ($read as $position => $block) {
             $type = $this->types->find($block['type']);
             $data = $type === null ? self::sorted($block['data']) : $this->values($type, $block['data']);
             $id = $block['id'];
 
             if (preg_match(self::ID, $id) !== 1 || isset($taken[$id])) {
-                $id = self::madeId($position, $block['type'], $data, $taken);
+                $id = self::madeId($position, $block['type'], $data, $taken + $sent);
             }
 
             $taken[$id] = true;

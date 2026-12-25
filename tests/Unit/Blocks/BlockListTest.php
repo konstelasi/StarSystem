@@ -82,6 +82,19 @@ class BlockListTest extends TestCase
         $this->assertNotSame('AB', $this->blocks()->normalize([['id' => 'AB', 'type' => 'text', 'data' => []]])[0]['id']);
     }
 
+    public function test_a_block_without_an_id_takes_none_that_another_block_came_with()
+    {
+        $plain = ['type' => 'text', 'data' => ['body' => 'Open at seven']];
+        $first = $this->blocks()->normalize([$plain])[0];
+        $changed = [...$first, 'data' => ['body' => 'Open at eight']];
+
+        // The first version is sent again, on top and without an id.
+        $blocks = $this->blocks()->normalize([$plain, $changed]);
+
+        $this->assertSame($first['id'], $blocks[1]['id']);
+        $this->assertNotSame($first['id'], $blocks[0]['id']);
+    }
+
     public function test_old_text_reads_as_one_text_block()
     {
         $this->assertSame([['id' => 'imported', 'type' => 'text', 'data' => ['body' => '<p>Hi</p>']]], BlockList::read('<p>Hi</p>'));
