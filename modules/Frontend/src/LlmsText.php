@@ -58,6 +58,7 @@ final class LlmsText
     private function contact(): string
     {
         $business = $this->settings->business();
+        $locale = $this->site->get()->locale ?: config()->string('app.locale');
         $lines = [];
 
         foreach ([
@@ -67,7 +68,7 @@ final class LlmsText
             'Opening hours' => str_replace("\n", ', ', $business->hours),
         ] as $label => $value) {
             if ($value !== '') {
-                $lines[] = '- '.$label.': '.Markdown::inline($value);
+                $lines[] = '- '.__($label, [], $locale).': '.Markdown::inline($value);
             }
         }
 
