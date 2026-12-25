@@ -63,6 +63,8 @@ final class ActivityAction
 
     public const SITE_UPDATED = 'site.updated';
 
+    public const HISTORY_UPDATED = 'site.history_updated';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
@@ -110,6 +112,7 @@ final class ActivityAction
             ],
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
+                self::HISTORY_UPDATED => 'Changed how long old versions of entries are kept',
             ],
             'Account' => [
                 self::ACCOUNT_UPDATED => 'Changed their profile',
