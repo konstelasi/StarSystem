@@ -5,7 +5,9 @@ namespace Tests\Feature\Files;
 use App\Entries\EntryManager;
 use App\Files\File;
 use App\Files\FileStore;
+use App\Models\Site;
 use App\Models\User;
+use App\Sites\CurrentSite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\FakeUploads;
@@ -46,17 +48,25 @@ class FileUsesTest extends TestCase
 
         $entries->restore($model, $entries->get($model, $second));
         $this->assertUses($oven, ['Pizza oven']);
+
+        // A logo is kept in the site's settings, where no entry shows it.
+        app(CurrentSite::class)->changeSettings(fn (array $settings) => [...$settings, 'frontend' => ['logo' => $plan->uuid]]);
+        Site::create(['name' => 'Other', 'domains' => ['other.test'], 'settings' => ['frontend' => ['logo' => $oven->uuid]]]);
+
+        $this->assertUses($plan, ['Bread oven'], settings: true);
+        $this->assertUses($oven, ['Pizza oven']);
     }
 
     /**
      * @param  list<string>  $titles
      */
-    private function assertUses(File $file, array $titles): void
+    private function assertUses(File $file, array $titles, bool $settings = false): void
     {
         $this->getJson($this->url('admin.api.files.uses', ['uuid' => $file->uuid]))
             ->assertOk()
             ->assertJsonPath('total', count($titles))
             ->assertJsonPath('entries.*.title', $titles)
+            ->assertJsonPath('settings', $settings)
             ->assertJsonPath('trashDays', 30);
     }
 }

@@ -5,11 +5,13 @@ namespace Tests\Feature\Website;
 use App\Access\SiteAccess;
 use App\Entries\EntryManager;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\SchemaDiff;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -117,6 +119,42 @@ class StarterSiteTest extends TestCase
         $other = $this->makeSite(Str::lower(Str::random(12)).'.test', 'Other site');
         $this->get('http://'.$other->domains[0].'/about')->assertNotFound();
         $this->assertNull($other->refresh()->settings['frontend'] ?? null);
+    }
+
+    public function test_rounds_the_host_cut_off_are_finished_by_the_next_ones()
+    {
+        config(['starsystem.multisite' => true]);
+        $this->actingAs(User::factory()->installOwner()->create());
+        $schema = app(SchemaManager::class);
+
+        // One stop came after News was made, with its fields noted and not yet added.
+        $empty = new ModelSchema('news', 'News', group: 'Website');
+        $news = $schema->createModel($empty)->model;
+        $fields = new ModelSchema('news', 'News', group: 'Website', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'address', 'Address', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+        ]);
+        $batch = (string) Str::uuid();
+
+        foreach (app(SchemaDiff::class)->diff($empty, $fields)->operations as $operation) {
+            SchemaChange::create(['batch' => $batch, 'model_id' => $news->id, 'op' => $operation->kind(), 'field_id' => $operation->fieldUuid(), 'payload' => $operation->payload()]);
+        }
+
+        // Another came before the id of Pages was noted, and before it had a field.
+        $schema->createModel(new ModelSchema('pages', 'Pages', group: 'Website'));
+        $this->site->update(['settings' => [...($this->site->settings ?? []), 'frontend' => ['start' => ['state' => 'working', 'news' => $news->id, 'making' => 'pages']]]]);
+
+        for ($round = 0; $round < 8 && $this->state() === 'working'; $round++) {
+            $this->start()->assertSessionHasNoErrors();
+            $this->drain();
+        }
+
+        $this->assertSame('done', $this->state());
+        $this->assertSame(['news', 'pages'], $this->slugs());
+        $this->assertArrayNotHasKey('making', $this->site->refresh()->settings['frontend']['start']);
+        $this->visit('/')->assertOk()->assertSee('Welcome to ', false);
+        $this->visit('/news')->assertOk();
     }
 
     private function start(): TestResponse
