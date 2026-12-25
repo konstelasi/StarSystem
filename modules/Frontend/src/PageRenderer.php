@@ -37,8 +37,9 @@ final class PageRenderer
      * @param  array<string, string>  $typed  What a visitor typed into a contact form that was refused.
      * @param  array<string, string>  $problems  Why it was refused, by field.
      * @param  bool  $sent  Whether a visitor has just sent a message from this page.
+     * @param  bool  $closed  Whether the form takes nothing, on a page visitors can't see yet.
      */
-    public function html(FrontendMatch $match, array $typed = [], array $problems = [], bool $sent = false): string
+    public function html(FrontendMatch $match, array $typed = [], array $problems = [], bool $sent = false, bool $closed = false): string
     {
         $site = $this->site->get();
         $theme = $this->themes->active($site);
@@ -63,7 +64,7 @@ final class PageRenderer
             'theme' => $theme,
             'menu' => $this->menu->items($match, $this->locale($site)),
             'business' => $this->settings->business()->forTheme(),
-            'contact' => $this->contact->html($match, $typed, $problems, $sent),
+            'contact' => $this->contact->html($match, $typed, $problems, $sent, $closed),
             ...$data,
         ])->render();
     }

@@ -123,8 +123,9 @@ final class ContactForm
      * @param  array<string, string>  $typed  What was typed into a form that was refused, by field.
      * @param  array<string, string>  $problems  Why it was refused, by field, or under "form" for the whole of it.
      * @param  bool  $sent  Whether a message was just sent.
+     * @param  bool  $closed  Whether the button is off, on a page visitors can't see yet.
      */
-    public function html(FrontendMatch $match, array $typed = [], array $problems = [], bool $sent = false): HtmlString
+    public function html(FrontendMatch $match, array $typed = [], array $problems = [], bool $sent = false, bool $closed = false): HtmlString
     {
         if (! $this->isOn($match)) {
             return new HtmlString('');
@@ -140,6 +141,7 @@ final class ContactForm
             'typed' => [...['name' => '', 'email' => '', 'phone' => '', 'message' => ''], ...$typed],
             'problems' => $problems,
             'sent' => $sent,
+            'closed' => $closed,
         ])->render());
     }
 

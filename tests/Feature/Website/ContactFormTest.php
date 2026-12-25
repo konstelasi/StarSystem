@@ -179,6 +179,10 @@ class ContactFormTest extends TestCase
 
         $this->assertNull($told());
 
+        // A preview of a published page has the form as visitors do.
+        $preview = fn (int $id): string => $this->address(route('frontend.preview', ['model' => $pages, 'entry' => $id], absolute: false));
+        $this->get($preview($contact))->assertSee('<button type="submit">', false)->assertDontSee('works once the page is published');
+
         // Renaming another page changes nothing, and renaming this one takes the form along.
         $save($about, 'story', 1);
         $this->assertSame('contact', $chosen());
@@ -192,6 +196,11 @@ class ContactFormTest extends TestCase
         $this->assertSame('reach-us', $told());
         $save($contact, 'write', 0);
         $this->assertSame('write', $chosen());
+
+        // The preview of the draft shows the form with its button off.
+        $this->get($preview($contact))->assertOk()
+            ->assertSee('<button type="submit" disabled >', false)
+            ->assertSee('This form works once the page is published.');
         $save($contact, 'write', 1);
         $this->assertNull($told());
 
