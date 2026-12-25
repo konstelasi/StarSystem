@@ -502,6 +502,12 @@ figcaption {
     }
 }
 
+/* Too few for a grid, so they are shown larger. */
+.gallery:not(:has(> :nth-child(3))) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    max-width: var(--wide);
+}
+
 .gallery a {
     display: block;
 }
