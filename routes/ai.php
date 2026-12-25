@@ -3,6 +3,7 @@
 use App\Access\Ability;
 use App\Ai\Http\AiSettingsController;
 use App\Ai\Http\DescribePictureController;
+use App\Ai\Http\SuggestBlocksController;
 use App\Ai\Http\SuggestFieldsController;
 use App\Ai\Http\WritingHelpController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -32,6 +33,7 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
         ->group(function () {
             Route::post('fields/{model}', SuggestFieldsController::class)->middleware('can:'.Ability::MODELS_UPDATE.',model')->name('fields')->whereNumber('model');
             Route::post('text/{model}', WritingHelpController::class)->name('text')->whereNumber('model');
+            Route::post('blocks/{model}', SuggestBlocksController::class)->name('blocks')->whereNumber('model');
             Route::post('picture/{uuid}', DescribePictureController::class)->middleware('can:'.Ability::MEDIA_UPDATE)->name('picture')->whereUuid('uuid');
         });
 });

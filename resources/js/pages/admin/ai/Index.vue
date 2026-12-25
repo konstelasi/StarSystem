@@ -140,7 +140,7 @@ const count = (value: number) => value.toLocaleString();
     <PageBody>
         <PageHeader
             title="AI help"
-            description="Suggests fields for a model, wording for an entry and descriptions for pictures."
+            description="Suggests fields for a model, wording for an entry, blocks for an empty page and descriptions for pictures."
         >
             <template #badge>
                 <Badge variant="secondary" class="font-normal">

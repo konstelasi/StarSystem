@@ -18,6 +18,9 @@ class WritingHelp
 
     public const ACTIONS = ['draft', 'shorten', 'improve', 'translate'];
 
+    /** What a model is asked to write rich text with. */
+    public const HTML_ELEMENTS = 'p, h2, h3, strong, em, ul, ol, li, blockquote, a and table elements';
+
     /**
      * About as much as a model can rewrite before the request has to give up.
      */
@@ -45,7 +48,7 @@ class WritingHelp
         ], fn ($value) => $value !== null), Prompt::textSchema()));
 
         return match ($field->type) {
-            'rich_text' => $this->withoutNewPictures($this->cleaner->clean($answer), $text),
+            'rich_text' => NewPictures::remove($this->cleaner->clean($answer), $text),
             'text' => Str::squish($answer),
             default => $answer,
         };
@@ -64,7 +67,7 @@ class WritingHelp
         $max = is_numeric($field->settings['max_length'] ?? null) ? (int) $field->settings['max_length'] : null;
 
         $form = match ($field->type) {
-            'rich_text' => 'The text is HTML. Use only p, h2, h3, strong, em, ul, ol, li, blockquote, a and table elements. Keep the links and pictures that are in "text" exactly as they are, and add none.',
+            'rich_text' => 'The text is HTML. Use only '.self::HTML_ELEMENTS.'. Keep the links and pictures that are in "text" exactly as they are, and add none.',
             'text' => 'The field holds one line, so write no line breaks'.($max === null ? '.' : " and at most {$max} characters."),
             default => 'The field holds plain text, so use no Markdown and no HTML. An empty line between paragraphs is fine.',
         };
@@ -72,22 +75,5 @@ class WritingHelp
         return 'You help a person write one field of an entry in a content management system. '.$task.' '.$form
             .' State no fact, name, number or quote that isn\'t in what you were given. Use plain words.'
             .' Put only the finished text in "text", without an introduction or remarks. If you can\'t do it, leave "text" empty.';
-    }
-
-    /**
-     * Takes out pictures that weren't in the original. Text hidden in an
-     * entry could ask for one whose address carries the rest of the entry to
-     * another site as soon as a browser loads it. The cleaner has already
-     * written every tag in one regular form.
-     */
-    private function withoutNewPictures(string $html, string $original): string
-    {
-        return (string) preg_replace_callback('/<img\b[^>]*>/i', function (array $tag) use ($original) {
-            $src = preg_match('/\ssrc="([^"]*)"/i', $tag[0], $match) === 1 ? $match[1] : '';
-
-            return $src !== '' && (str_contains($original, $src) || str_contains($original, html_entity_decode($src, ENT_QUOTES | ENT_HTML5)))
-                ? $tag[0]
-                : '';
-        }, $html);
     }
 }

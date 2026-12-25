@@ -3,8 +3,10 @@ import {
     blockField,
     duplicate,
     move,
+    needsPicture,
     newBlock,
     readBlocks,
+    suggestedBlocks,
     summary,
 } from '@/lib/blocks';
 import type { Block, BlockTypeJson } from '@/types/schema';
@@ -135,4 +137,33 @@ test('a value is drawn as a field named after its block', () => {
         type: 'text',
         helper: undefined,
     });
+});
+
+test('suggested blocks are new blocks with the texts put in', () => {
+    const made = suggestedBlocks(
+        [
+            { type: 'gallery', data: { caption: 'Bread.' } },
+            { type: 'shop.product', data: { title: 'Gone.' } },
+            { type: 'text', data: { body: '<p>Hi</p>' } },
+        ],
+        [gallery, text],
+    );
+
+    expect(made.map((found) => found.type)).toEqual(['gallery', 'text']);
+    expect(Object.keys(made[0].data)).toEqual(['pictures', 'caption']);
+    expect(made[0].data.caption).toBe('Bread.');
+    expect(made[1].data.body).toBe('<p>Hi</p>');
+    expect(new Set(names(made)).size).toBe(2);
+});
+
+test('only a required picture that is empty still needs one', () => {
+    const pictures = { ...gallery.fields[0], required: true };
+    const empty = newBlock(gallery, []);
+
+    expect(needsPicture(empty, pictures)).toBe(true);
+    expect(needsPicture(empty, gallery.fields[0])).toBe(false);
+    expect(needsPicture(empty, { ...pictures, settings: {} })).toBe(false);
+    expect(
+        needsPicture({ ...empty, data: { pictures: ['a-file'] } }, pictures),
+    ).toBe(false);
 });
