@@ -34,7 +34,20 @@ final class OwnFacts
         $written = fn (array $found, string $gap) => mb_stripos($said, $found[0]) !== false ? $found[0] : $gap;
 
         $text = (string) preg_replace_callback('~[\w.+-]+@[\w-]+(?:\.[\w-]+)+~u', fn (array $found) => $written($found, $words['email']), $text);
-        $text = (string) preg_replace_callback('~(?:https?://|www\.)[^\s<>"\[\]]*[^\s<>"\[\].,;:!?)\']~iu', fn (array $found) => $written($found, $words['web']), $text);
+
+        // "https://www.example.com/" and "example.com" are the same address to a
+        // person. It is looked for whole, so "example.co" doesn't pass as the
+        // start of "example.co.id".
+        $address = function (array $found) use ($said, $words): string {
+            $plain = rtrim((string) preg_replace('~\A(?:https?://)?(?:www\.)?~i', '', $found[0]), '/');
+            $given = $plain !== '' && preg_match('~(?<![\w.@-])(?:www\.)?'.preg_quote($plain, '~').'(?![\w-]|\.\w)~iu', $said) === 1;
+
+            return $given ? $found[0] : $words['web'];
+        };
+        $text = (string) preg_replace_callback('~(?:https?://|www\.)[^\s<>"\[\]]*[^\s<>"\[\].,;:!?)\']~iu', $address, $text);
+        // One without "https://" or "www." is known by its ending. Only common
+        // endings count, so "bread.Come" isn't one.
+        $text = (string) preg_replace_callback('~(?<![\w.@/-])(?:[a-z0-9][a-z0-9-]*\.)+(?:com|net|org|info|biz|shop|store|online|site|app|io|co|id)(?![\w-])(?:/[^\s<>"\[\]]*[^\s<>"\[\].,;:!?)\'])?~iu', $address, $text);
         $known = array_flip($this->figures($said));
 
         // A long number can be grouped another way than the person did. Seven

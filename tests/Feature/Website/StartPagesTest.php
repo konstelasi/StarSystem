@@ -169,6 +169,7 @@ class StartPagesTest extends TestCase
             $dated,
             $this->block('hero', ['title' => 'A bakery in [Your town]']),
             $this->block('text', ['body' => '<p>Sourdough for families.</p>']),
+            $this->block('text', ['body' => '<p>Order at bandungbread.com today.</p>']),
         ]], ['blocks' => [$dated]]);
 
         $written = $this->write('Home', home: true)->assertOk()->json();
@@ -186,6 +187,26 @@ class StartPagesTest extends TestCase
         $this->assertSame('Call 081234567890.', $facts->keep('Call 081234567890.', 'call 0812-3456-7890'));
         $this->assertSame('Call 0812-3456-7890.', $facts->keep('Call 0812-3456-7890.', 'call 081234567890'));
         $this->assertSame('Call [Add a number].', $facts->keep('Call 0812-3456-7891.', 'call 081234567890'));
+    }
+
+    public function test_a_web_address_stays_only_when_the_person_gave_it()
+    {
+        $facts = app(OwnFacts::class);
+        $said = 'We bake in Bandung, see rotikita.com or mail hi@rotikita.com';
+        $gap = '[Add a web address]';
+
+        foreach ([
+            'Order at bandungbread.com today.' => "Order at {$gap} today.",
+            'Order at https://rotikita.com today.' => null,
+            'www.rotikita.com' => null,
+            'rotikita.com/menu.' => "{$gap}.",
+            // The start of an address the person gave is another address.
+            'See rotikita.co today.' => "See {$gap} today.",
+            'Mail hi@rotikita.com.' => null,
+            'Fresh, e.g. bread. Come in.' => null,
+        ] as $text => $kept) {
+            $this->assertSame($kept ?? $text, $facts->keep($text, $said), $text);
+        }
     }
 
     public function test_no_gap_is_left_cut_in_half()
