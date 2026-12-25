@@ -196,6 +196,18 @@ class BlocksPageTest extends TestCase
         $this->assertStringNotContainsString('stands on the', $markdown);
     }
 
+    public function test_a_picture_with_text_that_lost_its_picture_keeps_no_column_for_it()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $photo->delete();
+        $html = $this->page([['id' => 'aaaaaaaa', 'type' => 'picture_text', 'data' => ['picture' => $photo->uuid, 'text' => '<p>Still here.</p>', 'side' => 'right']]]);
+
+        $this->assertStringContainsString('<p>Still here.</p>', $html);
+        $this->assertStringNotContainsString('class="picture-text"', $html);
+        $this->assertStringNotContainsString('picture-text--right', $html);
+        $this->assertStringNotContainsString('picture-text-picture', $html);
+    }
+
     public function test_two_fields_never_give_the_page_the_same_id()
     {
         $footnote = (new SchemaField)->forceFill(['id' => (string) Str::uuid(), 'key' => 'footnote', 'label' => 'Footnote', 'type' => 'blocks', 'settings' => []]);
