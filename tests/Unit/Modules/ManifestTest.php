@@ -113,6 +113,67 @@ class ManifestTest extends TestCase
         $this->assertSame('users', $manifest->slug);
     }
 
+    public function test_it_reads_what_a_module_adds()
+    {
+        $manifest = Manifest::fromArray([
+            ...$this->withPages([[]]),
+            '$schema' => './module.schema.json',
+            'manifest' => 1,
+            'points' => ['entry_check', 'view_slot'],
+            'field_types' => ['date_range' => ' Date range '],
+            'bundled' => false,
+        ], '/tmp/Example');
+
+        $this->assertSame(['entry_check', 'view_slot'], $manifest->points);
+        $this->assertSame(['date_range' => 'Date range'], $manifest->fieldTypes);
+        $this->assertSame([], $manifest->ignored);
+    }
+
+    public function test_keys_nobody_reads_are_listed()
+    {
+        $manifest = Manifest::fromArray([...$this->withPages([['colour' => 'red']]), 'pionts' => []], '/tmp/Example');
+
+        $this->assertSame(['pionts', 'pages.overview.colour'], $manifest->ignored);
+    }
+
+    public function test_a_newer_format_is_refused_before_anything_else_is_read()
+    {
+        $this->expectException(InvalidManifest::class);
+        $this->expectExceptionMessage('"manifest" is 2, which needs a newer StarSystem.');
+
+        Manifest::fromArray(['manifest' => 2], '/tmp/Example');
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function invalidAdditions(): array
+    {
+        return [
+            'format as text' => [['manifest' => '1'], '"manifest" must be a whole number'],
+            'unknown point' => [['points' => ['entry_saved']], '"points" can hold'],
+            'repeated point' => [['points' => ['entry_check', 'entry_check']], 'each once'],
+            'field types without assets' => [['field_types' => ['rating' => 'Rating']], 'needs "assets"'],
+            'field types without ui' => [['field_types' => ['rating' => 'Rating'], 'assets' => 'dist'], '"ui" must be a whole number'],
+            'view slot without ui' => [['points' => ['view_slot'], 'assets' => 'dist'], '"ui" must be a whole number'],
+            'field types as a list' => [['field_types' => ['rating']], '"field_types" must be an object'],
+            'bad field type name' => [['field_types' => ['Rating' => 'Rating']], 'A field type name'],
+            'field type without a label' => [['field_types' => ['rating' => '']], 'needs a label'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $additions
+     */
+    #[DataProvider('invalidAdditions')]
+    public function test_invalid_additions_say_what_is_wrong(array $additions, string $message)
+    {
+        $this->expectException(InvalidManifest::class);
+        $this->expectExceptionMessage($message);
+
+        Manifest::fromArray([...$this->valid(), ...$additions], '/tmp/Example');
+    }
+
     public function test_a_folder_without_a_manifest_is_rejected()
     {
         $this->expectException(InvalidManifest::class);

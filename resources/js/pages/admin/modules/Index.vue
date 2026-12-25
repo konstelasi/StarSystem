@@ -41,6 +41,7 @@ type ModuleRow = {
     enabled: boolean;
     updatePending: boolean;
     problem: string | null;
+    notice: string | null;
     lastError: string | null;
     lastErrorAt: string | null;
 };
@@ -141,6 +142,12 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                     <CardDescription v-if="module.description">
                         {{ module.description }}
                     </CardDescription>
+                    <p
+                        v-if="module.notice"
+                        class="text-sm break-words text-muted-foreground"
+                    >
+                        {{ module.notice }}
+                    </p>
                 </CardHeader>
 
                 <CardContent class="grid gap-3 text-sm">

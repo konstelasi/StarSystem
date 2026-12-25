@@ -168,6 +168,18 @@ A page can't use StarSystem's utility classes, so `dist/notes.css` holds its own
 
 Administrators see the page at once. Any other role needs **See the notes**, which the Roles page now lists under Notes.
 
+## Keys that say what a module adds
+
+`module.json` also takes these keys. StarSystem reads them before any of your PHP runs, so the owner can see what a module does.
+
+| Key | What it holds |
+| :-- | :-- |
+| `manifest` | The version of this format, `1` when you leave it out. |
+| `points` | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard` and `view_slot`, each once. |
+| `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`. |
+
+A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as one with `pages` does. A key StarSystem doesn't know is ignored, and the Modules page names it, so check there if something you wrote has no effect.
+
 To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
 
 ## When something is wrong
