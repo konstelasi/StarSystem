@@ -14,6 +14,8 @@ class Guides
         'ai-apps' => ['title' => 'Connect an AI assistant', 'file' => 'ai-apps.md'],
         'content-api' => ['title' => 'Use the content API', 'file' => 'content-api.md'],
         'modules' => ['title' => 'Write a module', 'file' => 'modules.md'],
+        'themes' => ['title' => 'Make a theme', 'file' => 'themes.md'],
+        'moving' => ['title' => 'Move to another host', 'file' => 'moving.md'],
     ];
 
     /**

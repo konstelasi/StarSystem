@@ -1,0 +1,201 @@
+# Make a theme
+
+A theme decides how a site's public pages look. It is a folder of templates and styles that you copy into `themes/` with a file manager or over FTP, and then choose on the **Site** page in the admin.
+
+A template is a Blade file, which is HTML with PHP in it. It runs on your server and can do anything StarSystem can, so use a theme only if you trust whoever wrote it. That is also why StarSystem has no page that uploads one.
+
+## Start from a copy
+
+Copy `themes/default` under a new name and change the copy. Leave the original as it is. It is what your site shows when your theme can't be used, and an update keeps a changed `themes/default` as yours, so you would stop getting its fixes.
+
+The folder's name is made of lowercase letters, digits and dashes, such as `my-theme`, and has at most 64 characters.
+
+## What goes in the folder
+
+```text
+themes/my-theme/
+├── theme.json
+├── views/
+│   ├── layout.blade.php
+│   ├── home.blade.php
+│   ├── entry.blade.php
+│   ├── list.blade.php
+│   └── 404.blade.php
+└── assets/
+    └── style.css
+```
+
+`theme.json` needs `name` (at most 100 characters), `version` such as `1.0.0` and `requires.starsystem`, the versions of StarSystem the theme works with. `description` and `author` are optional and show on the Site page. A theme that asks for `^0.1` works with every 0.1 release and not with 0.2, so raise it once you have tried the theme on a newer one.
+
+| Template | Shown for | Variables of its own |
+| :-- | :-- | :-- |
+| `home` | The address `/` | `$entry`, or null when there is no home page entry to show |
+| `entry` | One entry | `$entry`, `$model` |
+| `list` | A model's list, 12 entries a page | `$entries`, `$model`, `$route`, `$next` |
+| `404` | An address with nothing at it | none |
+
+These four are what StarSystem asks for. `layout` isn't one of them, but the others can share it with `@extends('theme::layout')`. Any file in `views/` can be included the same way, so `views/partials/card.blade.php` is `theme::partials.card`.
+
+To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade.php`, where `posts` is the model's address name. StarSystem uses it for that model and the plain one for the others.
+
+## What every template gets
+
+| Variable | What it holds |
+| :-- | :-- |
+| `$site['name']` | The site's name |
+| `$site['locale']` | The language code, such as `en` |
+| `$site['url']` | The home page's address |
+| `$menu` | A list of links, each with `label`, `url` and `current` |
+| `$page['title']` | What to put in `<title>` |
+| `$page['description']` | A summary for search engines, which can be empty |
+| `$page['url']` | The page's own address, empty on the 404 page |
+| `$theme` | The theme. `$theme->assetUrl('style.css')` gives a file's address and `$theme->has('partials.card')` says whether a template exists |
+
+`$model` has `slug` and `label`. `$route` has `label`, the list's heading, and `path`. `$next` is the address of the next page of a list, or null on the last one.
+
+## An entry
+
+`$entry` and each item of `$entries` have four properties, `id`, `url`, `title` and `createdAt`. Everything else you ask for by the field's key, which you set in the model builder.
+
+| Method | What you get |
+| :-- | :-- |
+| `has('price')` | Whether there is something to show. An unticked box gives false, the number 0 gives true. |
+| `text('price')` | The value as plain text. A choice gives its label and several values are joined with commas. |
+| `html('body')` | Rich text with unsafe markup removed, to print with `{!! !!}`. Other fields come back escaped. |
+| `raw('price')` | The value as it is stored |
+| `date('starts', 'j F Y')` | A date field written out in the site's language and time zone |
+| `created('j F Y')` | The day the entry was made |
+| `file('photo')`, `files('photo')` | The first file or all of them |
+| `link('author')`, `links('author')` | The linked entries that visitors may see |
+| `fields()` | Every field to show in a loop, each with `key`, `label`, `type` and `value` |
+
+`fields()` leaves out the title, the address and hidden fields. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
+
+A file has `url`, `name`, `mime`, `alt` and `isImage`. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
+
+Print values with `{{ }}`, which escapes them. Keep `{!! !!}` for `html()`.
+
+## Styles, scripts and pictures
+
+Files in `assets/` are the only ones a browser can fetch. These kinds are served: `css`, `js`, `mjs`, `map`, `json`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `svg`, `ico`, `woff` and `woff2`.
+
+Link them with `$theme->assetUrl()`. It adds the theme's version to the address, and browsers keep a file for an hour, so raise `version` in `theme.json` when you change one.
+
+## When a theme is broken
+
+A folder with a bad name, a `theme.json` with a mistake or a version requirement that isn't met is left out, and the Site page says why. A site that had chosen it shows the default theme.
+
+A mistake inside a template is different. A missing template or a PHP error makes that page fail, with the reason in `storage/logs`. Open each kind of page after you change something.
+
+## A complete small theme
+
+Make these files in `themes/plain`, then choose **Plain** on the Site page.
+
+`theme.json`
+
+```json
+{
+    "name": "Plain",
+    "version": "1.0.0",
+    "requires": { "starsystem": "^0.1" }
+}
+```
+
+`views/layout.blade.php`
+
+```blade
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', $site['locale']) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $page['title'] }}</title>
+    <link rel="stylesheet" href="{{ $theme->assetUrl('style.css') }}">
+</head>
+<body>
+    <nav>
+        @foreach ($menu as $item)
+            <a href="{{ $item['url'] }}"@if ($item['current']) aria-current="page"@endif>{{ $item['label'] }}</a>
+        @endforeach
+    </nav>
+    <main>
+        @yield('content')
+    </main>
+</body>
+</html>
+```
+
+`views/home.blade.php`
+
+```blade
+@extends('theme::layout')
+
+@section('content')
+    <h1>{{ $entry ? $entry->title : $site['name'] }}</h1>
+    @if ($entry)
+        {!! $entry->html('body') !!}
+    @endif
+@endsection
+```
+
+`views/entry.blade.php`
+
+```blade
+@extends('theme::layout')
+
+@section('content')
+    <h1>{{ $entry->title }}</h1>
+    @foreach ($entry->fields() as $field)
+        @continue(! $entry->has($field['key']))
+        @if ($field['type'] === 'rich_text')
+            {!! $entry->html($field['key']) !!}
+        @else
+            <p>{{ $field['label'] }}, {{ $entry->text($field['key']) }}</p>
+        @endif
+    @endforeach
+@endsection
+```
+
+`views/list.blade.php`
+
+```blade
+@extends('theme::layout')
+
+@section('content')
+    <h1>{{ $route['label'] }}</h1>
+    <ul>
+        @foreach ($entries as $item)
+            <li><a href="{{ $item->url }}">{{ $item->title }}</a>, {{ $item->created() }}</li>
+        @endforeach
+    </ul>
+    @if ($next)
+        <a href="{{ $next }}">More</a>
+    @endif
+@endsection
+```
+
+`views/404.blade.php`
+
+```blade
+@extends('theme::layout')
+
+@section('content')
+    <h1>Page not found</h1>
+    <p><a href="{{ $site['url'] }}">Go to the home page</a></p>
+@endsection
+```
+
+`assets/style.css`
+
+```css
+body {
+    font-family: system-ui, sans-serif;
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+nav a {
+    margin-right: 1rem;
+}
+```
