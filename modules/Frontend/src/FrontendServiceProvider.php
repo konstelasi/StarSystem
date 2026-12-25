@@ -5,6 +5,7 @@ namespace Modules\Frontend;
 use App\Entries\EntryChecks;
 use App\Modules\ModuleServiceProvider;
 use App\Schema\SchemaGuards;
+use App\Slots\EntryFormSlot;
 
 class FrontendServiceProvider extends ModuleServiceProvider
 {
@@ -24,5 +25,6 @@ class FrontendServiceProvider extends ModuleServiceProvider
 
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
+        EntryFormSlot::add('frontend.link', SiteLinkPart::class);
     }
 }
