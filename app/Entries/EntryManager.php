@@ -15,6 +15,7 @@ use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
 use StarDust\Exception\RetypeInProgressException;
+use StarDust\Exception\UncoercibleSlotValueException;
 use StarDust\Filter\Ast\AndNode;
 use StarDust\Filter\Ast\LeafNode;
 use StarDust\Read\Cursor;
@@ -66,6 +67,13 @@ class EntryManager
     public const VERSION_FIELD = '_version';
 
     public const SAVED_AT_FIELD = '_saved_at';
+
+    /**
+     * Values a trashed entry carries outside their fields, by field id,
+     * because StarDust no longer accepts them there. It is never registered
+     * as a field, so StarDust keeps it in the entry as it is.
+     */
+    public const SET_ASIDE_FIELD = '_set_aside';
 
     /**
      * Seconds a save may hold its entry before another one goes ahead. A
@@ -286,19 +294,109 @@ class EntryManager
      */
     public function trash(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
-        $this->setTrashed($model, $entry, CarbonImmutable::now()->getTimestamp());
+        $this->alone($entry->id, fn () => $this->putInTrash($model, $entry));
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Trashed, $by));
     }
 
     /**
-     * Takes an entry back out of the trash.
+     * Takes an entry back out of the trash. A value its field no longer
+     * accepts is left out, and stays in the entry's history.
+     *
+     * @return array<string, string> What was left out, as text, by field label.
      */
-    public function restore(SchemaModel $model, Entry $entry, ?int $by = null): void
+    public function restore(SchemaModel $model, Entry $entry, ?int $by = null): array
     {
-        $this->setTrashed($model, $entry, 0);
+        $left = $this->alone($entry->id, fn () => $this->takeFromTrash($model, $entry, $by));
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Restored, $by));
+
+        return $left;
+    }
+
+    /**
+     * The values as a restore would put them back: those set aside return to
+     * their fields, under the keys the fields have now. One whose field is
+     * gone is dropped.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
+    public function withSetAside(SchemaModel $model, array $fields): array
+    {
+        $aside = (array) ($fields[self::SET_ASIDE_FIELD] ?? []);
+        unset($fields[self::SET_ASIDE_FIELD]);
+
+        foreach ($aside as $id => $value) {
+            $field = $model->fields->firstWhere('id', $id) ?? $model->fields->firstWhere('key', $id);
+
+            if ($field !== null) {
+                $fields[$field->key] = $value;
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Read again before it is written back, so a save that landed after the
+     * caller read the entry isn't undone.
+     */
+    private function putInTrash(SchemaModel $model, Entry $entry): void
+    {
+        $fields = ($this->get($model, $entry->id) ?? $entry)->fields;
+        $fields[self::TRASH_FIELD] = CarbonImmutable::now()->getTimestamp();
+
+        try {
+            $this->stardust->updateEntry($model->stardust_model_id, $entry->id, $fields);
+        } catch (UncoercibleSlotValueException $e) {
+            $unfit = $this->stardust->unfit($model->stardust_model_id, $fields) ?: throw $e;
+
+            foreach ($unfit as $name) {
+                $id = $model->fields->firstWhere('key', $name)->id ?? $name;
+                $fields[self::SET_ASIDE_FIELD][$id] = $fields[$name];
+                unset($fields[$name]);
+            }
+
+            $this->stardust->updateEntry($model->stardust_model_id, $entry->id, $fields);
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function takeFromTrash(SchemaModel $model, Entry $entry, ?int $by): array
+    {
+        $existing = $this->get($model, $entry->id) ?? $entry;
+        $fields = [...$this->withSetAside($model, $existing->fields), self::TRASH_FIELD => 0];
+
+        try {
+            $this->stardust->updateEntry($model->stardust_model_id, $entry->id, $fields);
+
+            return [];
+        } catch (UncoercibleSlotValueException $e) {
+            $unfit = $this->stardust->unfit($model->stardust_model_id, $fields) ?: throw $e;
+        }
+
+        $version = $this->version($existing);
+        $this->versions->keep($model, $entry->id, $version, $fields, $unfit, $this->updatedBy($existing), $this->updatedByKey($existing), $this->savedAt($existing)?->getTimestamp());
+
+        $left = [];
+        foreach ($unfit as $name) {
+            $value = $fields[$name];
+            $text = is_array($value) ? implode(', ', array_filter($value, is_scalar(...))) : (string) $value;
+            $left[$model->fields->firstWhere('key', $name)->label ?? $name] = mb_substr($text, 0, 80);
+            unset($fields[$name]);
+        }
+
+        unset($fields[self::UPDATED_BY_KEY_FIELD]);
+        $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
+            ...$fields,
+            self::VERSION_FIELD => $version + 1,
+            ...$this->savedNow($by, null),
+        ]);
+
+        return $left;
     }
 
     /**
@@ -313,18 +411,6 @@ class EntryManager
         });
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Deleted, $by));
-    }
-
-    /**
-     * Read again before it is written back, so a save that landed after the
-     * caller read the entry isn't undone.
-     */
-    private function setTrashed(SchemaModel $model, Entry $entry, int $trashedAt): void
-    {
-        $this->alone($entry->id, fn () => $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
-            ...($this->get($model, $entry->id) ?? $entry)->fields,
-            self::TRASH_FIELD => $trashedAt,
-        ]));
     }
 
     /**

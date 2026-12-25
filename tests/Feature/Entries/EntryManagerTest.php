@@ -4,8 +4,12 @@ namespace Tests\Feature\Entries;
 
 use App\Entries\EntryManager;
 use App\Entries\EntryWritten;
+use App\Models\EntryVersion;
 use App\Models\SchemaModel;
+use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\SaveResult;
+use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,6 +59,45 @@ class EntryManagerTest extends TestCase
         $this->drain();
 
         $this->assertTrue($this->trashIndexed($model));
+    }
+
+    public function test_an_entry_with_a_value_its_field_no_longer_takes_can_be_trashed_and_restored()
+    {
+        $schema = app(SchemaManager::class);
+        $price = (string) Str::uuid();
+        $model = $schema->createModel(new ModelSchema('products', 'Products', fields: [
+            new FieldSpec($price, 'price', 'Price', 'number', filterable: true),
+        ]))->model;
+        $odd = $this->manager()->create($model, ['price' => 1.5]);
+        $whole = $this->manager()->create($model, ['price' => 2]);
+        $this->drain();
+
+        $change = fn (array $changes) => new ModelSchema('products', 'Products', fields: [
+            ModelSchema::fromModel($model->refresh())->field($price)->with($changes),
+        ]);
+        $this->assertSame(SaveResult::DONE, $schema->save($model, $change(['settings' => ['whole' => true]]))->status);
+        $this->drain();
+        $model->load('fields');
+
+        $this->manager()->trash($model, $this->manager()->get($model, $odd));
+        $trashed = $this->manager()->get($model, $odd);
+        $this->assertTrue($this->manager()->isTrashed($trashed));
+        $this->assertEquals([$price => 1.5], $trashed->fields[EntryManager::SET_ASIDE_FIELD]);
+
+        $this->assertSame(SaveResult::DONE, $schema->save($model, $change(['key' => 'cost']))->status);
+        $this->drain();
+        $model->load('fields');
+
+        $this->assertSame(['Price' => '1.5'], $this->manager()->restore($model, $this->manager()->get($model, $odd)));
+        $restored = $this->manager()->get($model, $odd);
+        $this->assertFalse($this->manager()->isTrashed($restored));
+        $this->assertNull($restored->fields['cost'] ?? null);
+        $this->assertArrayNotHasKey(EntryManager::SET_ASIDE_FIELD, $restored->fields);
+        $this->assertEquals(1.5, EntryVersion::query()->where('entry_id', $odd)->latest('version')->firstOrFail()->fields[$price]['value']);
+
+        $this->manager()->trash($model, $this->manager()->get($model, $whole));
+        $this->assertSame([], $this->manager()->restore($model, $this->manager()->get($model, $whole)));
+        $this->assertEquals(2, $this->manager()->get($model, $whole)->fields['cost']);
     }
 
     public function test_the_trash_field_is_filterable_and_stays_out_of_the_builder()

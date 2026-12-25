@@ -129,7 +129,7 @@ class EntryController extends Controller
         if ($this->entries->isTrashed($found)) {
             // Something may have changed while it was away, such as its address
             // being given to another entry.
-            $problems = $this->checks->problems($model, $found->fields, $found);
+            $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $found->fields), $found);
 
             if ($problems !== []) {
                 Inertia::flash('toast', ['type' => 'error', 'message' => "Can't restore it. ".array_values($problems)[0][0]]);
@@ -137,12 +137,27 @@ class EntryController extends Controller
                 return back(fallback: route('admin.models.entries.trash', $model));
             }
 
-            $this->entries->restore($model, $found, $request->user()?->id);
+            $left = $this->entries->restore($model, $found, $request->user()?->id);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry restored.']);
+        Inertia::flash('toast', $this->restoredToast($left ?? []));
 
         return back(fallback: route('admin.models.entries.trash', $model));
+    }
+
+    /**
+     * @param  array<string, string>  $left  What the restore left out, as text, by field label.
+     * @return array{type: string, message: string}
+     */
+    private function restoredToast(array $left): array
+    {
+        $labels = array_keys($left);
+
+        return match (count($left)) {
+            0 => ['type' => 'success', 'message' => 'Entry restored.'],
+            1 => ['type' => 'info', 'message' => "Entry restored. {$labels[0]} is empty now, because \"{$left[$labels[0]]}\" no longer fits that field."],
+            default => ['type' => 'info', 'message' => 'Entry restored. These are empty now, because their old values no longer fit: '.implode(', ', $labels).'.'],
+        };
     }
 
     /**
