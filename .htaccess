@@ -10,8 +10,13 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # A certificate authority proves who owns the domain through a file in
+    # .well-known/, so one that sits there is served as it is.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^\.well-known/ - [L]
+
     # Never serve dotfiles (.env, .git, .htaccess) or project internals.
-    RewriteRule (^|/)\. - [F,L]
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
     RewriteRule ^(app|bootstrap|config|database|docker|lang|modules|node_modules|resources|routes|storage|tests|themes|vendor)(/|$) - [F,L]
     RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|pnpm-workspace\.yaml|phpunit\.xml|phpstan\.neon|pint\.json|vite\.config\.ts|tsconfig\.json|components\.json|docker-compose\.yml|README\.md)$ - [F,L]
 
