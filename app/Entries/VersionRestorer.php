@@ -53,6 +53,12 @@ final class VersionRestorer
         $kept = [];
 
         foreach ($model->fields as $field) {
+            // A value of a type that isn't installed can't be checked, so
+            // it stays as it is.
+            if ($this->types->find($field->type) === null) {
+                continue;
+            }
+
             ['known' => $known, 'value' => $value] = $version->held($field);
 
             $reason = match (true) {
@@ -90,7 +96,7 @@ final class VersionRestorer
 
         // A field that holds the same now as it did then has nothing to say.
         foreach ($model->fields as $field) {
-            $then = $this->entries->normalizeFields($model, [$field->key => $version->held($field)['value']])[$field->key];
+            $then = $this->entries->normalizeFields($model, [$field->key => $version->held($field)['value']])[$field->key] ?? null;
 
             if (($now[$field->key] ?? null) === $then) {
                 unset($kept[$field->key]);

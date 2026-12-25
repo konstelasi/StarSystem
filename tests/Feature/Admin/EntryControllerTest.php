@@ -244,6 +244,33 @@ class EntryControllerTest extends TestCase
         $this->assertSame('Changed', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
     }
 
+    public function test_an_outdated_form_never_clears_a_value_it_does_not_send()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'body' => 'World']);
+        $user = User::factory()->create();
+        $save = fn (array $fields) => $this->actingAs($user)
+            ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => $fields]);
+        $body = fn () => app(EntryManager::class)->get($model, $entryId)?->fields['body'] ?? null;
+
+        // A key the model no longer has.
+        $save(['title' => 'Changed', 'summary' => 'x'])->assertSessionHasErrors('form');
+        $this->assertSame('World', $body());
+
+        // A field the form didn't know about.
+        $save(['title' => 'Changed'])->assertSessionHasNoErrors();
+        $this->assertSame('World', $body());
+
+        // A field whose module is off.
+        $model->fields()->where('key', 'body')->update(['type' => 'gone']);
+        $save(['title' => 'Again', 'body' => ''])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('World', $body());
+
+        $model->fields()->where('key', 'body')->update(['type' => 'textarea']);
+        $save(['title' => 'Again', 'body' => null])->assertSessionHasNoErrors();
+        $this->assertNull($body());
+    }
+
     public function test_an_entry_of_another_model_or_site_is_not_found()
     {
         $model = $this->create('articles', 'Articles');

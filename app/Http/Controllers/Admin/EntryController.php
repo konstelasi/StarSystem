@@ -15,6 +15,7 @@ use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\Core\RelationType;
+use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,7 @@ class EntryController extends Controller
         private readonly SiteAccess $access,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly FieldTypeRegistry $types,
     ) {}
 
     public function index(Request $request, SchemaModel $model): Response
@@ -415,6 +417,11 @@ class EntryController extends Controller
      * the request says about it is ignored and the stored value stays. A
      * required one can't be filled in, so a new entry is refused.
      *
+     * An update also keeps the value of a field the form didn't send, such as
+     * one added after the page was opened, and of a field whose type isn't
+     * installed. A value posted under a key the model doesn't have refuses the
+     * save, since the field was renamed or removed under the person.
+     *
      * @return array<string, mixed>
      */
     private function validated(Request $request, SchemaModel $model, ?Entry $stored = null): array
@@ -424,16 +431,29 @@ class EntryController extends Controller
         }
 
         $hidden = $this->links->hiddenKeys($model, $this->user($request));
+        $input = $request->all();
+        $posted = is_array($input['fields'] ?? null) ? $input['fields'] : [];
+
+        if (array_diff(array_keys($posted), $model->fields->pluck('key')->all()) !== []) {
+            throw ValidationException::withMessages(['form' => 'The fields of this model changed after you opened this page. Copy anything you need, then reload the page.']);
+        }
+
+        // The fields whose input is ignored and whose stored value stays.
+        $kept = $hidden;
+        foreach ($model->fields as $field) {
+            if ($this->types->find($field->type) === null || ($stored !== null && ! array_key_exists($field->key, $posted))) {
+                $kept[] = $field->key;
+            }
+        }
 
         $rules = [];
         foreach ($this->entries->rulesFor($model) as $key => $fieldRules) {
-            if (! in_array(explode('.', $key)[0], $hidden, true)) {
+            if (! in_array(explode('.', $key)[0], $kept, true)) {
                 $rules["fields.{$key}"] = $fieldRules;
             }
         }
 
-        $input = $request->all();
-        foreach ($hidden as $key) {
+        foreach ($kept as $key) {
             Arr::forget($input, "fields.{$key}");
         }
 
@@ -443,7 +463,7 @@ class EntryController extends Controller
         if ($stored === null) {
             $this->refuseRequiredHidden($model, $hidden);
         } else {
-            foreach ($hidden as $key) {
+            foreach ($kept as $key) {
                 if (($stored->fields[$key] ?? null) !== null) {
                     $fields[$key] = $stored->fields[$key];
                 }

@@ -513,7 +513,8 @@ class EntryManager
 
     /**
      * Laravel validation rules for a model's fields, keyed by field key
-     * (and "key.*" for list-shaped fields).
+     * (and "key.*" for list-shaped fields). A field whose type isn't
+     * installed, as when its module is off, has none.
      *
      * @return array<string, list<mixed>>
      */
@@ -522,7 +523,12 @@ class EntryManager
         $rules = [];
 
         foreach ($model->fields as $field) {
-            $type = $this->types->get($field->type);
+            $type = $this->types->find($field->type);
+
+            if ($type === null) {
+                continue;
+            }
+
             $settings = $type->resolveSettings($field->settings ?? []);
 
             foreach ($type->rules($settings, $field->required) as $suffix => $fieldRules) {
@@ -535,7 +541,8 @@ class EntryManager
 
     /**
      * The submitted values in the shape StarDust stores, dropping any key
-     * that isn't one of the model's fields.
+     * that isn't one of the model's fields. A value of a field whose type
+     * isn't installed passes unchanged, so writing it back keeps it.
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
@@ -549,10 +556,11 @@ class EntryManager
                 continue;
             }
 
-            $type = $this->types->get($field->type);
-            $settings = $type->resolveSettings($field->settings ?? []);
+            $type = $this->types->find($field->type);
 
-            $fields[$field->key] = $type->normalize($input[$field->key], $settings);
+            $fields[$field->key] = $type === null
+                ? $input[$field->key]
+                : $type->normalize($input[$field->key], $type->resolveSettings($field->settings ?? []));
         }
 
         return $fields;
