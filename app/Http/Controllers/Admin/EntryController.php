@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryLinks;
 use App\Entries\EntryManager;
@@ -260,6 +261,9 @@ class EntryController extends Controller
             'schema' => $this->schema->export($model),
             'entry' => [
                 'id' => $found->id,
+                // Sent back with the save, so one made from an older version
+                // is refused instead of undoing somebody else's.
+                'version' => $this->entries->version($found),
                 'created_at' => $found->createdAt->format(DATE_ATOM),
                 'author' => $this->author($this->entries->createdBy($found), $names),
                 'saved_by' => $savedBy === null ? null : ($names[$savedBy] ?? null),
@@ -267,6 +271,7 @@ class EntryController extends Controller
                 'can_update' => $this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($found), $model->id),
             ],
             'values' => (object) Arr::only($found->fields, $model->fields->pluck('key')->all()),
+            'files' => (object) $this->fileNames($model->fields, [$found]),
             // Every linked entry of the form, not just the first few of a cell.
             'links' => (object) array_map(
                 fn (array $names) => (object) $names,
@@ -284,7 +289,15 @@ class EntryController extends Controller
             return $this->restoreFirst($model);
         }
 
-        $this->entries->update($model, $entry, $this->validated($request, $model, $found), $request->user()?->id);
+        $basedOn = $request->validate(['version' => ['nullable', 'integer', 'min:1']])['version'] ?? null;
+
+        try {
+            $this->entries->update($model, $entry, $this->validated($request, $model, $found), $request->user()?->id, $basedOn === null ? null : (int) $basedOn);
+        } catch (EntryChangedException) {
+            // The page that comes back holds the entry as it is now, and the
+            // form still holds what was typed, so it can show both.
+            throw ValidationException::withMessages(['version' => 'Somebody else saved this entry while you were editing it, so your changes are not saved yet.']);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry saved.']);
 

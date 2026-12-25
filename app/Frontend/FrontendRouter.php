@@ -3,7 +3,13 @@
 namespace App\Frontend;
 
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicEntries;
+use StarDust\Exception\FieldNotFilterableException;
+use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
+use StarDust\Read\Entry;
+use StarDust\Read\EntryPage;
 
 /**
  * Turns an address on the public site into what it shows, using the
@@ -27,7 +33,9 @@ class FrontendRouter
 
     public function __construct(
         private readonly FrontendSettings $settings,
+        private readonly PublicAccess $access,
         private readonly PublicEntries $public,
+        private readonly AddressLookup $addresses,
     ) {}
 
     public function resolve(string $path, ?string $cursor = null): FrontendMatch
@@ -80,33 +88,46 @@ class FrontendRouter
             return new FrontendMatch(FrontendMatch::HOME);
         }
 
-        $entry = $root->homeSlug === null ? null : $this->public->bySlug($model, $root, $root->homeSlug);
+        $entry = $root->homeSlug === null ? null : $this->bySlug($model, $root, $root->homeSlug);
 
         return new FrontendMatch(FrontendMatch::HOME, $root, $model, $entry);
     }
 
     private function entry(FrontendRoute $route, ?SchemaModel $model, string $slug): FrontendMatch
     {
-        $entry = $model === null ? null : $this->public->bySlug($model, $route, $slug);
+        $entry = $model === null ? null : $this->bySlug($model, $route, $slug);
 
         return $entry === null ? FrontendMatch::none() : new FrontendMatch(FrontendMatch::ENTRY, $route, $model, $entry);
     }
 
     private function list(FrontendRoute $route, ?SchemaModel $model, ?string $cursor): FrontendMatch
     {
-        if ($model === null) {
+        $public = $model === null ? null : $this->access->forModel($model);
+
+        if ($model === null || $public === null) {
             return FrontendMatch::none();
         }
 
         try {
-            $page = $this->public->page($model, $route, $cursor, self::LIST_SIZE);
+            $page = $this->public->page($model, $public, $cursor, self::LIST_SIZE);
         } catch (InvalidCursorException) {
             // A bookmark from before the entries changed, or a made-up one:
             // the first page is the answer.
-            $page = $this->public->page($model, $route, null, self::LIST_SIZE);
+            return $this->list($route, $model, null);
+        } catch (FieldNotIndexedException|FieldNotFilterableException $e) {
+            report($e);
+
+            $page = new EntryPage([], null, self::LIST_SIZE);
         }
 
         return new FrontendMatch(FrontendMatch::LIST, $route, $model, page: $page, next: $page->nextCursor?->opaque);
+    }
+
+    private function bySlug(SchemaModel $model, FrontendRoute $route, string $slug): ?Entry
+    {
+        $public = $this->access->forModel($model);
+
+        return $public === null ? null : $this->addresses->bySlug($model, $public, $route, $slug);
     }
 
     private function isHome(string $path): bool
