@@ -2,10 +2,16 @@
 
 namespace Modules\Frontend\Contact;
 
+use App\Entries\EntryChange;
+use App\Entries\EntryManager;
+use App\Entries\EntryVersions;
+use App\Entries\EntryWritten;
 use App\Models\SchemaField;
 use App\Sites\CurrentSite;
 use Illuminate\Support\HtmlString;
+use Modules\Frontend\AddressLookup;
 use Modules\Frontend\FrontendMatch;
+use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
 
 /**
@@ -20,7 +26,78 @@ final class ContactForm
     public function __construct(
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
+        private readonly FrontendRouter $router,
+        private readonly AddressLookup $addresses,
+        private readonly EntryManager $entries,
+        private readonly EntryVersions $versions,
     ) {}
+
+    /**
+     * What visitors find at the address of the chosen page. The home page is at
+     * "/", not under its own name.
+     */
+    public function match(): FrontendMatch
+    {
+        $page = $this->settings->contact()['page'];
+        $match = $this->router->resolve($page);
+
+        return $match->route?->homeSlug === $page ? $this->router->resolve('') : $match;
+    }
+
+    /**
+     * Whether visitors can find the form. Without a page chosen there is none
+     * to find, which counts as not shown.
+     */
+    public function isShown(): bool
+    {
+        return $this->settings->contact()['page'] !== '' && $this->isOn($this->match());
+    }
+
+    /**
+     * Keeps the form on its page when that page's address changes, so the owner
+     * doesn't stop getting messages without knowing. A draft counts too, since
+     * a page is often renamed before it is published.
+     */
+    public function follow(EntryWritten $event): void
+    {
+        $page = $this->settings->contact()['page'];
+
+        // A page taken out of the trash can come back under another address.
+        if ($page === '' || ! in_array($event->change, [EntryChange::Updated, EntryChange::Restored], true)) {
+            return;
+        }
+
+        $route = null;
+
+        foreach ($this->settings->rows() as $row) {
+            if ($row->modelId === $event->model->id && $row->isRoot()) {
+                $route = $row;
+            }
+        }
+
+        /** @var SchemaField|null $field */
+        $field = $route === null ? null : $event->model->fields->firstWhere('id', $route->slugField);
+        $entry = $field === null ? null : $this->entries->get($event->model, $event->entryId);
+
+        if ($route === null || $field === null || $entry === null) {
+            return;
+        }
+
+        $new = $entry->fields[$field->key] ?? null;
+
+        if (! is_string($new) || $new === $page || preg_match(FrontendSettings::ADDRESS_PATTERN, $new) !== 1) {
+            return;
+        }
+
+        $before = $this->versions->find($event->model, $entry->id, $this->entries->version($entry) - 1);
+
+        // Another page can have taken the address while this one was in the trash, and has the form now.
+        if ($before === null || $before->held($field)['value'] !== $page || $this->addresses->taken($event->model, $route, $page, $entry->id)) {
+            return;
+        }
+
+        $this->settings->moveContactPage($page, $new);
+    }
 
     /**
      * Whether what the address led to is the page the form is on.

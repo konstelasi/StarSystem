@@ -11,6 +11,8 @@ use App\Slots\EntryFormSlot;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Support\Facades\Event;
+use Modules\Frontend\Contact\ContactForm;
+use Modules\Frontend\Contact\HiddenFormPart;
 use Modules\Frontend\Contact\UnreadPart;
 use Modules\Frontend\Start\StartPart;
 
@@ -45,6 +47,8 @@ class FrontendServiceProvider extends ModuleServiceProvider
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);
         DashboardSlot::add('frontend.messages', UnreadPart::class);
         DashboardSlot::add('frontend.start', StartPart::class);
+        DashboardSlot::add('frontend.contact', HiddenFormPart::class, 20);
         EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(OldAddresses::class)->note($event));
+        EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(ContactForm::class)->follow($event));
     }
 }

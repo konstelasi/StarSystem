@@ -89,6 +89,8 @@ class StarterSiteTest extends TestCase
         $part = $this->parts()[0]['props'];
         $this->assertStringContainsString('/entries/', $part['contact_url']);
         $this->assertStringEndsWith('/entries/create', $part['news_url']);
+        // The Contact page is a draft, so the form on it can't be found yet.
+        $this->assertSame('contact', $this->parts()[1]['props']['page']);
 
         $pages = SchemaModel::query()->where('slug', 'pages')->firstOrFail();
         $entries = app(EntryManager::class);
