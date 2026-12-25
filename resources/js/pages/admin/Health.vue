@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { AlertTriangle, CheckCircle2, PauseCircle } from '@lucide/vue';
-import { computed } from 'vue';
+import { AlertTriangle, CheckCircle2 } from '@lucide/vue';
+import BackgroundWorkPanel from '@/components/BackgroundWorkPanel.vue';
 import KeepingTimeForm from '@/components/KeepingTimeForm.vue';
-import { toast } from 'vue-sonner';
-import TickSecretController from '@/actions/App/Http/Controllers/Admin/TickSecretController';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -74,48 +72,24 @@ defineOptions({
     },
 });
 
-const cronMissing = computed(() => props.tick.expected && props.tick.stale);
-
-const lastTickText = computed(() => {
-    const minutes = props.tick.minutesSinceLast;
-
-    if (minutes === null) {
-        return 'Never';
-    }
-
-    return minutes === 0 ? 'Less than a minute ago' : `${minutes} min ago`;
-});
-
 const pending = (counts: Record<string, number>) =>
     (counts.pending ?? 0) + (counts.processing ?? 0);
 
 const stopReasonLabel: Record<string, string> = {
     idle: 'Finished all work',
-    budget_spent: 'Out of time, continues next run',
-    shutdown: 'Stopped',
-    lock_contended: 'Skipped, another run was active',
-    paused: 'Skipped, background work paused',
+    budget_spent: 'Time was up, continues next run',
+    shutdown: 'Stopped early',
+    lock_contended: 'Skipped, another run was already going',
+    paused: 'Skipped, paused for an update',
+};
+
+const triggerLabel: Record<TickRun['trigger'], string> = {
+    cron: 'Schedule',
+    url: 'Web address',
+    manual: 'By hand',
 };
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString();
-
-async function copy(text: string) {
-    try {
-        await navigator.clipboard.writeText(text);
-        toast.success('Copied.');
-    } catch {
-        toast.error('Your browser blocked copying. Select the text instead.');
-    }
-}
-
-function renew() {
-    if (
-        !props.schedule?.tickUrl ||
-        confirm('The old address stops working at once. Make a new one?')
-    ) {
-        router.post(TickSecretController().url, {}, { preserveScroll: true });
-    }
-}
 </script>
 
 <template>
@@ -124,7 +98,7 @@ function renew() {
     <PageBody>
         <PageHeader
             title="Health"
-            description="Whether background work is keeping up, and what this install runs on."
+            description="Whether background work is running, and what this install runs on."
         />
 
         <p class="text-sm">
@@ -133,42 +107,6 @@ function renew() {
                 Read the guide
             </Link>
         </p>
-
-        <Alert v-if="paused">
-            <PauseCircle />
-            <AlertTitle>Updates in progress: background work paused</AlertTitle>
-            <AlertDescription>
-                <p>
-                    StarSystem is updating itself<template v-if="paused.since">
-                        (since {{ formatTime(paused.since) }})</template
-                    >. Indexing, imports and exports wait until the update
-                    finishes, then carry on by themselves.
-                </p>
-            </AlertDescription>
-        </Alert>
-
-        <Alert v-if="cronMissing" variant="destructive">
-            <AlertTriangle />
-            <AlertTitle>Background work isn't running</AlertTitle>
-            <AlertDescription>
-                <p v-if="tick.minutesSinceLast === null">
-                    StarDust has never ticked on this install.
-                </p>
-                <p v-else>
-                    The last tick was {{ tick.minutesSinceLast }} minutes ago.
-                </p>
-                <p>
-                    Until it runs, new filterable fields won't become filterable
-                    and imports and exports won't finish. Add a cron job that
-                    runs
-                    <code>php artisan schedule:run</code> every minute<template
-                        v-if="tickUrlEnabled"
-                        >, or have a URL fetch service call
-                        <code>/_system/tick</code> with your tick key</template
-                    >.
-                </p>
-            </AlertDescription>
-        </Alert>
 
         <Alert v-if="!server.supported" variant="destructive">
             <AlertTriangle />
@@ -181,70 +119,16 @@ function renew() {
             </AlertDescription>
         </Alert>
 
-        <Card v-if="schedule && tick.expected">
-            <CardHeader>
-                <CardTitle>Starting background work</CardTitle>
-                <CardDescription>
-                    Use one of the two. Your host's scheduler runs the cron
-                    line, or a scheduling service fetches the address every
-                    minute.
-                </CardDescription>
-            </CardHeader>
-            <CardContent class="grid gap-3 text-sm">
-                <div class="flex flex-wrap items-center gap-2">
-                    <code class="min-w-0 break-all">{{ schedule.cron }}</code>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        @click="copy(schedule.cron)"
-                    >
-                        Copy
-                    </Button>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <code v-if="schedule.tickUrl" class="min-w-0 break-all">{{
-                        schedule.tickUrl
-                    }}</code>
-                    <span v-else class="text-muted-foreground">
-                        The secret address is off.
-                    </span>
-                    <Button
-                        v-if="schedule.tickUrl"
-                        size="sm"
-                        variant="outline"
-                        @click="copy(schedule.tickUrl)"
-                    >
-                        Copy
-                    </Button>
-                    <Button size="sm" variant="ghost" @click="renew">
-                        {{
-                            schedule.tickUrl ? 'Renew the secret' : 'Turn it on'
-                        }}
-                    </Button>
-                </div>
-            </CardContent>
-        </Card>
+        <BackgroundWorkPanel
+            :expected="tick.expected"
+            :stale="tick.stale"
+            :minutes-since-last="tick.minutesSinceLast"
+            :last-run="tick.recent[0] ?? null"
+            :paused="paused"
+            :schedule="schedule"
+        />
 
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Card>
-                <CardHeader>
-                    <CardDescription>Last tick</CardDescription>
-                    <CardTitle class="text-2xl">
-                        {{ tick.expected ? lastTickText : 'Daemons' }}
-                    </CardTitle>
-                </CardHeader>
-                <CardContent class="text-sm text-muted-foreground">
-                    <template v-if="tick.expected">
-                        Expected every minute. A warning appears after
-                        {{ tick.staleAfterMinutes }} minutes.
-                    </template>
-                    <template v-else>
-                        The server profile runs StarDust's daemons instead of a
-                        tick.
-                    </template>
-                </CardContent>
-            </Card>
-
+        <div class="grid gap-4 md:grid-cols-3">
             <Card>
                 <CardHeader>
                     <CardDescription>Waiting to be indexed</CardDescription>
@@ -288,8 +172,8 @@ function renew() {
                     </CardTitle>
                 </CardHeader>
                 <CardContent class="text-sm text-muted-foreground">
-                    Imports / exports in progress on this site. They finish
-                    during ticks.
+                    Imports / exports in progress on this site. Background work
+                    finishes them.
                 </CardContent>
             </Card>
         </div>
@@ -297,9 +181,9 @@ function renew() {
         <div class="grid gap-4 lg:grid-cols-3">
             <Card class="lg:col-span-2">
                 <CardHeader>
-                    <CardTitle>Recent ticks</CardTitle>
+                    <CardTitle>Recent runs</CardTitle>
                     <CardDescription>
-                        One tick serves every site on this install.
+                        One run serves every site on this install.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -307,7 +191,7 @@ function renew() {
                         v-if="tick.recent.length === 0"
                         class="text-sm text-muted-foreground"
                     >
-                        No ticks yet.
+                        No runs yet.
                     </p>
                     <div v-else class="data-table">
                         <table class="w-full text-sm">
@@ -315,7 +199,7 @@ function renew() {
                                 <tr>
                                     <th class="py-2 pr-4">Started</th>
                                     <th class="py-2 pr-4 max-sm:hidden">
-                                        Trigger
+                                        Started by
                                     </th>
                                     <th class="py-2 pr-4 max-sm:hidden">
                                         Duration
@@ -334,7 +218,7 @@ function renew() {
                                     </td>
                                     <td class="py-2 pr-4 max-sm:hidden">
                                         <Badge variant="outline">
-                                            {{ run.trigger }}
+                                            {{ triggerLabel[run.trigger] }}
                                         </Badge>
                                     </td>
                                     <td
@@ -389,15 +273,17 @@ function renew() {
                                 {{ server.engine ?? 'Unsupported' }}
                                 {{ server.version }}
                             </dd>
-                            <dt class="text-muted-foreground">Profile</dt>
+                            <dt class="text-muted-foreground">Setup</dt>
                             <dd>
                                 {{
                                     profile === 'shared'
-                                        ? 'Shared hosting (tick)'
-                                        : 'Server (daemons)'
+                                        ? 'Shared hosting'
+                                        : 'Own server'
                                 }}
                             </dd>
-                            <dt class="text-muted-foreground">Tick URL</dt>
+                            <dt class="text-muted-foreground">
+                                Secret address
+                            </dt>
                             <dd>{{ tickUrlEnabled ? 'On' : 'Off' }}</dd>
                             <dt class="text-muted-foreground">StarDust</dt>
                             <dd>

@@ -32,7 +32,8 @@ class AddressLookup
     ) {}
 
     /**
-     * The public entry with this slug, or null.
+     * The public entry with this slug, or null. It also holds when it was
+     * last saved.
      */
     public function bySlug(SchemaModel $model, PublicModel $public, FrontendRoute $route, string $slug): ?Entry
     {
@@ -43,7 +44,10 @@ class AddressLookup
         }
 
         try {
-            $page = $this->public->page($model, $public, null, self::LOOKUP, LeafNode::local($key, 'eq', $slug));
+            $page = $this->public->page($model, $public, null, self::LOOKUP, LeafNode::local($key, 'eq', $slug), select: [
+                ...$model->fields->map(fn (SchemaField $field) => $field->key)->values()->all(),
+                EntryManager::SAVED_AT_FIELD,
+            ]);
         } catch (FieldNotIndexedException|FieldNotFilterableException $e) {
             report($e);
 

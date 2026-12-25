@@ -135,6 +135,27 @@ class SiteControllerTest extends TestCase
         $this->assertSame(['theme' => 'default'], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->latest('id')->firstOrFail()->properties);
     }
 
+    public function test_the_site_says_what_it_is_about_and_keeps_that_through_a_save_without_it()
+    {
+        $this->asSite($this->defaultSite());
+        $admin = $this->memberAs(Role::ADMINISTRATOR);
+        $save = fn (array $with) => $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => '', 'routes' => [], ...$with]);
+
+        $save(['description' => str_repeat('a', 301)])->assertSessionHasErrors('description');
+        $save(['description' => " A family\nbakery. "])->assertSessionHasNoErrors();
+        $save([])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.description', 'A family bakery.'));
+        $this->assertSame(['description' => 'A family bakery.'], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->sole()->properties);
+
+        $save(['search' => false, 'assistants' => false])->assertSessionHasNoErrors();
+        $save([])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.search', false)->where('props.assistants', false));
+
+        $save(['description' => ''])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.description', ''));
+    }
+
     public function test_a_table_that_is_not_an_array_of_rows_is_refused()
     {
         $this->asSite($this->defaultSite());

@@ -21,7 +21,9 @@ import {
 import { computed } from 'vue';
 import {
     addressFields,
+    descriptionFields,
     entryAddress,
+    imageFields,
     newRoute,
     titleFields,
     withModel,
@@ -43,6 +45,13 @@ const props = defineProps<{
     /** The theme the site chose, or null for the default one. */
     theme: string | null;
     defaultTheme: string;
+    /** What the site says about itself. */
+    description: string;
+    mostDescription: number;
+    /** Whether search engines may list the site. */
+    search: boolean;
+    /** Whether each page is offered as Markdown too. */
+    assistants: boolean;
     routes: SiteRoute[];
     models: SiteModel[];
     editable: boolean;
@@ -52,8 +61,20 @@ const props = defineProps<{
     guide_url: string;
 }>();
 
-const form = useForm<{ theme: string | null; routes: SiteRoute[] }>({
+/** Stands for no field of its own, since a choice can't be empty. */
+const AUTOMATIC = 'automatic';
+
+const form = useForm<{
+    theme: string | null;
+    description: string;
+    search: boolean;
+    assistants: boolean;
+    routes: SiteRoute[];
+}>({
     theme: props.theme,
+    description: props.description,
+    search: props.search,
+    assistants: props.assistants,
     routes: props.routes.map((route) => ({ ...route })),
 });
 
@@ -107,6 +128,10 @@ function chooseModel(position: number, value: unknown) {
     }
 }
 
+function picked(value: unknown): string | null {
+    return typeof value === 'string' && value !== AUTOMATIC ? value : null;
+}
+
 function mark(field: SiteField): string {
     return field.indexed ? field.label : `${field.label} (still being indexed)`;
 }
@@ -120,7 +145,7 @@ function save() {
     <PageBody>
         <PageHeader
             title="Site"
-            description="The theme visitors see, and the address of each model on the site."
+            description="The theme visitors see, what the site says about itself, and the address of each model on it."
         />
 
         <form class="frontend-form" @submit.prevent="save">
@@ -179,6 +204,70 @@ function save() {
                         {{ item.message }}
                     </li>
                 </ul>
+            </section>
+
+            <section class="frontend-section" data-test="site-found">
+                <h2 class="frontend-heading">Being found</h2>
+
+                <div class="frontend-field">
+                    <Label for="site-description"
+                        >Description of the site</Label
+                    >
+                    <textarea
+                        id="site-description"
+                        v-model="form.description"
+                        class="frontend-textarea"
+                        rows="2"
+                        :maxlength="mostDescription"
+                        :disabled="!editable"
+                        placeholder="A family bakery in Yogyakarta."
+                    />
+                    <p class="frontend-note">
+                        One or two sentences on what the site is about. Search
+                        engines can show them under the home page, and so can an
+                        app where somebody shares its link.
+                    </p>
+                    <InputError :message="form.errors.description" />
+                </div>
+
+                <div class="frontend-field">
+                    <Label class="frontend-check">
+                        <Checkbox
+                            :model-value="form.search"
+                            :disabled="!editable"
+                            @update:model-value="
+                                (on) => (form.search = on === true)
+                            "
+                        />
+                        Let search engines list this site
+                    </Label>
+                    <p class="frontend-note">
+                        Turn this off while the site is still being built. It
+                        only asks search engines to stay away and hides nothing
+                        from people, who can open every public page as before.
+                    </p>
+                </div>
+
+                <div class="frontend-field">
+                    <Label class="frontend-check">
+                        <Checkbox
+                            :model-value="form.assistants"
+                            :disabled="!editable"
+                            @update:model-value="
+                                (on) => (form.assistants = on === true)
+                            "
+                        />
+                        Offer pages to AI assistants as plain text
+                    </Label>
+                    <p class="frontend-note">
+                        Each page can also be read without the theme at its
+                        address with <code>.md</code> added, and
+                        <code>/llms.txt</code> lists the pages. They show
+                        nothing a visitor can't already read. Turning this off
+                        doesn't stop an assistant from reading the ordinary
+                        pages.
+                    </p>
+                </div>
             </section>
 
             <section class="frontend-section" data-test="site-addresses">
@@ -359,6 +448,83 @@ function save() {
                                 v-model="route.label"
                                 autocomplete="off"
                             />
+                        </div>
+
+                        <div class="frontend-field">
+                            <Label :for="`described-${position}`"
+                                >Description in search results</Label
+                            >
+                            <Select
+                                :model-value="
+                                    route.description_field ?? AUTOMATIC
+                                "
+                                @update:model-value="
+                                    (value) =>
+                                        (route.description_field =
+                                            picked(value))
+                                "
+                            >
+                                <SelectTrigger
+                                    :id="`described-${position}`"
+                                    class="frontend-wide"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem :value="AUTOMATIC">
+                                        Automatic
+                                    </SelectItem>
+                                    <SelectItem
+                                        v-for="field in descriptionFields(
+                                            modelOf(route.model_id),
+                                        )"
+                                        :key="field.uuid"
+                                        :value="field.uuid"
+                                    >
+                                        {{ field.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p class="frontend-note">
+                                Automatic takes the start of the entry's text.
+                            </p>
+                        </div>
+
+                        <div class="frontend-field">
+                            <Label :for="`pictured-${position}`"
+                                >Picture in shared links</Label
+                            >
+                            <Select
+                                :model-value="route.image_field ?? AUTOMATIC"
+                                @update:model-value="
+                                    (value) =>
+                                        (route.image_field = picked(value))
+                                "
+                            >
+                                <SelectTrigger
+                                    :id="`pictured-${position}`"
+                                    class="frontend-wide"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem :value="AUTOMATIC">
+                                        Automatic
+                                    </SelectItem>
+                                    <SelectItem
+                                        v-for="field in imageFields(
+                                            modelOf(route.model_id),
+                                        )"
+                                        :key="field.uuid"
+                                        :value="field.uuid"
+                                    >
+                                        {{ field.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p class="frontend-note">
+                                Automatic takes the entry's first picture.
+                            </p>
                         </div>
                     </div>
 

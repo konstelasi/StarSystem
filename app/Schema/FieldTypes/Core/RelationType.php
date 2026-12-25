@@ -92,7 +92,8 @@ class RelationType extends FieldType
 
     /**
      * The builder's select sends the model as a string, so it is stored as
-     * the whole number it is.
+     * the whole number it is. An export file's names for the target are
+     * dropped, since only the ids are kept.
      */
     public function resolveSettings(array $given): array
     {
@@ -100,6 +101,10 @@ class RelationType extends FieldType
 
         if (is_array($resolved['target']) && is_string($resolved['target']['model'] ?? null) && ctype_digit($resolved['target']['model'])) {
             $resolved['target']['model'] = (int) $resolved['target']['model'];
+        }
+
+        if (is_array($resolved['target'])) {
+            unset($resolved['target']['model_slug'], $resolved['target']['label_key']);
         }
 
         return $resolved;

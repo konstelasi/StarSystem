@@ -20,11 +20,26 @@ use Throwable;
  */
 final class PresentedEntry
 {
+    /** The longest description, in characters. Search engines show about this much. */
+    private const MOST_DESCRIPTION = 160;
+
+    /**
+     * How much of a rich text is read for a description or a picture, in
+     * characters. It is cleaned first, which takes time on a whole book.
+     */
+    private const READ_AT_START = 8000;
+
+    /** The kinds of picture recognised in rich text, by the end of their address. */
+    private const PICTURES = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'];
+
     /**
      * @param  array<string, array{label: string, type: string, value: mixed, labels: array<string, string>, date_only?: bool, text?: ?string}>  $fields  Every field of the model by key, in order. $labels maps a choice field's stored value to the label to show, and $text is what a module's field type shows.
      * @param  list<string>  $leave  Keys that fields() leaves out, because the page shows them itself.
      * @param  array<string, PresentedFile>  $files  The files the entry names, by lowercase uuid.
      * @param  array<string, list<PresentedLink>>  $links  The entries each relation field links to, by field key.
+     * @param  CarbonImmutable|null  $changedAt  When it was last saved, or null when that isn't known.
+     * @param  string|null  $describedBy  The key of the field chosen to describe the entry.
+     * @param  string|null  $picturedBy  The key of the file field chosen to hold its picture.
      */
     public function __construct(
         public readonly int $id,
@@ -38,7 +53,81 @@ final class PresentedEntry
         private readonly array $links = [],
         private readonly string $locale = 'en',
         private readonly string $timezone = 'UTC',
+        public readonly ?CarbonImmutable $changedAt = null,
+        private readonly ?string $describedBy = null,
+        private readonly ?string $picturedBy = null,
     ) {}
+
+    /**
+     * One or two sentences about the entry, as plain text. It is what the
+     * chosen field says, else the start of the entry's first long text.
+     */
+    public function description(): string
+    {
+        $chosen = $this->ownDescription();
+
+        if ($chosen !== '') {
+            return $chosen;
+        }
+
+        foreach ($this->fields as $key => $field) {
+            $text = in_array($field['type'], ['textarea', 'rich_text'], true) ? $this->plain($key) : '';
+
+            if ($text !== '') {
+                return PlainText::cut($text, self::MOST_DESCRIPTION);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * What the field chosen for the description says, or an empty string.
+     */
+    public function ownDescription(): string
+    {
+        return $this->describedBy === null ? '' : PlainText::cut($this->plain($this->describedBy), self::MOST_DESCRIPTION);
+    }
+
+    /**
+     * The picture that stands for the entry, such as in a shared link. It is
+     * the one in the chosen field, else the first picture in any file field,
+     * else the first in the start of its rich text.
+     */
+    public function picture(): ?PresentedFile
+    {
+        foreach ([$this->picturedBy, ...array_keys($this->fields)] as $key) {
+            foreach ($key === null ? [] : $this->files((string) $key) as $file) {
+                if ($file->isImage) {
+                    return $file;
+                }
+            }
+        }
+
+        foreach ($this->fields as $key => $field) {
+            $picture = $field['type'] === 'rich_text' ? $this->pictureInText($key) : null;
+
+            if ($picture !== null) {
+                return $picture;
+            }
+        }
+
+        return null;
+    }
+
+    private function pictureInText(string $key): ?PresentedFile
+    {
+        if (preg_match('/<img\b[^>]*>/', $this->cleanStart($key), $tag) !== 1 || preg_match('/\bsrc="([^"]+)"/', $tag[0], $src) !== 1) {
+            return null;
+        }
+
+        $url = html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $name = basename((string) parse_url($url, PHP_URL_PATH));
+        $mime = self::PICTURES[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? null;
+        $alt = preg_match('/\balt="([^"]*)"/', $tag[0], $found) === 1 ? html_entity_decode($found[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+
+        return $mime === null ? null : new PresentedFile($url, rawurldecode($name), $mime, $alt);
+    }
 
     /**
      * The value as it is stored, for a theme that needs its shape.
@@ -135,9 +224,17 @@ final class PresentedEntry
             return '';
         }
 
-        $moment = ! ($this->fields[$key]['date_only'] ?? false) && (! is_string($value) || strlen($value) > 10);
+        return $this->write($this->dateOnly($key) ? $date : $date->setTimezone($this->timezone), $format);
+    }
 
-        return $this->write($moment ? $date->setTimezone($this->timezone) : $date, $format);
+    /**
+     * Whether the date in the field has no time of day.
+     */
+    public function dateOnly(string $key): bool
+    {
+        $value = $this->raw($key);
+
+        return ($this->fields[$key]['date_only'] ?? false) || (is_string($value) && strlen($value) <= 10);
     }
 
     /**
@@ -205,6 +302,22 @@ final class PresentedEntry
         }
 
         return $list;
+    }
+
+    private function plain(string $key): string
+    {
+        if (($this->fields[$key]['type'] ?? '') !== 'rich_text') {
+            return PlainText::oneLine($this->text($key));
+        }
+
+        return PlainText::fromHtml($this->cleanStart($key));
+    }
+
+    private function cleanStart(string $key): string
+    {
+        $value = $this->raw($key);
+
+        return is_string($value) ? $this->cleaner->clean(mb_substr($value, 0, self::READ_AT_START)) : '';
     }
 
     private function write(CarbonImmutable $date, string $format): string

@@ -2,7 +2,9 @@ import { expect, test } from 'vite-plus/test';
 import {
     addressFields,
     addressFromSlug,
+    descriptionFields,
     entryAddress,
+    imageFields,
     newRoute,
     titleFields,
     withModel,
@@ -71,7 +73,27 @@ test('a new row starts at an address named after the model, with the first field
         list: false,
         home_slug: null,
         label: 'Posts',
+        description_field: null,
+        image_field: null,
     });
+});
+
+test('a description is text, and a picture is a file', () => {
+    const shop: SiteModel = {
+        ...posts,
+        fields: [...posts.fields, field('photo', 'file')],
+    };
+
+    expect(descriptionFields(shop).map((f) => f.uuid)).toEqual([
+        'title',
+        'slug',
+        'loose',
+        'plain',
+        'summary',
+        'body',
+    ]);
+    expect(imageFields(shop).map((f) => f.uuid)).toEqual(['photo']);
+    expect(imageFields(undefined)).toEqual([]);
 });
 
 test('a new row takes no address that another row has', () => {
@@ -102,12 +124,17 @@ test('choosing another model swaps the fields and follows the label only while i
             field('t', 'text'),
         ],
     };
-    const row = { ...newRoute(posts, []), list: true };
+    const row = {
+        ...newRoute(posts, []),
+        list: true,
+        description_field: 'summary',
+    };
 
     expect(withModel(row, pages, posts)).toMatchObject({
         model_id: 5,
         slug_field: 's',
         title_field: 's',
+        description_field: null,
         label: 'Pages',
         list: true,
         path: 'blog-posts',

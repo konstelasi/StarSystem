@@ -40,6 +40,7 @@ class SchemaManager
         private readonly RelationCheck $relations,
         private readonly SchemaGuards $guards,
         private readonly ActivityLog $activity,
+        private readonly PortableLinks $links,
     ) {}
 
     /**
@@ -82,6 +83,10 @@ class SchemaManager
             'group' => $schema->group,
             'layout' => $schema->layout,
         ]);
+
+        if ($schema->hasSelfLinks()) {
+            $plan = $this->diff->diff($empty, $schema->withSelfId($model->id));
+        }
 
         if ($plan->isEmpty()) {
             $this->log(ActivityAction::MODEL_CREATED, $model);
@@ -383,21 +388,48 @@ class SchemaManager
     }
 
     /**
+     * The export as a file to take elsewhere, where the ids of a link mean
+     * nothing. $by is who is exporting it.
+     *
+     * @return array<string, mixed>
+     */
+    public function exportFile(SchemaModel $model, ?User $by = null): array
+    {
+        return $this->links->named(ModelSchema::fromModel($model), $model, $by)->toJson();
+    }
+
+    /**
      * Creates a model from export JSON. Fields get new UUIDs, because field
      * ids are global and the source may be this very install. $by is who is
      * importing it, as for createModel().
+     *
+     * A link to a model this site doesn't have stops the import, unless
+     * $leaveOutMissing asks for the model without those fields. Two models
+     * that link to each other need that for whichever comes first.
      *
      * @param  array<array-key, mixed>|string  $json
      *
      * @throws InvalidSchemaException
      */
-    public function import(array|string $json, ?string $slug = null, ?string $label = null, ?User $by = null): SaveResult
+    public function import(array|string $json, ?string $slug = null, ?string $label = null, ?User $by = null, bool $leaveOutMissing = false): SaveResult
     {
-        $schema = ModelSchema::fromJson($json)->withFreshUuids();
+        ['schema' => $schema, 'missing' => $missing] = $this->links->resolve(ModelSchema::fromJson($json), $by);
+
+        if ($missing !== [] && ! $leaveOutMissing) {
+            $errors = [];
+            foreach ($missing as $uuid => $link) {
+                $errors[] = ['field_uuid' => $uuid, 'message' => $link['message']];
+            }
+
+            return new SaveResult(SaveResult::INVALID, null, (new DiffResult([], $errors))->toPreview());
+        }
+
+        $schema = $schema->withFields(array_values(array_filter($schema->fields, fn (FieldSpec $field) => ! isset($missing[$field->uuid]))));
+        $schema = $schema->withFreshUuids();
         $schema = $slug === null ? $schema : $schema->withSlug($slug);
         $schema = $label === null ? $schema : $schema->withLabel($label);
 
-        return $this->createModel($schema, $by);
+        return $this->createModel($schema, $by)->leavingOut(array_column($missing, 'name'));
     }
 
     /**

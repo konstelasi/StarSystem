@@ -592,13 +592,17 @@ class EntryManager
      * of which must hold. $pageSize defaults to PAGE_SIZE and $sort to newest
      * first. A cursor only works with the sort it was made under.
      *
+     * $select names the fields to read. Without it an entry holds the model's
+     * own fields, and not when it was saved, which has to be asked for.
+     *
      * @param  FilterNode|list<FilterNode>|null  $match
+     * @param  list<string>|null  $select
      *
      * @throws InvalidCursorException when $cursor isn't one StarDust issued
      * @throws FieldNotFilterableException when $match names a field that has no slot yet
      * @throws FieldNotIndexedException when $match names a field that is still filling its slot
      */
-    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, FilterNode|array|null $match = null, ?int $pageSize = null, ?SortSpec $sort = null): EntryPage
+    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, FilterNode|array|null $match = null, ?int $pageSize = null, ?SortSpec $sort = null, ?array $select = null): EntryPage
     {
         $indexed = $this->trashIndexed($model);
         $authorIndexed = $createdBy === null || $this->createdByIndexed($model);
@@ -619,6 +623,8 @@ class EntryManager
             sort: $sort ?? SortSpec::byId(SortDirection::Desc),
             pageSize: $pageSize ?? self::PAGE_SIZE,
             cursor: $cursor === null ? null : new Cursor($cursor),
+            // The two that a page may have to be sorted out by below.
+            select: $select === null ? null : array_values(array_unique([...$select, self::TRASH_FIELD, self::CREATED_BY_FIELD])),
         );
 
         if ($indexed && $authorIndexed) {

@@ -11,7 +11,8 @@ use Carbon\CarbonImmutable;
  * since a new filterable field otherwise waits at "Indexing" with no hint.
  *
  * Paused ticks are still recorded, so an update in progress never reads
- * as late.
+ * as late. A run someone started by hand doesn't count, or one press of the
+ * button would hide a schedule that was never set up.
  */
 class TickStatus
 {
@@ -33,7 +34,8 @@ class TickStatus
     }
 
     /**
-     * Whole minutes since the last tick started, or null when it never has.
+     * Whole minutes since the schedule last started a tick, or null when it
+     * never has.
      */
     public function minutesSinceLast(): ?int
     {
@@ -60,7 +62,7 @@ class TickStatus
     private function last(): ?TickRun
     {
         if (! $this->loaded) {
-            $this->last = TickRun::query()->latest('id')->first();
+            $this->last = TickRun::query()->where('trigger', '!=', 'manual')->latest('id')->first();
             $this->loaded = true;
         }
 

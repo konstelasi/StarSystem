@@ -18,6 +18,8 @@ final class FrontendRoute
      * @param  string  $slugField  The uuid of the text field that holds an entry's address.
      * @param  string  $titleField  The uuid of the field that names an entry.
      * @param  bool  $list  Whether the address itself lists the model's entries.
+     * @param  string|null  $descriptionField  The uuid of the field that describes an entry to search engines and in shared links. Null takes the start of its text.
+     * @param  string|null  $imageField  The uuid of the file field that holds its picture there. Null takes the first picture it has.
      */
     public function __construct(
         public readonly int $modelId,
@@ -27,6 +29,8 @@ final class FrontendRoute
         public readonly bool $list,
         public readonly ?string $homeSlug,
         public readonly string $label,
+        public readonly ?string $descriptionField = null,
+        public readonly ?string $imageField = null,
     ) {}
 
     /**
@@ -48,11 +52,13 @@ final class FrontendRoute
             list: filter_var($row['list'] ?? false, FILTER_VALIDATE_BOOL),
             homeSlug: $optional('home_slug'),
             label: $text('label'),
+            descriptionField: $optional('description_field'),
+            imageField: $optional('image_field'),
         );
     }
 
     /**
-     * @return array{model_id: int, path: string, slug_field: string, title_field: string, list: bool, home_slug: string|null, label: string}
+     * @return array{model_id: int, path: string, slug_field: string, title_field: string, list: bool, home_slug: string|null, label: string, description_field: string|null, image_field: string|null}
      */
     public function toArray(): array
     {
@@ -64,7 +70,17 @@ final class FrontendRoute
             'list' => $this->list,
             'home_slug' => $this->homeSlug,
             'label' => $this->label,
+            'description_field' => $this->descriptionField,
+            'image_field' => $this->imageField,
         ];
+    }
+
+    /**
+     * The same row with other fields for the description and the picture.
+     */
+    public function describedBy(?string $descriptionField, ?string $imageField): self
+    {
+        return new self($this->modelId, $this->path, $this->slugField, $this->titleField, $this->list, $this->homeSlug, $this->label, $descriptionField, $imageField);
     }
 
     public function isRoot(): bool

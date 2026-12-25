@@ -5,6 +5,7 @@ namespace Modules\Frontend;
 use App\Entries\EntryManager;
 use App\Entries\HtmlCleaner;
 use App\Files\File;
+use App\Files\PictureSizes;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
@@ -46,9 +47,29 @@ class EntryPresenter
         private readonly PublicEntries $public,
         private readonly CurrentSite $site,
         private readonly FieldTypeRegistry $types,
+        private readonly PictureSizes $sizes,
     ) {}
 
     public function present(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
+    {
+        return $this->make($entry, $model, $route, $this->files($entry, $model), $this->links($entry, $model));
+    }
+
+    /**
+     * The entry without its files and links, which take queries of their own.
+     * Enough for its title, address and chosen description, so a long list of
+     * them stays quick.
+     */
+    public function outline(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
+    {
+        return $this->make($entry, $model, $route, [], []);
+    }
+
+    /**
+     * @param  array<string, PresentedFile>  $files
+     * @param  array<string, list<PresentedLink>>  $links
+     */
+    private function make(Entry $entry, SchemaModel $model, FrontendRoute $route, array $files, array $links): PresentedEntry
     {
         $fields = [];
 
@@ -76,10 +97,13 @@ class EntryPresenter
             fields: $fields,
             cleaner: $this->cleaner,
             leave: array_values(array_filter([$slugKey, $titleKey])),
-            files: $this->files($entry, $model),
-            links: $this->links($entry, $model),
+            files: $files,
+            links: $links,
             locale: $this->site->get()->locale ?: config()->string('app.locale'),
             timezone: $this->site->get()->timezone,
+            changedAt: $this->entries->savedAt($entry),
+            describedBy: $route->descriptionField === null ? null : $this->key($model, $route->descriptionField),
+            picturedBy: $route->imageField === null ? null : $this->key($model, $route->imageField),
         );
     }
 
@@ -127,7 +151,15 @@ class EntryPresenter
         $files = [];
 
         foreach (File::query()->whereIn('uuid', array_unique($uuids))->get() as $file) {
-            $files[strtolower($file->uuid)] = new PresentedFile($file->url(), $file->original_name, $file->mime, (string) $file->alt);
+            $files[strtolower($file->uuid)] = new PresentedFile(
+                $file->url(),
+                $file->original_name,
+                $file->mime,
+                (string) $file->alt,
+                $this->sizes->srcset($file),
+                $file->width,
+                $file->height,
+            );
         }
 
         return $files;

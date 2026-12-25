@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\HtmlString;
 use Modules\Frontend\PresentedEntry;
 use Modules\Frontend\ThemeManager;
 use Tests\Concerns\WithWebsiteModule;
@@ -50,7 +51,7 @@ class ThemeGuideTest extends TestCase
                 'site' => ['name' => 'Bakery', 'locale' => 'en', 'url' => 'https://site.test'],
                 'theme' => $theme,
                 'menu' => [['label' => 'Home', 'url' => 'https://site.test', 'current' => true]],
-                'page' => ['title' => 'Bakery', 'description' => '', 'url' => 'https://site.test'],
+                'page' => ['title' => 'Bakery', 'description' => '', 'url' => 'https://site.test', 'head' => new HtmlString('<title>Bakery</title>')],
                 'entry' => $entry,
                 'entries' => [$entry],
                 'route' => ['label' => 'News', 'path' => 'news'],
@@ -61,6 +62,7 @@ class ThemeGuideTest extends TestCase
                 $html = view()->file((string) $theme->templatePath($template), $data)->render();
                 $this->assertStringContainsString($expected, $html);
                 $this->assertStringContainsString('style.css?v=1.0.0', $html);
+                $this->assertStringContainsString('<title>Bakery</title>', $html);
             }
 
             $this->assertFileExists($theme->assetsPath().'/style.css');

@@ -92,22 +92,22 @@ final class RelationCheck
         }
 
         $gone = "\"{$name}\" links to a model or field this site doesn't have. Choose them again.";
-        $self = $current !== null && $link['model'] === $current->id;
-        $target = $self ? $current : ($targets['models'][$link['model']] ?? null);
+        $self = $link['model'] === ($current === null ? ModelSchema::SELF_ID : $current->id);
+        $target = $self ? null : ($targets['models'][$link['model']] ?? null);
 
-        if ($target === null) {
+        if (! $self && $target === null) {
             return $gone;
         }
 
-        $title = $self ? $desired->label : $target->label;
+        $title = $target === null ? $desired->label : $target->label;
 
-        if (! $self && $target->isDeleting()) {
+        if ($target?->isDeleting()) {
             return "\"{$name}\" links to {$title}, which is being deleted.";
         }
 
         // When a model links to itself, the fields to choose from are the
         // ones it is being saved with.
-        $fields = $self ? $this->specs($desired) : ($targets['fields'][$target->id] ?? []);
+        $fields = $target === null ? $this->specs($desired) : ($targets['fields'][$target->id] ?? []);
 
         if ($link['label_field'] === null) {
             $namers = array_filter($fields, fn (array $candidate) => RelationType::canLabel($candidate['type'], $candidate['settings']));
@@ -132,7 +132,10 @@ final class RelationCheck
         $was = $old !== null && $old->type === 'relation' ? RelationType::target($old->settings) : null;
         $moved = $was === null || $was['model'] !== $link['model'] || $was['label_field'] !== $link['label_field'];
 
-        if ($by !== null && $moved && ! $this->access->allows($by, Ability::ENTRIES_VIEW, $target->id)) {
+        // A model that is being created has no entries to show anyone.
+        $unborn = $self && $current === null;
+
+        if ($by !== null && $moved && ! $unborn && ! $this->access->allows($by, Ability::ENTRIES_VIEW, $link['model'])) {
             return "\"{$name}\": your role can't view {$title} entries, so it can't link to them.";
         }
 

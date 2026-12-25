@@ -2,6 +2,7 @@
 
 namespace Modules\Frontend;
 
+use App\Http\AddressConflicts;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicEntries;
@@ -36,6 +37,7 @@ class FrontendRouter
         private readonly PublicAccess $access,
         private readonly PublicEntries $public,
         private readonly AddressLookup $addresses,
+        private readonly AddressConflicts $conflicts,
     ) {}
 
     public function resolve(string $path, ?string $cursor = null): FrontendMatch
@@ -128,6 +130,23 @@ class FrontendRouter
         $public = $this->access->forModel($model);
 
         return $public === null ? null : $this->addresses->bySlug($model, $public, $route, $slug);
+    }
+
+    /**
+     * Whether an entry with this slug has a page. One written before its model
+     * had an address can hold any text there, and a list at the same address
+     * wins over an entry at the root.
+     *
+     * @param  list<FrontendRoute>  $routes
+     */
+    public function hasPage(array $routes, FrontendRoute $route, string $slug): bool
+    {
+        if (! $this->isSlug($slug)) {
+            return false;
+        }
+
+        return ! $route->isRoot() || (! $this->conflicts->reserved($slug)
+            && $this->first($routes, fn (FrontendRoute $other) => $other->path === $slug && $other->list) === null);
     }
 
     private function isHome(string $path): bool

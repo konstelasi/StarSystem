@@ -1,6 +1,6 @@
 # StarSystem
 
-A content management system built on [StarDust](https://github.com/damarbob/stardust) and Laravel 13, made to run on ordinary shared hosting. It needs no shell access, no daemons and no queue worker. Background work runs in-process on a scheduled tick, driven by cron where the host has it or by a secret URL where it doesn't.
+A content management system built on [StarDust](https://github.com/damarbob/stardust) and Laravel 13, made to run on ordinary shared hosting. It needs no shell access, no daemons and no queue worker. Background work, such as indexing new fields, imports, exports and clean-up, runs in short rounds. Cron starts them where the host has it and a secret URL where it doesn't, and the install owner can also start one from the Health page.
 
 ## What's here
 
@@ -9,6 +9,8 @@ Content starts in the **model builder**, a drag-and-drop admin page where you de
 Each model then gets its **entries**, the content itself. Editors create and edit them in a form built from the model's fields, and the list pages through them newest first. Deleting an entry moves it to the model's trash, where it can be restored or deleted for good. Anything left in the trash for 30 days is deleted on its own, and `STARSYSTEM_ENTRY_TRASH_DAYS` changes that.
 
 A site shows its entries to visitors through a **theme**, a folder in `themes/` with Blade templates, a stylesheet and a `theme.json`. A plain default theme ships with StarSystem. The public pages and themes are the bundled module **Frontend**, which is switched on as StarSystem installs. On its Site page you pick the theme and give public models their addresses. A model at `blog` has its entries at `/blog/their-address` and can list them at `/blog`, and a model with no address sits at the root, so an About page is `/about`. The Public access page lists every model and is where one is opened to everyone, with or without an address, so a site whose entries are read by an app needs no address at all. An entry is public unless it is in the trash or, when you name a checkbox field as the published switch, that box is not ticked. Making a model public shows every field of its public entries. Rich text is cleaned of scripts before a visitor gets it, and public pages start no session and set no cookie. A theme is PHP, so themes are copied into the folder over FTP rather than installed from a page, and `STARSYSTEM_THEMES_PATH` moves that folder. An update leaves the modules and themes you added where they are.
+
+Each public page carries a title, a description, a link preview and structured data, made from its entry, and pictures come in sizes that suit a phone. `/sitemap.xml` and `/robots.txt` are kept up to date for search engines. AI assistants can read any page as Markdown by adding `.md` to its address, and `/llms.txt` lists the pages. Two switches on the Site page, both on at first, let the owner keep the site out of search engines and stop offering Markdown.
 
 Apps read and change content over HTTP through the **content API**, without a key for what is public and with a key for the rest. The [content API guide](docs/content-api.md) shows how, with examples to copy.
 

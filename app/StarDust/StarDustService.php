@@ -416,7 +416,10 @@ class StarDustService
 
     /**
      * A cursor-paginated, optionally filtered and sorted read of a model's
-     * entries, oldest first unless $sort says otherwise.
+     * entries, oldest first unless $sort says otherwise. $select names the
+     * fields to read, or null for all of the model's own.
+     *
+     * @param  list<string>|null  $select
      */
     public function listEntries(
         int $modelId,
@@ -424,6 +427,7 @@ class StarDustService
         ?SortSpec $sort = null,
         int $pageSize = EntryQuery::DEFAULT_PAGE_SIZE,
         ?Cursor $cursor = null,
+        ?array $select = null,
     ): EntryPage {
         $this->owned($modelId);
 
@@ -431,6 +435,7 @@ class StarDustService
             tenantId: $this->site->tenantId(),
             modelId: $modelId,
             filter: $filter,
+            selectFields: $select,
             pageSize: $pageSize,
             cursor: $cursor,
             sort: $sort,
