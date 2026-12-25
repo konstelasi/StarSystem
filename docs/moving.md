@@ -19,11 +19,11 @@ If the domain changes and this install serves more than one site, add the new do
 
 Change these lines in the `.env` file on the new host. Where a value is in quotes, keep the quotes.
 
-| Line | What to put there |
-| :-- | :-- |
-| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The new database's details |
-| `APP_URL` | The site's address, such as `https://example.com` |
-| `STARDUST_ARTIFACT_DIR`, `STARDUST_PID_DIR` | Delete both lines. They hold full paths on the old host, and without them StarSystem uses folders inside `storage`. |
+| Line                                                              | What to put there                                                                                                   |
+| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The new database's details                                                                                          |
+| `APP_URL`                                                         | The site's address, such as `https://example.com`                                                                   |
+| `STARDUST_ARTIFACT_DIR`, `STARDUST_PID_DIR`                       | Delete both lines. They hold full paths on the old host, and without them StarSystem uses folders inside `storage`. |
 
 Leave `APP_KEY` as it is. The saved mail password, the AI key and two-factor sign-in are locked with it.
 
