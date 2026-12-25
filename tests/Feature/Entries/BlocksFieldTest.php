@@ -130,7 +130,11 @@ class BlocksFieldTest extends TestCase
         // A block of a kind that is gone, with the space the form cuts off.
         $gone = ['id' => 'gone0001', 'type' => 'shop.product', 'data' => ['sku' => 'A1', 'note' => 'Sold out ']];
         app(EntryManager::class)->update($this->pages, $this->entry, ['title' => 'Home', 'body' => [$text, $gone]]);
+        $version = $this->version();
         $this->save($this->body())->assertSessionHasNoErrors();
+        // The space is still there, so no version was made that nobody asked for.
+        $this->assertVersion($version);
+        $this->assertSame('Sold out ', $this->body()[1]['data']['note']);
         $this->assertSame('shop.product', $this->body()[1]['type']);
         $this->save([$text, [...$gone, 'data' => ['sku' => 'B2']]])->assertSessionHasErrors('fields.body.1');
 

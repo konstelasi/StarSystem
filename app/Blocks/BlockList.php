@@ -110,8 +110,9 @@ final class BlockList
     }
 
     /**
-     * What a save may do with values a type doesn't list. They can't be seen,
-     * so they stay as the entry holds them, and nobody can add one.
+     * What a save may do with values nobody can see or check, which are those a
+     * type doesn't list and all of a block whose type is gone. They stay as the
+     * entry holds them, and nobody can add one.
      *
      * @param  list<array{id: string, type: string, data: array<string, mixed>}>|null  $blocks  Normalized.
      * @return list<array{id: string, type: string, data: array<string, mixed>}>|null
@@ -126,13 +127,16 @@ final class BlockList
 
         return array_map(function (array $block) use ($held) {
             $type = $this->types->find($block['type']);
+            $same = ($held[$block['id']]['type'] ?? null) === $block['type'];
+            $before = $same ? $held[$block['id']]['data'] : [];
 
+            // A block of a type that is gone can't be changed, and what a form
+            // sends back has its spaces cut off, so the stored copy stays.
             if ($type === null) {
-                return $block;
+                return $same ? [...$block, 'data' => self::sorted($before)] : $block;
             }
 
             $listed = array_flip(array_map(fn (BlockField $field) => $field->key, $type->fields()));
-            $before = ($held[$block['id']]['type'] ?? null) === $block['type'] ? $held[$block['id']]['data'] : [];
             $block['data'] = array_intersect_key($block['data'], $listed) + (array) self::sorted(array_diff_key($before, $listed));
 
             return $block;

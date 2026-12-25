@@ -65,6 +65,12 @@ class BlockListTest extends TestCase
         // Also when the sender left them out.
         $this->assertSame(['body' => 'Hi', 'old_note' => 'Kept'], $this->blocks()->carry($this->blocks()->normalize([['id' => 'k3f9a2c1', 'type' => 'text', 'data' => ['body' => 'Hi']]]), $stored)[0]['data']);
         $this->assertNull($this->blocks()->carry(null, $stored));
+
+        // A form cuts the spaces off what it sends, so a type that is gone keeps the stored copy.
+        $gone = [['id' => 'gone0001', 'type' => 'shop.product', 'data' => ['note' => 'Sold out ']]];
+        $trimmed = [['id' => 'gone0001', 'type' => 'shop.product', 'data' => ['note' => 'Sold out']]];
+        $this->assertSame($gone, $this->blocks()->carry($trimmed, $gone));
+        $this->assertSame($trimmed, $this->blocks()->carry($trimmed, []));
     }
 
     public function test_an_id_that_is_taken_or_wrong_is_replaced()
