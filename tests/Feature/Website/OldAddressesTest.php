@@ -169,6 +169,31 @@ class OldAddressesTest extends TestCase
         $this->save($posts, $secret, ['title' => 'Still secret']);
         $this->save($posts, $secret, ['slug' => 'still-secret']);
         $this->assertSame(0, OldAddress::query()->where('path', 'blog/secret')->count());
+
+        // A post taken offline for a while has not moved to the page of the same name.
+        $this->create($pages, 'twin');
+        $twin = $this->create($posts, 'twin');
+        $offer = $this->create($pages, 'offer');
+        $this->drain();
+        $this->save($posts, $twin, ['published' => 0]);
+        $this->visit('/blog/twin')->assertNotFound()->assertHeaderMissing('Location');
+        $this->leadsTo('/2024/twin', '/twin');
+        // The price of that: an address under "blog" is looked for among posts alone.
+        $this->visit('/blog/offer')->assertNotFound()->assertHeaderMissing('Location');
+
+        // A remembered address whose entry is offline is not handed to a stranger.
+        $this->save($pages, $offer, ['slug' => 'deal']);
+        $this->save($pages, $offer, ['published' => 0]);
+        $this->create($posts, 'offer');
+        $this->drain();
+        $this->visit('/offer')->assertNotFound()->assertHeaderMissing('Location');
+
+        // Once the entry is deleted for good, its old addresses are free again.
+        $entries = app(EntryManager::class);
+        $entries->trash($pages, $entries->get($pages, $offer));
+        $entries->delete($pages, $entries->get($pages, $offer));
+        $this->assertSame(0, OldAddress::query()->where('path', 'offer')->count());
+        $this->leadsTo('/offer', '/blog/offer');
     }
 
     /**

@@ -21,8 +21,9 @@ use Illuminate\Support\Facades\DB;
  * wins, so this is asked only when the router found none.
  *
  * Three things can answer, in this order: a line the owner wrote, an entry
- * that had this address before it was renamed, and the one published entry
- * that has the same last part, so "2024/05/hello" finds "blog/hello".
+ * that had this address before it was renamed, and, for an address nothing
+ * here had, the one published entry that has the same last part, so
+ * "2024/05/hello" finds "blog/hello".
  */
 final class OldAddresses
 {
@@ -82,16 +83,23 @@ final class OldAddresses
             return $this->written($row->target);
         }
 
-        $address = ($row === null ? null : $this->presentAddress($row)) ?? $this->sameName($tidied);
+        // An entry that had this address may only be offline for a while, so
+        // its visitors are not handed to a namesake for good.
+        $address = $row === null ? $this->sameName($tidied) : $this->presentAddress($row);
 
         return $address === null || $address === url(trim(rawurldecode($path), '/')) ? null : $this->forHeader($address);
     }
 
     /**
-     * Remembers the former address of a renamed entry that was public there.
+     * Remembers the former address of a renamed entry that was public there,
+     * and forgets what led to an entry that is deleted for good.
      */
     public function note(EntryWritten $event): void
     {
+        if ($event->change === EntryChange::Deleted) {
+            OldAddress::query()->where('model_id', $event->model->id)->where('entry_id', $event->entryId)->whereNull('target')->delete();
+        }
+
         if ($event->change !== EntryChange::Updated) {
             return;
         }
@@ -377,6 +385,10 @@ final class OldAddresses
     /**
      * The page of the one published entry whose address is the path's last
      * part. Null when none or several have it.
+     *
+     * An address under a model's own, such as "blog/hello", is looked for in
+     * that model alone. The form of the address decides, never whether a
+     * draft is there, which would tell that it exists.
      */
     private function sameName(string $path): ?string
     {
@@ -390,7 +402,9 @@ final class OldAddresses
         $routes = $this->settings->routes();
         $found = [];
 
-        foreach (array_slice($routes, 0, self::MOST_ROUTES) as $route) {
+        $under = count($segments) === 2 ? array_values(array_filter($routes, fn (FrontendRoute $route) => $route->path === $segments[0])) : [];
+
+        foreach ($under ?: array_slice($routes, 0, self::MOST_ROUTES) as $route) {
             $model = $this->router->hasPage($routes, $route, $name) ? SchemaModel::query()->find($route->modelId) : null;
             $public = $model === null ? null : $this->access->forModel($model);
 
