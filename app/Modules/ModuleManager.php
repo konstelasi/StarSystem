@@ -409,6 +409,13 @@ class ModuleManager
             throw new ModuleException("{$manifest->name} was installed with Composer, so remove it with `composer remove {$manifest->package}`.");
         }
 
+        // What it hooked into this request would still look for its classes
+        // once their files are gone. Loaded, not enabled, so that safe mode
+        // can still remove a broken one.
+        if (isset($this->container->make(ModuleLoader::class)->loaded()[$slug])) {
+            throw new ModuleException("Disable {$manifest->name} first, then uninstall it.");
+        }
+
         if ($deleteData && is_dir($manifest->migrationsPath())) {
             // Rolling back runs the module's own migration code.
             $this->refuseInSafeMode();
