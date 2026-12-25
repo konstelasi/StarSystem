@@ -40,7 +40,7 @@ final class ReadingTools
      */
     public function describeSite(?array $models = null): array
     {
-        $zone = config()->string('app.timezone');
+        $zone = $this->site->get()->timezone;
 
         return ['site_content' => [
             'site' => [

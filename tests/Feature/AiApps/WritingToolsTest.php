@@ -152,6 +152,7 @@ class WritingToolsTest extends TestCase
         $id = $made['site_content']['id'];
         $this->assertStringContainsString('set_published', $made['message']);
         $this->assertFalse($made['site_content']['published'], 'A new entry is a draft whatever the key holds.');
+        $this->assertFalse($this->use($token, 'create_entry', ['model' => 'posts', 'fields' => ['title' => 'Said to be a draft', 'published' => false]])['site_content']['published']);
 
         $online = $this->use($token, 'set_published', ['model' => 'posts', 'id' => $id, 'version' => 1, 'published' => true]);
         $this->assertSame([true, 2], [$online['site_content']['published'], $online['site_content']['version']]);
