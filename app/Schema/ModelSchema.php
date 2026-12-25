@@ -3,6 +3,7 @@
 namespace App\Schema;
 
 use App\Models\SchemaModel;
+use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\Core\TextType;
 use Illuminate\Support\Str;
 use JsonException;
@@ -22,6 +23,12 @@ use JsonException;
 final class ModelSchema
 {
     public const VERSION = 1;
+
+    /**
+     * Stands for the id of a model that has none yet, so a model can be
+     * created with a link to itself.
+     */
+    public const SELF_ID = PHP_INT_MAX;
 
     public const LAYOUT_KINDS = ['section', 'tabs', 'columns'];
 
@@ -191,7 +198,8 @@ final class ModelSchema
     /**
      * The same schema with new field UUIDs. Field ids are global, so a
      * schema copied to another model or site must not reuse them. A field
-     * that fills itself in from another one follows it to its new id.
+     * that fills itself in from another one follows it to its new id, and so
+     * does a link to the model itself that names its entries by one.
      */
     public function withFreshUuids(): self
     {
@@ -203,11 +211,35 @@ final class ModelSchema
         return $this->withFields(array_map(function (FieldSpec $field) use ($fresh) {
             $from = $field->type === 'text' ? TextType::fillFrom($field->settings) : null;
 
-            return $field->with([
-                'uuid' => $fresh[$field->uuid],
-                'settings' => isset($fresh[$from]) ? [...$field->settings, 'fill_from' => $fresh[$from]] : $field->settings,
-            ]);
+            $settings = isset($fresh[$from]) ? [...$field->settings, 'fill_from' => $fresh[$from]] : $field->settings;
+            $link = self::linksItself($field) ? RelationType::target($field->settings) : null;
+
+            if (isset($fresh[$link['label_field'] ?? ''])) {
+                $settings['target'] = ['model' => self::SELF_ID, 'label_field' => $fresh[$link['label_field']]];
+            }
+
+            return $field->with(['uuid' => $fresh[$field->uuid], 'settings' => $settings]);
         }, $this->fields));
+    }
+
+    public function hasSelfLinks(): bool
+    {
+        return array_filter($this->fields, self::linksItself(...)) !== [];
+    }
+
+    /**
+     * Points the links to the model itself at its id, now that it has one.
+     */
+    public function withSelfId(int $id): self
+    {
+        return $this->withFields(array_map(fn (FieldSpec $field) => self::linksItself($field)
+            ? $field->with(['settings' => [...$field->settings, 'target' => [...$field->settings['target'], 'model' => $id]]])
+            : $field, $this->fields));
+    }
+
+    private static function linksItself(FieldSpec $field): bool
+    {
+        return $field->type === 'relation' && RelationType::target($field->settings)['model'] === self::SELF_ID;
     }
 
     /**

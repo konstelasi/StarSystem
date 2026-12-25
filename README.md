@@ -1,6 +1,6 @@
 # StarSystem
 
-A content management system built on [StarDust](https://github.com/damarbob/stardust) and Laravel 13, made to run on ordinary shared hosting. It needs no shell access, no daemons and no queue worker. Background work runs in-process on a scheduled tick, driven by cron where the host has it or by a secret URL where it doesn't.
+A content management system built on [StarDust](https://github.com/damarbob/stardust) and Laravel 13, made to run on ordinary shared hosting. It needs no shell access, no daemons and no queue worker. Background work, such as indexing new fields, imports, exports and clean-up, runs in short rounds. Cron starts them where the host has it and a secret URL where it doesn't, and the install owner can also start one from the Health page.
 
 ## What's here
 

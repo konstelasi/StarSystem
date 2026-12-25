@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Activity\ActivityAction;
 use App\Activity\InstallLog;
 use App\Http\Controllers\Controller;
+use App\Update\CompatibilityReport;
 use App\Update\ReleaseFeed;
 use App\Update\UpdateException;
 use App\Update\Updater;
@@ -30,22 +31,31 @@ class UpdateController extends Controller
         private readonly Updater $updater,
         private readonly ReleaseFeed $feed,
         private readonly InstallLog $log,
+        private readonly CompatibilityReport $compatibility,
     ) {}
 
     public function show(): Response
     {
         $latest = $this->feed->latest();
         $current = $this->updater->currentVersion();
+        $available = $latest['release']?->newerThan($current) ?? false;
+        $composerModules = $this->updater->composerModules();
 
         return Inertia::render('admin/Updates', [
             'current' => $current,
             'latest' => [
-                'release' => $latest['release'] ? Arr::only($latest['release']->toArray(), ['version', 'published_at']) : null,
+                'release' => $latest['release'] ? [
+                    ...Arr::only($latest['release']->toArray(), ['version', 'published_at']),
+                    'notes_url' => $latest['release']->notesUrl(),
+                ] : null,
                 'error' => $latest['error'],
                 'warning' => $latest['warning'],
                 'checkedAt' => $latest['checkedAt'],
             ],
-            'available' => $latest['release']?->newerThan($current) ?? false,
+            'available' => $available,
+            // Not while an update runs, when the database is changing.
+            'incompatible' => $available && ! $this->updater->running() ? $this->compatibility->for($latest['release']->version, $composerModules === []) : [],
+            'composerModules' => $composerModules,
             'state' => $this->present($this->updater->state()),
             'steps' => ['update' => Updater::STEPS, 'rollback' => Updater::ROLLBACK_STEPS],
         ]);
@@ -60,7 +70,10 @@ class UpdateController extends Controller
 
     public function start(Request $request): RedirectResponse
     {
-        $request->validate(['version' => ['required', 'string']]);
+        $request->validate(
+            ['version' => ['required', 'string'], 'exported' => ['accepted']],
+            ['exported.accepted' => 'Tick the box to say you exported the database before updating.'],
+        );
 
         $release = $this->feed->latest()['release'];
 

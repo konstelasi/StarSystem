@@ -347,6 +347,27 @@ class UpdaterTest extends TestCase
         $this->assertStringContainsString('Mine', (string) file_get_contents("{$this->root}/themes/default-before-1-1-0/theme.json"));
     }
 
+    public function test_it_is_set_aside_too_when_the_release_left_the_default_theme_alone(): void
+    {
+        $zip = $this->ownerZip();
+
+        foreach (['theme.json' => '{"name":"Default","version":"1.0.0","requires":{"starsystem":"^1.0"}}', 'views/home.blade.php' => 'new home'] as $file => $content) {
+            $this->write($this->root, "themes/default/{$file}", $content);
+        }
+
+        $this->write($this->root, OwnerFiles::MANIFEST, (string) json_encode(OwnerFiles::manifest($this->root)));
+        $this->write($this->root, 'themes/default/theme.json', '{"name":"Mine","version":"1.0.0","requires":{"starsystem":"~1.0.0"}}');
+        Http::fake(['https://example.com/*' => Http::response($zip)]);
+
+        $updater = $this->updater();
+        $updater->start(new Release('1.1.0', 'https://example.com/starsystem-1.1.0.zip', hash('sha256', $zip)));
+        $this->drive($updater);
+
+        $this->assertSame(['themes/default' => 'themes/default-before-1-1-0'], $updater->state()['set_aside']);
+        $this->assertStringContainsString('^1.0', (string) file_get_contents("{$this->root}/themes/default/theme.json"));
+        $this->assertStringContainsString('Mine', (string) file_get_contents("{$this->root}/themes/default-before-1-1-0/theme.json"));
+    }
+
     /**
      * An installed 1.0.0 with the files an owner may edit, and the manifest
      * its release would have recorded for them.

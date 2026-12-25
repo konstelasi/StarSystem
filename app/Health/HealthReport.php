@@ -20,13 +20,17 @@ class HealthReport
     ) {}
 
     /**
+     * A run's error is the exception's own text, which can hold paths and
+     * SQL with another site's content in it, so only who installed the whole
+     * of it may read it.
+     *
      * @return array<string, mixed>
      */
-    public function toArray(): array
+    public function toArray(bool $withErrors = false): array
     {
         return [
             'profile' => config('stardust.profile'),
-            'tick' => $this->tick(),
+            'tick' => $this->tick($withErrors),
             // Paused ticks are still recorded, so a pause never reads as a
             // missing cron job; this says why nothing is being processed.
             'paused' => $this->pause->info(),
@@ -40,7 +44,7 @@ class HealthReport
     /**
      * @return array<string, mixed>
      */
-    private function tick(): array
+    private function tick(bool $withErrors): array
     {
         $recent = TickRun::query()->latest('id')->limit(20)->get();
 
@@ -57,7 +61,9 @@ class HealthReport
                 'budgetSeconds' => $run->budget_seconds,
                 'rounds' => $run->rounds,
                 'stopReason' => $run->stop_reason,
-                'error' => $run->error,
+                'error' => $withErrors || $run->error === null
+                    ? $run->error
+                    : 'This run failed. Whoever installed StarSystem can see the reason.',
             ])->all(),
         ];
     }

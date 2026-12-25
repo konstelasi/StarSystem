@@ -27,6 +27,7 @@ final class SaveResult
     /**
      * @param  array{operations: list<array<string, mixed>>, errors: list<array{field_uuid: ?string, message: string}>}  $preview
      * @param  Collection<int, SchemaChange>  $changes
+     * @param  list<string>  $leftOut  Labels of the fields an import didn't bring over.
      */
     public function __construct(
         public readonly string $status,
@@ -34,7 +35,16 @@ final class SaveResult
         public readonly array $preview,
         public readonly ?string $batch = null,
         public readonly Collection $changes = new Collection,
+        public readonly array $leftOut = [],
     ) {}
+
+    /**
+     * @param  list<string>  $fields
+     */
+    public function leavingOut(array $fields): self
+    {
+        return new self($this->status, $this->model, $this->preview, $this->batch, $this->changes, $fields);
+    }
 
     /**
      * @param  Collection<int, SchemaChange>  $changes

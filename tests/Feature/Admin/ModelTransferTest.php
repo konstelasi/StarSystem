@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Models\Role;
+use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
@@ -268,12 +269,12 @@ class ModelTransferTest extends TestCase
     public function test_an_import_cannot_link_to_a_model_the_importer_cannot_view()
     {
         $authors = $this->create('authors', 'Authors');
-        $message = '"Author": your role can\'t view Authors entries, so it can\'t link to them.';
 
-        // May import models, but holds nothing on Authors.
+        // May import models, but holds nothing on Authors. The file names
+        // Authors by number only, so the refusal doesn't name it.
         $this->actingAs($this->member([Ability::MODELS_IMPORT]))
             ->post($this->url('admin.models.import'), ['file' => $this->linkingFile($authors)])
-            ->assertSessionHasErrors(['file' => $message]);
+            ->assertSessionHasErrors(['file' => '"Author" links to a model that this file names only by a number, and no model you can view matches it. Export the file again, or choose to leave such links out.']);
         $this->assertFalse(SchemaModel::where('slug', 'posts')->exists());
 
         // Someone who can see Authors' entries as well may link to them.
@@ -306,6 +307,105 @@ class ModelTransferTest extends TestCase
             ->post($this->url('admin.models.duplicate', ['model' => $posts->id]), ['slug' => 'posts_copy', 'label' => 'Posts Copy'])
             ->assertSessionHasNoErrors();
         $this->assertTrue(SchemaModel::where('slug', 'posts_copy')->exists());
+    }
+
+    public function test_links_survive_a_move_to_another_site()
+    {
+        // Belongs to both sites.
+        $admin = User::factory()->create(['is_install_owner' => true]);
+        $authors = $this->create('authors', 'Authors');
+        $posts = $this->manager()->createModel(new ModelSchema('posts', 'Posts', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'author', 'Author', 'relation', $this->linkTo($authors)),
+        ]))->model;
+        $this->assertNotNull($posts);
+        // Posts also links to itself.
+        $this->manager()->save($posts, ModelSchema::fromModel($posts)->withFields([
+            ...ModelSchema::fromModel($posts)->fields,
+            new FieldSpec((string) Str::uuid(), 'parent', 'Parent', 'relation', $this->linkTo($posts)),
+        ]));
+        // Authors links back, so neither model can be first with every link.
+        $this->manager()->save($authors, ModelSchema::fromModel($authors)->withFields([
+            ...ModelSchema::fromModel($authors)->fields,
+            new FieldSpec((string) Str::uuid(), 'best', 'Best post', 'relation', $this->linkTo($posts)),
+        ]));
+
+        $files = [];
+        foreach (['authors' => $authors, 'posts' => $posts] as $slug => $model) {
+            $files[$slug] = (string) $this->actingAs($admin)
+                ->get($this->url('admin.models.export', ['model' => $model->id]))
+                ->assertOk()
+                ->getContent();
+        }
+
+        $written = json_decode($files['posts'], true)['fields'][1]['settings']['target'];
+        $this->assertSame(['authors', 'title'], [$written['model_slug'], $written['label_key']]);
+
+        $other = $this->makeSite(Str::lower(Str::random(12)).'.test');
+        $import = fn (string $slug, array $more = []) => $this->actingAs($admin)->post($this->url('admin.models.import', [], $other), [
+            'file' => UploadedFile::fake()->createWithContent('schema.json', $files[$slug]),
+            ...$more,
+        ]);
+
+        $import('posts')->assertSessionHasErrors(['file' => '"Author" links to the model "authors", which isn\'t here or which your role can\'t view. Import that model first, or choose to leave such links out.']);
+
+        $import('posts', ['leave_out_links' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.type', 'warning');
+        $import('authors')->assertSessionHasNoErrors();
+
+        [$newPosts, $newAuthors] = array_map(
+            fn (string $slug) => SchemaModel::withoutGlobalScopes()->where('tenant_id', $other->id)->where('slug', $slug)->sole(),
+            ['posts', 'authors'],
+        );
+        $fields = fn (SchemaModel $model) => SchemaField::withoutGlobalScopes()->where('model_id', $model->id)->get()->keyBy('key');
+
+        $this->assertEqualsCanonicalizing(['title', 'parent'], $fields($newPosts)->keys()->all());
+        $this->assertEquals(
+            ['model' => $newPosts->id, 'label_field' => $fields($newPosts)['title']->id],
+            $fields($newPosts)['parent']->settings['target'],
+        );
+        $this->assertEquals(
+            ['model' => $newPosts->id, 'label_field' => $fields($newPosts)['title']->id],
+            $fields($newAuthors)['best']->settings['target'],
+        );
+    }
+
+    public function test_an_import_says_the_same_for_a_model_it_hides_as_for_a_missing_one()
+    {
+        $this->create('authors', 'Authors');
+        $json = fn (string $slug) => (string) json_encode((new ModelSchema('posts', 'Posts', fields: [
+            new FieldSpec((string) Str::uuid(), 'author', 'Author', 'relation', [
+                'target' => ['model' => 1, 'label_field' => (string) Str::uuid(), 'model_slug' => $slug, 'label_key' => 'title'],
+            ]),
+        ]))->toJson());
+        $importer = $this->member([Ability::MODELS_IMPORT]);
+
+        foreach (['authors', 'nothing'] as $slug) {
+            $this->actingAs($importer)
+                ->post($this->url('admin.models.import'), ['text' => $json($slug)])
+                ->assertSessionHasErrors(['text' => "\"Author\" links to the model \"{$slug}\", which isn't here or which your role can't view. Import that model first, or choose to leave such links out."]);
+        }
+
+        $this->assertFalse(SchemaModel::where('slug', 'posts')->exists());
+    }
+
+    public function test_an_earlier_file_of_a_model_that_links_to_itself_imports()
+    {
+        $title = (string) Str::uuid();
+        $json = (string) json_encode((new ModelSchema('pages', 'Pages', fields: [
+            new FieldSpec($title, 'title', 'Title', 'text'),
+            // The id is the one the model had where the file was written.
+            new FieldSpec((string) Str::uuid(), 'parent', 'Parent', 'relation', ['target' => ['model' => 987, 'label_field' => $title]]),
+        ]))->toJson());
+
+        $this->actingAs($this->member([Ability::MODELS_IMPORT]))
+            ->post($this->url('admin.models.import'), ['text' => $json])
+            ->assertSessionHasNoErrors();
+
+        $pages = SchemaModel::where('slug', 'pages')->sole();
+        $fields = $pages->fields()->get()->keyBy('key');
+        $this->assertEquals(['model' => $pages->id, 'label_field' => $fields['title']->id], $fields['parent']->settings['target']);
     }
 
     /**

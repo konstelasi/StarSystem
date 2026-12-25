@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner';
 import ModelTransferController from '@/actions/App/Http/Controllers/Admin/ModelTransferController';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -145,6 +146,17 @@ watch(open, (isOpen) => {
                     >
                     <Input id="import-model-slug" name="slug" v-model="slug" />
                     <InputError :message="errors.slug" />
+                </div>
+
+                <div class="flex items-start gap-2">
+                    <Checkbox
+                        id="import-model-leave-out"
+                        name="leave_out_links"
+                        value="1"
+                    />
+                    <Label for="import-model-leave-out" class="leading-normal">
+                        Leave out links to models that aren't here
+                    </Label>
                 </div>
 
                 <DialogFooter class="gap-2">

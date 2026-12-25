@@ -21,6 +21,7 @@ class ImportModelRequest extends FormRequest
             'text' => ['nullable', 'required_without:file', 'string', 'max:200000'],
             'slug' => $this->slugRules(required: false),
             'label' => $this->labelRules(required: false),
+            'leave_out_links' => ['sometimes', 'boolean'],
         ];
     }
 
