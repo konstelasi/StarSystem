@@ -33,8 +33,9 @@ final class PublishRule
      *
      * @param  array<string, mixed>  $fields  The values to be saved, all of them, keyed by field key.
      * @param  Entry|null  $stored  The entry being saved, or null for a new one.
+     * @param  User|null  $by  Null for an account that is gone, which may publish nothing.
      */
-    public function refusal(SchemaModel $model, array $fields, ?Entry $stored, User $by): ?PublishRefusal
+    public function refusal(SchemaModel $model, array $fields, ?Entry $stored, ?User $by): ?PublishRefusal
     {
         $public = $this->heldBackOn($model, $by);
 
@@ -74,7 +75,7 @@ final class PublishRule
      * @param  array<string, mixed>  $fields
      * @return array<string, list<string>>
      */
-    public function problems(SchemaModel $model, array $fields, ?Entry $stored, User $by): array
+    public function problems(SchemaModel $model, array $fields, ?Entry $stored, ?User $by): array
     {
         $refusal = $this->refusal($model, $fields, $stored, $by);
 
@@ -96,7 +97,7 @@ final class PublishRule
      * The key of the published box when this account may not change it, for a
      * form to show it switched off. Null when it may, or there is none.
      */
-    public function lockedKey(SchemaModel $model, User $by): ?string
+    public function lockedKey(SchemaModel $model, ?User $by): ?string
     {
         return $this->lockedBox($model, $by)?->key;
     }
@@ -143,12 +144,12 @@ final class PublishRule
     /**
      * How the model is public, if it is and this account may not publish on it.
      */
-    private function heldBackOn(SchemaModel $model, User $by): ?PublicModel
+    private function heldBackOn(SchemaModel $model, ?User $by): ?PublicModel
     {
-        return $this->access->allows($by, Ability::ENTRIES_PUBLISH, $model->id) ? null : $this->public->forModel($model);
+        return $by !== null && $this->access->allows($by, Ability::ENTRIES_PUBLISH, $model->id) ? null : $this->public->forModel($model);
     }
 
-    private function lockedBox(SchemaModel $model, User $by): ?SchemaField
+    private function lockedBox(SchemaModel $model, ?User $by): ?SchemaField
     {
         $public = $this->heldBackOn($model, $by);
 
