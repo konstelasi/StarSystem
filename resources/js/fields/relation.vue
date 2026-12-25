@@ -39,7 +39,7 @@ const inForm = context !== null;
 const multiple = computed(() => booleanSetting(props.field, 'multiple'));
 
 const link = computed<ModelLink>(() => {
-    const raw = props.field.settings.link;
+    const raw = props.field.settings.target;
     const setting: Record<string, unknown> =
         typeof raw === 'object' && raw !== null
             ? (raw as Record<string, unknown>)

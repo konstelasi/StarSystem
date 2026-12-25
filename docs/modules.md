@@ -236,6 +236,75 @@ EntryWritten::listen(function (EntryWritten $event) {
 
 A listener that saves an entry is heard again. After 5 writes nested this way StarSystem stops announcing and logs it. Deleting a whole model doesn't announce its entries. Keep a listener quick and put slow work, such as sending mail, on the queue.
 
+### A model guard
+
+List `model_guard` under `points`. The guard is asked when the model builder shows what a save will do, when it saves, when a model is imported or copied, and before a model is deleted.
+
+```php
+use App\Models\SchemaModel;
+use App\Schema\ModelToCheck;
+use App\Schema\SchemaGuard;
+use App\Schema\SchemaGuards;
+
+class NotesGuard implements SchemaGuard
+{
+    public function errors(ModelToCheck $change): array
+    {
+        return [];
+    }
+
+    public function deleteProblem(SchemaModel $model): ?string
+    {
+        return $model->slug === 'notes' ? 'The Notes module uses this model. Switch the module off first.' : null;
+    }
+}
+
+// In your provider's boot():
+$this->app->make(SchemaGuards::class)->add('notes.kept', NotesGuard::class);
+```
+
+`errors()` answers a list of problems, each with `message` and with `field_uuid`, which is `null` for a problem with the whole model. `$change->current` is the model as saved, or `null` for a new one, and `$change->desired` is the model as it would become. Say in each sentence what depends on the model and where to undo that. If the guard throws, nothing is saved or deleted.
+
+### A part on an admin page
+
+List `view_slot` under `points` and set `assets` and `ui`. There are three places.
+
+| Class in `App\Slots` | Where the part shows | What the slot holds |
+| :-- | :-- | :-- |
+| `DashboardSlot` | On the dashboard | nothing |
+| `EntryListSlot` | Above a model's list of entries, not in its trash | `model` |
+| `EntryFormSlot` | Beside the form of an entry | `model` and `entryId`, which is `null` for a new entry |
+
+```php
+use App\Models\User;
+use App\Slots\DashboardSlot;
+use App\Slots\Slot;
+use App\Slots\SlotPart;
+
+class CountPart implements SlotPart
+{
+    public function script(): string
+    {
+        return 'notes.js';
+    }
+
+    public function component(): string
+    {
+        return 'NoteCount';
+    }
+
+    public function props(Slot $slot, User $user): ?array
+    {
+        return $user->can('notes.view') ? ['count' => 2] : null;
+    }
+}
+
+// In your provider's boot():
+DashboardSlot::add('notes.count', CountPart::class);
+```
+
+The script exports the component under the name `component()` gives, built like a page's script. Return `null` to show nothing. Anyone who can open the page sees the part, so check there what this person may see. A part that throws is left out, the page opens without it, and the Modules page shows why.
+
 ### A field type
 
 List the type under `field_types` in `module.json` and set `assets` and `ui`. No entry under `points` is needed. The type's key is your slug, a dot and the listed name.
@@ -256,7 +325,29 @@ The class extends `App\Schema\FieldTypes\FieldType`. It answers `key()`, `label(
 
 The component receives `field`, `modelValue`, `error` and `disabled`, and emits `update:modelValue`. A new entry starts it at the field's `default` setting or `null`. A type that throws, or names no script or component, is left out, and the Modules page shows why.
 
-To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
+## Keep records of your own
+
+Content belongs in entries. For anything else a module can make tables with Laravel migrations in `database/migrations/`. They run when the module is switched on and when an update is applied.
+
+A table's name starts with `mod_`, your slug and an underscore, such as `mod_notes_drafts`, with hyphens in the slug written as underscores. A migration that makes any other table is stopped before the table exists, and the module stays off. Name the migration files after your module as well, because all migrations share one list. In a table whose rows belong to a site, keep that site's id in a column and filter by it.
+
+## Give it to someone else
+
+Zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page. To update it, raise `version` and send a new zip. The zip can hold up to 5,000 files, 100 MB unpacked, and no links. Hidden files, `web.config` and `php.ini` are left out.
+
+If your module uses libraries, run `composer install --no-dev` in its folder before you zip it, so the zip carries `vendor/`. StarSystem loads them after its own, so where both have a library, StarSystem's copy is used. Two modules that carry the same library also share one copy. Give your libraries a namespace of their own with a tool such as PHP-Scoper to avoid that.
+
+For people who run Composer, publish the same folder as a package with this in its `composer.json`.
+
+```json
+{
+    "name": "you/starsystem-notes",
+    "type": "starsystem-module",
+    "autoload": { "psr-4": { "Modules\\Notes\\": "src/" } }
+}
+```
+
+After `composer require you/starsystem-notes` the module is on the Modules page, switched off like any new one. Composer updates and removes it from then on. An install with such modules is also updated with Composer, and the Updates page refuses to do it.
 
 ## Saving from a page
 

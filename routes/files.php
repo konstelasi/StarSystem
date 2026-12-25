@@ -27,7 +27,10 @@ Route::middleware(['web', 'auth', 'site.member', 'verified'])
     ->controller(FileApiController::class)
     ->group(function () {
         Route::get('/', 'index')->middleware('can:'.Ability::MEDIA_VIEW)->name('index');
+        Route::get('{uuid}/uses', 'uses')->middleware('can:'.Ability::MEDIA_VIEW)->name('uses');
         Route::post('/', 'store')->middleware('can:'.Ability::MEDIA_UPLOAD)->name('store');
         Route::patch('{uuid}', 'update')->middleware('can:'.Ability::MEDIA_UPDATE)->name('update');
         Route::delete('{uuid}', 'destroy')->middleware('can:'.Ability::MEDIA_DELETE)->name('destroy');
+        Route::post('{uuid}/restore', 'restore')->middleware('can:'.Ability::MEDIA_DELETE)->name('restore');
+        Route::delete('{uuid}/trash', 'purge')->middleware('can:'.Ability::MEDIA_DELETE)->name('purge');
     });

@@ -193,7 +193,10 @@ const existingSlugs = computed(() => props.models.map((model) => model.slug));
                                     </a>
                                 </Button>
                                 <DuplicateModelDialog
-                                    v-if="can('models.create')"
+                                    v-if="
+                                        can('models.create') &&
+                                        can('models.export', model.id)
+                                    "
                                     :model="model"
                                     :existing-slugs="existingSlugs"
                                 />

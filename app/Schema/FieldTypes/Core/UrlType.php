@@ -42,6 +42,7 @@ class UrlType extends FieldType
 
     protected function valueRules(array $settings): array
     {
-        return ['string', 'url', 'max:2048'];
+        // Any other scheme, such as javascript, would become a link on a page.
+        return ['string', 'url:http,https', 'max:2048'];
     }
 }

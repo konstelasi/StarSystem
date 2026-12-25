@@ -1,6 +1,7 @@
 <?php
 
 use App\Access\Ability;
+use App\Http\Controllers\Admin\EntryBulkController;
 use App\Http\Controllers\Admin\EntryController;
 use App\Http\Controllers\Admin\EntryVersionController;
 use App\Http\Middleware\RefuseDeletingModel;
@@ -25,7 +26,13 @@ Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class
         Route::post('{entry}/trash', [EntryController::class, 'moveToTrash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('trash.store')->whereNumber(['model', 'entry']);
         Route::post('{entry}/restore', [EntryController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('restore')->whereNumber(['model', 'entry']);
 
+        // One action on the entries ticked in the list or in the trash.
+        Route::post('bulk/trash', [EntryBulkController::class, 'trash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('bulk.trash')->whereNumber('model');
+        Route::post('bulk/restore', [EntryBulkController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('bulk.restore')->whereNumber('model');
+        Route::post('bulk/delete', [EntryBulkController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('bulk.destroy')->whereNumber('model');
+
         Route::get('{entry}/versions', [EntryVersionController::class, 'index'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.index')->whereNumber(['model', 'entry']);
+        Route::delete('{entry}/versions', [EntryVersionController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('versions.destroy')->whereNumber(['model', 'entry']);
         Route::get('{entry}/versions/{version}', [EntryVersionController::class, 'show'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.show')->whereNumber(['model', 'entry', 'version']);
         Route::post('{entry}/versions/{version}/restore', [EntryVersionController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('versions.restore')->whereNumber(['model', 'entry', 'version']);
     });

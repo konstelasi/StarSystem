@@ -151,7 +151,7 @@ class EntryPresenter
             }
 
             $ids = RelationType::ids($entry->fields[$field->key] ?? null);
-            $link = RelationType::link($field->settings);
+            $link = RelationType::target($field->settings);
             $target = $link['model'] === null ? null : $this->model($link['model']);
 
             $public = $target === null ? null : $this->publicModels()[$target->id] ?? null;

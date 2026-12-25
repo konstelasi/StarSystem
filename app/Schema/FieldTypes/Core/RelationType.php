@@ -48,7 +48,7 @@ class RelationType extends FieldType
     public function settings(): array
     {
         return [
-            Setting::modelLink('link', 'Links to', 'The model to pick entries from, and the field that names them.'),
+            Setting::modelLink('target', 'Links to', 'The model to pick entries from, and the field that names them.'),
             Setting::boolean('multiple', 'Allow several entries'),
         ];
     }
@@ -98,8 +98,8 @@ class RelationType extends FieldType
     {
         $resolved = parent::resolveSettings($given);
 
-        if (is_array($resolved['link']) && is_string($resolved['link']['model'] ?? null) && ctype_digit($resolved['link']['model'])) {
-            $resolved['link']['model'] = (int) $resolved['link']['model'];
+        if (is_array($resolved['target']) && is_string($resolved['target']['model'] ?? null) && ctype_digit($resolved['target']['model'])) {
+            $resolved['target']['model'] = (int) $resolved['target']['model'];
         }
 
         return $resolved;
@@ -112,11 +112,11 @@ class RelationType extends FieldType
      * @param  array<array-key, mixed>|null  $settings
      * @return array{model: ?int, label_field: ?string}
      */
-    public static function link(?array $settings): array
+    public static function target(?array $settings): array
     {
-        $link = is_array($settings['link'] ?? null) ? $settings['link'] : [];
-        $model = $link['model'] ?? null;
-        $labelField = $link['label_field'] ?? null;
+        $target = is_array($settings['target'] ?? null) ? $settings['target'] : [];
+        $model = $target['model'] ?? null;
+        $labelField = $target['label_field'] ?? null;
 
         return [
             'model' => self::wholeNumber($model),

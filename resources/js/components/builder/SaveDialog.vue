@@ -193,9 +193,15 @@ function confirmSave() {
                             "
                             aria-hidden="true"
                         />
-                        <span class="min-w-0 flex-1">{{
-                            operation.summary
-                        }}</span>
+                        <span class="min-w-0 flex-1">
+                            {{ operation.summary }}
+                            <span
+                                v-if="operation.note"
+                                class="block text-muted-foreground"
+                            >
+                                {{ operation.note }}
+                            </span>
+                        </span>
                         <span
                             v-if="operation.destructive"
                             class="shrink-0 text-xs font-medium text-destructive"

@@ -7,5 +7,6 @@
     "requires": {
         "starsystem": "^0.1"
     },
-    "provider": "Modules\\Faulty\\FaultyServiceProvider"
+    "provider": "Modules\\Faulty\\FaultyServiceProvider",
+    "points": ["entry_check"]
 }

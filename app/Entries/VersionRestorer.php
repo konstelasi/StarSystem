@@ -76,7 +76,7 @@ final class VersionRestorer
             }
         }
 
-        foreach ($this->refused($model, $old) as $key) {
+        foreach ($this->refused($model, $old, $current->fields) as $key) {
             unset($old[$key]);
             $kept[$key] = self::REFUSED;
         }
@@ -113,12 +113,13 @@ final class VersionRestorer
      * The keys whose old value a save would refuse.
      *
      * @param  array<string, mixed>  $values
+     * @param  array<array-key, mixed>  $held  What the entry holds now.
      * @return list<string>
      */
-    private function refused(SchemaModel $model, array $values): array
+    private function refused(SchemaModel $model, array $values, array $held): array
     {
         $rules = array_filter(
-            $this->entries->rulesFor($model),
+            $this->entries->rulesFor($model, $held),
             fn (string $name) => array_key_exists(explode('.', $name)[0], $values),
             ARRAY_FILTER_USE_KEY,
         );

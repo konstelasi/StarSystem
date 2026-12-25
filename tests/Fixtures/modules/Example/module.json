@@ -2,13 +2,14 @@
     "name": "Example",
     "slug": "example",
     "version": "1.0.0",
-    "description": "Shows how a module uses an action, a filter and a view slot.",
+    "description": "Attaches to every extension point StarSystem has.",
     "author": "StarSystem",
     "requires": {
         "starsystem": "^0.1"
     },
     "provider": "Modules\\Example\\ExampleServiceProvider",
     "assets": "dist",
+    "points": ["entry_written", "entry_check", "model_guard", "view_slot"],
     "field_types": {
         "rating": "Rating (example)"
     },

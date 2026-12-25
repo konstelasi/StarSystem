@@ -65,11 +65,11 @@ class ModuleAdminTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('modules.0.enabled', true)
                 ->where('modules.0.problem', null)
-                ->where('modules.0.notice', "module.json has a key StarSystem doesn't know, so it was ignored: pionts.")
+                ->where('modules.0.notices', ["module.json has a key StarSystem doesn't know, so it was ignored: pionts."])
             );
     }
 
-    public function test_the_list_shows_modules_and_their_view_slot()
+    public function test_the_list_shows_modules()
     {
         $this->addFixtureModule('Example');
         app(ModuleManager::class)->enable('example');
@@ -89,8 +89,6 @@ class ModuleAdminTest extends TestCase
                     ->where('problem', null)
                     ->etc()
                 )
-                // Slot names contain dots, so no dot-path lookup here.
-                ->where('hookSlots', fn ($slots) => collect($slots)->get('backend.view:modules:index')[0]['component'] === 'example::ExampleNotice')
             );
     }
 

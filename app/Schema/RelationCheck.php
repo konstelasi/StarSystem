@@ -85,7 +85,7 @@ final class RelationCheck
     private function linkProblem(FieldSpec $field, ?SchemaField $old, ?SchemaModel $current, ModelSchema $desired, array $targets, ?User $by): ?string
     {
         $name = $this->name($field);
-        $link = RelationType::link($field->settings);
+        $link = RelationType::target($field->settings);
 
         if ($link['model'] === null) {
             return "\"{$name}\": choose the model it links to.";
@@ -129,7 +129,7 @@ final class RelationCheck
 
         // A new label field prints other values of the linked entries, so
         // it needs the same permission as a new link.
-        $was = $old !== null && $old->type === 'relation' ? RelationType::link($old->settings) : null;
+        $was = $old !== null && $old->type === 'relation' ? RelationType::target($old->settings) : null;
         $moved = $was === null || $was['model'] !== $link['model'] || $was['label_field'] !== $link['label_field'];
 
         if ($by !== null && $moved && ! $this->access->allows($by, Ability::ENTRIES_VIEW, $target->id)) {
@@ -167,9 +167,9 @@ final class RelationCheck
                 : null;
         }
 
-        $was = RelationType::link($old->settings)['model'];
+        $was = RelationType::target($old->settings)['model'];
 
-        if ($was !== null && $was !== RelationType::link($field->settings)['model']) {
+        if ($was !== null && $was !== RelationType::target($field->settings)['model']) {
             $oldTitle = SchemaModel::query()->find($was)->label ?? 'another model';
 
             return $entriesExist()
@@ -210,7 +210,7 @@ final class RelationCheck
         $errors = [];
 
         foreach ($problems as $uuid => $problem) {
-            $user = $others->first(fn (SchemaField $other) => RelationType::link($other->settings)['label_field'] === $uuid);
+            $user = $others->first(fn (SchemaField $other) => RelationType::target($other->settings)['label_field'] === $uuid);
 
             if ($user !== null) {
                 $owner = SchemaModel::query()->find($user->model_id)->label ?? 'Another model';
@@ -238,7 +238,7 @@ final class RelationCheck
         $ids = [];
 
         foreach ($relations as $field) {
-            $id = RelationType::link($field->settings)['model'];
+            $id = RelationType::target($field->settings)['model'];
 
             if ($id !== null && $id !== $current?->id) {
                 $ids[$id] = $id;

@@ -47,7 +47,7 @@ final class EntryLinks
                 continue;
             }
 
-            $target = RelationType::link($field->settings)['model'];
+            $target = RelationType::target($field->settings)['model'];
 
             if ($target === null || ! $this->access->allows($user, Ability::ENTRIES_VIEW, $target)) {
                 $hidden[] = $field->key;
@@ -89,7 +89,7 @@ final class EntryLinks
                 continue;
             }
 
-            $target = RelationType::link($field->settings)['model'];
+            $target = RelationType::target($field->settings)['model'];
             $fresh[$field->key] = [$target, $ids];
 
             if ($target !== null) {
@@ -132,7 +132,7 @@ final class EntryLinks
         $wanted = [];
 
         foreach ($fields as $field) {
-            $link = RelationType::link($field->settings);
+            $link = RelationType::target($field->settings);
 
             if ($field->type !== 'relation' || $link['model'] === null) {
                 continue;

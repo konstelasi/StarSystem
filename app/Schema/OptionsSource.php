@@ -3,20 +3,17 @@
 namespace App\Schema;
 
 /**
- * Where a choice field's options come from, stored as a plain array in the
+ * The list of choices of a choice field, stored as a plain array in the
  * field's settings so it round-trips through the export format unchanged:
  *
  *   {kind: 'static', options: [{value, label}]}
- *   {kind: 'model', model: <model slug>, label_field: <field key>}
- *   {kind: 'hook', name: <hook name>}
  *
- * Only static options can be checked when a field is saved. Model and hook
- * options are resolved when an entry form is built.
+ * A field saved by an earlier version may hold another kind, which took its
+ * choices from a model or a module. It accepts any value until the model is
+ * saved again, and that save asks for a typed list.
  */
 final class OptionsSource
 {
-    public const KINDS = ['static', 'model', 'hook'];
-
     /**
      * @return array{kind: 'static', options: list<array{value: string, label: string}>}
      */
@@ -35,24 +32,7 @@ final class OptionsSource
     }
 
     /**
-     * @return array{kind: 'model', model: string, label_field: string}
-     */
-    public static function model(string $model, string $labelField): array
-    {
-        return ['kind' => 'model', 'model' => $model, 'label_field' => $labelField];
-    }
-
-    /**
-     * @return array{kind: 'hook', name: string}
-     */
-    public static function hook(string $name): array
-    {
-        return ['kind' => 'hook', 'name' => $name];
-    }
-
-    /**
-     * The allowed values of a static source, or null when they are only
-     * known at runtime.
+     * The allowed values of a typed list, or null when the setting isn't one.
      *
      * @return list<string>|null
      */
@@ -66,19 +46,35 @@ final class OptionsSource
     }
 
     /**
+     * A typed list with the values an entry already holds added to it.
+     */
+    public static function withHeld(mixed $source, mixed $held): mixed
+    {
+        $allowed = self::staticValues($source);
+
+        if ($allowed === null) {
+            return $source;
+        }
+
+        foreach (is_array($held) ? $held : [$held] as $value) {
+            if ((is_string($value) || is_int($value)) && ! in_array((string) $value, $allowed, true)) {
+                $source['options'][] = ['value' => (string) $value, 'label' => (string) $value];
+            }
+        }
+
+        return $source;
+    }
+
+    /**
      * @return list<string>
      */
     public static function errors(mixed $source): array
     {
-        if (! is_array($source) || ! in_array($source['kind'] ?? null, self::KINDS, true)) {
-            return ['Options must come from a list, a model or a hook.'];
+        if (! is_array($source) || ($source['kind'] ?? null) !== 'static') {
+            return ['Type the choices in as a list. They can no longer come from a model or a module, and entries keep what they hold.'];
         }
 
-        return match ($source['kind']) {
-            'static' => self::staticErrors($source['options'] ?? null),
-            'model' => self::filled($source, ['model', 'label_field'], 'Options from a model need the model and the field to show.'),
-            'hook' => self::filled($source, ['name'], 'Options from a hook need the hook name.'),
-        };
+        return self::staticErrors($source['options'] ?? null);
     }
 
     /**
@@ -92,8 +88,9 @@ final class OptionsSource
 
         $seen = [];
         foreach ($options as $option) {
-            if (! is_array($option) || ! is_string($option['value'] ?? null) || ! is_string($option['label'] ?? null)) {
-                return ['Every option needs a text value and a label.'];
+            if (! is_array($option) || ! is_string($option['value'] ?? null) || ! is_string($option['label'] ?? null)
+                || trim($option['value']) === '' || trim($option['label']) === '') {
+                return ['Every choice needs a stored value and a label.'];
             }
 
             if (isset($seen[$option['value']])) {
@@ -101,22 +98,6 @@ final class OptionsSource
             }
 
             $seen[$option['value']] = true;
-        }
-
-        return [];
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $source
-     * @param  list<string>  $keys
-     * @return list<string>
-     */
-    private static function filled(array $source, array $keys, string $message): array
-    {
-        foreach ($keys as $key) {
-            if (! is_string($source[$key] ?? null) || trim($source[$key]) === '') {
-                return [$message];
-            }
         }
 
         return [];

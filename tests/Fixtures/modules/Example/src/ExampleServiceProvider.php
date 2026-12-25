@@ -2,13 +2,15 @@
 
 namespace Modules\Example;
 
-use App\Hooks\Hook;
-use App\Models\Site;
+use App\Entries\EntryChecks;
+use App\Entries\EntryWritten;
 use App\Modules\ModuleServiceProvider;
 use App\Schema\FieldTypes\FieldTypes;
+use App\Schema\SchemaGuards;
+use App\Slots\DashboardSlot;
 
 /**
- * The example module: one field type, one action and one view slot.
+ * The example module, with one of everything a module can attach.
  */
 class ExampleServiceProvider extends ModuleServiceProvider
 {
@@ -17,14 +19,16 @@ class ExampleServiceProvider extends ModuleServiceProvider
         // A field type, offered in the model builder.
         $this->app->make(FieldTypes::class)->add('example.rating', RatingType::class);
 
-        // An action: remembers which site each saved entry belonged to.
-        Hook::addAction('backend.entries:saved', function (int $entryId, ?Site $site) {
-            Activity::$saved[] = ['entry' => $entryId, 'site' => $site?->id];
+        // A check before an entry is saved, and a guard before a model changes.
+        $this->app->make(EntryChecks::class)->add('example.title', TitleCheck::class);
+        $this->app->make(SchemaGuards::class)->add('example.kept', KeptModelGuard::class);
+
+        // A listener, which remembers the site each written entry belongs to.
+        EntryWritten::listen(function (EntryWritten $event) {
+            Activity::$saved[] = ['entry' => $event->entryId, 'site' => $event->model->tenant_id];
         });
 
-        // A view slot: a notice on the modules page, from dist/components.js.
-        $this->addToSlot('backend.view:modules:index', 'ExampleNotice', fn (array $context, ?Site $site) => [
-            'message' => "Example {$this->module->version} is running on {$site?->name}.",
-        ]);
+        // A part on the dashboard, drawn by dist/components.js.
+        DashboardSlot::add('example.notice', NoticePart::class);
     }
 }

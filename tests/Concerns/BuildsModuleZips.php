@@ -4,6 +4,7 @@ namespace Tests\Concerns;
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use RuntimeException;
 use ZipArchive;
 
 /**
@@ -59,6 +60,22 @@ trait BuildsModuleZips
         $zip->addFromString('Example/src/secrets', '/etc/passwd');
         $zip->setExternalAttributesName('Example/src/secrets', ZipArchive::OPSYS_UNIX, (0120777 << 16));
         $zip->close();
+
+        return $path;
+    }
+
+    /**
+     * A module zip with $from replaced by $to in its bytes, for what the zip
+     * extension won't write itself. Both have to be of one length.
+     */
+    protected function tamperedZip(string $from, string $to, string $path): string
+    {
+        $bytes = (string) file_get_contents($path);
+        file_put_contents($path, str_replace($from, $to, $bytes, $count));
+
+        if ($count === 0 || strlen($from) !== strlen($to)) {
+            throw new RuntimeException("The zip doesn't hold {$from}, or {$to} has another length.");
+        }
 
         return $path;
     }

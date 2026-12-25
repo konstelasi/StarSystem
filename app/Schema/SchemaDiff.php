@@ -404,7 +404,7 @@ final class SchemaDiff
         $changes = [];
 
         if ($current->slug !== $desired->slug) {
-            $changes[] = "the model slug to {$desired->slug}";
+            $changes[] = "the address name to {$desired->slug}";
         }
 
         if ([$current->label, $current->icon, $current->group] !== [$desired->label, $desired->icon, $desired->group]) {

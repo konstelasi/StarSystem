@@ -77,6 +77,12 @@ const emit = defineEmits<{
                         }"
                     />
                 </div>
+                <p
+                    v-if="item.notice"
+                    class="pl-6 text-xs text-muted-foreground"
+                >
+                    {{ item.notice }}
+                </p>
                 <p v-if="item.error" class="pl-6 text-xs text-destructive">
                     {{ item.error }}
                 </p>

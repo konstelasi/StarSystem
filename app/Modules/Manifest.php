@@ -13,7 +13,7 @@ use JsonException;
  *     {
  *         "manifest": 1,                     // optional, the version of this format
  *         "name": "Example",                 // folder name, StudlyCase
- *         "slug": "example",                 // identity in URLs, the database and hook names
+ *         "slug": "example",                 // identity in URLs, the database and extension keys
  *         "version": "1.0.0",
  *         "description": "What it does.",
  *         "author": "Someone",
@@ -88,7 +88,9 @@ final class Manifest
      * @param  array<string, string>  $fieldTypes  The field types the module adds, by short name, each with its label.
      * @param  int  $ui  The version of the UI contract its scripts were built for, 0 when it puts none on a page.
      * @param  list<ModulePage>  $pages  The module's admin pages.
+     * @param  bool  $bundled  Whether the module ships with StarSystem.
      * @param  list<string>  $ignored  Keys in the file that nothing reads.
+     * @param  string|null  $package  The Composer package the module is, null for a folder in modules/.
      */
     private function __construct(
         public readonly string $name,
@@ -108,6 +110,7 @@ final class Manifest
         public readonly bool $bundled,
         public readonly array $ignored,
         public readonly string $path,
+        public readonly ?string $package,
     ) {}
 
     /**
@@ -115,7 +118,7 @@ final class Manifest
      *
      * @throws InvalidManifest
      */
-    public static function load(string $directory): self
+    public static function load(string $directory, ?string $package = null): self
     {
         $file = $directory.DIRECTORY_SEPARATOR.self::FILE;
 
@@ -123,13 +126,13 @@ final class Manifest
             throw new InvalidManifest('The module has no '.self::FILE.'.');
         }
 
-        return self::fromJson((string) file_get_contents($file), $directory);
+        return self::fromJson((string) file_get_contents($file), $directory, $package);
     }
 
     /**
      * @throws InvalidManifest
      */
-    public static function fromJson(string $json, string $directory): self
+    public static function fromJson(string $json, string $directory, ?string $package = null): self
     {
         try {
             $data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
@@ -141,7 +144,7 @@ final class Manifest
             throw new InvalidManifest(self::FILE.' must be a JSON object.');
         }
 
-        return self::fromArray($data, $directory);
+        return self::fromArray($data, $directory, $package);
     }
 
     /**
@@ -149,7 +152,7 @@ final class Manifest
      *
      * @throws InvalidManifest
      */
-    public static function fromArray(array $data, string $directory): self
+    public static function fromArray(array $data, string $directory, ?string $package = null): self
     {
         // Before anything else, since a newer format may differ anywhere.
         self::format($data['manifest'] ?? 1);
@@ -235,9 +238,10 @@ final class Manifest
             fieldTypes: $fieldTypes,
             ui: $scripted ? $ui : 0,
             pages: $pages,
-            bundled: $bundled,
+            bundled: $bundled && $package === null,
             ignored: self::ignored($data),
             path: $directory,
+            package: $package,
         );
     }
 
@@ -270,6 +274,15 @@ final class Manifest
     public function sourcePath(): string
     {
         return $this->path.DIRECTORY_SEPARATOR.'src';
+    }
+
+    /**
+     * The libraries a module in modules/ carries, as Composer laid them out
+     * when its zip was built.
+     */
+    public function librariesPath(): string
+    {
+        return $this->path.DIRECTORY_SEPARATOR.'vendor';
     }
 
     /**

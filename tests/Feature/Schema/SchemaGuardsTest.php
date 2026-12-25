@@ -23,7 +23,7 @@ class SchemaGuardsTest extends TestCase
         parent::setUp();
 
         // An empty registry, without the guards the app adds while it boots.
-        $this->app->instance(HookRegistry::class, new HookRegistry($this->app));
+        $this->app->instance(HookRegistry::class, new HookRegistry);
         $this->guards = $this->app->make(SchemaGuards::class);
     }
 

@@ -84,6 +84,12 @@ final class FieldSpec
             throw InvalidSchemaException::at("{$path}.settings", 'must be an object');
         }
 
+        // Files exported before the setting was renamed hold `link`.
+        if ($json['type'] === 'relation' && array_key_exists('link', $settings) && ! array_key_exists('target', $settings)) {
+            $settings['target'] = $settings['link'];
+            unset($settings['link']);
+        }
+
         foreach (['helper', 'layout_slot'] as $name) {
             if (isset($json[$name]) && ! is_string($json[$name])) {
                 throw InvalidSchemaException::at("{$path}.{$name}", 'must be a string or null');

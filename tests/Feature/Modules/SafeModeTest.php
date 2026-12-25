@@ -2,7 +2,8 @@
 
 namespace Tests\Feature\Modules;
 
-use App\Hooks\Hook;
+use App\Entries\EntryChecks;
+use App\Hooks\HookRegistry;
 use App\Models\Module;
 use App\Models\User;
 use App\Modules\ModuleManager;
@@ -59,7 +60,9 @@ class SafeModeTest extends TestCase
         $this->assertNotNull($faulty->last_error_at);
 
         // What it added before throwing is gone, and the example's stays.
-        $this->assertFalse(Hook::hasFilter('schema.field_types'));
+        $checks = array_column(app(HookRegistry::class)->extensions(EntryChecks::class), 'key');
+        $this->assertContains('example.title', $checks);
+        $this->assertNotContains('faulty.check', $checks);
         $this->assertSame(['example.rating'], array_keys(app(FieldTypes::class)->types()));
     }
 

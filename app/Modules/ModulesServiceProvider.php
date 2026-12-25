@@ -2,7 +2,6 @@
 
 namespace App\Modules;
 
-use App\Hooks\Hook;
 use App\Models\Module;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +13,7 @@ class ModulesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ModuleAutoloader::class);
+        $this->app->singleton(ComposerModules::class, fn () => new ComposerModules(base_path('vendor/composer/installed.php')));
         $this->app->singleton(ModuleManager::class);
         $this->app->singleton(ModuleLoader::class);
         $this->app->singleton(SafeMode::class);
@@ -32,10 +32,6 @@ class ModulesServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(base_path('routes/modules.php'));
 
         $this->app->make(ModuleLoader::class)->bootLoaded();
-
-        // For modules that build on each other: fired once every provider,
-        // core and module, has booted.
-        $this->app->booted(fn () => Hook::doAction('core.modules:init'));
 
         Inertia::share('moduleNotices', fn (Request $request) => $this->notices($request));
         Inertia::share('modulePages', fn (Request $request) => $request->user() === null

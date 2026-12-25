@@ -147,11 +147,13 @@ class FieldTypesTest extends TestCase
             'not an email' => ['email', [], false, 'nope', false],
             'url' => ['url', [], false, 'https://example.com', true],
             'not a url' => ['url', [], false, 'example', false],
+            'a script url' => ['url', [], false, 'javascript://alert(1)', false],
+            'a file url' => ['url', [], false, 'ftp://example.com/menu.pdf', false],
             'colour' => ['color', [], false, '#aabbcc', true],
             'not a colour' => ['color', [], false, 'red', false],
             'radio in options' => ['radio', $colours, false, 'red', true],
             'radio outside options' => ['radio', $colours, false, 'green', false],
-            'radio from a hook is not checked here' => ['radio', ['options' => OptionsSource::hook('menus')], false, 'anything', true],
+            'radio whose choices came from elsewhere takes any value' => ['radio', ['options' => ['kind' => 'hook', 'name' => 'menus']], false, 'anything', true],
             'select one' => ['select', $colours, false, 'blue', true],
             'select several' => ['select', [...$colours, 'multiple' => true], false, ['red', 'blue'], true],
             'select several outside options' => ['select', [...$colours, 'multiple' => true], false, ['red', 'green'], false],
@@ -221,11 +223,11 @@ class FieldTypesTest extends TestCase
         $errors = fn (mixed $options) => $registry->get('select')->settingErrors($registry->get('select')->resolveSettings(['options' => $options]));
 
         $this->assertSame([], $errors(OptionsSource::static([['value' => 'a', 'label' => 'A']])));
-        $this->assertSame([], $errors(OptionsSource::model('authors', 'name')));
-        $this->assertSame([], $errors(OptionsSource::hook('menus')));
         $this->assertNotSame([], $errors(OptionsSource::static([['value' => 'a', 'label' => 'A'], ['value' => 'a', 'label' => 'Again']])));
-        $this->assertNotSame([], $errors(['kind' => 'model', 'model' => 'authors']));
-        $this->assertNotSame([], $errors(['kind' => 'sql', 'query' => 'select 1']));
+        $this->assertNotSame([], $errors(['kind' => 'model', 'model' => 'authors', 'label_field' => 'name']));
+        $this->assertNotSame([], $errors(['kind' => 'hook', 'name' => 'menus']));
+        $this->assertNotSame([], $errors(OptionsSource::static([['value' => '', 'label' => 'Nothing']])));
+        $this->assertNotSame([], $errors(OptionsSource::static([['value' => 'a', 'label' => ' ']])));
         $this->assertNotSame([], $errors('red,blue'));
     }
 
@@ -242,7 +244,7 @@ class FieldTypesTest extends TestCase
         $descriptor = (new RelationType)->toArray();
 
         $this->assertSame(['relation', 'Relation', 'link-2', 'choice'], [$descriptor['key'], $descriptor['label'], $descriptor['icon'], $descriptor['category']]);
-        $this->assertSame(['link' => 'model_link', 'multiple' => 'boolean'], array_column($descriptor['settings'], 'input', 'key'));
+        $this->assertSame(['target' => 'model_link', 'multiple' => 'boolean'], array_column($descriptor['settings'], 'input', 'key'));
         $this->assertSame(['model' => null, 'label_field' => null], $descriptor['settings'][0]['default']);
         $this->assertSame(['declaredType' => 'int', 'canFilter' => true], $descriptor['storage']);
     }
@@ -339,12 +341,12 @@ class FieldTypesTest extends TestCase
         $uuid = '3f0c9a2e-5b1d-4c8e-9a47-6d2e1f0b8c35';
 
         $this->assertSame(
-            ['link' => ['model' => 7, 'label_field' => $uuid], 'multiple' => false],
-            $type->resolveSettings(['link' => ['model' => '7', 'label_field' => $uuid], 'colour' => 'red']),
+            ['target' => ['model' => 7, 'label_field' => $uuid], 'multiple' => false],
+            $type->resolveSettings(['target' => ['model' => '7', 'label_field' => $uuid], 'colour' => 'red']),
         );
-        $this->assertSame(['link' => ['model' => null, 'label_field' => null], 'multiple' => false], $type->resolveSettings([]));
-        $this->assertSame('posts', $type->resolveSettings(['link' => ['model' => 'posts']])['link']['model']);
-        $this->assertSame('posts', $type->resolveSettings(['link' => 'posts'])['link']);
+        $this->assertSame(['target' => ['model' => null, 'label_field' => null], 'multiple' => false], $type->resolveSettings([]));
+        $this->assertSame('posts', $type->resolveSettings(['target' => ['model' => 'posts']])['target']['model']);
+        $this->assertSame('posts', $type->resolveSettings(['target' => 'posts'])['target']);
     }
 
     public function test_a_relation_link_is_checked()
@@ -352,7 +354,7 @@ class FieldTypesTest extends TestCase
         $type = new RelationType;
         $uuid = '3f0c9a2e-5b1d-4c8e-9a47-6d2e1f0b8c35';
         $message = 'The link must name a model and one of its fields.';
-        $errors = fn (mixed $link) => $type->settingErrors($type->resolveSettings(['link' => $link]));
+        $errors = fn (mixed $link) => $type->settingErrors($type->resolveSettings(['target' => $link]));
 
         $this->assertSame([], $errors(['model' => 7, 'label_field' => $uuid]));
         $this->assertSame([], $errors(['model' => '7', 'label_field' => $uuid]));
@@ -370,11 +372,11 @@ class FieldTypesTest extends TestCase
         $uuid = '3f0c9a2e-5b1d-4c8e-9a47-6d2e1f0b8c35';
         $none = ['model' => null, 'label_field' => null];
 
-        $this->assertSame(['model' => 7, 'label_field' => $uuid], RelationType::link(['link' => ['model' => '7', 'label_field' => $uuid]]));
-        $this->assertSame($none, RelationType::link(null));
-        $this->assertSame($none, RelationType::link([]));
-        $this->assertSame($none, RelationType::link(['link' => 'posts']));
-        $this->assertSame($none, RelationType::link(['link' => ['model' => 0, 'label_field' => '']]));
+        $this->assertSame(['model' => 7, 'label_field' => $uuid], RelationType::target(['target' => ['model' => '7', 'label_field' => $uuid]]));
+        $this->assertSame($none, RelationType::target(null));
+        $this->assertSame($none, RelationType::target([]));
+        $this->assertSame($none, RelationType::target(['target' => 'posts']));
+        $this->assertSame($none, RelationType::target(['target' => ['model' => 0, 'label_field' => '']]));
     }
 
     public function test_ids_reads_a_stored_or_submitted_value()
