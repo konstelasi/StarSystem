@@ -26,3 +26,33 @@ export function relativeTime(
 
     return 'just now';
 }
+
+/**
+ * A moment as the clock of another time zone shows it, or null when that is
+ * the same as here or the browser doesn't know the zone. `here` and `locale`
+ * are for tests.
+ */
+export function inTimeZone(
+    iso: string,
+    zone: string,
+    here?: string,
+    locale?: string,
+): string | null {
+    const date = new Date(iso);
+    const write = (timeZone?: string) =>
+        date.toLocaleString(locale, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+            timeZone,
+        });
+
+    try {
+        const there = write(zone);
+
+        return Number.isNaN(date.getTime()) || there === write(here)
+            ? null
+            : there;
+    } catch {
+        return null;
+    }
+}

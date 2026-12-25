@@ -9,6 +9,7 @@ use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\FieldTypes\FieldTypeRegistry;
+use App\Schema\FieldTypes\MissingTypes;
 use App\Schema\InvalidSchemaException;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
@@ -46,6 +47,7 @@ class ModelBuilderController extends Controller
         // Closures, so the builder's poll for `states` builds only that.
         return Inertia::render('admin/models/Builder', [
             'fieldComponents' => fn () => (object) $this->fieldTypes->components(),
+            'missingModules' => fn () => (object) app(MissingTypes::class)->modules($model->fields),
             'model' => fn () => ['id' => $model->id, 'schema_rev' => $model->schema_rev],
             'fieldTypes' => fn () => $this->fieldTypes->toArray(),
             'schema' => fn () => $this->schema->export($model),

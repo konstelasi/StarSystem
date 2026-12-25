@@ -203,7 +203,10 @@ function remove() {
                     >
                         <ArrowDown /> Move down
                     </DropdownMenuItem>
-                    <DropdownMenuItem :disabled="busy" @select="duplicate">
+                    <DropdownMenuItem
+                        :disabled="busy || type === undefined"
+                        @select="duplicate"
+                    >
                         <Copy /> Duplicate
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />

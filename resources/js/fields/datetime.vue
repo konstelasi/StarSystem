@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { Input } from '@/components/ui/input';
 import FieldShell from '@/fields/parts/FieldShell.vue';
 import { asString, booleanSetting } from '@/fields/support';
 import type { FieldRendererProps } from '@/fields/support';
+import { inTimeZone } from '@/lib/time';
 
 /**
  * Dates are stored as `YYYY-MM-DD`. Date-times are stored in UTC as
@@ -14,6 +16,20 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>();
 
 const dateOnly = computed(() => booleanSetting(props.field, 'date_only'));
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The time visitors read, when the site is in another time zone. */
+const onSite = computed(() => {
+    const zone = usePage().props.siteTimezone;
+    const stored = asString(props.modelValue);
+
+    if (typeof zone !== 'string' || stored === '' || dateOnly.value) {
+        return null;
+    }
+
+    const time = inTimeZone(stored, zone);
+
+    return time === null ? null : { zone, time };
+});
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -82,11 +98,22 @@ const onInput = (raw: string | number) => {
                 :required="field.required"
                 :disabled="disabled"
                 :aria-invalid="invalid"
-                :aria-describedby="describedBy"
+                :aria-describedby="
+                    dateOnly
+                        ? describedBy
+                        : [`${id}-zone`, describedBy].filter(Boolean).join(' ')
+                "
                 @update:model-value="onInput"
             />
-            <span v-if="!dateOnly" class="text-xs text-muted-foreground">
-                Your time zone: {{ timeZone }}
+            <span
+                v-if="!dateOnly"
+                :id="`${id}-zone`"
+                class="text-xs text-muted-foreground"
+            >
+                Your time zone: {{ timeZone }}.
+                <template v-if="onSite">
+                    On the site this is {{ onSite.time }} ({{ onSite.zone }}).
+                </template>
             </span>
         </div>
     </FieldShell>
