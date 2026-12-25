@@ -147,6 +147,9 @@ class OldAddressLinesTest extends TestCase
         $save(['old_addresses' => "/a /b\n/b /c"])->assertSessionHasErrors(['old_addresses' => 'Line 1: /b is an old address too, so visitors would be sent around in a circle.']);
         $this->assertSame('', $this->addresses->list());
 
+        // Empty lines at the top count, or the wrong line would get corrected.
+        $save(['old_addresses' => "\n\n/a /b\nwrong"])->assertSessionHasErrors(['old_addresses' => 'Line 4: write an old address and a new one, such as /old /new.']);
+
         $save(['old_addresses' => "/old-shop /shop\n"])->assertSessionHasNoErrors();
         $this->assertSame(['old_addresses' => true], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->sole()->properties);
         $this->get('/admin/pages/frontend/site')->assertInertia(fn (Assert $page) => $page->where('props.oldAddresses', '/old-shop /shop'));
