@@ -41,7 +41,6 @@ final class PageWriter
     public function write(SchemaModel $model, SchemaField $body, string $about, string $title, string $purpose, bool $live): array
     {
         $types = $this->savable($body);
-        $nothing = 'The answer held nothing that fits this page. Try again.';
 
         if ($types === []) {
             throw AiException::because('None of the blocks on this page can be written without a picture.');
@@ -55,6 +54,7 @@ final class PageWriter
         $blocks = [];
         $read = [];
         $gaps = false;
+        $dropped = false;
 
         foreach ($this->suggester->suggest($field, $model->label, $this->request($about, $title, $purpose, $live)) as $block) {
             $type = $types[$block['type']] ?? null;
@@ -68,6 +68,16 @@ final class PageWriter
 
             foreach ($type->fields() as $value) {
                 $text = $this->own($value, $block['data'][$value->key] ?? '', $said);
+
+                // Visitors read this page as soon as it is saved, so no gap may stand in it.
+                // Asked before the cut, which could take the gap and leave half a sentence.
+                if ($live && $this->facts->hasGap($text)) {
+                    $dropped = true;
+
+                    continue;
+                }
+
+                $text = $this->fit($value, $text);
 
                 if ($text === '') {
                     continue;
@@ -86,7 +96,9 @@ final class PageWriter
         }
 
         if ($blocks === []) {
-            throw AiException::because($nothing);
+            throw AiException::because($dropped
+                ? 'Every part of the answer needed a figure or an address you did not give. Add it to the description, or write the home page yourself.'
+                : 'The answer held nothing that fits this page. Try again.');
         }
 
         return ['blocks' => $blocks, 'read' => $read, 'gaps' => $gaps];
@@ -135,24 +147,30 @@ final class PageWriter
     }
 
     /**
-     * A suggested text without the figures and addresses nobody gave, still no
-     * longer than its value takes.
+     * A suggested text without the figures and addresses nobody gave.
      */
     private function own(BlockField $value, string $text, string $said): string
     {
-        if ($text === '' || $value->type === 'rich_text') {
-            return $text === '' ? '' : $this->facts->keepInHtml($text, $said);
+        if ($text === '') {
+            return '';
         }
 
-        $kept = $this->facts->keep($text, $said);
+        return $value->type === 'rich_text' ? $this->facts->keepInHtml($text, $said) : $this->facts->keep($text, $said);
+    }
 
-        if ($kept === $text) {
+    /**
+     * No longer than its value takes, which a gap in place of a figure can
+     * make it.
+     */
+    private function fit(BlockField $value, string $text): string
+    {
+        if ($value->type === 'rich_text') {
             return $text;
         }
 
         $max = $value->settings['max_length'] ?? null;
 
-        return trim(mb_substr($kept, 0, is_numeric($max) ? (int) $max : ($value->type === 'text' ? 255 : null)));
+        return $this->facts->dropCutGap(mb_substr($text, 0, is_numeric($max) ? (int) $max : ($value->type === 'text' ? 255 : null)));
     }
 
     /**
@@ -171,16 +189,21 @@ final class PageWriter
     }
 
     /**
-     * The purpose comes last, since it is what a long request can lose.
+     * The person's words come last and whole. The purpose is a model's guess,
+     * so it is named as one, and it is what a long request can lose.
      */
     private function request(string $about, string $title, string $purpose, bool $live): string
     {
-        $request = "Write the page \"{$title}\" of this business's website. State no phone number, address, email, price, opening hour, name or figure that isn't in the words below. "
+        $start = "Write the page \"{$title}\" of this business's website. ";
+        $rules = 'State no fact, phone number, address, email, price, opening hour, name or figure that isn\'t in the words at the end. '
             .($live
                 ? 'Leave out what is missing, because this page goes online as soon as it is saved.'
-                : 'Where the page needs one, leave a gap such as [Add your phone number], starting with Add, or with Isi in Indonesian.')
-            ."\n\nThe words:\n{$about}\n\nWhat the page is for: {$purpose}";
+                : 'Where the page needs one, leave a gap such as [Add your phone number], starting with Add, or with Isi in Indonesian.');
+        $before = "\n\nWhat the page is for, as a guess that is no source of facts: ";
+        $words = "\n\nThe words of the person, the only source of facts:\n{$about}";
+        $room = max(0, self::LONGEST_REQUEST - mb_strlen($start.$rules.$before.$words));
+        $guess = $purpose === '' || $room === 0 ? '' : $before.mb_substr($purpose, 0, $room);
 
-        return mb_substr($request, 0, self::LONGEST_REQUEST);
+        return mb_substr($start.$rules.$guess.$words, 0, self::LONGEST_REQUEST);
     }
 }

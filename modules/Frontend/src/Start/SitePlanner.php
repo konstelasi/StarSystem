@@ -5,6 +5,7 @@ namespace Modules\Frontend\Start;
 use App\Ai\AiException;
 use App\Ai\Assistant;
 use App\Ai\Prompt;
+use App\Sites\CurrentSite;
 use Illuminate\Support\Str;
 
 /**
@@ -25,6 +26,7 @@ final class SitePlanner
     public function __construct(
         private readonly Assistant $assistant,
         private readonly OwnFacts $facts,
+        private readonly CurrentSite $site,
     ) {}
 
     /**
@@ -44,16 +46,23 @@ final class SitePlanner
                 continue;
             }
 
-            $title = $this->line($raw['title'] ?? null, $about, self::LONGEST_TITLE);
+            $kind = in_array($raw['kind'] ?? null, self::MADE, true) && ! isset($kinds[$raw['kind']]) ? $raw['kind'] : 'new';
+            $title = $this->line($raw['title'] ?? null, $about);
+
+            // A title stands in the menu and in the address, so it holds no gap.
+            if ($this->facts->hasGap($title)) {
+                $title = $kind === 'new' ? '' : $this->word(Str::ucfirst($kind));
+            }
+
+            $title = $this->cut($title, self::LONGEST_TITLE);
             $same = Str::lower($title);
 
             if ($title === '' || isset($titles[$same])) {
                 continue;
             }
 
-            $kind = in_array($raw['kind'] ?? null, self::MADE, true) && ! isset($kinds[$raw['kind']]) ? $raw['kind'] : 'new';
             $titles[$same] = $kinds[$kind] = true;
-            $pages[] = ['kind' => $kind, 'title' => $title, 'purpose' => $this->line($raw['purpose'] ?? null, $about, self::LONGEST_PURPOSE)];
+            $pages[] = ['kind' => $kind, 'title' => $title, 'purpose' => $this->cut($this->line($raw['purpose'] ?? null, $about), self::LONGEST_PURPOSE)];
         }
 
         if ($pages === []) {
@@ -87,13 +96,22 @@ final class SitePlanner
         return [...$kept, ...$home];
     }
 
-    private function line(mixed $text, string $about, int $most): string
+    private function line(mixed $text, string $about): string
     {
-        if (! is_string($text)) {
-            return '';
-        }
+        return is_string($text) ? $this->facts->keep(Str::squish($text), $about) : '';
+    }
 
-        return trim(mb_substr($this->facts->keep(Str::squish($text), $about), 0, $most));
+    private function cut(string $text, int $most): string
+    {
+        return $this->facts->dropCutGap(mb_substr($text, 0, $most));
+    }
+
+    /**
+     * In the site's language, where the module has it.
+     */
+    private function word(string $text): string
+    {
+        return (string) __($text, [], $this->site->get()->locale ?: config()->string('app.locale'));
     }
 
     private function instructions(): string
@@ -101,6 +119,7 @@ final class SitePlanner
         return 'You propose the pages of a small new website for a business. "request" says in the person\'s own words what the business does. '
             .'Propose 3 to '.self::MOST_PAGES.' pages. Exactly one has the kind "home", one the kind "about" and one the kind "contact", and every other has the kind "new". '
             .'Give each a short title of at most '.self::LONGEST_TITLE.' characters, and as its purpose one sentence of at most '.self::LONGEST_PURPOSE.' characters that says what the page is for. '
+            .'A purpose says which questions the page answers and claims nothing about the business. '
             .'Write titles and purposes in the language of the request. Invent no fact, price, name, review or figure, and propose no page that would be empty without ones the request doesn\'t give.';
     }
 
