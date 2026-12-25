@@ -312,7 +312,11 @@ function save() {
             keepInAddress();
             await takeSaved();
         },
-        onError: () => void showFirstRefusal(),
+        onError: () => {
+            void showFirstRefusal();
+            // The tab is chosen by now, and the address lost it here too.
+            keepInAddress();
+        },
     });
 }
 </script>

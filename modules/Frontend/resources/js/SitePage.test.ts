@@ -126,3 +126,15 @@ test('a save says what the form was loaded with and takes what the server kept',
         was: { home: 'welcome', contact: 'reach-us' },
     });
 });
+
+test('a refused save keeps its tab in the address', async () => {
+    const { save } = open('/admin/pages/frontend/site#search');
+
+    await save();
+    // Inertia loads the page again without the tab in its address.
+    window.history.replaceState(null, '', '/admin/pages/frontend/site');
+    answers.onError({ description: 'That is too long.' });
+    await nextTick();
+
+    expect(window.location.hash).toBe('#search');
+});
