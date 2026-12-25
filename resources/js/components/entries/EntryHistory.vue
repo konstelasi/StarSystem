@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { ArrowLeft, History, RotateCcw } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import DeleteHistory from '@/components/entries/DeleteHistory.vue';
 import FieldChangeView from '@/components/entries/FieldChangeView.vue';
 import HistoryLimits from '@/components/entries/HistoryLimits.vue';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,8 @@ const rows = ref<VersionRow[]>([]);
 const next = ref<number | null>(null);
 const limits = ref<VersionLimits | null>(null);
 const loading = ref(false);
+/** How many older versions this account may delete. */
+const deletable = ref(0);
 const failed = ref(false);
 
 const chosen = ref<number | null>(null);
@@ -57,18 +60,21 @@ const restoring = ref(false);
 
 let request = 0;
 
-watch(open, (isOpen) => {
+function startOver() {
     request++;
     rows.value = [];
     next.value = null;
     chosen.value = null;
     detail.value = null;
     reading.value = false;
+    deletable.value = 0;
 
-    if (isOpen) {
+    if (open.value) {
         void load();
     }
-});
+}
+
+watch(open, startOver);
 
 async function load(more = false) {
     const id = request;
@@ -90,6 +96,7 @@ async function load(more = false) {
         rows.value = more ? [...rows.value, ...page.data] : page.data;
         next.value = page.next;
         limits.value = page.limits;
+        deletable.value = page.deletable;
 
         if (!more && rows.value.length > 0) {
             void choose(rows.value[0].version);
@@ -324,6 +331,14 @@ function restoreVersion() {
                             </Button>
                         </li>
                     </ol>
+                    <div v-if="deletable > 0" class="border-t p-2">
+                        <DeleteHistory
+                            :model-id="modelId"
+                            :entry-id="entryId"
+                            :count="deletable"
+                            @deleted="startOver"
+                        />
+                    </div>
                     <div v-if="limits" class="border-t p-4">
                         <HistoryLimits v-model="limits" />
                     </div>
