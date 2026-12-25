@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\CheckedRestore;
 use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
@@ -11,7 +12,6 @@ use App\Entries\EntryFiles;
 use App\Entries\EntryLinks;
 use App\Entries\EntryList;
 use App\Entries\EntryManager;
-use App\Entries\EntryRestorer;
 use App\Entries\RestoredEntry;
 use App\Files\File;
 use App\Http\Controllers\Controller;
@@ -53,7 +53,7 @@ class EntryController extends Controller
         private readonly EntryChecks $checks,
         private readonly CheckedWrites $writes,
         private readonly PublishRule $publishing,
-        private readonly EntryRestorer $restorer,
+        private readonly CheckedRestore $restores,
         private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
     ) {}
@@ -145,20 +145,8 @@ class EntryController extends Controller
         $restored = new RestoredEntry(false, []);
 
         if ($this->entries->isTrashed($found)) {
-            $by = $this->user($request);
-
             try {
-                $restored = $this->writes->run($model, function () use ($by, $model, $entry) {
-                    $current = $this->entryOr404($model, $entry);
-
-                    // Something may have changed while it was away, such as its
-                    // address being given to another entry.
-                    $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $current->fields), $current, $by);
-
-                    return $problems !== []
-                        ? array_values($problems)[0][0]
-                        : $this->restorer->restore($model, $current, $by);
-                });
+                $restored = $this->restores->restore($model, $entry, $this->user($request)) ?? abort(404);
             } catch (LockTimeoutException) {
                 return $this->busy();
             }

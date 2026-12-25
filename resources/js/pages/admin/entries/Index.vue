@@ -8,8 +8,9 @@ import {
     RotateCcw,
     Trash2,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import DeleteEntryDialog from '@/components/entries/DeleteEntryDialog.vue';
+import EntryBulkBar from '@/components/entries/EntryBulkBar.vue';
 import EntryListFilters from '@/components/entries/EntryListFilters.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -22,6 +23,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { cellText, EMPTY_CELL } from '@/fields/display';
@@ -165,6 +167,48 @@ function post(url: string, entryId: number) {
     );
 }
 
+/** As many as the server takes at once, which is one page of the list. */
+const MOST_SELECTED = 50;
+
+const selected = ref<number[]>([]);
+
+const selectable = computed(() =>
+    props.entries.filter((entry) =>
+        inTrash.value ? entry.can.restore || entry.can.delete : entry.can.trash,
+    ),
+);
+
+const ticked = computed(() =>
+    selectable.value.filter((entry) => selected.value.includes(entry.id)),
+);
+
+const full = computed(() => ticked.value.length >= MOST_SELECTED);
+
+const allTicked = computed(
+    () =>
+        ticked.value.length > 0 &&
+        ticked.value.length ===
+            Math.min(selectable.value.length, MOST_SELECTED),
+);
+
+function toggle(id: number, on: boolean) {
+    selected.value = on
+        ? [...selected.value, id]
+        : selected.value.filter((chosen) => chosen !== id);
+}
+
+function toggleAll(on: boolean) {
+    selected.value = on
+        ? selectable.value.slice(0, MOST_SELECTED).map((entry) => entry.id)
+        : [];
+}
+
+// A tick on a row that is no longer on the screen would act unseen.
+watch(
+    () => [props.view, props.mine, props.sort, JSON.stringify(props.filters)],
+    () => (selected.value = []),
+);
+
 setLayoutProps({
     breadcrumbs: [
         { title: 'Models', href: models() },
@@ -275,6 +319,16 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
             </Button>
         </div>
 
+        <EntryBulkBar
+            v-if="ticked.length > 0"
+            :model-id="model.id"
+            :ids="ticked.map((entry) => entry.id)"
+            :in-trash="inTrash"
+            :may-restore="ticked.some((entry) => entry.can.restore)"
+            :may-delete="ticked.some((entry) => entry.can.delete)"
+            @clear="selected = []"
+        />
+
         <Card v-if="!hasFields && !inTrash">
             <CardHeader class="items-center text-center">
                 <Blocks class="size-8 text-muted-foreground" />
@@ -336,6 +390,19 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
             <table class="w-full text-sm">
                 <thead>
                     <tr>
+                        <th v-if="selectable.length > 0" class="w-0 px-4 py-2">
+                            <Checkbox
+                                :model-value="allTicked"
+                                :aria-label="
+                                    selectable.length > MOST_SELECTED
+                                        ? `Select the first ${MOST_SELECTED} entries`
+                                        : 'Select all entries'
+                                "
+                                @update:model-value="
+                                    (on) => toggleAll(on === true)
+                                "
+                            />
+                        </th>
                         <th
                             v-for="(column, position) in columns"
                             :key="column.key"
@@ -372,6 +439,17 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                         :key="entry.id"
                         class="align-top"
                     >
+                        <td v-if="selectable.length > 0" class="px-4 py-2">
+                            <Checkbox
+                                v-if="selectable.includes(entry)"
+                                :model-value="selected.includes(entry.id)"
+                                :disabled="full && !selected.includes(entry.id)"
+                                :aria-label="`Select ${entryName(entry) ?? `entry ${entry.id}`}`"
+                                @update:model-value="
+                                    (on) => toggle(entry.id, on === true)
+                                "
+                            />
+                        </td>
                         <td
                             v-for="(column, position) in columns"
                             :key="column.key"
