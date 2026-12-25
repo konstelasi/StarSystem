@@ -80,9 +80,9 @@ class ImportControllerTest extends TestCase
 
         $this->get(route('admin.import.show', $import))->assertInertia(fn (Assert $page) => $page
             ->component('admin/import/Show')
-            ->where('summary.types.0.type', 'post')
-            ->where('summary.types.0.count', 2)
-            ->where('summary.types.0.slug', 'posts')
+            ->where('summary.types.0.type', 'page')
+            ->where('summary.types.0.count', 3)
+            ->where('summary.types.0.slug', 'pages')
             ->where('summary.media', 1));
 
         $this->delete(route('admin.import.destroy', $import))->assertRedirect(route('admin.import.index'));

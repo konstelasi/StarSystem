@@ -70,7 +70,13 @@ class MessagesPageTest extends TestCase
 
         $this->from(self::PAGE)->post(route('frontend.messages.read', $first))->assertRedirect(self::PAGE);
         $this->assertSame(1, $this->get(self::PAGE)->inertiaProps('props.unread'));
-        $this->from(self::PAGE)->post(route('frontend.messages.read-all'))->assertRedirect(self::PAGE);
+        // One that came after the list was opened stays new, since nobody has seen it.
+        $seen = $this->get(self::PAGE)->inertiaProps('props.newest_id');
+        $late = $this->message($this->defaultSite()->id);
+        $this->from(self::PAGE)->post(route('frontend.messages.read-all'), ['up_to' => $seen])->assertRedirect(self::PAGE);
+        $this->assertSame(1, $this->get(self::PAGE)->inertiaProps('props.unread'));
+        $this->assertDatabaseHas('ss_visitor_messages', ['id' => $late, 'read_at' => null]);
+        $this->from(self::PAGE)->post(route('frontend.messages.read-all'), ['up_to' => $late])->assertRedirect(self::PAGE);
         $this->assertSame(0, $this->get(self::PAGE)->inertiaProps('props.unread'));
 
         $this->post(route('frontend.messages.read', $elsewhere))->assertNotFound();
@@ -79,7 +85,7 @@ class MessagesPageTest extends TestCase
 
         // Reading all of them left the other site's one unread.
         $this->assertDatabaseHas('ss_visitor_messages', ['id' => $elsewhere, 'read_at' => null]);
-        $this->assertSame([$second, $elsewhere], DB::table('ss_visitor_messages')->orderBy('id')->pluck('id')->all());
+        $this->assertSame([$second, $elsewhere, $late], DB::table('ss_visitor_messages')->orderBy('id')->pluck('id')->all());
     }
 
     public function test_older_messages_are_on_further_pages()
@@ -97,6 +103,7 @@ class MessagesPageTest extends TestCase
             ->where('props.messages.0.id', $ids[1])
             ->where('props.older_url', null)
             ->where('props.newest_url', self::PAGE)
+            ->where('props.newest_id', $ids[51])
         );
     }
 

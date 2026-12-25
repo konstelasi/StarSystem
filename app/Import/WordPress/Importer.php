@@ -20,6 +20,7 @@ use App\PublicAccess\PublishRule;
 use App\Schema\SchemaManager;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use StarDust\Read\Entry;
 use Throwable;
@@ -36,6 +37,9 @@ final class Importer
 {
     /** A row that has cost this many requests is given up on. */
     private const MOST_ATTEMPTS = 3;
+
+    /** The longest old address that is remembered. */
+    private const MOST_PATH = 191;
 
     /** The longest text a filterable field holds. */
     private const MOST_TEXT = 4096;
@@ -278,6 +282,7 @@ final class Importer
 
             if ($written !== null) {
                 $link->update(['entry_id' => $written->id]);
+                $this->rememberAddress($import, $row, $model, $written->id);
                 $this->finish($row, WordPressImportRow::DONE, $notes);
 
                 return;
@@ -315,7 +320,44 @@ final class Importer
         }
 
         $link->update(['entry_id' => $entryId]);
+        $this->rememberAddress($import, $row, $model, $entryId);
         $this->finish($row, WordPressImportRow::DONE, $notes);
+    }
+
+    /**
+     * Notes where the post was in WordPress, so an old link can lead to it
+     * even when its new address differs. It is kept the way the website module
+     * reads old addresses. What the owner wrote for that address stays.
+     */
+    private function rememberAddress(WordPressImport $import, WordPressImportRow $row, SchemaModel $model, int $entryId): void
+    {
+        $link = (string) ($row->payload['link'] ?? '');
+
+        // "/?p=12", as a draft has, is not told apart by its path.
+        if (parse_url($link, PHP_URL_QUERY) !== null) {
+            return;
+        }
+
+        $path = trim(rawurldecode((string) parse_url($link, PHP_URL_PATH)), "/ \t\r\n");
+
+        if (! mb_check_encoding($path, 'UTF-8')) {
+            return;
+        }
+
+        // A server drops "index.php" before the path is compared.
+        $path = (string) preg_replace('~^index\.php(/|$)~', '', mb_strtolower($path));
+
+        if ($path === '' || mb_strlen($path) > self::MOST_PATH || preg_match('/[\x00-\x1F\x7F]/', $path) === 1) {
+            return;
+        }
+
+        $at = ['tenant_id' => $import->tenant_id, 'path' => $path];
+
+        if (DB::table('ss_old_addresses')->where($at)->whereNotNull('target')->exists()) {
+            return;
+        }
+
+        DB::table('ss_old_addresses')->updateOrInsert($at, ['model_id' => $model->id, 'entry_id' => $entryId, 'target' => null, 'created_at' => now()]);
     }
 
     /**

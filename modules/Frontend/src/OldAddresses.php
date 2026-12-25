@@ -7,6 +7,7 @@ use App\Entries\EntryManager;
 use App\Entries\EntryVersions;
 use App\Entries\EntryWritten;
 use App\Http\AddressConflicts;
+use App\Models\EntryVersion;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
@@ -20,8 +21,9 @@ use Illuminate\Support\Facades\DB;
  * wins, so this is asked only when the router found none.
  *
  * Three things can answer, in this order: a line the owner wrote, an entry
- * that had this address before it was renamed, and the one published entry
- * that has the same last part, so "2024/05/hello" finds "blog/hello".
+ * that had this address before it was renamed, and, for an address nothing
+ * here had, the one published entry that has the same last part, so
+ * "2024/05/hello" finds "blog/hello".
  */
 final class OldAddresses
 {
@@ -30,6 +32,9 @@ final class OldAddresses
     private const MOST_PATH = 191;
 
     private const MOST_TARGET = 500;
+
+    /** How many versions are read to find that an address was once public. */
+    private const MOST_VERSIONS = 20;
 
     /** How many rows of the address table a last part is looked for in. */
     private const MOST_ROUTES = 5;
@@ -78,16 +83,23 @@ final class OldAddresses
             return $this->written($row->target);
         }
 
-        $address = ($row === null ? null : $this->presentAddress($row)) ?? $this->sameName($tidied);
+        // An entry that had this address may only be offline for a while, so
+        // its visitors are not handed to a namesake for good.
+        $address = $row === null ? $this->sameName($tidied) : $this->presentAddress($row);
 
         return $address === null || $address === url(trim(rawurldecode($path), '/')) ? null : $this->forHeader($address);
     }
 
     /**
-     * Remembers the former address of a published entry that was renamed.
+     * Remembers the former address of a renamed entry that was public there,
+     * and forgets what led to an entry that is deleted for good.
      */
     public function note(EntryWritten $event): void
     {
+        if ($event->change === EntryChange::Deleted) {
+            OldAddress::query()->where('model_id', $event->model->id)->where('entry_id', $event->entryId)->whereNull('target')->delete();
+        }
+
         if ($event->change !== EntryChange::Updated) {
             return;
         }
@@ -110,7 +122,7 @@ final class OldAddresses
 
         $old = $before->held($field)['value'];
 
-        if (is_string($old) && $this->router->hasPage($routes, $route, $old) && $this->publishing->wasPublished($event->model, $before)) {
+        if (is_string($old) && $this->router->hasPage($routes, $route, $old) && $this->wasPublicAt($event->model, $field, $before, $old)) {
             $path = $this->pathOf($route, $old);
             $row = OldAddress::query()->firstOrNew(['path' => $path]);
 
@@ -123,9 +135,57 @@ final class OldAddresses
         $new = $entry->fields[$field->key] ?? null;
 
         // The address shows the entry again, so there is nothing to lead from.
+        // Another entry's memory stays: this one may be a draft.
         if (is_string($new) && $new !== '') {
-            OldAddress::query()->where('path', $this->pathOf($route, $new))->whereNull('target')->delete();
+            OldAddress::query()->where('path', $this->pathOf($route, $new))->whereNull('target')
+                ->where('model_id', $event->model->id)->where('entry_id', $entry->id)->delete();
         }
+    }
+
+    /**
+     * Remembers the address a model had before the Site page gave it another.
+     * Such a row has the model and no entry.
+     *
+     * @param  list<array<string, mixed>>  $before  The rows of the address table before the save.
+     * @param  list<array<string, mixed>>  $after
+     */
+    public function noteRoutes(array $before, array $after): void
+    {
+        $now = array_column($after, 'path', 'model_id');
+
+        foreach ($before as ['model_id' => $model, 'path' => $path]) {
+            if ($path !== '' && isset($now[$model]) && $now[$model] !== $path) {
+                $row = OldAddress::query()->firstOrNew(['path' => $path]);
+
+                // What the owner wrote stays.
+                if ($row->target === null) {
+                    $row->fill(['model_id' => $model, 'entry_id' => null])->save();
+                }
+            }
+        }
+
+        // An address that is a model's again leads nowhere else.
+        OldAddress::query()->whereNull('entry_id')->whereNull('target')->whereIn('path', array_values($now))->delete();
+    }
+
+    /**
+     * Whether anyone could read the entry while it had this address: at the
+     * version given, or at an earlier one with the same address. A page is
+     * often taken offline and saved before it is renamed.
+     */
+    private function wasPublicAt(SchemaModel $model, SchemaField $field, EntryVersion $before, string $old): bool
+    {
+        $version = $before;
+
+        for ($read = 1; $version !== null && $version->held($field)['value'] === $old; $read++) {
+            if ($this->publishing->wasPublished($model, $version)) {
+                return true;
+            }
+
+            $version = $read < self::MOST_VERSIONS ? $this->versions->find($model, $version->entry_id, $version->version - 1) : null;
+        }
+
+        return false;
     }
 
     /**
@@ -326,6 +386,7 @@ final class OldAddresses
 
     /**
      * Where the entry that had this address is now, if anyone may read it.
+     * For a model's former address it is where the model's list is now.
      */
     private function presentAddress(OldAddress $row): ?string
     {
@@ -334,8 +395,12 @@ final class OldAddresses
         $model = $route === null ? null : SchemaModel::query()->find($route->modelId);
         $public = $model === null ? null : $this->access->forModel($model);
 
-        if ($route === null || $model === null || $public === null || $row->entry_id === null) {
+        if ($route === null || $model === null || $public === null) {
             return null;
+        }
+
+        if ($row->entry_id === null) {
+            return $route->list ? url($route->path) : null;
         }
 
         /** @var SchemaField|null $field */
@@ -351,6 +416,10 @@ final class OldAddresses
     /**
      * The page of the one published entry whose address is the path's last
      * part. Null when none or several have it.
+     *
+     * An address under a model's own, present or former, such as
+     * "blog/hello", is looked for in that model alone. The form of the address decides, never whether a
+     * draft is there, which would tell that it exists.
      */
     private function sameName(string $path): ?string
     {
@@ -364,7 +433,9 @@ final class OldAddresses
         $routes = $this->settings->routes();
         $found = [];
 
-        foreach (array_slice($routes, 0, self::MOST_ROUTES) as $route) {
+        $under = count($segments) === 2 ? $this->routesAt($routes, $segments[0]) : [];
+
+        foreach ($under ?: array_slice($routes, 0, self::MOST_ROUTES) as $route) {
             $model = $this->router->hasPage($routes, $route, $name) ? SchemaModel::query()->find($route->modelId) : null;
             $public = $model === null ? null : $this->access->forModel($model);
 
@@ -374,6 +445,27 @@ final class OldAddresses
         }
 
         return count($found) === 1 ? $found[0] : null;
+    }
+
+    /**
+     * The rows of the model that is at this address, or was before the Site
+     * page moved it.
+     *
+     * @param  list<FrontendRoute>  $routes
+     * @return list<FrontendRoute>
+     */
+    private function routesAt(array $routes, string $path): array
+    {
+        $at = array_values(array_filter($routes, fn (FrontendRoute $route) => $route->path === $path));
+
+        if ($at !== []) {
+            return $at;
+        }
+
+        $former = OldAddress::query()->where('path', $path)->whereNull('entry_id')->whereNull('target')->first();
+        $route = $former === null ? null : $this->routeOf($routes, (int) $former->model_id);
+
+        return $route === null ? [] : [$route];
     }
 
     /**

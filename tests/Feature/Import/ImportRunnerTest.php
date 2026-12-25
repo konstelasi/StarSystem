@@ -25,6 +25,7 @@ use App\Schema\Operations\RenameField;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -122,20 +123,35 @@ class ImportRunnerTest extends TestCase
         $secret = $rows['Secret']->fields;
         $this->assertSame('hello-world-11', $secret['slug']);
         $this->assertEquals(0, $secret['published']);
-        $this->assertEquals(0, $entries->page($pages)->rows[0]->fields['published']);
+        $pageIds = collect($entries->page($pages)->rows)->mapWithKeys(fn ($entry) => [$entry->fields['slug'] => $entry->id]);
+        $this->assertEquals(0, collect($entries->page($pages)->rows)->firstWhere('fields.title', 'About')->fields['published']);
+
+        // Where each post was is remembered, so an old link leads to it and not
+        // to another one with the same last part. An address that is only a
+        // question, as a draft's is, is left out.
+        $remembered = fn () => DB::table('ss_old_addresses')->where('tenant_id', $this->site->id)->whereNull('target')->pluck('entry_id', 'path')->all();
+        $this->assertEquals([
+            'services/team' => $pageIds['team'],
+            'about/team' => $pageIds['team-16'],
+            '2024/05/my_post' => $rows['My post']->id,
+        ], $remembered());
 
         // The same export again adds nothing.
         $again = $this->scanned();
         $this->begin($again, $models, ['old.example.com']);
-        $this->assertSame(4, $again->rows()->where('state', WordPressImportRow::SKIPPED)->count());
-        $this->assertCount(2, $entries->page($posts)->rows);
+        $this->assertSame(7, $again->rows()->where('state', WordPressImportRow::SKIPPED)->count());
+        $this->assertCount(3, $entries->page($posts)->rows);
+        $this->assertCount(3, $remembered());
         $this->assertSame(1, File::query()->count());
 
         // A request that died after writing an entry doesn't write it twice.
-        WordPressImportLink::query()->where('wp_id', 13)->update(['entry_id' => null]);
+        // What the owner has written for an address stays.
+        DB::table('ss_old_addresses')->where('path', 'about/team')->update(['target' => '/contact', 'model_id' => null, 'entry_id' => null]);
+        WordPressImportLink::query()->whereIn('wp_id', [13, 16])->update(['entry_id' => null]);
         $third = $this->scanned();
         $this->begin($third, $models);
-        $this->assertCount(1, $entries->page($pages)->rows);
+        $this->assertCount(3, $entries->page($pages)->rows);
+        $this->assertSame('/contact', DB::table('ss_old_addresses')->where('path', 'about/team')->value('target'));
         $this->assertNotNull(WordPressImportLink::query()->where('wp_id', 13)->value('entry_id'));
 
         $import->update(['status' => WordPressImport::UNDOING]);
@@ -144,7 +160,7 @@ class ImportRunnerTest extends TestCase
         $this->assertSame(WordPressImport::UNDONE, $import->status);
         $this->drain();
         $this->assertSame([], $entries->page($posts)->rows);
-        $this->assertCount(2, $entries->page($posts, trashed: true)->rows);
+        $this->assertCount(3, $entries->page($posts, trashed: true)->rows);
         $this->assertSame(1, File::query()->count());
     }
 
@@ -168,7 +184,7 @@ class ImportRunnerTest extends TestCase
 
         $entries = app(EntryManager::class);
         $slugs = fn () => collect($entries->page($posts)->rows)->pluck('fields.slug')->sort()->values()->all();
-        $this->assertSame(['hello-world', 'hello-world-11'], $slugs());
+        $this->assertSame(['hello-world', 'hello-world-11', 'my-post'], $slugs());
 
         // The request died between writing the entry and noting its id.
         $link = WordPressImportLink::query()->where('wp_id', 10)->sole();
@@ -178,7 +194,7 @@ class ImportRunnerTest extends TestCase
         $import->update(['status' => WordPressImport::IMPORTING]);
         $this->run_($import);
 
-        $this->assertSame(['hello-world', 'hello-world-11'], $slugs());
+        $this->assertSame(['hello-world', 'hello-world-11', 'my-post'], $slugs());
         $this->assertSame($entryId, $link->refresh()->entry_id);
     }
 
@@ -198,7 +214,7 @@ class ImportRunnerTest extends TestCase
         $this->begin($import, ['post' => $posts]);
 
         $failed = $import->rows()->where('state', WordPressImportRow::FAILED)->get();
-        $this->assertCount(2, $failed);
+        $this->assertCount(3, $failed);
         $this->assertStringContainsString('model builder', $failed[0]->notes[0]);
         $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
     }
@@ -232,7 +248,7 @@ class ImportRunnerTest extends TestCase
         $lock->release();
         $this->run_($import);
 
-        $this->assertCount(2, app(EntryManager::class)->page($posts)->rows);
+        $this->assertCount(3, app(EntryManager::class)->page($posts)->rows);
     }
 
     public function test_someone_who_may_not_publish_brings_nothing_into_a_model_where_all_is_public()
@@ -257,7 +273,7 @@ class ImportRunnerTest extends TestCase
         $import->update(['created_by' => $person->id]);
         $this->begin($import, ['post' => $posts]);
         $failed = $import->rows()->where('state', WordPressImportRow::FAILED)->get();
-        $this->assertCount(2, $failed);
+        $this->assertCount(3, $failed);
         $this->assertStringContainsString('may not publish', $failed[0]->notes[0]);
         $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
     }

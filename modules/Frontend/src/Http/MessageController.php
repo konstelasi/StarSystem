@@ -4,6 +4,7 @@ namespace Modules\Frontend\Http;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Modules\Frontend\Contact\VisitorMessage;
 
@@ -24,9 +25,15 @@ class MessageController extends Controller
         return back();
     }
 
-    public function readAll(): RedirectResponse
+    /**
+     * Only up to the newest message there was when the list was opened, so one
+     * that came since stays new.
+     */
+    public function readAll(Request $request): RedirectResponse
     {
-        VisitorMessage::query()->whereNull('read_at')->update(['read_at' => now()]);
+        $request->validate(['up_to' => ['required', 'integer']]);
+
+        VisitorMessage::query()->whereNull('read_at')->where('id', '<=', $request->integer('up_to'))->update(['read_at' => now()]);
 
         return back();
     }

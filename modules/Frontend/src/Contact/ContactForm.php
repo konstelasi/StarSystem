@@ -45,6 +45,26 @@ final class ContactForm
     }
 
     /**
+     * An address of this site without scheme or host, so the browser keeps the
+     * ones it has. Behind a proxy that ends https, a full address would say
+     * http, and the form would not be sent. A folder the install is in stays.
+     */
+    public function path(string $address): string
+    {
+        return (string) parse_url(url($address), PHP_URL_PATH);
+    }
+
+    /**
+     * Where visitors find the page the form is on, as a path.
+     */
+    public function pagePath(FrontendMatch $match): string
+    {
+        return $match->kind === FrontendMatch::HOME
+            ? $this->path('').'/'
+            : $this->path($this->settings->contact()['page']);
+    }
+
+    /**
      * Whether visitors can find the form. Without a page chosen there is none
      * to find, which counts as not shown.
      */
@@ -134,7 +154,7 @@ final class ContactForm
         $contact = $this->settings->contact();
 
         return new HtmlString(view()->file(__DIR__.'/../../views/contact-form.blade.php', [
-            'action' => url('_contact'),
+            'action' => $this->path('_contact'),
             'page' => $contact['page'],
             'note' => $contact['note'],
             'locale' => $this->locale(),
@@ -143,6 +163,14 @@ final class ContactForm
             'sent' => $sent,
             'closed' => $closed,
         ])->render());
+    }
+
+    /**
+     * Where it is noted that the form turned people away, having taken all it takes in a day.
+     */
+    public function fullKey(): string
+    {
+        return 'contact-full:'.$this->site->tenantId();
     }
 
     /**

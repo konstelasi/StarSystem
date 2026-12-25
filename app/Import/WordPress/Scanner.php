@@ -204,6 +204,7 @@ final class Scanner
         return $this->row(WordPressImportRow::POST, $type, $wpId, [
             'title' => $values['title'] ?? '',
             'slug' => $values['wp:post_name'] ?? '',
+            'link' => trim($values['link'] ?? ''),
             'content' => $values['content:encoded'] ?? '',
             'excerpt' => $values['excerpt:encoded'] ?? '',
             'date' => $this->date($values['wp:post_date_gmt'] ?? '', $values['wp:post_date'] ?? ''),
