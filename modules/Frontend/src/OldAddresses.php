@@ -143,7 +143,7 @@ final class OldAddresses
     }
 
     /**
-     * Remembers the address a model had before the Site page gave it another.
+     * Remembers the address a model had before the Website page gave it another.
      * Such a row has the model and no entry.
      *
      * @param  list<array<string, mixed>>  $before  The rows of the address table before the save.
@@ -189,7 +189,7 @@ final class OldAddresses
     }
 
     /**
-     * The owner's lines, as the Site page edits them.
+     * The owner's lines, as the Website page edits them.
      */
     public function list(): string
     {
@@ -448,7 +448,7 @@ final class OldAddresses
     }
 
     /**
-     * The rows of the model that is at this address, or was before the Site
+     * The rows of the model that is at this address, or was before the Website
      * page moved it.
      *
      * @param  list<FrontendRoute>  $routes

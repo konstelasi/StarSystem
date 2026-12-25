@@ -20,7 +20,7 @@
     "pages": [
         {
             "key": "site",
-            "title": "Site",
+            "title": "Website",
             "icon": "globe",
             "group": "Build",
             "ability": "view",

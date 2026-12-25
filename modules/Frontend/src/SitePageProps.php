@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Modules\Frontend\Contact\ContactForm;
 
 /**
- * What the Site page shows: the themes, and the address table with what each
+ * What the Website page shows: the themes, and the address table with what each
  * row can be made of.
  */
 final class SitePageProps implements ModulePageProps

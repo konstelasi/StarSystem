@@ -45,10 +45,10 @@ final class FrontendCheck implements SchemaGuard
             }
 
             $message = match (true) {
-                $now === null => "\"{$saved->label}\" is used as {$use['role']} on the Site page, so it can't be removed.",
-                $now->type !== $saved->type => "\"{$saved->label}\" is used as {$use['role']} on the Site page, so its type can't change.",
-                $use['filterable'] && ! $now->filterable => "\"{$saved->label}\" is used as {$use['role']} on the Site page, so it must stay filterable.",
-                $use['required'] && ! $now->required => "\"{$saved->label}\" is used as {$use['role']} on the Site page, so it must stay required.",
+                $now === null => "\"{$saved->label}\" is used as {$use['role']} on the Website page, so it can't be removed.",
+                $now->type !== $saved->type => "\"{$saved->label}\" is used as {$use['role']} on the Website page, so its type can't change.",
+                $use['filterable'] && ! $now->filterable => "\"{$saved->label}\" is used as {$use['role']} on the Website page, so it must stay filterable.",
+                $use['required'] && ! $now->required => "\"{$saved->label}\" is used as {$use['role']} on the Website page, so it must stay required.",
                 default => null,
             };
 
@@ -73,7 +73,7 @@ final class FrontendCheck implements SchemaGuard
 
         $where = $route->isRoot() ? 'right after your domain' : "at /{$route->path}";
 
-        return "The site publishes this model {$where}. Remove it from the Site page first.";
+        return "The site publishes this model {$where}. Remove it from the Website page first.";
     }
 
     private function route(SchemaModel $model): ?FrontendRoute

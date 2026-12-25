@@ -18,7 +18,7 @@ use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 /**
- * The logo and the main color on the Site page, and what the default theme
+ * The logo and the main color on the Website page, and what the default theme
  * makes of them. The site has no addresses, so nothing here needs StarDust.
  */
 class SiteLookTest extends TestCase

@@ -7,7 +7,7 @@ return new class extends Migration
 {
     /**
      * The built-in Administrator gets both. So does each role that could make
-     * a model public from the Site page, so no role loses that.
+     * a model public from the Website page, so no role loses that.
      */
     public function up(): void
     {

@@ -1,4 +1,4 @@
-{{-- How to reach the business, from the Site page. Nothing when the owner gave none. --}}
+{{-- How to reach the business, from the Website page. Nothing when the owner gave none. --}}
 @php
     $details = array_filter($business ?? []);
 @endphp

@@ -242,7 +242,7 @@ function save() {
     <PageBody>
         <LeaveGuard :dirty="form.isDirty" />
         <PageHeader
-            title="Site"
+            title="Website"
             description="The theme visitors see, what the site says about itself and the business behind it, and the address of each model on it."
         />
 

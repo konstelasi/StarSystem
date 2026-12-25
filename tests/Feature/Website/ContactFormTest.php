@@ -201,7 +201,7 @@ class ContactFormTest extends TestCase
             $this->drain();
         };
         $chosen = fn (): string => $this->site->refresh()->settings['frontend']['contact']['page'];
-        // What the dashboard and the Site page say about a form nobody can find.
+        // What the dashboard and the Website page say about a form nobody can find.
         $told = function (): ?string {
             $parts = $this->get($this->address('/dashboard'))->assertOk()->inertiaProps('hookSlots.dashboard');
             $page = array_column(array_column($parts, 'props'), 'page')[0] ?? null;

@@ -1,5 +1,5 @@
 /**
- * The Site page's address table: which models the site publishes, and where.
+ * The Website page's address table: which models the site publishes, and where.
  * These are the choices a row can make, kept apart from the page so the
  * rules are testable. The server checks every row again when it is saved.
  */

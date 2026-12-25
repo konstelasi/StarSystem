@@ -44,7 +44,7 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
 Route::post('/_contact', ContactController::class)->middleware(ResolveSite::class)->name('frontend.contact');
 Route::get('/_contact', [ContactController::class, 'show'])->middleware(ResolveSite::class)->name('frontend.contact.back');
 
-// Saving the Site page. The page itself is one the module lists, so StarSystem
+// Saving the Website page. The page itself is one the module lists, so StarSystem
 // shows it.
 Route::middleware(['module-admin', 'can:frontend.update'])
     ->put('admin/pages/frontend/site', [SiteController::class, 'update'])

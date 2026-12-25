@@ -23,7 +23,7 @@ use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 /**
- * The Site page's address table, which needs models whose fields StarDust
+ * The Website page's address table, which needs models whose fields StarDust
  * has indexed. One scenario, because a StarDust test costs set-up and a drain
  * however small.
  */

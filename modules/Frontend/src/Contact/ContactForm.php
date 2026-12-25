@@ -16,7 +16,7 @@ use Modules\Frontend\FrontendSettings;
 
 /**
  * The form a visitor writes to the site's owner with. A site has one, on the
- * page at the root address that the Site page names.
+ * page at the root address that the Website page names.
  *
  * It carries no token and reads no session, so the page it is on stays the same
  * for every visitor and sets no cookie.

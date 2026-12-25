@@ -3,7 +3,7 @@
 namespace Modules\Frontend;
 
 /**
- * Who runs the site and how to reach them, as written on the Site page. All of
+ * Who runs the site and how to reach them, as written on the Website page. All of
  * it is optional, and what is empty is left out wherever it would show.
  *
  * Opening hours are text in the owner's own words. Search engines want them
@@ -51,7 +51,7 @@ final class Business
     }
 
     /**
-     * What the Site page sent, tidied. The links come as one line each.
+     * What the Website page sent, tidied. The links come as one line each.
      *
      * @param  array<array-key, mixed>  $input
      */

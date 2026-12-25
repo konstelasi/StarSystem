@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     /**
-     * The Site page asks for abilities of the website module now, so each role
+     * The Website page asks for abilities of the website module now, so each role
      * that could open or change it keeps doing so.
      */
     public function up(): void

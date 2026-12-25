@@ -1,6 +1,6 @@
 # Make a theme
 
-A theme decides how a site's public pages look. It is a folder of templates and styles that you copy into `themes/` with a file manager or over FTP, and then choose on the **Site** page in the admin.
+A theme decides how a site's public pages look. It is a folder of templates and styles that you copy into `themes/` with a file manager or over FTP, and then choose on the **Website** page in the admin.
 
 A template is a Blade file, which is HTML with PHP in it. It runs on your server and can do anything StarSystem can, so use a theme only if you trust whoever wrote it. That is also why StarSystem has no page that uploads one.
 
@@ -25,7 +25,7 @@ themes/my-theme/
     └── style.css
 ```
 
-`theme.json` needs `name` (at most 100 characters), `version` such as `1.0.0` and `requires.starsystem`, the versions of StarSystem the theme works with. `description` and `author` are optional and show on the Site page. A theme that asks for `^0.1` works with every 0.1 release and not with 0.2, so raise it once you have tried the theme on a newer one.
+`theme.json` needs `name` (at most 100 characters), `version` such as `1.0.0` and `requires.starsystem`, the versions of StarSystem the theme works with. `description` and `author` are optional and show on the Website page. A theme that asks for `^0.1` works with every 0.1 release and not with 0.2, so raise it once you have tried the theme on a newer one.
 
 | Template | Shown for                         | Variables of its own                                       |
 | :------- | :-------------------------------- | :--------------------------------------------------------- |
@@ -48,7 +48,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$site['logo']`        | The logo as a file, or null when there is none                                                                                                                                  |
 | `$site['color']`       | The main color, or null when the owner chose none                                                                                                                               |
 | `$menu`                | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages of the model with no address that have the menu box ticked, then each model with a list. |
-| `$business`            | The business details from the Site page, described below                                                                                                                        |
+| `$business`            | The business details from the Website page, described below                                                                                                                     |
 | `$contact`             | The contact form, ready to print with `{{ $contact }}`, on the page the owner put it on. Empty on every other page.                                                             |
 | `$page['head']`        | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>`                                                                          |
 | `$page['title']`       | The page's title on its own, already in `head`                                                                                                                                  |
@@ -60,7 +60,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 
 `$business` holds `address`, `phone`, `email` and `hours`, each an empty string when the owner gave none, and `links`, a list of social profiles with `label` and `url`. `address` and `hours` can have several lines. `phone_url` and `email_url` are `tel:` and `mailto:` addresses, empty when what was typed isn't a phone number or an email address, so print the text on its own then. The structured data in `$page['head']` already has these details.
 
-The logo is a picture with the same properties as any file, and its `alt` is the site's name. The Site page takes any picture for it, so size it in your styles.
+The logo is a picture with the same properties as any file, and its `alt` is the site's name. The Website page takes any picture for it, so size it in your styles.
 
 `$site['color']` prints as `#rrggbb`, the color as chosen. That color can be hard to read on your background, so for text ask `$site['color']->on('#ffffff')` with your background's color. It gives the color itself when the contrast reaches 4.5 to 1, and otherwise a darker or lighter shade that does. The same shade works behind text of the background's color, such as on a button.
 
@@ -82,7 +82,7 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 | `raw('price')`                      | The value as it is stored                                                                                                         |
 | `date('starts', 'j F Y')`           | A date field written out in the site's language and time zone                                                                     |
 | `created('j F Y')`                  | The day the entry was made                                                                                                        |
-| `description()`                     | A short plain text about the entry, from the field chosen on the Site page, else the start of its first long text                 |
+| `description()`                     | A short plain text about the entry, from the field chosen on the Website page, else the start of its first long text              |
 | `ownDescription()`                  | The same from the chosen field only, or an empty string, for a list                                                               |
 | `picture()`                         | The picture that link previews show, as a file, or null                                                                           |
 | `file('photo')`, `files('photo')`   | The first file or all of them                                                                                                     |
@@ -91,7 +91,7 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 | `blocks('content')`                 | The blocks of a blocks field, each as described under [Blocks](#blocks)                                                           |
 | `leads()`                           | Whether the page starts with a hero, whose title is then the main heading                                                         |
 
-`fields()` leaves out the title, the address, hidden fields, the box that publishes an entry and the box that puts it in the menu. `has()`, `text()` and `raw()` still answer for those two boxes. `part` is `description` or `picture` for the field the Site page chose for that, and null for the rest. The default theme prints those two without their label. It loops over `fields()` and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
+`fields()` leaves out the title, the address, hidden fields, the box that publishes an entry and the box that puts it in the menu. `has()`, `text()` and `raw()` still answer for those two boxes. `part` is `description` or `picture` for the field the Website page chose for that, and null for the rest. The default theme prints those two without their label. It loops over `fields()` and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
 
 A file has `url`, `name`, `mime`, `alt` and `isImage`. A picture also has `srcset`, its smaller copies for the attribute of that name, and `width` and `height` in pixels. Give the `<img>` a `sizes` and a `width` along with `srcset`, or a small picture is stretched. `srcset` is empty and the two sizes are null when StarSystem doesn't know them, so check before you print them. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
 
@@ -142,13 +142,13 @@ Link them with `$theme->assetUrl()`. It adds the theme's version to the address,
 
 ## When a theme is broken
 
-A folder with a bad name, a `theme.json` with a mistake or a version requirement that isn't met is left out, and the Site page says why. A site that had chosen it shows the default theme.
+A folder with a bad name, a `theme.json` with a mistake or a version requirement that isn't met is left out, and the Website page says why. A site that had chosen it shows the default theme.
 
 A mistake inside a template is different. A missing template or a PHP error makes that page fail, with the reason in `storage/logs`. Open each kind of page after you change something.
 
 ## A complete small theme
 
-Make these files in `themes/plain`, then choose **Plain** on the Site page.
+Make these files in `themes/plain`, then choose **Plain** on the Website page.
 
 `theme.json`
 

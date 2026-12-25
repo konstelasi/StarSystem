@@ -21,7 +21,7 @@ use Modules\Frontend\SiteLogo;
 use Modules\Frontend\ThemeManager;
 
 /**
- * Saves the Site page: the theme, the logo and color, what the site says about itself and the
+ * Saves the Website page: the theme, the logo and color, what the site says about itself and the
  * business behind it, the contact form, the address table and the old addresses. Which models are public is
  * chosen under Public access.
  */

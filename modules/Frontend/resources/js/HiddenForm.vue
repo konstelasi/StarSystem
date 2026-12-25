@@ -2,7 +2,7 @@
 /** On the dashboard, while the contact form's page can't be found by visitors. */
 defineProps<{
     page: string;
-    /** Null when the account can't open the Site page. */
+    /** Null when the account can't open the Website page. */
     url: string | null;
 }>();
 
@@ -26,7 +26,7 @@ const link = { textDecoration: 'underline' };
             The contact form isn't shown, because no published page has the
             address <code>{{ page }}</code
             >.
-            <a v-if="url" :href="url" :style="link">Open the Site page</a>
+            <a v-if="url" :href="url" :style="link">Open the Website page</a>
         </p>
     </div>
 </template>

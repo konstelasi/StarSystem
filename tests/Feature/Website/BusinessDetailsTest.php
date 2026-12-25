@@ -15,7 +15,7 @@ use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 /**
- * The business details on the Site page and everywhere they show. The site has
+ * The business details on the Website page and everywhere they show. The site has
  * no addresses, so nothing here needs StarDust.
  */
 class BusinessDetailsTest extends TestCase

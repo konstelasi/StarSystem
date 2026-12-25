@@ -18,7 +18,7 @@ use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 /**
- * The Site page, apart from its address table, which SiteTableTest covers.
+ * The Website page, apart from its address table, which SiteTableTest covers.
  * Nothing here needs StarDust.
  */
 class SiteControllerTest extends TestCase
