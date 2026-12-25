@@ -2,12 +2,12 @@
 
 namespace Modules\Faulty;
 
-use App\Hooks\Hook;
+use App\Entries\EntryChecks;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
 /**
- * Adds a filter, then throws while registering or booting, as set by the
+ * Adds an entry check, then throws while registering or booting, as set by the
  * `faulty.fail_in` config key. A plain ServiceProvider, to show modules
  * don't have to extend ModuleServiceProvider.
  */
@@ -15,7 +15,7 @@ class FaultyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        Hook::addFilter('schema.field_types', fn (array $types) => [...$types, 'faulty' => []]);
+        $this->app->make(EntryChecks::class)->add('faulty.check', Check::class);
 
         if (config('faulty.fail_in') === 'register') {
             throw new RuntimeException('Faulty broke while registering.');

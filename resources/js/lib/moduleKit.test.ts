@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { UI_NAMES, UI_VERSION } from '@/module-kit/names';
 import { installModuleKit } from './moduleKit';
 
-// The kit and the hooks write to window as they load, before any test runs.
+// The kit reads window as it loads, before any test runs.
 vi.hoisted(() => vi.stubGlobal('window', {}));
 
 // Inertia expects a browser as it loads, and only its two names matter here.

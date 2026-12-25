@@ -61,7 +61,7 @@ class EntryWrittenTest extends TestCase
 
         // A listener that saves the entry again hears its own write, up to a depth.
         $heard = $saves = 0;
-        app()->instance(HookRegistry::class, new HookRegistry(app()));
+        app()->instance(HookRegistry::class, new HookRegistry);
         $id = $entries->create($model, ['title' => 'Echo']);
         EntryWritten::listen(function (EntryWritten $event) use ($entries, $model, &$saves) {
             $saves++;

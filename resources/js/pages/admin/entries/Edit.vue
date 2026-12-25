@@ -5,8 +5,8 @@ import { computed } from 'vue';
 import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryConflict from '@/components/entries/EntryConflict.vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
+import EntryPageBody from '@/components/entries/EntryPageBody.vue';
 import EntryHistory from '@/components/entries/EntryHistory.vue';
-import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -143,7 +143,7 @@ const saveState = computed(() => {
 <template>
     <Head :title="`Edit ${model.label}`" />
 
-    <PageBody>
+    <EntryPageBody>
         <PageHeader :title="`Edit ${model.label}`" :description="description">
             <template #actions>
                 <Badge
@@ -230,5 +230,5 @@ const saveState = computed(() => {
                 {{ saveState }}
             </p>
         </div>
-    </PageBody>
+    </EntryPageBody>
 </template>
