@@ -429,7 +429,7 @@ class SchemaManager
         $schema = $slug === null ? $schema : $schema->withSlug($slug);
         $schema = $label === null ? $schema : $schema->withLabel($label);
 
-        return $this->createModel($schema, $by)->leavingOut(array_values(array_column($missing, 'name')));
+        return $this->createModel($schema, $by)->leavingOut(array_column($missing, 'name'));
     }
 
     /**
