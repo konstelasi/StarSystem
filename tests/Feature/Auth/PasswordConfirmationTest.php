@@ -24,6 +24,17 @@ class PasswordConfirmationTest extends TestCase
         );
     }
 
+    public function test_guesses_on_the_confirm_page_are_limited()
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 6) as $try) {
+            $this->actingAs($user)->post(route('password.confirm.store'), ['password' => 'wrong-password'])->assertRedirect();
+        }
+
+        $this->actingAs($user)->post(route('password.confirm.store'), ['password' => 'password'])->assertTooManyRequests();
+    }
+
     public function test_password_confirmation_requires_authentication()
     {
         $response = $this->get(route('password.confirm'));

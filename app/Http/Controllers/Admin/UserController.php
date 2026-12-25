@@ -312,7 +312,7 @@ class UserController extends Controller
      */
     private function candidates(User $actor): array
     {
-        $members = SiteUser::query()->with(['user', 'role'])->where('user_id', '!=', $actor->id)->get();
+        $members = SiteUser::query()->with(['user', 'role'])->where('user_id', '!=', $actor->id)->whereNull('suspended_at')->get();
 
         return array_values($members
             ->filter(fn (SiteUser $member) => $member->role->isAdministrator())
