@@ -23,6 +23,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { errorsFor, otherError } from '@/lib/importErrors';
 import { destroy, index, start, step, undo } from '@/routes/admin/import';
 
 type Model = {
@@ -73,9 +74,9 @@ defineOptions({
 });
 
 const page = usePage();
-const refusal = computed(
-    () => (page.props.errors as Record<string, string>).import,
-);
+const errors = computed(() => page.props.errors as Record<string, string>);
+// The kinds of content in the last start, in the order they went.
+const sent = ref<string[]>([]);
 
 // One row of choices for each kind of content in the export.
 const choices = reactive(
@@ -126,26 +127,27 @@ const toggleHost = (host: string, on: boolean) => {
 const form = useForm({});
 
 const submit = () => {
+    const included = choices.filter((choice) => choice.include);
+    sent.value = included.map((choice) => choice.type);
+
     form.transform(() => ({
-        types: choices
-            .filter((choice) => choice.include)
-            .map((choice) =>
-                choice.target === 'new'
-                    ? {
-                          type: choice.type,
-                          label: choice.label,
-                          slug: choice.slug,
-                      }
-                    : {
-                          type: choice.type,
-                          model_id: Number(choice.target) || null,
-                          mapping: Object.fromEntries(
-                              Object.entries(choice.mapping).filter(
-                                  ([, key]) => key !== 'none',
-                              ),
+        types: included.map((choice) =>
+            choice.target === 'new'
+                ? {
+                      type: choice.type,
+                      label: choice.label,
+                      slug: choice.slug,
+                  }
+                : {
+                      type: choice.type,
+                      model_id: Number(choice.target) || null,
+                      mapping: Object.fromEntries(
+                          Object.entries(choice.mapping).filter(
+                              ([, key]) => key !== 'none',
                           ),
-                      },
-            ),
+                      ),
+                  },
+        ),
         media: media.value,
         hosts: media.value ? hosts.value : [],
     })).post(start.url(props.import.id), { preserveScroll: true });
@@ -377,14 +379,32 @@ const forget = () => {
                         v-if="choice.target === 'new'"
                         class="flex flex-wrap gap-3"
                     >
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Name
-                            <Input v-model="choice.label" class="w-56" />
-                        </label>
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Slug
-                            <Input v-model="choice.slug" class="w-56" />
-                        </label>
+                        <div class="grid w-56 content-start gap-1">
+                            <label
+                                class="grid gap-1 text-xs text-muted-foreground"
+                            >
+                                Name
+                                <Input v-model="choice.label" />
+                            </label>
+                            <InputError
+                                :message="
+                                    errorsFor(errors, sent, choice.type).label
+                                "
+                            />
+                        </div>
+                        <div class="grid w-56 content-start gap-1">
+                            <label
+                                class="grid gap-1 text-xs text-muted-foreground"
+                            >
+                                Slug
+                                <Input v-model="choice.slug" />
+                            </label>
+                            <InputError
+                                :message="
+                                    errorsFor(errors, sent, choice.type).slug
+                                "
+                            />
+                        </div>
                     </div>
 
                     <div
@@ -454,7 +474,7 @@ const forget = () => {
                 </div>
             </fieldset>
 
-            <InputError :message="refusal" />
+            <InputError :message="otherError(errors)" />
             <Button type="submit" :disabled="form.processing">
                 <Spinner v-if="form.processing" />
                 Start the import
