@@ -38,6 +38,9 @@ final class ActivityDescriber
             ActivityAction::KEY_UPDATED => self::key($with),
             ActivityAction::KEY_ROTATED => self::rotated($with),
             ActivityAction::SITE_UPDATED => self::site($with),
+            ActivityAction::INSTALL_KEEPING_CHANGED => self::keeping($with),
+            ActivityAction::MODEL_CREATED,
+            ActivityAction::MODEL_UPDATED => self::strings($with, 'changes'),
             ActivityAction::HISTORY_UPDATED => self::history($with),
             ActivityAction::MODEL_MADE_PUBLIC,
             ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
@@ -59,12 +62,40 @@ final class ActivityDescriber
      * @param  array<string, mixed>  $with
      * @return list<string>
      */
+    private static function keeping(array $with): array
+    {
+        $what = self::string($with, 'what');
+        $days = $with['days'] ?? null;
+
+        if ($what === null || ! is_int($days)) {
+            return [];
+        }
+
+        return [match ($days) {
+            0 => "{$what} kept for good",
+            1 => "{$what} kept for 1 day",
+            default => "{$what} kept for {$days} days",
+        }];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
     private static function site(array $with): array
     {
         $theme = self::string($with, 'theme');
         $addresses = self::strings($with, 'addresses');
+        $name = self::string($with, 'name');
+        $main = self::string($with, 'main_domain');
+        $domains = self::strings($with, 'domains');
+        $timezone = self::string($with, 'timezone');
 
         return [
+            ...($name === null ? [] : ["name set to {$name}"]),
+            ...($main === null ? [] : ["main domain set to {$main}"]),
+            ...($domains === [] ? [] : ['domains set to '.implode(', ', $domains)]),
+            ...($timezone === null ? [] : ["time zone set to {$timezone}"]),
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];

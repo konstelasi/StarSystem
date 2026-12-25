@@ -55,6 +55,7 @@ class EntryPresenter
                 'type' => $field->type,
                 'value' => $entry->fields[$field->key] ?? null,
                 'labels' => $this->optionLabels($field),
+                'date_only' => (bool) ($field->settings['date_only'] ?? false),
             ];
         }
 
@@ -74,6 +75,7 @@ class EntryPresenter
             files: $this->files($entry, $model),
             links: $this->links($entry, $model),
             locale: $this->site->get()->locale ?: config()->string('app.locale'),
+            timezone: $this->site->get()->timezone,
         );
     }
 

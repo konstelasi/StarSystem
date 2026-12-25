@@ -5,6 +5,7 @@ namespace App\Activity;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\Role;
+use App\Models\SchemaModel;
 use App\Models\Site;
 use App\Models\SiteInvite;
 use App\Models\SiteUser;
@@ -72,6 +73,7 @@ class ActivityLog
         return match (true) {
             $subject instanceof User, $subject instanceof SiteInvite => $subject->email,
             $subject instanceof Role, $subject instanceof Site, $subject instanceof ApiKey => $subject->name,
+            $subject instanceof SchemaModel => $subject->label,
             default => null,
         };
     }
@@ -84,6 +86,7 @@ class ActivityLog
             $subject instanceof Role => 'role',
             $subject instanceof Site => 'site',
             $subject instanceof ApiKey => 'api_key',
+            $subject instanceof SchemaModel => 'model',
             default => strtolower(class_basename($subject)),
         };
     }

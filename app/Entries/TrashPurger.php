@@ -4,14 +4,14 @@ namespace App\Entries;
 
 use App\Models\SchemaModel;
 use App\Models\Site;
+use App\Settings\KeepingTimes;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
 use Throwable;
 
 /**
- * Deletes entries that have been in the trash longer than
- * starsystem.entries.trash_days, for every site, the way the media
- * library's purge does for files.
+ * Deletes entries that have been in the trash longer than the trash keeping
+ * time, for every site, the way the media library's purge does for files.
  *
  * A model whose trash field StarDust hasn't indexed yet is skipped: its
  * entries can't be filtered by trash time, and the next run will find it
@@ -28,6 +28,7 @@ class TrashPurger
     public function __construct(
         private readonly CurrentSite $current,
         private readonly EntryManager $entries,
+        private readonly KeepingTimes $keeping,
     ) {}
 
     /**
@@ -35,7 +36,7 @@ class TrashPurger
      */
     public function purge(int $limit = 500): int
     {
-        $cutoff = CarbonImmutable::now()->subDays(config()->integer('starsystem.entries.trash_days'))->getTimestamp();
+        $cutoff = CarbonImmutable::now()->subDays($this->keeping->entryTrashDays())->getTimestamp();
         $previous = $this->current->has() ? $this->current->get() : null;
         $purged = 0;
 

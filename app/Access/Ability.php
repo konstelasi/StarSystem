@@ -162,8 +162,8 @@ final class Ability
                 self::PUBLIC_ACCESS_UPDATE => 'Open models to everyone or make them private',
             ],
             'Site' => [
-                self::SITE_VIEW => 'See the site\'s theme and addresses',
-                self::SITE_UPDATE => 'Change the site\'s theme and addresses',
+                self::SITE_VIEW => 'See the site\'s settings, theme and addresses',
+                self::SITE_UPDATE => 'Change the site\'s settings, theme and addresses',
             ],
             'Users' => [
                 self::USERS_VIEW => 'See who has access',

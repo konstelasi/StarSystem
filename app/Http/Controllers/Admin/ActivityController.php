@@ -3,43 +3,35 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Activity\ActivityAction;
+use App\Activity\ActivityCsv;
+use App\Activity\ActivityFilters;
 use App\Activity\ActivityRow;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\SiteUser;
 use App\Models\User;
-use Carbon\CarbonImmutable;
+use App\Settings\KeepingTimes;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Throwable;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * What people did on this site, newest first.
  *
  * "Load more" asks for the next page with `cursor`, the id of the last row
- * it was given, and the client appends it, since `rows` is a merge prop. A
- * filter that makes no sense is ignored instead of refused, because it comes
- * from a link and there is nothing to correct.
+ * it was given, and the client appends it, since `rows` is a merge prop.
  */
 class ActivityController extends Controller
 {
     private const PAGE_SIZE = 50;
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, KeepingTimes $keeping): Response
     {
-        $person = $request->integer('person') ?: null;
-        $group = $request->query('group');
-        $group = is_string($group) && array_key_exists($group, ActivityAction::groups()) ? $group : null;
-        $from = $this->day($request->query('from'));
-        $to = $this->day($request->query('to'));
+        $filters = ActivityFilters::from($request);
         $cursor = $request->integer('cursor') ?: null;
 
-        $rows = Activity::query()
-            ->when($person !== null, fn ($query) => $query->where('actor_id', $person))
-            ->when($group !== null, fn ($query) => $query->whereIn('action', array_keys(ActivityAction::groups()[$group])))
-            ->when($from !== null, fn ($query) => $query->where('created_at', '>=', $from->startOfDay()))
-            ->when($to !== null, fn ($query) => $query->where('created_at', '<=', $to->endOfDay()))
+        $rows = $filters->query()
             ->when($cursor !== null, fn ($query) => $query->where('id', '<', $cursor))
             ->orderByDesc('id')
             ->limit(self::PAGE_SIZE + 1)
@@ -51,15 +43,28 @@ class ActivityController extends Controller
         return Inertia::render('admin/activity/Index', [
             'rows' => Inertia::merge($rows->map(fn (Activity $row) => ActivityRow::from($row))->values()),
             'nextCursor' => $more ? (string) $rows->last()->id : null,
-            'filters' => [
-                'person' => $person,
-                'group' => $group,
-                'from' => $from?->format('Y-m-d'),
-                'to' => $to?->format('Y-m-d'),
-            ],
+            'filters' => $filters->toArray(),
             'people' => $this->people(),
             'groups' => array_keys(ActivityAction::groups()),
+            'keepDays' => $keeping->activityDays(),
         ]);
+    }
+
+    /**
+     * The filtered rows as a CSV file. Rows are read and sent a few hundred
+     * at a time, so a year of them fits a small host's memory.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $query = ActivityFilters::from($request)->query();
+
+        return response()->streamDownload(function () use ($query) {
+            echo ActivityCsv::headings();
+
+            foreach ($query->lazyByIdDesc(500) as $row) {
+                echo ActivityCsv::row($row);
+            }
+        }, 'activity-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**
@@ -77,21 +82,5 @@ class ActivityController extends Controller
             ->get(['id', 'name']);
 
         return array_values($users->map(fn (User $user) => ['id' => $user->id, 'name' => $user->name])->all());
-    }
-
-    private function day(mixed $value): ?CarbonImmutable
-    {
-        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
-            return null;
-        }
-
-        try {
-            $day = CarbonImmutable::createFromFormat('!Y-m-d', $value);
-        } catch (Throwable) {
-            return null;
-        }
-
-        // PHP rolls 2026-13-45 over to a later real date, which isn't what was typed.
-        return $day && $day->format('Y-m-d') === $value ? $day : null;
     }
 }

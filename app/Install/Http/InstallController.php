@@ -7,6 +7,7 @@ use App\Install\DatabaseCredentials;
 use App\Install\DatabaseProbe;
 use App\Install\Installer;
 use App\Install\Requirements;
+use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -148,10 +149,13 @@ class InstallController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
+            'timezone' => ['nullable', 'timezone:all_with_bc'],
+            'site_kind' => ['nullable', 'in:website,headless'],
         ], [], [
             'site_name' => 'site name',
             'app_url' => 'site address',
             'name' => 'your name',
+            'timezone' => 'time zone',
         ]);
 
         if ($validator->fails()) {
@@ -166,6 +170,8 @@ class InstallController extends Controller
             name: $input['name'],
             email: strtolower($input['email']),
             password: $input['password'],
+            timezone: $input['timezone'] ?? 'UTC',
+            publicPages: ($input['site_kind'] ?? 'website') === 'website',
         );
 
         // Rendered here rather than redirected to: from now on /install is
@@ -245,6 +251,7 @@ class InstallController extends Controller
                 'site_name' => 'My StarSystem site',
                 'app_url' => $request->root(),
             ],
+            'timezones' => DateTimeZone::listIdentifiers(),
             'errors' => $this->firstErrors($errors),
         ]);
     }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ScrollText } from '@lucide/vue';
+import { Download, ScrollText } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import KeepingTimeForm from '@/components/KeepingTimeForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,9 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useAbilities } from '@/composables/useAbilities';
 import { activity } from '@/routes/admin';
+import { exportMethod, keeping } from '@/routes/admin/activity';
 
 type Row = {
     id: number;
@@ -47,7 +50,11 @@ const props = defineProps<{
     filters: Filters;
     people: { id: number; name: string }[];
     groups: string[];
+    /** Days a row is kept, or 0 for good. */
+    keepDays: number;
 }>();
+
+const { installOwner } = useAbilities();
 
 defineOptions({
     layout: {
@@ -74,6 +81,18 @@ function apply(change: Partial<Filters>) {
         replace: true,
     });
 }
+
+/** The download takes the filters the list is showing. */
+const download = computed(
+    () =>
+        exportMethod({
+            query: Object.fromEntries(
+                Object.entries(props.filters).filter(
+                    ([, value]) => value !== null,
+                ),
+            ),
+        }).url,
+);
 
 const loadingMore = ref(false);
 
@@ -254,6 +273,18 @@ const failed = (row: Row) =>
             >
                 Clear
             </Button>
+
+            <Button
+                v-if="rows.length > 0"
+                variant="outline"
+                class="ml-auto"
+                as-child
+            >
+                <a :href="download" download>
+                    <Download />
+                    Download CSV
+                </a>
+            </Button>
         </div>
 
         <Card v-if="rows.length === 0">
@@ -326,5 +357,27 @@ const failed = (row: Row) =>
                 Load more
             </Button>
         </div>
+
+        <section class="grid gap-2 border-t pt-4 text-sm">
+            <p class="text-muted-foreground">
+                {{
+                    keepDays === 0
+                        ? 'Rows are kept for good.'
+                        : keepDays === 1
+                          ? 'Rows are deleted after 1 day.'
+                          : `Rows are deleted after ${keepDays} days.`
+                }}
+                <template v-if="installOwner">
+                    This counts for every site. Enter 0 to keep them for good.
+                </template>
+            </p>
+            <KeepingTimeForm
+                v-if="installOwner"
+                id="keep-days"
+                :days="keepDays"
+                :min="0"
+                :url="keeping().url"
+            />
+        </section>
     </PageBody>
 </template>

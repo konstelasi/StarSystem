@@ -124,7 +124,7 @@ class Installer
      *
      * @return array{cron: string, tickUrl: string, loginUrl: string}
      */
-    public function finish(string $siteName, string $appUrl, string $name, string $email, string $password): array
+    public function finish(string $siteName, string $appUrl, string $name, string $email, string $password, string $timezone = 'UTC', bool $publicPages = true): array
     {
         $appUrl = rtrim($appUrl, '/');
 
@@ -142,6 +142,7 @@ class Installer
         $site->update([
             'name' => $siteName,
             'domains' => [strtolower(parse_url($appUrl, PHP_URL_HOST) ?: 'localhost')],
+            'timezone' => $timezone,
         ]);
 
         // Also an administrator of the first site, so its user list shows them.
@@ -155,6 +156,8 @@ class Installer
         $this->installation->env()->set([
             'APP_NAME' => $siteName,
             'APP_URL' => $appUrl,
+            // Off for a headless install, which has no public pages of its own.
+            'STARSYSTEM_ENABLE_BUNDLED' => $publicPages,
             'STARDUST_TICK_SECRET' => $secret,
             'APP_KEY' => $key,
         ]);
