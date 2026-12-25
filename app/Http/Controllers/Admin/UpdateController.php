@@ -39,6 +39,7 @@ class UpdateController extends Controller
         $latest = $this->feed->latest();
         $current = $this->updater->currentVersion();
         $available = $latest['release']?->newerThan($current) ?? false;
+        $composerModules = $this->updater->composerModules();
 
         return Inertia::render('admin/Updates', [
             'current' => $current,
@@ -53,7 +54,8 @@ class UpdateController extends Controller
             ],
             'available' => $available,
             // Not while an update runs, when the database is changing.
-            'incompatible' => $available && ! $this->updater->running() ? $this->compatibility->for($latest['release']->version) : [],
+            'incompatible' => $available && ! $this->updater->running() ? $this->compatibility->for($latest['release']->version, $composerModules === []) : [],
+            'composerModules' => $composerModules,
             'state' => $this->present($this->updater->state()),
             'steps' => ['update' => Updater::STEPS, 'rollback' => Updater::ROLLBACK_STEPS],
         ]);
