@@ -1,0 +1,30 @@
+{
+    "name": "Screens",
+    "slug": "screens",
+    "version": "1.2.0",
+    "description": "One admin page guarded by its own ability, for the tests.",
+    "author": "StarSystem",
+    "requires": {
+        "starsystem": "^0.1"
+    },
+    "provider": "Modules\\Screens\\ScreensServiceProvider",
+    "assets": "dist",
+    "abilities": {
+        "view": "See the screens",
+        "edit": "Change the screens"
+    },
+    "ui": 1,
+    "pages": [
+        {
+            "key": "overview",
+            "title": "Overview",
+            "icon": "images",
+            "group": "Content",
+            "ability": "view",
+            "script": "page.js",
+            "style": "page.css",
+            "component": "Overview",
+            "props": "Modules\\Screens\\OverviewProps"
+        }
+    ]
+}

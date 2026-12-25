@@ -73,6 +73,14 @@ class ActivityDescriberTest extends TestCase
         $this->assertSame(['no models published'], $this->details(ActivityAction::SITE_UPDATED, ['addresses' => []]));
         $this->assertSame(['theme set to studio', 'addresses set to /blog'], $this->details(ActivityAction::SITE_UPDATED, ['theme' => 'studio', 'addresses' => ['/blog']]));
         $this->assertSame([], $this->details(ActivityAction::SITE_UPDATED, []));
+        $this->assertSame(['small-model at models.example.com'], $this->details(ActivityAction::AI_CONNECTED, ['model' => 'small-model', 'provider' => 'models.example.com']));
+    }
+
+    public function test_a_change_of_public_access_says_what_is_shown()
+    {
+        $this->assertSame(['showing entries with Published ticked'], $this->details(ActivityAction::MODEL_MADE_PUBLIC, ['published_box' => 'Published']));
+        $this->assertSame(['showing every entry'], $this->details(ActivityAction::PUBLISHED_BOX_CHANGED, ['published_box' => null]));
+        $this->assertSame([], $this->details(ActivityAction::MODEL_MADE_PRIVATE, []));
     }
 
     public function test_signing_out_devices_counts_them_and_a_reset_link_says_how_it_went()

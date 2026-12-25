@@ -1,0 +1,12 @@
+{
+    "name": "Bundled",
+    "slug": "bundled",
+    "version": "1.0.0",
+    "description": "Stands for a module that ships with StarSystem, for the tests.",
+    "author": "StarSystem",
+    "requires": {
+        "starsystem": "^0.1"
+    },
+    "provider": "Modules\\Bundled\\BundledServiceProvider",
+    "bundled": true
+}

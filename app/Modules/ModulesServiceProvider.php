@@ -16,6 +16,7 @@ class ModulesServiceProvider extends ServiceProvider
         $this->app->singleton(ModuleManager::class);
         $this->app->singleton(ModuleLoader::class);
         $this->app->singleton(SafeMode::class);
+        $this->app->singleton(ModulePages::class);
 
         // Modules register alongside the app's own providers, so their
         // bindings exist before anything boots.
@@ -33,6 +34,9 @@ class ModulesServiceProvider extends ServiceProvider
         $this->app->booted(fn () => Hook::doAction('core.modules:init'));
 
         Inertia::share('moduleNotices', fn (Request $request) => $this->notices($request));
+        Inertia::share('modulePages', fn (Request $request) => $request->user() === null
+            ? []
+            : $this->app->make(ModulePages::class)->nav($request->user()));
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Frontend\EntryPresenter;
 use App\Frontend\FrontendRoute;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
@@ -45,7 +46,7 @@ class EntryPresenterTest extends TestCase
         $people = $this->model('people', [new FieldSpec((string) Str::uuid(), 'name', 'Name', 'text')]);
         $articles = $this->model('articles', [
             ...$this->basics(),
-            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox'),
+            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
         ]);
         $notes = $this->model('notes', [
             ...$this->basics(),
@@ -82,9 +83,10 @@ class EntryPresenterTest extends TestCase
         $untitled = $entries->create($notes, ['slug' => 'untitled', 'title' => '', 'cover' => $deleted->uuid, 'author' => $budi]);
         $stranger = $entries->create($notes, ['slug' => 'stranger', 'title' => 'Stranger', 'cover' => $foreign->uuid]);
 
-        $articlesRoute = new FrontendRoute($articles->id, 'blog', $this->field($articles, 'slug'), $this->field($articles, 'title'), $this->field($articles, 'published'), true, null, 'Blog');
-        $notesRoute = new FrontendRoute($notes->id, 'notes', $this->field($notes, 'slug'), $this->field($notes, 'title'), null, false, null, 'Notes');
-        $this->store([$articlesRoute->toArray(), $notesRoute->toArray()]);
+        $articlesRoute = new FrontendRoute($articles->id, 'blog', $this->field($articles, 'slug'), $this->field($articles, 'title'), true, null, 'Blog');
+        $notesRoute = new FrontendRoute($notes->id, 'notes', $this->field($notes, 'slug'), $this->field($notes, 'title'), false, null, 'Notes');
+        $public = [new PublicModel($articles->id, $this->field($articles, 'published')), new PublicModel($notes->id, null), new PublicModel($people->id, null)];
+        $this->store([$articlesRoute, $notesRoute], $public);
 
         $presenter = app(EntryPresenter::class);
         $present = fn (int $id) => $presenter->present($entries->get($notes, $id), $notes, $notesRoute);
@@ -106,7 +108,7 @@ class EntryPresenterTest extends TestCase
         $this->assertSame([url('blog/second-post'), url('blog/hello')], array_map(fn ($link) => $link->url, $note->links('related')));
         $this->assertSame([$second, $hello], array_map(fn ($link) => $link->id, $note->links('related')));
 
-        // A linked model with no address still names its entries, without a link.
+        // A public model with no address still names its entries, without a link.
         $this->assertSame('Ayu', $note->link('author')->title);
         $this->assertNull($note->link('author')->url);
         $this->assertSame('Ayu', $note->text('author'));
@@ -124,24 +126,34 @@ class EntryPresenterTest extends TestCase
         $this->assertNull($present($stranger)->file('cover'), "Another site's file is never shown.");
 
         // The home page entry lives at the root of the site.
-        $homeRoute = new FrontendRoute($notes->id, '', $this->field($notes, 'slug'), $this->field($notes, 'title'), null, false, 'first', 'Notes');
+        $homeRoute = new FrontendRoute($notes->id, '', $this->field($notes, 'slug'), $this->field($notes, 'title'), false, 'first', 'Notes');
         $this->assertSame(url('/'), $presenter->present($entries->get($notes, $first), $notes, $homeRoute)->url);
         $this->assertSame(url('untitled'), $presenter->present($entries->get($notes, $untitled), $notes, $homeRoute)->url);
 
-        // A related entry whose model was left off the table has no link, and one that is gone has no entry.
-        $this->store([$notesRoute->toArray()]);
+        // Without an address the same entries are named, with no link, and the draft stays hidden.
+        $this->store([$notesRoute], $public);
         $elsewhere = app(EntryPresenter::class)->present($entries->get($notes, $first), $notes, $notesRoute);
-        $this->assertSame([$second, $draft, $hello], array_map(fn ($link) => $link->id, $elsewhere->links('related')), 'Without an address, only a trashed entry is hidden.');
-        $this->assertSame([null, null, null], array_map(fn ($link) => $link->url, $elsewhere->links('related')));
+        $this->assertSame([$second, $hello], array_map(fn ($link) => $link->id, $elsewhere->links('related')));
+        $this->assertSame([null, null], array_map(fn ($link) => $link->url, $elsewhere->links('related')));
+
+        // Entries of a private model are not even named.
+        $this->store([$articlesRoute, $notesRoute], [new PublicModel($notes->id, null)]);
+        $private = app(EntryPresenter::class)->present($entries->get($notes, $first), $notes, $notesRoute);
+        $this->assertSame([], $private->links('related'));
+        $this->assertSame([], $private->links('author'));
     }
 
     /**
-     * @param  list<array<string, mixed>>  $rows
+     * @param  list<FrontendRoute>  $routes
+     * @param  list<PublicModel>  $public
      */
-    private function store(array $rows): void
+    private function store(array $routes, array $public): void
     {
         $site = app(CurrentSite::class)->get();
-        $site->update(['settings' => [...($site->settings ?? []), 'frontend' => ['routes' => $rows]]]);
+        $site->update(['settings' => [
+            'frontend' => ['routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $routes)],
+            'public_access' => ['models' => array_map(fn (PublicModel $model) => $model->toArray(), $public)],
+        ]]);
     }
 
     private function field(SchemaModel $model, string $key): string

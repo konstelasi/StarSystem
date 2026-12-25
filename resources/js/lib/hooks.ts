@@ -1,6 +1,8 @@
+import type * as Inertia from '@inertiajs/vue3';
 import * as Vue from 'vue';
 import { defineAsyncComponent } from 'vue';
 import type { Component } from 'vue';
+import type { ModuleUi } from '@/lib/moduleKit';
 
 /**
  * What the server's HookRegistry::viewSlot() returns for each component a
@@ -88,6 +90,10 @@ declare global {
         StarSystem?: {
             Vue: typeof Vue;
             registerHookComponent: typeof registerHookComponent;
+            /** Set by installModuleKit(), for the admin pages of modules. */
+            ui?: ModuleUi;
+            inertia?: Pick<typeof Inertia, 'Head' | 'useForm'>;
+            uiVersion?: number;
         };
     }
 }

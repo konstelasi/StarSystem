@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InviteController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
+use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
@@ -31,6 +32,13 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
+
+    // Which models anyone may read without signing in.
+    Route::prefix('admin/public-access')->name('admin.public-access.')->controller(PublicAccessController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:'.Ability::PUBLIC_ACCESS_VIEW)->name('index');
+        Route::put('{model}', 'update')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('update')->whereNumber('model');
+        Route::delete('{model}', 'destroy')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('destroy')->whereNumber('model');
+    });
 
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {

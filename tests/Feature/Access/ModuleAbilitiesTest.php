@@ -126,15 +126,17 @@ class ModuleAbilitiesTest extends TestCase
     {
         $this->runForms();
         $admin = $this->memberAs(Role::ADMINISTRATOR);
+        // A module's group comes after the built-in ones.
+        $forms = 'areas.'.count(Ability::groups());
 
         $this->actingConfirmed($admin)
             ->get(route('admin.roles.create'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('areas.7.name', 'Forms')
-                ->where('areas.7.abilities.0.key', 'forms.view')
-                ->where('areas.7.abilities.0.label', 'See form submissions')
-                ->where('areas.7.abilities.0.held', true)
-                ->where('areas.7.abilities.1.key', 'forms.export')
+                ->where("{$forms}.name", 'Forms')
+                ->where("{$forms}.abilities.0.key", 'forms.view')
+                ->where("{$forms}.abilities.0.label", 'See form submissions')
+                ->where("{$forms}.abilities.0.held", true)
+                ->where("{$forms}.abilities.1.key", 'forms.export')
             );
     }
 

@@ -70,6 +70,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | AI help
+    |--------------------------------------------------------------------------
+    |
+    | AI help is off until a site's owner connects a provider in the admin.
+    | A request gives up after this many seconds. Many shared hosts stop a
+    | request at 30, and giving up first leaves time to say what happened.
+    |
+    | A provider address on a private or local network is refused, so nobody
+    | can use this server to reach machines behind its firewall. Turn the
+    | second setting on to use a model that runs on such a machine, such as
+    | one at http://localhost:11434/v1.
+    |
+    */
+
+    'ai' => [
+        'timeout' => (int) env('STARSYSTEM_AI_TIMEOUT', 20),
+        'allow_private_addresses' => (bool) env('STARSYSTEM_AI_ALLOW_PRIVATE_ADDRESSES', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Updates
     |--------------------------------------------------------------------------
     |
