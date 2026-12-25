@@ -39,7 +39,7 @@ final class PageHead
         [$heading, $description, $url] = match (true) {
             $match->kind === FrontendMatch::HOME => [$site, $this->homeDescription($entry), $this->address->to()],
             $entry !== null => [$entry->title, $entry->description(), $this->address->of($entry->url)],
-            $match->kind === FrontendMatch::LIST && $match->route !== null => [$match->route->label, $this->listDescription($entries), $this->address->to($match->route->path)],
+            $match->kind === FrontendMatch::LIST && $match->route !== null => [$match->route->label, $this->listDescription($entries), $this->address->to($match->route->path).($match->after === null ? '' : '?after='.rawurlencode($match->after))],
             default => [(string) __('Page not found', [], $this->site->get()->locale ?: config()->string('app.locale')), '', ''],
         };
 

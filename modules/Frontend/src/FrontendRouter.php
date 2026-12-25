@@ -127,7 +127,7 @@ class FrontendRouter
             return $this->list($route, $model, null);
         }
 
-        return new FrontendMatch(FrontendMatch::LIST, $route, $model, page: $page, next: $page->nextCursor?->opaque);
+        return new FrontendMatch(FrontendMatch::LIST, $route, $model, page: $page, next: $page->nextCursor?->opaque, after: $cursor);
     }
 
     private function bySlug(SchemaModel $model, FrontendRoute $route, string $slug): ?Entry
