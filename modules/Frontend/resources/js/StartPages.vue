@@ -8,7 +8,7 @@ import {
     LeaveGuard,
     Spinner,
 } from '@starsystem/ui';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { ask, AskError } from './ask';
 
 /**
@@ -66,6 +66,12 @@ const planning = ref(false);
 const error = ref('');
 let gone = false;
 
+/** What a screen reader is told, in a line that is always on the page. */
+const said = ref('');
+const box = ref<HTMLElement>();
+const top = ref<HTMLElement>();
+const cards = new Map<number, HTMLElement>();
+
 const taken = computed(() => pages.value.filter((page) => page.take));
 
 const ready = computed(
@@ -105,6 +111,48 @@ const progress = computed(() => {
         : 'Writing is finished. Read each page before you save it.';
 });
 
+watch(progress, (value) => {
+    if (value !== '') {
+        said.value = value;
+    }
+});
+
+function keepCard(id: number, card: unknown) {
+    if (card instanceof HTMLElement) {
+        cards.set(id, card);
+    } else {
+        cards.delete(id);
+    }
+}
+
+/**
+ * Puts the keyboard on a heading once the button that had it is gone. It stays
+ * where it is for a person who has gone on to another part meanwhile.
+ */
+async function focusOn(
+    heading: () => HTMLElement | null | undefined,
+    from: () => HTMLElement | undefined,
+) {
+    await nextTick();
+    const at = document.activeElement;
+
+    if (at === null || at === document.body || from()?.contains(at)) {
+        heading()?.focus();
+    }
+}
+
+const focusTop = () =>
+    focusOn(
+        () => top.value,
+        () => box.value,
+    );
+
+const focusCard = (page: Page) =>
+    focusOn(
+        () => cards.get(page.id)?.querySelector('h4'),
+        () => cards.get(page.id),
+    );
+
 async function propose() {
     if (planning.value || about.value.trim() === '') {
         return;
@@ -136,9 +184,12 @@ async function propose() {
         }));
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'No answer came back.';
+        said.value = error.value;
     } finally {
         planning.value = false;
     }
+
+    await focusTop();
 }
 
 /** One request at a time, a page tried again waiting behind the others. */
@@ -178,6 +229,18 @@ function writeAll() {
 
     writing.value = true;
     taken.value.forEach(enqueue);
+    focusTop();
+}
+
+function tryAgain(page: Page) {
+    enqueue(page);
+    focusCard(page);
+}
+
+function leaveOut(page: Page) {
+    page.state = 'left';
+    said.value = `${page.title} is left out.`;
+    focusCard(page);
 }
 
 async function save(page: Page) {
@@ -187,6 +250,8 @@ async function save(page: Page) {
 
     page.state = 'saving';
     page.error = '';
+    // Emptied first, so the same refusal is read out a second time too.
+    said.value = '';
 
     try {
         const answer = await ask<{ url: string; published: boolean }>(
@@ -200,6 +265,9 @@ async function save(page: Page) {
         page.url = answer.url;
         page.published = answer.published;
         page.state = 'saved';
+        said.value = page.published
+            ? `${page.title} is saved, and visitors see it now.`
+            : `${page.title} is saved as a draft.`;
     } catch (e) {
         // Saving again would make a second page if the first one arrived.
         page.error =
@@ -209,13 +277,18 @@ async function save(page: Page) {
                   ? e.message
                   : 'Nothing was saved.';
         page.state = 'written';
+        said.value = `${page.title} was not saved. ${page.error}`;
     }
+
+    await focusCard(page);
 }
 
 function startOver() {
     writing.value = false;
     pages.value = [];
     error.value = '';
+    said.value = '';
+    focusTop();
 }
 
 onBeforeUnmount(() => (gone = true));
@@ -260,12 +333,24 @@ const name = { fontSize: '0.875rem', fontWeight: 600 };
 const text = { fontSize: '0.875rem' };
 const quiet = { fontSize: '0.8125rem', color: 'var(--muted-foreground)' };
 const link = { textDecoration: 'underline' };
+// Read out and not seen. The dashboard doesn't load the module's stylesheet.
+const spoken = {
+    position: 'absolute' as const,
+    width: '1px',
+    height: '1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap' as const,
+};
 </script>
 
 <template>
-    <div :style="part" data-test="start-pages">
+    <div ref="box" :style="part" data-test="start-pages">
         <LeaveGuard :dirty="unsaved" />
-        <h3 :style="heading">Let AI write a first draft of your pages</h3>
+        <h3 ref="top" :style="heading" tabindex="-1">
+            Let AI write a first draft of your pages
+        </h3>
+        <p :style="spoken" aria-live="polite">{{ said }}</p>
 
         <form v-if="pages.length === 0" :style="form" @submit.prevent="propose">
             <Label for="start-about">
@@ -334,9 +419,14 @@ const link = { textDecoration: 'underline' };
         </form>
 
         <template v-else>
-            <p :style="text" aria-live="polite">{{ progress }}</p>
-            <article v-for="page in taken" :key="page.id" :style="card">
-                <h4 :style="name">{{ page.title }}</h4>
+            <p :style="text">{{ progress }}</p>
+            <article
+                v-for="page in taken"
+                :key="page.id"
+                :ref="(el) => keepCard(page.id, el)"
+                :style="card"
+            >
+                <h4 :style="name" tabindex="-1">{{ page.title }}</h4>
 
                 <p v-if="page.state === 'waiting'" :style="quiet">
                     Waiting for its turn.
@@ -349,7 +439,7 @@ const link = { textDecoration: 'underline' };
                     Left out.
                 </p>
                 <template v-else-if="page.state === 'saved'">
-                    <p :style="text" role="status">
+                    <p :style="text">
                         {{
                             page.published
                                 ? 'Saved. Visitors see it now.'
@@ -370,10 +460,10 @@ const link = { textDecoration: 'underline' };
                 <template v-else-if="page.state === 'failed'">
                     <InputError :message="page.error" />
                     <div :style="row">
-                        <Button variant="outline" @click="enqueue(page)">
+                        <Button variant="outline" @click="tryAgain(page)">
                             Try again
                         </Button>
-                        <Button variant="ghost" @click="page.state = 'left'">
+                        <Button variant="ghost" @click="leaveOut(page)">
                             Leave out
                         </Button>
                     </div>
@@ -416,7 +506,7 @@ const link = { textDecoration: 'underline' };
                         <Button
                             variant="ghost"
                             :disabled="page.state === 'saving'"
-                            @click="page.state = 'left'"
+                            @click="leaveOut(page)"
                         >
                             Leave out
                         </Button>
