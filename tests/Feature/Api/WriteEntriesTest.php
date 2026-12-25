@@ -6,6 +6,7 @@ use App\Access\Ability;
 use App\Access\KeyAbility;
 use App\Api\RepeatMarks;
 use App\Entries\EntryManager;
+use App\Models\ApiKey;
 use App\Models\SchemaModel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -177,6 +178,8 @@ class WriteEntriesTest extends TestCase
         $back = $this->api('POST', "entries/posts/{$public}/restore", key: $writer)->assertOk();
         $this->assertSame([false, false, 2, null], [$back->json('data.published'), $back->json('data.fields.published'), $back->json('data.version'), $back->json('data.trashed_at')]);
         $this->assertSame('Restored as unpublished, because this key may not publish.', $back->json('notice'));
+        $entries = app(EntryManager::class);
+        $this->assertSame(ApiKey::query()->max('id'), $entries->updatedByKey($entries->get($this->posts, $public)));
         $this->api('GET', "entries/posts/{$public}")->assertNotFound();
         $this->api('POST', "entries/authors/{$rina}/trash", key: $writer)->assertOk();
         $this->assertRefused($this->api('POST', "entries/authors/{$rina}/restore", key: $writer), 403, 'permission_denied', '/path/id', $publish);

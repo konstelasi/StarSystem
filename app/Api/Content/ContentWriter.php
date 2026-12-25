@@ -145,7 +145,7 @@ final class ContentWriter
                 ));
             }
 
-            $unpublished = $this->saved(fn () => $this->restorer->restore($model, $entry, $by));
+            $unpublished = $this->saved(fn () => $this->restorer->restore($model, $entry, $by, $caller->key?->id));
         }
 
         return [
