@@ -26,7 +26,7 @@ use ZipArchive;
  * links, whatever the zip says.
  *
  * A module whose folder already exists is only replaced by a newer version
- * of the same module. The new files are staged in full, then swapped in
+ * of the same module, and one that ships with StarSystem never is. The new files are staged in full, then swapped in
  * with renames, so a failed upload never leaves a half-written module.
  */
 class ZipInstaller
@@ -219,6 +219,11 @@ class ZipInstaller
      */
     private function checkTarget(Manifest $manifest): ?string
     {
+        // A bundled module can't be removed, so a zip may not call itself one.
+        if ($manifest->bundled) {
+            throw new ModuleException('The zip\'s module.json says "bundled", which only a module that ships with StarSystem can say.');
+        }
+
         foreach ($this->modules->discover() as $folder => $existing) {
             if ($existing instanceof Manifest && $existing->slug === $manifest->slug && $folder !== $manifest->name) {
                 throw new ModuleException("The module {$manifest->slug} is already installed in the {$folder} folder.");
@@ -237,6 +242,11 @@ class ZipInstaller
 
         if ($existing->slug !== $manifest->slug) {
             throw new ModuleException("The {$manifest->name} folder already holds a different module, {$existing->slug}.");
+        }
+
+        // An update of StarSystem would put its own copy back.
+        if ($existing->bundled) {
+            throw new ModuleException("{$existing->name} is part of StarSystem and is updated with it, so a zip can't replace it.");
         }
 
         if (! version_compare($manifest->version, $existing->version, '>')) {

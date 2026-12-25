@@ -38,6 +38,7 @@ type ModuleRow = {
     description: string;
     author: string;
     requires: string | null;
+    bundled: boolean;
     enabled: boolean;
     updatePending: boolean;
     problem: string | null;
@@ -129,6 +130,9 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         </span>
                         <Badge v-if="module.enabled">Enabled</Badge>
                         <Badge v-else variant="outline">Disabled</Badge>
+                        <Badge v-if="module.bundled" variant="outline">
+                            Part of StarSystem
+                        </Badge>
                         <Badge v-if="module.updatePending" variant="secondary">
                             Update ready
                         </Badge>
@@ -242,7 +246,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         </Button>
                     </Form>
 
-                    <Dialog>
+                    <Dialog v-if="!module.bundled">
                         <DialogTrigger as-child>
                             <Button variant="destructive" class="ml-auto">
                                 Uninstall

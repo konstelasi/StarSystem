@@ -235,6 +235,10 @@ class ModuleManager
             return;
         }
 
+        if ($manifest->bundled) {
+            throw new ModuleException("{$manifest->name} is part of StarSystem, so it can be disabled but not removed.");
+        }
+
         if ($deleteData && is_dir($manifest->migrationsPath())) {
             // Rolling back runs the module's own migration code.
             $this->refuseInSafeMode();
@@ -266,7 +270,7 @@ class ModuleManager
      * Everything the admin's module list shows: every folder in modules/,
      * and every module the database knows whose folder is gone.
      *
-     * @return list<array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}>
+     * @return list<array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, bundled: bool, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}>
      */
     public function overview(): array
     {
@@ -293,7 +297,7 @@ class ModuleManager
     }
 
     /**
-     * @return array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}
+     * @return array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, bundled: bool, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}
      */
     private function entry(?Manifest $manifest, string $name, ?Module $row, ?string $problem): array
     {
@@ -305,6 +309,7 @@ class ModuleManager
             'description' => $manifest->description ?? '',
             'author' => $manifest->author ?? '',
             'requires' => $manifest?->requires,
+            'bundled' => $manifest->bundled ?? false,
             'enabled' => (bool) $row?->enabled,
             'updatePending' => $manifest !== null && $row !== null && $row->enabled && $row->version !== $manifest->version,
             'problem' => $problem,
