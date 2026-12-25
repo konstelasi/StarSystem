@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import TimezoneInput from '@/components/TimezoneInput.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -25,6 +26,8 @@ const props = defineProps<{
     /** The main domain is the first one. */
     domains: string[];
     mainDomain: string | null;
+    timezone: string;
+    timezones: string[];
     /** The domain the person opened this page at. */
     currentHost: string;
     /** Whether a domain that is not listed gets "not found". */
@@ -38,8 +41,14 @@ defineOptions({
     },
 });
 
-const form = useForm<{ name: string; domains: string[]; main: number }>({
+const form = useForm<{
+    name: string;
+    timezone: string;
+    domains: string[];
+    main: number;
+}>({
     name: props.siteName,
+    timezone: props.timezone,
     domains: [...props.domains],
     main: 0,
 });
@@ -85,6 +94,7 @@ function save() {
 
     form.transform((data) => ({
         name: data.name,
+        timezone: data.timezone,
         domains: data.domains,
         main: data.domains[data.main] ?? '',
     })).put(update().url, {
@@ -92,6 +102,7 @@ function save() {
         onSuccess: () => {
             form.defaults({
                 name: props.siteName,
+                timezone: props.timezone,
                 domains: [...props.domains],
                 main: 0,
             });
@@ -115,7 +126,7 @@ function submit() {
     <PageBody>
         <PageHeader
             title="Site settings"
-            description="What this site is called and the domains it answers to."
+            description="What this site is called, its time zone and its domains."
         />
 
         <form class="grid max-w-2xl gap-8" @submit.prevent="submit">
@@ -132,6 +143,21 @@ function submit() {
                     Shown in the admin, in emails and in browser titles.
                 </p>
                 <InputError :message="form.errors.name" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="timezone">Time zone</Label>
+                <TimezoneInput
+                    id="timezone"
+                    v-model="form.timezone"
+                    :zones="timezones"
+                    :disabled="!editable"
+                />
+                <p class="text-xs text-muted-foreground">
+                    Dates on the website are shown in it. In the admin, you see
+                    them in your own zone.
+                </p>
+                <InputError :message="form.errors.timezone" />
             </div>
 
             <section class="grid gap-3">

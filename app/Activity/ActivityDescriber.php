@@ -55,11 +55,13 @@ final class ActivityDescriber
         $name = self::string($with, 'name');
         $main = self::string($with, 'main_domain');
         $domains = self::strings($with, 'domains');
+        $timezone = self::string($with, 'timezone');
 
         return [
             ...($name === null ? [] : ["name set to {$name}"]),
             ...($main === null ? [] : ["main domain set to {$main}"]),
             ...($domains === [] ? [] : ['domains set to '.implode(', ', $domains)]),
+            ...($timezone === null ? [] : ["time zone set to {$timezone}"]),
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];

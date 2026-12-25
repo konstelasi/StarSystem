@@ -10,7 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 /**
- * The name and domains of the current site.
+ * The name, domains and time zone of the current site.
  */
 class UpdateSiteSettingsRequest extends FormRequest
 {
@@ -24,6 +24,8 @@ class UpdateSiteSettingsRequest extends FormRequest
             'domains' => ['required', 'array', 'list', 'max:20'],
             'domains.*' => ['required', 'string', 'max:300'],
             'main' => ['required', 'string'],
+            // With the older names too, since some browsers and hosts still use them.
+            'timezone' => ['required', 'timezone:all_with_bc'],
         ];
     }
 
@@ -34,6 +36,7 @@ class UpdateSiteSettingsRequest extends FormRequest
     {
         return [
             'domains.required' => 'List at least one domain.',
+            'timezone.timezone' => 'Choose a time zone from the list, such as Asia/Jakarta.',
             'domains.*.required' => 'Enter a domain, or remove this line.',
             'main.required' => 'Choose which domain is the main one.',
         ];

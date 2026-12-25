@@ -40,9 +40,9 @@ class SiteSettingsTest extends TestCase
     /**
      * @param  list<string>  $domains
      */
-    private function save(array $domains, string $main, string $name = 'Toko', string $host = 'toko.example')
+    private function save(array $domains, string $main, string $name = 'Toko', string $host = 'toko.example', string $timezone = 'UTC')
     {
-        return $this->put("http://{$host}/admin/site-settings", ['name' => $name, 'domains' => $domains, 'main' => $main]);
+        return $this->put("http://{$host}/admin/site-settings", ['name' => $name, 'timezone' => $timezone, 'domains' => $domains, 'main' => $main]);
     }
 
     public function test_only_roles_with_the_site_abilities_get_in()
@@ -92,6 +92,18 @@ class SiteSettingsTest extends TestCase
         $this->save([], 'toko.example')->assertSessionHasErrors('domains');
         $this->save(['toko.example', 'TOKO.example'], 'toko.example')->assertSessionHasErrors('domains.1');
         $this->assertSame(['toko.example', 'www.toko.example'], $this->defaultSite()->domains);
+    }
+
+    public function test_the_time_zone_is_saved_and_must_be_a_real_one()
+    {
+        $domains = ['toko.example', 'www.toko.example'];
+
+        $this->save($domains, 'toko.example', timezone: 'Mars/Olympus')->assertSessionHasErrors('timezone');
+        $this->assertSame('UTC', $this->defaultSite()->timezone);
+
+        $this->save($domains, 'toko.example', timezone: 'Asia/Jakarta')->assertSessionHasNoErrors();
+        $this->assertSame('Asia/Jakarta', $this->defaultSite()->timezone);
+        $this->assertSame('Asia/Jakarta', Activity::query()->sole()->properties['timezone']);
     }
 
     public function test_the_main_domain_and_the_one_in_use_cannot_be_removed()

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import TimezoneInput from '@/components/TimezoneInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,7 +15,11 @@ defineOptions({ layout: InstallLayout });
 
 defineProps<{
     defaults: { site_name: string; app_url: string };
+    timezones: string[];
 }>();
+
+/** The browser's zone, which is most likely the owner's and the site's. */
+const timezone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
 </script>
 
 <template>
@@ -62,6 +68,16 @@ defineProps<{
                     if your host gives you a certificate.
                 </p>
                 <InputError :message="errors.app_url" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="timezone">Time zone</Label>
+                <TimezoneInput
+                    id="timezone"
+                    v-model="timezone"
+                    :zones="timezones"
+                />
+                <InputError :message="errors.timezone" />
             </div>
 
             <div class="grid gap-2">

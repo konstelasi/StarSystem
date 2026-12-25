@@ -257,6 +257,7 @@ class InstallFlowTest extends TestCase
             'email' => 'Ada@Bakery.example',
             'password' => 'A-long-Passw0rd!',
             'password_confirmation' => 'A-long-Passw0rd!',
+            'timezone' => 'Asia/Jakarta',
         ])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -276,6 +277,7 @@ class InstallFlowTest extends TestCase
         $site = Site::findOrFail(1);
         $this->assertSame('Sunrise Bakery', $site->name);
         $this->assertSame(['bakery.example'], $site->domains);
+        $this->assertSame('Asia/Jakarta', $site->timezone);
 
         $env = $this->env();
         $this->assertStringStartsWith('base64:', $env['APP_KEY']);
