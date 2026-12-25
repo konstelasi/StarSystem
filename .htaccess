@@ -17,7 +17,7 @@ Options -Indexes
 
     # Never serve dotfiles (.env, .git, .htaccess) or project internals.
     RewriteRule (^|/)\.(?!well-known/) - [F,L]
-    RewriteRule ^(app|bootstrap|config|database|docker|lang|modules|node_modules|resources|routes|storage|tests|themes|vendor)(/|$) - [F,L]
+    RewriteRule ^(app|bootstrap|config|database|docker|docs|lang|modules|node_modules|resources|routes|storage|tests|themes|vendor)(/|$) - [F,L]
     RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|pnpm-workspace\.yaml|phpunit\.xml|phpstan\.neon|pint\.json|vite\.config\.ts|tsconfig\.json|components\.json|docker-compose\.yml|README\.md)$ - [F,L]
 
     # Everything else is served from public/, which has its own front

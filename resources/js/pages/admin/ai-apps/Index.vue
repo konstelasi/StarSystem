@@ -15,6 +15,7 @@ import { useAbilities } from '@/composables/useAbilities';
 import { checkAddress } from '@/lib/aiAppsCheck';
 import { relativeTime } from '@/lib/time';
 import { index, update } from '@/routes/admin/ai-apps';
+import { show as guide } from '@/routes/admin/guides';
 import { create, show } from '@/routes/admin/keys';
 
 type ConnectedApp = {
@@ -107,6 +108,12 @@ const full = (iso: string | null) =>
             title="AI apps"
             description="Work on this site's content from an app such as Claude or ChatGPT. You ask there, and the app finds, writes and changes entries here, within what you allowed it."
         />
+
+        <p class="text-sm">
+            <Link :href="guide('ai-apps')" class="underline underline-offset-4">
+                Read the guide
+            </Link>
+        </p>
 
         <div
             class="flex max-w-3xl items-start justify-between gap-6 rounded-lg border p-4"

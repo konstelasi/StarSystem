@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAbilities } from '@/composables/useAbilities';
 import { relativeTime } from '@/lib/time';
+import { show as guide } from '@/routes/admin/guides';
 import { edit, index, show } from '@/routes/admin/keys';
 import { edit as entry } from '@/routes/admin/models/entries';
 import type { ApiKeyRow, KeySave } from '@/types/keys';
@@ -163,6 +164,12 @@ const full = (iso: string | null) =>
                         Copy
                     </Button>
                 </div>
+                <Link
+                    :href="guide('content-api')"
+                    class="justify-self-start text-sm underline underline-offset-4"
+                >
+                    Read the API guide
+                </Link>
             </div>
         </section>
 

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/collapsible';
 import { useAbilities } from '@/composables/useAbilities';
 import { relativeTime } from '@/lib/time';
+import { show as guide } from '@/routes/admin/guides';
 import { create, index, show } from '@/routes/admin/keys';
 import type { ApiKeyRow } from '@/types/keys';
 
@@ -64,7 +65,13 @@ const day = (iso: string) =>
             The API of this site is at
             <code class="font-mono break-all text-foreground"
                 >{{ apiUrl }}/</code
+            >.
+            <Link
+                :href="guide('content-api')"
+                class="text-foreground underline underline-offset-4"
             >
+                Read the API guide
+            </Link>
         </p>
 
         <p

@@ -16,6 +16,7 @@ class RootHtaccessTest extends TestCase
     #[TestWith(['public/.env', true])]
     #[TestWith(['.well-known-x/a', true])]
     #[TestWith(['storage/logs/laravel.log', true])]
+    #[TestWith(['docs/modules.md', true])]
     #[TestWith(['.well-known/acme-challenge/abc', false])]
     #[TestWith(['.well-known/security.txt', false])]
     public function test_private_paths_are_refused(string $path, bool $refused): void
