@@ -443,7 +443,7 @@ function createFolder() {
                     <DialogHeader>
                         <DialogTitle>New folder</DialogTitle>
                         <DialogDescription>
-                            Folders only organise the library. Links to files
+                            Folders only organise your files. Links to files
                             don't change when files move. A new folder is kept
                             once a file is uploaded or moved into it.
                         </DialogDescription>

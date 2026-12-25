@@ -63,7 +63,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
     <PageBody>
         <PageHeader
             title="Import from WordPress"
-            description="Bring posts, pages and media from an existing WordPress site."
+            description="Bring posts, pages and files from an existing WordPress site."
         />
 
         <section class="max-w-2xl space-y-3">
