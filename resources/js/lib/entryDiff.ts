@@ -254,11 +254,17 @@ function movedBlocks(both: { old: number; now: number }[]): Set<number> {
     );
 }
 
-/** The keys of an object in one order, since a database has its own. */
+/**
+ * The keys of an object in one order, since a database has its own. A value
+ * nobody filled in is left out, so it is the same as one the block type didn't
+ * have yet.
+ */
 function ordered(_key: string, value: unknown): unknown {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
         ? Object.fromEntries(
-              Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
+              Object.entries(value)
+                  .filter(([, item]) => !isEmpty(item))
+                  .sort(([a], [b]) => (a < b ? -1 : 1)),
           )
         : value;
 }

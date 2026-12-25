@@ -107,6 +107,16 @@ class BlockListTest extends TestCase
         $this->assertSame($other, $this->blocks()->keep($other, $stored));
     }
 
+    public function test_a_value_nobody_filled_in_is_no_change()
+    {
+        $held = fn (array $data) => BlockList::comparable([['data' => $data]]);
+
+        $this->assertSame($held(['a' => 'x']), $held(['a' => 'x', 'b' => null]));
+        $this->assertNotSame($held(['a' => 'x']), $held(['a' => 'x', 'b' => 'y']));
+        // In a list the place counts.
+        $this->assertNotSame($held(['a' => ['x']]), $held(['a' => [null, 'x']]));
+    }
+
     public function test_the_words_and_files_of_the_blocks()
     {
         $stored = [

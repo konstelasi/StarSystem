@@ -248,6 +248,12 @@ final class BlockList
 
         $value = self::sorted(array_map(self::comparable(...), $value));
 
+        // A value nobody filled in is the same as one the type didn't have yet.
+        // In a list an empty item stays, because its place counts.
+        if (! array_is_list($value)) {
+            $value = array_filter($value, fn (mixed $item) => $item !== null);
+        }
+
         return $value === [] ? null : $value;
     }
 

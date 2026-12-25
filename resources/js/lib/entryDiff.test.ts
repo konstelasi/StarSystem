@@ -229,6 +229,15 @@ test('the order of keys and a value left out are no change', () => {
     ).toEqual([]);
 });
 
+test('a value nobody filled in is the same as one that was not there', () => {
+    const held = (data: Record<string, unknown>) => [{ data }];
+
+    expect(sameValue(held({ a: 'x' }), held({ a: 'x', b: null }))).toBe(true);
+    expect(sameValue(held({ a: 'x' }), held({ a: 'x', b: 'y' }))).toBe(false);
+    // In a list the place counts.
+    expect(sameValue(['x'], [null, 'x'])).toBe(false);
+});
+
 test('a block of an unknown type says only that its contents changed', () => {
     const gone = { id: 'g', type: 'shop.product', data: { sku: 'A1', at: 1 } };
 
