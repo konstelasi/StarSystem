@@ -1,0 +1,66 @@
+# Connect an AI app
+
+You can work on your site from an AI app such as Claude or ChatGPT. You write "add a post about Friday's sourdough", and the app creates the post on your site as a draft. You check it in the admin and publish it.
+
+The site needs `https`, and it has to be open to the internet, because the app's maker connects to it from outside. A site on your own computer only works with an app that runs on that computer.
+
+## Switch it on
+
+Open **AI apps** in the admin and switch on "Let AI apps connect". The page then shows an address such as `https://bakery.example/api/mcp` and tries it from your browser. If your web host blocks something, the page says what to ask the host for.
+
+You need a role that may create API keys, because connecting an app makes one.
+
+## Add it in Claude
+
+1. Open [Connectors](https://claude.ai/customize/connectors), then choose **Add** and **Add custom connector**.
+2. Paste the address and keep the sign-in settings Claude finds by itself.
+3. Choose **Connect**. Your browser comes back to your site.
+
+With a Team or Enterprise plan, an owner of the organization adds the address first.
+
+In Claude Code, run this and then sign in with `/mcp`.
+
+```bash
+claude mcp add --transport http my-site https://bakery.example/api/mcp
+```
+
+## Add it in ChatGPT
+
+1. In ChatGPT on the web, open [Plugins](https://chatgpt.com/plugins), then choose the plus button and **Add custom MCP server**.
+2. Give it a name, paste the address as the **Server URL** and choose **OAuth**.
+3. Create the plugin and install it. Your browser comes back to your site.
+4. In a chat, type `@` and pick it by its name.
+
+Both makers move their menus now and then, so a button can have another name by the time you read this.
+
+## Decide what it may do
+
+Your site asks before it lets the app in. The page names the address the app comes from in large letters, such as `claude.ai`. Only go on if you started this yourself a moment ago.
+
+"Write drafts" is chosen at first. The app then sees every entry of the models you tick, drafts included, and writes new ones, and you decide what goes online. Tick only the models it needs. The connection ends after 90 days unless you pick another time, and the app then asks you to sign in again.
+
+An app can never delete anything for good or empty the trash. It can't change people, roles, models or settings either.
+
+## Good to know
+
+What the app reads goes to the company that runs it. If a model holds things such as customers' addresses, leave it unticked.
+
+A text on your site can contain a sentence meant to mislead an AI, for example in an imported page. The site marks its texts as material and not as your words, which helps and is no guarantee. Drafts and few permissions are what protects you, so think twice before you let an app publish.
+
+"Upload files" also lets the app copy a file from a web address. A misled app could put something private into such an address, so leave it closed unless you need it.
+
+## See what it did, or stop it
+
+The AI apps page lists each connected app with the day it was last used. Open one to see the last 50 things it saved. Every entry also shows the app as its author, and its History brings back an earlier version.
+
+**Disconnect** stops one app from its next request on. The switch at the top stops all of them, and switching it on again brings them back.
+
+## Apps that can't sign in
+
+Any app that speaks the Model Context Protocol can use the address. If it can't sign in, make a key under **API keys** and have the app send it in this header.
+
+```text
+Authorization: Bearer ssk_...
+```
+
+An app may save 30 times in a minute and 500 times in 24 hours. Set `STARSYSTEM_AI_APPS_SAVES_PER_MINUTE` and `STARSYSTEM_AI_APPS_SAVES_PER_DAY` in `.env` to change that.

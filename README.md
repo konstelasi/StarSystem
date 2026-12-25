@@ -12,6 +12,8 @@ A site shows its entries to visitors through a **theme**, a folder in `themes/` 
 
 Apps read and change content over HTTP through the **content API**, without a key for what is public and with a key for the rest. The [content API guide](docs/content-api.md) shows how, with examples to copy.
 
+An AI app such as Claude or ChatGPT can connect to a site and write drafts there for a person to publish. The [AI apps guide](docs/ai-apps.md) shows a site owner how.
+
 Access is set per site. Each site has its own roles, each made of abilities such as seeing the media library or deleting entries for good, and a person holds one role on each site they belong to. Administrator, Editor and Viewer come built in, and you can add your own. An ability can apply to every model or only to chosen ones, and editing and deleting entries can be limited to a person's own. Administrators invite people by email, pause or remove them, and can require two-factor sign-in for a role. An Activity page records sign-ins, role changes and invitations, and drops rows after 365 days, which `STARSYSTEM_ACTIVITY_KEEP_DAYS` changes.
 
 Around them sit the other parts of the admin.
