@@ -6,9 +6,11 @@ use App\Access\Ability;
 use App\Access\KeyAbility;
 use App\Access\SiteAccess;
 use App\AiApps\SignIn\ClientDocument;
+use App\AiApps\Tools\SaveLog;
 use App\Api\ApiKeys;
 use App\Api\KeyChoices;
 use App\Http\Controllers\Controller;
+use App\Models\AiAppSave;
 use App\Models\ApiKey;
 use App\Models\ApiKeySecret;
 use App\Models\SchemaModel;
@@ -47,6 +49,7 @@ class ApiKeyController extends Controller
     public function __construct(
         private readonly ApiKeys $keys,
         private readonly KeyChoices $choices,
+        private readonly SaveLog $saves,
         private readonly SiteAccess $access,
         private readonly CurrentSite $site,
     ) {}
@@ -98,6 +101,7 @@ class ApiKeyController extends Controller
                 'may' => KeyAbility::sentences($grants[$id], $label),
             ])->values(),
             'files' => KeyAbility::sentences($key->role->abilities()),
+            'saves' => $this->saves($key),
             // Someone who lacks part of what it holds may only look and revoke.
             'changeable' => $this->keys->mayChange($this->actor($request), $key),
         ]);
@@ -150,6 +154,25 @@ class ApiKeyController extends Controller
         $request->session()->flash(self::SECRET, ['key' => $key->id, 'secret' => Crypt::encryptString($token)]);
 
         return to_route('admin.keys.show', $key);
+    }
+
+    /**
+     * What AI apps saved with the key lately. It names an entry by its model
+     * and number, since the rows keep nothing of what was written.
+     *
+     * @return list<array{tool: string, model: array{id: int, label: string}|null, entry: int|null, at: string}>
+     */
+    private function saves(ApiKey $key): array
+    {
+        $saves = $this->saves->latest($key);
+        $labels = SchemaModel::query()->whereIn('id', array_filter(array_map(fn (AiAppSave $save) => $save->model_id, $saves)))->pluck('label', 'id');
+
+        return array_map(fn (AiAppSave $save) => [
+            'tool' => $save->tool,
+            'model' => isset($labels[$save->model_id]) ? ['id' => (int) $save->model_id, 'label' => $labels[$save->model_id]] : null,
+            'entry' => $save->entry_id,
+            'at' => $save->created_at->toIso8601String(),
+        ], $saves);
     }
 
     private function actor(Request $request): User

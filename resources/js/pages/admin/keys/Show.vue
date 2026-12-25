@@ -13,12 +13,15 @@ import { Input } from '@/components/ui/input';
 import { useAbilities } from '@/composables/useAbilities';
 import { relativeTime } from '@/lib/time';
 import { edit, index, show } from '@/routes/admin/keys';
-import type { ApiKeyRow } from '@/types/keys';
+import { edit as entry } from '@/routes/admin/models/entries';
+import type { ApiKeyRow, KeySave } from '@/types/keys';
 
 const props = defineProps<{
     apiKey: ApiKeyRow;
     permissions: { model: string; may: string[] }[];
     files: string[];
+    /** What AI apps saved with it lately, newest first. */
+    saves: KeySave[];
     /** Whether this person holds everything the key does. */
     changeable: boolean;
 }>();
@@ -56,6 +59,14 @@ async function copy() {
         toast.error('Your browser blocked copying. Select the secret instead.');
     }
 }
+
+const did: Record<string, string> = {
+    create_entry: 'Created',
+    update_entry: 'Changed',
+    set_published: 'Published or unpublished',
+    trash_entry: 'Moved to the trash',
+    add_file_from_address: 'Added a file from a web address',
+};
 
 const full = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString() : undefined;
@@ -209,5 +220,40 @@ const full = (iso: string | null) =>
                 </div>
             </dl>
         </div>
+
+        <section v-if="saves.length > 0" class="grid max-w-3xl gap-3">
+            <h2 class="text-base">Saved by AI apps</h2>
+            <ul class="divide-y border-y text-sm" data-test="key-saves">
+                <li
+                    v-for="(save, n) in saves"
+                    :key="n"
+                    class="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2"
+                >
+                    <span>
+                        {{ did[save.tool] ?? save.tool }}
+                        <Link
+                            v-if="save.model && save.entry"
+                            :href="
+                                entry({
+                                    model: save.model.id,
+                                    entry: save.entry,
+                                })
+                            "
+                            class="underline underline-offset-4"
+                            >{{ save.model.label }} {{ save.entry }}</Link
+                        >
+                    </span>
+                    <span
+                        class="text-muted-foreground"
+                        :title="full(save.at)"
+                        >{{ relativeTime(save.at) }}</span
+                    >
+                </li>
+            </ul>
+            <p class="text-sm text-muted-foreground">
+                The last 50, kept for three months. What an app only read isn't
+                listed.
+            </p>
+        </section>
     </PageBody>
 </template>

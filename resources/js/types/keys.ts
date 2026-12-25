@@ -17,6 +17,15 @@ export type ApiKeyRow = {
     old: { endsIn: string; until: string } | null;
 };
 
+/** One thing an AI app saved with a key. */
+export type KeySave = {
+    tool: string;
+    /** Null for a file, and for a model that is gone. */
+    model: { id: number; label: string } | null;
+    entry: number | null;
+    at: string;
+};
+
 /** The working keys somebody made or was shown. The list is empty for a reader who may not see keys. */
 export type KnownKeys = {
     count: number;
