@@ -119,6 +119,16 @@ class FrontendSettings
     }
 
     /**
+     * Whether an entry under this address is the page the contact form is on.
+     */
+    public function isContactPage(FrontendRoute $route, mixed $slug): bool
+    {
+        $page = $this->contact()['page'];
+
+        return $page !== '' && $route->isRoot() && $slug === $page;
+    }
+
+    /**
      * Gives the contact form's page its new address, unless another page has
      * been chosen meanwhile.
      */

@@ -49,7 +49,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$site['color']`       | The main color, or null when the owner chose none                                                                                                                               |
 | `$menu`                | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages of the model with no address that have the menu box ticked, then each model with a list. |
 | `$business`            | The business details from the Website page, described below                                                                                                                     |
-| `$contact`             | The contact form, ready to print with `{{ $contact }}`, on the page the owner put it on. Empty on every other page.                                                             |
+| `$contact`             | The contact form, ready to print with `{{ $contact }}`, on the page the owner put it on. Empty on every other page, and where a Contact form block holds the form.              |
 | `$page['head']`        | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>`                                                                          |
 | `$page['title']`       | The page's title on its own, already in `head`                                                                                                                                  |
 | `$page['description']` | The summary for search engines, which can be empty and is already in `head`                                                                                                     |
@@ -127,17 +127,20 @@ A hero at the top of a page is told so by `leads`, and its title has to be the `
 @endif
 ```
 
-| Type           | Values                                                                                                     |
-| :------------- | :--------------------------------------------------------------------------------------------------------- |
-| `hero`         | `title`, `text`, `picture`, `button_text`, `button_link`                                                   |
-| `text`         | `body`, which is rich text                                                                                 |
-| `picture`      | `picture`, `caption`                                                                                       |
-| `picture_text` | `picture`, `title`, `text`, which is rich text, and `side`, which is `left`, `right` or empty for the left |
-| `gallery`      | `pictures`, which holds several, and `caption`                                                             |
-| `quote`        | `text`, `name`, `about`                                                                                    |
-| `question`     | `question`, and `answer`, which is rich text                                                               |
+| Type               | Values                                                                                                     |
+| :----------------- | :--------------------------------------------------------------------------------------------------------- |
+| `hero`             | `title`, `text`, `picture`, `button_text`, `button_link`                                                   |
+| `text`             | `body`, which is rich text                                                                                 |
+| `picture`          | `picture`, `caption`                                                                                       |
+| `picture_text`     | `picture`, `title`, `text`, which is rich text, and `side`, which is `left`, `right` or empty for the left |
+| `gallery`          | `pictures`, which holds several, and `caption`                                                             |
+| `quote`            | `text`, `name`, `about`                                                                                    |
+| `question`         | `question`, and `answer`, which is rich text                                                               |
+| `frontend.contact` | `title`, `text`                                                                                            |
 
-The website module adds one more kind, **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the newest published entries of that list, which you use as the ones on a list page. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
+`frontend.contact` is the website module's **Contact form** block. Its template is `views/blocks/frontend/contact.blade.php`, and it also gets `$form`, the form with its messages, to print with `{{ $form }}`. It shows only on the page chosen for the form, and only once. `$contact` is then empty, and on every other page the block is left out.
+
+The module also adds **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the newest published entries of that list, which you use as the ones on a list page. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
 
 ```blade
 @foreach ($entries as $item)

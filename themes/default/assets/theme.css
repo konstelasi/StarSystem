@@ -359,6 +359,13 @@ figcaption {
     border-top: 1px solid var(--line);
 }
 
+/* Under a block's own heading and text the form needs no rule of its own. */
+.block > .contact-form {
+    margin-top: 1rem;
+    padding-top: 0;
+    border-top: 0;
+}
+
 .contact-form label {
     display: block;
     font-weight: 600;

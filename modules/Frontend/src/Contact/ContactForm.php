@@ -124,17 +124,16 @@ final class ContactForm
      */
     public function isOn(FrontendMatch $match): bool
     {
-        $page = $this->settings->contact()['page'];
         [$model, $route, $entry] = [$match->model, $match->route, $match->entry];
 
-        if ($page === '' || $model === null || $route === null || $entry === null || ! $route->isRoot()) {
+        if ($model === null || $route === null || $entry === null) {
             return false;
         }
 
         /** @var SchemaField|null $field */
         $field = $model->fields->firstWhere('id', $route->slugField);
 
-        return $field !== null && ($entry->fields[$field->key] ?? null) === $page;
+        return $field !== null && $this->settings->isContactPage($route, $entry->fields[$field->key] ?? null);
     }
 
     /**
