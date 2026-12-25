@@ -6,6 +6,7 @@ use App\Entries\EntryWritten;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class WebhooksServiceProvider extends ServiceProvider
@@ -16,8 +17,8 @@ class WebhooksServiceProvider extends ServiceProvider
     }
 
     /**
-     * Listen to every write, and retry failed calls with the other
-     * background work.
+     * Load the Webhooks page's routes into the web group, listen to every
+     * write, and retry failed calls with the other background work.
      */
     public function boot(): void
     {
@@ -31,6 +32,10 @@ class WebhooksServiceProvider extends ServiceProvider
                 $this->app->make(ChangeLog::class)->tell();
             }
         });
+
+        if (! $this->app->routesAreCached()) {
+            Route::middleware('web')->group(base_path('routes/webhooks.php'));
+        }
 
         if ($this->app->runningInConsole()) {
             // A closure, not Schedule::command(): that starts a child process

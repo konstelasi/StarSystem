@@ -39,6 +39,9 @@ final class ActivityDescriber
             ActivityAction::KEY_ROTATED => self::rotated($with),
             ActivityAction::AI_APP_CONNECTED,
             ActivityAction::AI_APP_RENEWED => self::aiApp($with),
+            ActivityAction::WEBHOOK_ADDED,
+            ActivityAction::WEBHOOK_SWITCHED,
+            ActivityAction::WEBHOOK_DELETED => self::webhook($with),
             ActivityAction::SITE_UPDATED => self::site($with),
             ActivityAction::INSTALL_KEEPING_CHANGED => self::keeping($with),
             ActivityAction::MODEL_CREATED,
@@ -59,6 +62,22 @@ final class ActivityDescriber
             ActivityAction::INSTALL_UPDATE_FAILED => self::versions($with),
             default => [],
         };
+    }
+
+    /**
+     * The host only, since the rest of the address can be a secret.
+     *
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function webhook(array $with): array
+    {
+        $host = self::string($with, 'host');
+
+        return [
+            ...(array_key_exists('active', $with) ? [$with['active'] === true ? 'switched on' : 'switched off'] : []),
+            ...($host === null ? [] : ["calls {$host}"]),
+        ];
     }
 
     /**
