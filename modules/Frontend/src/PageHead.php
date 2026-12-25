@@ -209,11 +209,12 @@ final class PageHead
 
     /**
      * An entry with rich text or blocks in a model that lists its entries, newest
-     * first, as a blog does. A page such as "About us" isn't one.
+     * first, as a blog does. A page such as "About us" isn't one, and neither
+     * is a product in a price list.
      */
     private function isArticle(FrontendMatch $match, ?PresentedEntry $entry): bool
     {
-        if ($match->kind !== FrontendMatch::ENTRY || $entry === null || ! ($match->route->list ?? false)) {
+        if ($match->kind !== FrontendMatch::ENTRY || $entry === null || ! ($match->route->list ?? false) || $match->route->orderField !== null) {
             return false;
         }
 

@@ -255,7 +255,7 @@ class DefaultThemeTest extends TestCase
     {
         $html = $this->render('list', [
             'entries' => [$this->entry(), $this->entry([], title: 'Second <post>', url: 'https://site.test/blog/second')],
-            'route' => ['label' => 'Blog', 'path' => 'blog'],
+            'route' => ['label' => 'Blog', 'path' => 'blog', 'newest_first' => true],
             'model' => ['slug' => 'posts', 'label' => 'Posts'],
             'next' => 'https://site.test/blog?after=abc',
         ]);
@@ -269,12 +269,28 @@ class DefaultThemeTest extends TestCase
 
     public function test_the_last_page_of_a_list_has_no_older_link_and_an_empty_list_says_so()
     {
-        $last = $this->render('list', ['entries' => [$this->entry()], 'route' => ['label' => 'Blog', 'path' => 'blog'], 'model' => ['slug' => 'posts', 'label' => 'Posts'], 'next' => null]);
-        $empty = $this->render('list', ['entries' => [], 'route' => ['label' => 'Blog', 'path' => 'blog'], 'model' => ['slug' => 'posts', 'label' => 'Posts'], 'next' => null]);
+        $route = ['label' => 'Blog', 'path' => 'blog', 'newest_first' => true];
+        $last = $this->render('list', ['entries' => [$this->entry()], 'route' => $route, 'model' => ['slug' => 'posts', 'label' => 'Posts'], 'next' => null]);
+        $empty = $this->render('list', ['entries' => [], 'route' => $route, 'model' => ['slug' => 'posts', 'label' => 'Posts'], 'next' => null]);
 
         $this->assertStringNotContainsString('Older', $last);
         $this->assertStringContainsString('Nothing has been published here yet.', $empty);
         $this->assertStringNotContainsString('<ul class="entry-list">', $empty);
+    }
+
+    public function test_a_list_in_another_order_links_more_and_shows_no_date_it_has_none_of()
+    {
+        $html = $this->render('list', [
+            'entries' => [new PresentedEntry(1, 'https://site.test/menu/rye', 'Rye', CarbonImmutable::parse('2026-10-22'), [
+                'price' => $this->field('number', 6, 'Price'),
+            ], new HtmlCleaner, orderedBy: 'price')],
+            'route' => ['label' => 'Menu', 'path' => 'menu', 'newest_first' => false],
+            'model' => ['slug' => 'breads', 'label' => 'Breads'],
+            'next' => 'https://site.test/menu?after=abc',
+        ]);
+
+        $this->assertStringContainsString('<a href="https://site.test/menu?after=abc" rel="next">More</a>', $html);
+        $this->assertStringNotContainsString('<time', $html);
     }
 
     public function test_the_not_found_page_leads_home()

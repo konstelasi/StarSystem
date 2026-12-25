@@ -101,10 +101,14 @@ final class FrontendCheck implements SchemaGuard
             [$route->slugField, 'the address of its entries', true, true],
             [$route->titleField, 'the title of its entries', false, false],
             [$route->menuField ?? '', 'the menu box', true, false],
+            [$route->orderField ?? '', 'the order of its list', true, false],
         ] as [$uuid, $role, $filterable, $required]) {
             if ($uuid !== '') {
+                // A title that also orders the list is named by the order, which is why it must stay filterable.
+                $first = $uses[$uuid]['role'] ?? $role;
+
                 $uses[$uuid] = [
-                    'role' => $uses[$uuid]['role'] ?? $role,
+                    'role' => $filterable && ! ($uses[$uuid]['filterable'] ?? true) ? $role : $first,
                     'filterable' => ($uses[$uuid]['filterable'] ?? false) || $filterable,
                     'required' => ($uses[$uuid]['required'] ?? false) || $required,
                 ];

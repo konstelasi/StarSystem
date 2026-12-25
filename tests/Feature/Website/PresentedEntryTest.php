@@ -182,6 +182,25 @@ class PresentedEntryTest extends TestCase
         $this->assertMatchesRegularExpression('/^22 \w+ 2026$/', $entry->date('when'));
     }
 
+    public function test_a_list_shows_the_date_it_is_ordered_by()
+    {
+        $fields = [
+            'day' => [...$this->field('datetime', '2030-03-10 00:00:00'), 'date_only' => true],
+            'at' => $this->field('datetime', '2030-03-10 13:00:00'),
+            'name' => $this->field('text', '2030-03-10'),
+            'none' => $this->field('datetime', null),
+        ];
+        $by = fn (?string $key) => new PresentedEntry(7, 'https://site.test/a', 'A', CarbonImmutable::parse('2026-10-22 20:00:00'), $fields, new HtmlCleaner, timezone: 'Asia/Jakarta', orderedBy: $key);
+
+        // Newest first shows the day the entry was made, in the site's time zone.
+        $this->assertSame('23 October 2026', $by(null)->listedDate());
+        $this->assertSame('10 March 2030', $by('day')->listedDate());
+        $this->assertSame('10 March 2030, 20:00', $by('at')->listedDate());
+        $this->assertSame('2030-03-10', $by('at')->listedDate('Y-m-d'));
+        $this->assertSame('', $by('name')->listedDate());
+        $this->assertSame('', $by('none')->listedDate());
+    }
+
     public function test_file_and_files_follow_the_stored_order_and_skip_what_is_gone()
     {
         $a = new PresentedFile('/f/a', 'a.png', 'image/png');

@@ -29,7 +29,7 @@ final class NewestBlock extends BlockType implements AddsValues
 
     public function description(): string
     {
-        return 'Shows the newest entries of a list, such as your news.';
+        return 'Shows the first entries of a list, such as your latest news.';
     }
 
     public function icon(): string
@@ -41,7 +41,7 @@ final class NewestBlock extends BlockType implements AddsValues
     {
         return [
             new BlockField('title', 'Heading', 'text'),
-            new BlockField('list', 'Which list', 'text', required: true, help: 'The address of the list, such as news.'),
+            new BlockField('list', 'Which list', 'text', required: true, help: 'The address of the list, such as news. The entries come in the order of that list.'),
             new BlockField('count', 'How many', 'number', settings: ['whole' => true, 'min' => 1, 'max' => NewestEntries::MOST], help: 'From 1 to '.NewestEntries::MOST.'. Left empty, it shows '.self::COUNT.'.'),
         ];
     }

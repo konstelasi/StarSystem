@@ -5,7 +5,6 @@ namespace Modules\Frontend;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
-use App\PublicAccess\PublicEntries;
 use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
 use StarDust\Exception\FieldNotFilterableException;
@@ -13,7 +12,7 @@ use StarDust\Exception\FieldNotIndexedException;
 
 /**
  * /llms.txt, a table of contents for AI assistants. It names the site and
- * links the newest entries of each address as Markdown.
+ * links the first entries of each address as Markdown, in its list's order.
  */
 final class LlmsText
 {
@@ -24,7 +23,7 @@ final class LlmsText
         private readonly FrontendSettings $settings,
         private readonly FrontendRouter $router,
         private readonly PublicAccess $access,
-        private readonly PublicEntries $public,
+        private readonly ListOrder $order,
         private readonly EntryPresenter $presenter,
         private readonly MainAddress $address,
         private readonly CurrentSite $site,
@@ -92,7 +91,7 @@ final class LlmsText
         $slug = $model->fields->firstWhere('id', $route->slugField)->key ?? '';
 
         try {
-            $page = $this->public->page($model, $public, null, self::MOST, select: $fields);
+            $page = $this->order->page($route, $model, $public, null, self::MOST, $fields);
         } catch (FieldNotIndexedException|FieldNotFilterableException $e) {
             report($e);
 
@@ -112,7 +111,7 @@ final class LlmsText
         }
 
         if ($lines !== [] && $page->nextCursor !== null && $route->list) {
-            $lines[] = '- '.$this->link($route->label, $this->address->to($route->path)).': the full list, with older entries';
+            $lines[] = '- '.$this->link($route->label, $this->address->to($route->path)).': the full list, with '.($route->orderField === null ? 'older' : 'more').' entries';
         }
 
         return $lines;

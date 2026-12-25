@@ -121,6 +121,7 @@ class EntryPresenter
             changedAt: $this->entries->savedAt($entry),
             describedBy: $route->descriptionField === null ? null : $this->key($model, $route->descriptionField),
             picturedBy: $route->imageField === null ? null : $this->key($model, $route->imageField),
+            orderedBy: $route->orderField === null ? null : $this->key($model, $route->orderField),
             // An entry shown in the list of another page brings neither a list nor the form.
             blocks: $withBlocks ? $this->blocks($entry, $model, $url, $files, $withLists, $withLists && $this->settings->isContactPage($route, $slug)) : [],
         );

@@ -56,7 +56,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$page['url']`         | The page's own address, empty on the 404 page                                                                                                                                   |
 | `$theme`               | The theme. `$theme->assetUrl('style.css')` gives a file's address and `$theme->has('partials.card')` says whether a template exists                                             |
 
-`$model` has `slug` and `label`. `$route` has `label`, the list's heading, and `path`. `$next` is the address of the next page of a list, or null on the last one.
+`$model` has `slug` and `label`. `$route` has `label`, the list's heading, `path`, and `newest_first`, which is false when the Website page orders the list by one of the model's fields. `$next` is the address of the next page of a list, or null on the last one.
 
 `$business` holds `address`, `phone`, `email` and `hours`, each an empty string when the owner gave none, and `links`, a list of social profiles with `label` and `url`. `address` and `hours` can have several lines. `phone_url` and `email_url` are `tel:` and `mailto:` addresses, empty when what was typed isn't a phone number or an email address, so print the text on its own then. The structured data in `$page['head']` already has these details.
 
@@ -83,6 +83,7 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 | `href('website')`                   | The address of a URL field when a page may link to it, else an empty string                                                       |
 | `date('starts', 'j F Y')`           | A date field written out in the site's language and time zone                                                                     |
 | `created('j F Y')`                  | The day the entry was made                                                                                                        |
+| `listedDate()`                      | The date to show in a list, which is the day made, or the ordering date, or an empty string for a list ordered by anything else    |
 | `description()`                     | A short plain text about the entry, from the field chosen on the Website page, else the start of its first long text              |
 | `ownDescription()`                  | The same from the chosen field only, or an empty string, for a list                                                               |
 | `picture()`                         | The picture that link previews show, as a file, or null                                                                           |
@@ -141,7 +142,7 @@ A hero at the top of a page is told so by `leads`, and its title has to be the `
 
 `frontend.contact` is the website module's **Contact form** block. Its template is `views/blocks/frontend/contact.blade.php`, and it also gets `$form`, the form with its messages, to print with `{{ $form }}`. It shows only on the page chosen for the form, and only once. `$contact` is then empty, and on every other page the block is left out.
 
-The module also adds **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the newest published entries of that list, which you use as the ones on a list page. A Newest entries block inside one of those entries is left out of it, so two lists never draw each other without end. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
+The module also adds **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the first published entries of that list in its order, which you use as the ones on a list page. A Newest entries block inside one of those entries is left out of it, so two lists never draw each other without end. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
 
 ```blade
 @foreach ($entries as $item)
@@ -278,7 +279,7 @@ Make these files in `themes/plain`, then choose **Plain** on the Website page.
     <h1>{{ $route['label'] }}</h1>
     <ul>
         @foreach ($entries as $item)
-            <li><a href="{{ $item->url }}">{{ $item->title }}</a>, {{ $item->created() }}</li>
+            <li><a href="{{ $item->url }}">{{ $item->title }}</a> {{ $item->listedDate() }}</li>
         @endforeach
     </ul>
     @if ($next)

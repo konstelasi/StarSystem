@@ -6,10 +6,14 @@ import {
     entryAddress,
     forSaving,
     imageFields,
+    leftOutOfOrder,
     menuFields,
     newRoute,
+    orderChoices,
+    orderValue,
     titleFields,
     withModel,
+    withOrder,
 } from './siteRoutes';
 import type { SiteField, SiteModel } from './siteRoutes';
 
@@ -79,7 +83,55 @@ test('a new row starts at an address named after the model, with the first field
         description_field: null,
         image_field: null,
         menu_field: null,
+        order_field: null,
+        order_down: false,
+        hide_past: false,
     });
+});
+
+const agenda: SiteModel = {
+    ...posts,
+    fields: [
+        field('day', 'datetime', { filterable: true }),
+        field('price', 'number', { filterable: true, indexed: false }),
+        field('seats', 'range', { filterable: true }),
+        field('name', 'text', { filterable: true }),
+        field('notes', 'textarea', { filterable: true }),
+        field('doors', 'datetime'),
+    ],
+};
+
+test('a list can be put in order by a filterable date, number or text field', () => {
+    expect(orderChoices(agenda).map((choice) => choice.label)).toEqual([
+        'day, earliest first',
+        'day, latest first',
+        'price, lowest first (still being indexed)',
+        'price, highest first (still being indexed)',
+        'seats, lowest first',
+        'seats, highest first',
+        'name, A to Z',
+    ]);
+    expect(leftOutOfOrder(agenda)).toBe(true);
+    expect(leftOutOfOrder(undefined)).toBe(false);
+    expect(orderChoices(undefined)).toEqual([]);
+});
+
+test('only a list in date order can leave out what is over', () => {
+    const row = newRoute(agenda, []);
+    const byDay = withOrder(row, 'day:down', agenda);
+
+    expect(byDay).toMatchObject({ order_field: 'day', order_down: true });
+    expect(orderValue(byDay)).toBe('day:down');
+
+    const hiding = { ...byDay, hide_past: true };
+
+    expect(withOrder(hiding, 'day:up', agenda).hide_past).toBe(true);
+    expect(withOrder(hiding, 'name:up', agenda).hide_past).toBe(false);
+
+    const newest = withOrder(hiding, 'newest', agenda);
+
+    expect(newest).toMatchObject({ order_field: null, hide_past: false });
+    expect(orderValue(newest)).toBe('newest');
 });
 
 test('a description is text, and a picture is a file', () => {
@@ -180,5 +232,13 @@ test('a row is saved without what its address has no control for', () => {
         list: false,
         home_slug: 'home',
         menu_field: 'live',
+    });
+
+    const ordered = { ...row, order_field: 'day', hide_past: true };
+
+    expect(forSaving(ordered)).toMatchObject({ order_field: 'day' });
+    expect(forSaving({ ...ordered, list: false })).toMatchObject({
+        order_field: null,
+        hide_past: false,
     });
 });

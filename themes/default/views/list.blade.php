@@ -8,7 +8,9 @@
             @foreach ($entries as $item)
                 <li>
                     <a href="{{ $item->url }}">{{ $item->title }}</a>
-                    <time datetime="{{ $item->created('Y-m-d') }}">{{ $item->created() }}</time>
+                    @if ($item->listedDate() !== '')
+                        <time datetime="{{ $item->listedDate('Y-m-d') }}">{{ $item->listedDate() }}</time>
+                    @endif
                     @if ($item->ownDescription() !== '')
                         <p>{{ $item->ownDescription() }}</p>
                     @endif
@@ -20,6 +22,6 @@
     @endif
 
     @if ($next)
-        <p class="pager"><a href="{{ $next }}" rel="next">{{ __('Older', [], $site['locale']) }}</a></p>
+        <p class="pager"><a href="{{ $next }}" rel="next">{{ __($route['newest_first'] ? 'Older' : 'More', [], $site['locale']) }}</a></p>
     @endif
 @endsection

@@ -164,6 +164,16 @@ class PageHeadTest extends TestCase
         $this->assertSame('<title>Page not found | Toko Roti</title>', (string) $missing['head']);
     }
 
+    public function test_an_entry_of_a_list_in_another_order_is_no_article()
+    {
+        $prices = new FrontendRoute(1, 'blog', 'slug', 'title', true, null, 'Blog', orderField: 'price');
+        $entry = $this->entry(['body' => $this->field('rich_text', '<p>Dense.</p>')]);
+
+        $head = app(PageHead::class)->page(new FrontendMatch(FrontendMatch::ENTRY, $prices), $entry);
+
+        $this->assertStringContainsString('<meta property="og:type" content="website">', (string) $head['head']);
+    }
+
     public function test_the_address_is_on_the_main_domain_and_secure_when_the_install_is()
     {
         config(['app.url' => 'https://toko.test']);

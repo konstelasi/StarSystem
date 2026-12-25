@@ -21,6 +21,9 @@ final class FrontendRoute
      * @param  string|null  $descriptionField  The uuid of the field that describes an entry to search engines and in shared links. Null takes the start of its text.
      * @param  string|null  $imageField  The uuid of the file field that holds its picture there. Null takes the first picture it has.
      * @param  string|null  $menuField  The uuid of the checkbox that puts a page at the root address in the menu. Null puts none there.
+     * @param  string|null  $orderField  The uuid of the date, number or text field its list is put in order by. Null is newest first.
+     * @param  bool  $orderDown  Whether that order runs from the highest value down.
+     * @param  bool  $hidePast  Whether the list leaves out what is over, going by the date in the order field.
      */
     public function __construct(
         public readonly int $modelId,
@@ -33,6 +36,9 @@ final class FrontendRoute
         public readonly ?string $descriptionField = null,
         public readonly ?string $imageField = null,
         public readonly ?string $menuField = null,
+        public readonly ?string $orderField = null,
+        public readonly bool $orderDown = false,
+        public readonly bool $hidePast = false,
     ) {}
 
     /**
@@ -57,11 +63,14 @@ final class FrontendRoute
             descriptionField: $optional('description_field'),
             imageField: $optional('image_field'),
             menuField: $optional('menu_field'),
+            orderField: $optional('order_field'),
+            orderDown: filter_var($row['order_down'] ?? false, FILTER_VALIDATE_BOOL),
+            hidePast: filter_var($row['hide_past'] ?? false, FILTER_VALIDATE_BOOL),
         );
     }
 
     /**
-     * @return array{model_id: int, path: string, slug_field: string, title_field: string, list: bool, home_slug: string|null, label: string, description_field: string|null, image_field: string|null, menu_field: string|null}
+     * @return array{model_id: int, path: string, slug_field: string, title_field: string, list: bool, home_slug: string|null, label: string, description_field: string|null, image_field: string|null, menu_field: string|null, order_field: string|null, order_down: bool, hide_past: bool}
      */
     public function toArray(): array
     {
@@ -76,15 +85,18 @@ final class FrontendRoute
             'description_field' => $this->descriptionField,
             'image_field' => $this->imageField,
             'menu_field' => $this->menuField,
+            'order_field' => $this->orderField,
+            'order_down' => $this->orderDown,
+            'hide_past' => $this->hidePast,
         ];
     }
 
     /**
-     * The same row with other fields for the choices that may be left empty.
+     * The same row with other choices where they may be left empty.
      */
-    public function withOptionalFields(?string $descriptionField, ?string $imageField, ?string $menuField): self
+    public function withOptionalFields(?string $descriptionField, ?string $imageField, ?string $menuField, ?string $orderField, bool $orderDown, bool $hidePast): self
     {
-        return new self($this->modelId, $this->path, $this->slugField, $this->titleField, $this->list, $this->homeSlug, $this->label, $descriptionField, $imageField, $menuField);
+        return new self($this->modelId, $this->path, $this->slugField, $this->titleField, $this->list, $this->homeSlug, $this->label, $descriptionField, $imageField, $menuField, $orderField, $orderDown, $hidePast);
     }
 
     public function isRoot(): bool

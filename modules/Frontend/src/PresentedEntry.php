@@ -43,6 +43,7 @@ final class PresentedEntry
      * @param  string|null  $describedBy  The key of the field chosen to describe the entry.
      * @param  string|null  $picturedBy  The key of the file field chosen to hold its picture.
      * @param  array<string, list<PresentedBlock>>  $blocks  The blocks each blocks field shows, by field key.
+     * @param  string|null  $orderedBy  The key of the field its list is put in order by, or null when that list is newest first.
      */
     public function __construct(
         public readonly int $id,
@@ -60,6 +61,7 @@ final class PresentedEntry
         private readonly ?string $describedBy = null,
         private readonly ?string $picturedBy = null,
         private readonly array $blocks = [],
+        private readonly ?string $orderedBy = null,
     ) {}
 
     /**
@@ -329,6 +331,27 @@ final class PresentedEntry
     public function created(string $format = 'j F Y'): string
     {
         return $this->write($this->createdAt->setTimezone($this->timezone), $format);
+    }
+
+    /**
+     * The date a list shows beside the entry, written like date(). It is the
+     * day the entry was made in a list that is newest first, and the date in
+     * the field in a list ordered by a date. Any other order has none, and
+     * gives an empty string.
+     *
+     * @param  string|null  $format  Null writes the day, and the time too when the date in the field has one.
+     */
+    public function listedDate(?string $format = null): string
+    {
+        if ($this->orderedBy === null) {
+            return $this->created($format ?? 'j F Y');
+        }
+
+        if (($this->fields[$this->orderedBy]['type'] ?? '') !== 'datetime') {
+            return '';
+        }
+
+        return $this->date($this->orderedBy, $format ?? ($this->dateOnly($this->orderedBy) ? 'j F Y' : 'j F Y, H:i'));
     }
 
     public function file(string $key): ?PresentedFile

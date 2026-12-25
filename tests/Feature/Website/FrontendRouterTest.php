@@ -16,10 +16,16 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Modules\Frontend\AddressLookup;
+use Modules\Frontend\Blocks\NewestEntries;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\FrontendRouter;
+use Modules\Frontend\LlmsText;
+use Modules\Frontend\PageRenderer;
+use Modules\Frontend\PresentedEntry;
 use StarDust\Exception\FieldNotFilterableException;
+use StarDust\Exception\FieldNotSortableException;
+use StarDust\Read\Entry;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
 use Tests\Concerns\WithWebsiteModule;
@@ -192,6 +198,156 @@ class FrontendRouterTest extends TestCase
 
         $this->store([$hereRow]);
         $this->assertSame(FrontendMatch::NONE, $this->router()->resolve('about')->kind);
+    }
+
+    public function test_a_list_is_read_in_the_order_of_its_page_with_nothing_repeated_or_missed()
+    {
+        Exceptions::fake();
+
+        $shows = $this->shows();
+        $made = [];
+
+        // Equal values and empty ones, more than fit on two pages.
+        foreach (range(1, 27) as $n) {
+            $values = [
+                'title' => $n % 6 === 0 ? null : ['pear', 'Apple', 'fig', 'apple'][$n % 4],
+                'day' => $n % 4 === 0 ? null : '2030-01-0'.($n % 3 + 1),
+                'price' => $n % 5 === 0 ? null : $n % 4,
+                'seats' => $n % 9 === 0 ? null : $n % 7,
+            ];
+            $made[$this->write($shows, ['slug' => "show-{$n}", ...$values])] = $values;
+        }
+
+        // Until the field is indexed, the list is newest first and still there.
+        $this->assertSame(array_slice(array_reverse(array_keys($made)), 0, FrontendRouter::LIST_SIZE), $this->order($shows, 'price')[0]);
+        Exceptions::assertReported(FieldNotSortableException::class);
+
+        $this->drain();
+
+        foreach (['title', 'day', 'price', 'seats'] as $key) {
+            foreach ([false, true] as $down) {
+                $expected = array_keys($made);
+                usort($expected, function (int $a, int $b) use ($made, $key, $down) {
+                    [$x, $y] = [$made[$a][$key], $made[$b][$key]];
+
+                    // Entries without a value are last, whichever way the list runs.
+                    if (($x === null) !== ($y === null)) {
+                        return $x === null ? 1 : -1;
+                    }
+
+                    $by = (is_string($x) ? strcasecmp($x, (string) $y) : $x <=> $y) ?: $a <=> $b;
+
+                    return $down ? -$by : $by;
+                });
+
+                $pages = $this->order($shows, $key, $down);
+
+                $this->assertSame([12, 12, 3], array_map(count(...), $pages));
+                $this->assertSame($expected, array_merge(...$pages), $key.($down ? ' down' : ' up'));
+            }
+        }
+
+        // A cursor from another order gives the first page of this one.
+        $this->order($shows, 'price');
+        $cursor = $this->router()->resolve('shows')->next;
+        $pages = $this->order($shows, 'price', true);
+        $this->assertSame($pages[0], array_map(fn (Entry $row) => $row->id, $this->router()->resolve('shows', $cursor)->page->rows));
+    }
+
+    public function test_what_is_over_is_left_out_by_the_day_in_the_sites_time_zone()
+    {
+        $this->site->update(['timezone' => 'Asia/Jakarta']);
+        $shows = $this->shows();
+
+        foreach ([
+            'later' => ['day' => '2030-03-11', 'at' => '2030-03-10T20:00:00+07:00'],
+            'yesterday' => ['day' => '2030-03-09', 'at' => '2030-03-09T23:30:00+07:00'],
+            'today' => ['day' => '2030-03-10', 'at' => '2030-03-10T00:30:00+07:00'],
+            'undated' => ['day' => null, 'at' => null],
+        ] as $slug => $values) {
+            $this->write($shows, ['slug' => $slug, 'title' => ucfirst($slug), ...$values]);
+        }
+
+        $this->drain();
+
+        // One in the morning in Jakarta, which is still the day before in UTC.
+        $this->travelTo('2030-03-09T18:00:00Z');
+
+        $slugs = fn (array $rows) => array_map(fn (Entry $row) => $row->fields['slug'], $rows);
+
+        foreach (['day', 'at'] as $key) {
+            $this->order($shows, $key, past: true);
+            $this->assertSame(['today', 'later'], $slugs($this->router()->resolve('shows')->page->rows), $key);
+        }
+
+        $this->order($shows, 'day', true, past: true);
+        $match = $this->router()->resolve('shows');
+        $this->assertSame(['later', 'today'], $slugs($match->page->rows));
+        $this->assertStringContainsString('<time datetime="2030-03-10">10 March 2030</time>', app(PageRenderer::class)->html($match));
+        $this->assertStringContainsString('/shows/today.md), 10 March 2030', app(PageRenderer::class)->markdown($match));
+
+        // llms.txt and the Newest entries block read the same list.
+        $llms = app(LlmsText::class)->write();
+        $this->assertStringNotContainsString('Yesterday', $llms);
+        $this->assertStringNotContainsString('Undated', $llms);
+        $this->assertLessThan(strpos($llms, '[Today]'), strpos($llms, '[Later]'));
+        $this->assertSame(['Later', 'Today'], array_map(fn (PresentedEntry $entry) => $entry->title, app(NewestEntries::class)->of('shows', 3)));
+
+        // What is over keeps its page.
+        $this->assertSame(FrontendMatch::ENTRY, $this->router()->resolve('shows/yesterday')->kind);
+    }
+
+    /**
+     * Gives the shows list this order and reads all its pages.
+     *
+     * @return list<list<int>> The entry ids, a page at a time.
+     */
+    private function order(SchemaModel $shows, string $key, bool $down = false, bool $past = false): array
+    {
+        $this->store([$this->row($shows, [
+            'path' => 'shows',
+            'list' => true,
+            'order_field' => $this->field($shows, $key),
+            'order_down' => $down,
+            'hide_past' => $past,
+        ])]);
+
+        $pages = [];
+        $cursor = null;
+
+        do {
+            $match = $this->router()->resolve('shows', $cursor);
+            $pages[] = array_map(fn (Entry $row) => $row->id, $match->page->rows);
+            $cursor = $match->next;
+        } while ($cursor !== null && count($pages) < 9);
+
+        return $pages;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values  As a form sends them.
+     */
+    private function write(SchemaModel $model, array $values): int
+    {
+        $entries = app(EntryManager::class);
+
+        return $entries->create($model, $entries->normalizeFields($model, $values));
+    }
+
+    private function shows(): SchemaModel
+    {
+        $result = app(SchemaManager::class)->createModel(new ModelSchema('shows', 'Shows', fields: [
+            new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'day', 'Day', 'datetime', filterable: true, settings: ['date_only' => true]),
+            new FieldSpec((string) Str::uuid(), 'at', 'Starts', 'datetime', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'price', 'Price', 'number', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'seats', 'Seats', 'range', filterable: true),
+        ]));
+
+        $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
+
+        return $result->model;
     }
 
     /**
