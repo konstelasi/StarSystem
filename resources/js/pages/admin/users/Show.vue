@@ -378,9 +378,7 @@ const sentence = (row: Row) =>
                     >
                         <Button
                             variant="secondary"
-                            :disabled="
-                                busy || (member.elsewhere && !mailConfigured)
-                            "
+                            :disabled="busy || !mailConfigured"
                             @click="
                                 act((options) =>
                                     router.post(
@@ -398,9 +396,7 @@ const sentence = (row: Row) =>
                             {{
                                 mailConfigured
                                     ? 'We email them a link to choose a new password.'
-                                    : member.elsewhere
-                                      ? "Email isn't set up here, and they belong to another site too, so only they can reset their password. They can use Forgot password on the sign-in page."
-                                      : "Email isn't set up here, so you get a link to pass on yourself."
+                                    : "Email isn't set up here, so only the person who runs this installation can make a reset link, on the Accounts page."
                             }}
                         </p>
                     </div>

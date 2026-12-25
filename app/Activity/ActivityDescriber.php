@@ -35,11 +35,16 @@ final class ActivityDescriber
             ActivityAction::SITE_UPDATED => self::site($with),
             ActivityAction::MODEL_MADE_PUBLIC,
             ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
+            ActivityAction::AI_CONNECTED => self::ai($with),
             ActivityAction::SESSIONS_ENDED,
             ActivityAction::USER_SIGNED_OUT => self::devices($with),
             ActivityAction::USER_RESET_LINK => self::resetLink($with),
+            ActivityAction::INSTALL_RESET_LINK => [($with['emailed'] ?? false) === true ? 'emailed to them' : 'link shown to the owner'],
             ActivityAction::ACCOUNT_UPDATED,
             ActivityAction::ACCOUNT_EMAIL_REQUESTED => self::account($with),
+            ActivityAction::INSTALL_UPDATE_STARTED,
+            ActivityAction::INSTALL_UPDATE_FINISHED,
+            ActivityAction::INSTALL_UPDATE_FAILED => self::versions($with),
             default => [],
         };
     }
@@ -68,6 +73,18 @@ final class ActivityDescriber
         $box = self::string($with, 'published_box');
 
         return [$box === null ? 'showing every entry' : "showing entries with {$box} ticked"];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function ai(array $with): array
+    {
+        $model = self::string($with, 'model');
+        $provider = self::string($with, 'provider');
+
+        return $model !== null && $provider !== null ? ["{$model} at {$provider}"] : [];
     }
 
     /**
@@ -213,6 +230,18 @@ final class ActivityDescriber
         }
 
         return $lines;
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function versions(array $with): array
+    {
+        $from = self::string($with, 'from');
+        $to = self::string($with, 'to');
+
+        return $from !== null && $to !== null ? ["{$from} to {$to}"] : [];
     }
 
     private static function abilityLabel(string $ability): string

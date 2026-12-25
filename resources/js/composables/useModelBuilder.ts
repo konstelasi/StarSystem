@@ -203,6 +203,20 @@ export function useModelBuilder(
         return findField(field.uuid);
     }
 
+    /**
+     * Adds finished fields, such as proposed ones, at the end of the main
+     * area. A key already in use gets a number, so nothing is replaced.
+     */
+    function addFields(fields: FieldSpecJson[]) {
+        for (const field of fields) {
+            place(
+                { ...clone(field), key: uniqueKey(field.key, otherKeys()) },
+                null,
+                Number.POSITIVE_INFINITY,
+            );
+        }
+    }
+
     function duplicateField(fieldUuid: string): FieldSpecJson | undefined {
         const source = findField(fieldUuid);
 
@@ -500,6 +514,7 @@ export function useModelBuilder(
         otherKeys,
         select,
         addField,
+        addFields,
         duplicateField,
         updateField,
         updateSetting,

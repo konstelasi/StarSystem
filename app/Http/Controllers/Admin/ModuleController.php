@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Activity\ActivityAction;
+use App\Activity\InstallLog;
 use App\Hooks\Hook;
 use App\Http\Controllers\Controller;
 use App\Modules\ModuleException;
@@ -19,7 +21,10 @@ use Inertia\Response;
  */
 class ModuleController extends Controller
 {
-    public function __construct(private readonly ModuleManager $modules) {}
+    public function __construct(
+        private readonly ModuleManager $modules,
+        private readonly InstallLog $log,
+    ) {}
 
     public function index(SafeMode $safeMode): Response
     {
@@ -53,6 +58,11 @@ class ModuleController extends Controller
             return back()->withErrors(['module' => $e->getMessage()]);
         }
 
+        $this->log->record(
+            $from === null ? ActivityAction::INSTALL_MODULE_UPLOADED : ActivityAction::INSTALL_MODULE_UPGRADED,
+            "{$manifest->name} {$manifest->version}",
+        );
+
         return $this->done($from === null
             ? "{$manifest->name} {$manifest->version} is installed. Enable it to start using it."
             : "{$manifest->name} was upgraded from {$from} to {$manifest->version}.");
@@ -62,6 +72,7 @@ class ModuleController extends Controller
     {
         return $this->attempt(function () use ($slug) {
             $module = $this->modules->enable($slug);
+            $this->log->record(ActivityAction::INSTALL_MODULE_ENABLED, $module->name);
 
             return "{$module->name} is enabled.";
         });
@@ -70,6 +81,7 @@ class ModuleController extends Controller
     public function disable(string $slug): RedirectResponse
     {
         $this->modules->disable($slug);
+        $this->log->record(ActivityAction::INSTALL_MODULE_DISABLED, $slug);
 
         return $this->done('The module is disabled.');
     }
@@ -78,6 +90,7 @@ class ModuleController extends Controller
     {
         return $this->attempt(function () use ($slug) {
             $this->modules->applyUpdate($slug);
+            $this->log->record(ActivityAction::INSTALL_MODULE_UPGRADED, $slug);
 
             return 'The module is up to date.';
         });
@@ -96,6 +109,7 @@ class ModuleController extends Controller
 
         return $this->attempt(function () use ($slug, $deleteData) {
             $this->modules->uninstall($slug, $deleteData);
+            $this->log->record(ActivityAction::INSTALL_MODULE_REMOVED, $slug);
 
             return $deleteData ? 'The module and its data were removed.' : 'The module was removed. Its data was kept.';
         });

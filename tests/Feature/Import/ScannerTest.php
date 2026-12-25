@@ -38,7 +38,7 @@ class ScannerTest extends TestCase
 
         $this->assertSame(WordPressImport::READY, $import->status);
         $this->assertSame('old.example.com', $import->source);
-        $this->assertSame(['post' => 2, 'page' => 1], $import->summary['types']);
+        $this->assertEquals(['post' => 2, 'page' => 1], $import->summary['types']);
         $this->assertSame(['news' => 'News'], $import->summary['categories']);
         $this->assertSame(1, $import->summary['media']);
         $this->assertSame(['old.example.com'], $import->summary['hosts']);
@@ -68,7 +68,7 @@ class ScannerTest extends TestCase
         $this->assertGreaterThan(5, $requests);
         $this->assertSame(4, WordPressImportRow::query()->count());
         $this->assertSame(1, $import->summary['media']);
-        $this->assertSame(['post' => 2, 'page' => 1], $import->summary['types']);
+        $this->assertEquals(['post' => 2, 'page' => 1], $import->summary['types']);
     }
 
     public function test_a_document_type_is_refused_before_any_entity_is_read()

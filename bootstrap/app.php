@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EndOutdatedSessions;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
 use App\Http\Middleware\HandleAppearance;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [
             ResolveSite::class,
         ], append: [
+            EndOutdatedSessions::class,
             RequireTwoFactor::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -45,6 +47,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A form that fails validation keeps its input in the session, where a
+        // provider key would sit unencrypted.
+        $exceptions->dontFlash('api_key');
+
         // A signed-in account that follows a link its role doesn't allow gets a
         // page inside the admin, not the framework's bare error screen.
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {

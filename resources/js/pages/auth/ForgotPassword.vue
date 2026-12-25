@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { login } from '@/routes';
+import { login, ownerRecovery } from '@/routes';
 import { email } from '@/routes/password';
 
 defineOptions({
@@ -18,6 +18,7 @@ defineOptions({
 
 defineProps<{
     status?: string;
+    mailReady: boolean;
 }>();
 </script>
 
@@ -32,7 +33,14 @@ defineProps<{
     </div>
 
     <div class="space-y-6">
-        <Form v-bind="email.form()" v-slot="{ errors, processing }">
+        <p v-if="!mailReady" class="text-center text-sm">
+            Email isn't set up on this site, so a reset link can't be sent to
+            you. Ask an administrator of the site for help. If this installation
+            is yours, use
+            <TextLink :href="ownerRecovery()">owner recovery</TextLink>.
+        </p>
+
+        <Form v-else v-bind="email.form()" v-slot="{ errors, processing }">
             <div class="grid gap-2">
                 <Label for="email">Email address</Label>
                 <Input

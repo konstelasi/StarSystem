@@ -69,6 +69,10 @@ final class ActivityAction
 
     public const PUBLISHED_BOX_CHANGED = 'public_access.box_changed';
 
+    public const AI_CONNECTED = 'ai.connected';
+
+    public const AI_REMOVED = 'ai.removed';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
@@ -80,6 +84,63 @@ final class ActivityAction
     public const IMPORT_FINISHED = 'import.finished';
 
     public const IMPORT_UNDONE = 'import.undone';
+
+    public const INSTALL_UPDATE_STARTED = 'install.update_started';
+
+    public const INSTALL_UPDATE_FINISHED = 'install.update_finished';
+
+    public const INSTALL_UPDATE_FAILED = 'install.update_failed';
+
+    public const INSTALL_MODULE_UPLOADED = 'install.module_uploaded';
+
+    public const INSTALL_MODULE_ENABLED = 'install.module_enabled';
+
+    public const INSTALL_MODULE_DISABLED = 'install.module_disabled';
+
+    public const INSTALL_MODULE_UPGRADED = 'install.module_upgraded';
+
+    public const INSTALL_MODULE_REMOVED = 'install.module_removed';
+
+    public const INSTALL_MAIL_CHANGED = 'install.mail_changed';
+
+    public const INSTALL_MAIL_REMOVED = 'install.mail_removed';
+
+    public const INSTALL_OWNERSHIP = 'install.ownership_transferred';
+
+    public const INSTALL_RECOVERY_USED = 'install.recovery_used';
+
+    public const INSTALL_RESET_LINK = 'install.reset_link';
+
+    public const INSTALL_TWO_FACTOR_REMOVED = 'install.two_factor_removed';
+
+    public const INSTALL_TICK_RENEWED = 'install.tick_renewed';
+
+    /**
+     * The install log's actions, with their labels. A site's Activity page
+     * never lists them.
+     *
+     * @return array<string, string>
+     */
+    public static function install(): array
+    {
+        return [
+            self::INSTALL_UPDATE_STARTED => 'Started an update',
+            self::INSTALL_UPDATE_FINISHED => 'An update finished',
+            self::INSTALL_UPDATE_FAILED => 'An update failed',
+            self::INSTALL_MODULE_UPLOADED => 'Uploaded a module',
+            self::INSTALL_MODULE_ENABLED => 'Enabled a module',
+            self::INSTALL_MODULE_DISABLED => 'Disabled a module',
+            self::INSTALL_MODULE_UPGRADED => 'Updated a module',
+            self::INSTALL_MODULE_REMOVED => 'Removed a module',
+            self::INSTALL_MAIL_CHANGED => 'Changed the mail settings',
+            self::INSTALL_MAIL_REMOVED => 'Removed the saved mail settings',
+            self::INSTALL_OWNERSHIP => 'Handed over ownership of the installation',
+            self::INSTALL_RECOVERY_USED => 'Used the owner recovery file',
+            self::INSTALL_RESET_LINK => 'Made a password reset link for an account',
+            self::INSTALL_TWO_FACTOR_REMOVED => 'Turned off two-factor sign-in for an account',
+            self::INSTALL_TICK_RENEWED => 'Renewed the secret address for background work',
+        ];
+    }
 
     /**
      * The actions by area, each with its label.
@@ -125,6 +186,8 @@ final class ActivityAction
                 self::MODEL_MADE_PUBLIC => 'Opened a model to everyone',
                 self::MODEL_MADE_PRIVATE => 'Made a model private',
                 self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
+                self::AI_CONNECTED => 'Set up AI help',
+                self::AI_REMOVED => 'Turned off AI help',
             ],
             'Import' => [
                 self::IMPORT_STARTED => 'Started an import from WordPress',
@@ -153,6 +216,6 @@ final class ActivityAction
      */
     public static function label(string $action): string
     {
-        return array_merge(...array_values(self::groups()))[$action] ?? $action;
+        return array_merge(self::install(), ...array_values(self::groups()))[$action] ?? $action;
     }
 }

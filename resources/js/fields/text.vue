@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import WritingHelp from '@/components/ai/WritingHelp.vue';
 import { Input } from '@/components/ui/input';
 import FieldShell from '@/fields/parts/FieldShell.vue';
 import { asString, numberSetting, stringSetting } from '@/fields/support';
@@ -37,5 +38,11 @@ const maxLength = computed(() => numberSetting(props.field, 'max_length'));
         >
             {{ value.length }} / {{ maxLength }}
         </p>
+        <WritingHelp
+            :field="field"
+            :text="value"
+            :disabled="disabled"
+            @accept="emit('update:modelValue', $event)"
+        />
     </FieldShell>
 </template>
