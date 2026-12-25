@@ -221,6 +221,7 @@ class EntryControllerTest extends TestCase
         $edit = $this->url('admin.models.entries.edit', ['model' => $model->id, 'entry' => $entryId]);
         $user = User::factory()->create();
         $this->travelTo('2027-03-05 01:00:00');
+        $this->site->update(['timezone' => 'Asia/Jakarta']);
 
         $this->actingAs($user)
             ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => ['title' => 'Changed', 'body' => 'World']])
@@ -230,6 +231,7 @@ class EntryControllerTest extends TestCase
         $this->actingAs($user)->get($edit)->assertInertia(fn (Assert $page) => $page
             ->where('entry.saved_at', '2027-03-05T01:00:00+00:00')
             ->where('entry.saved_by', $user->name)
+            ->where('siteTimezone', 'Asia/Jakarta')
             ->where('entry.version', 2)
         );
 
