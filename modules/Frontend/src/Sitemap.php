@@ -40,6 +40,11 @@ final class Sitemap
     /** Entries per read, the most StarDust gives at once. */
     private const BATCH = 1000;
 
+    /** Entries per read, and reads at most, to tell whether an address has a page. */
+    private const LOOK = 100;
+
+    private const LOOKS = 5;
+
     /** Hosts cut a request off at 30 seconds, so a file stops well before. */
     private const SECONDS = 15;
 
@@ -202,13 +207,26 @@ final class Sitemap
     }
 
     /**
+     * Whether an address has a file to name. After a few reads without a page
+     * to list, a section with more to read is named anyway, since an empty
+     * file does no harm and a missing one hides its pages.
+     *
      * @param  list<FrontendRoute>  $routes
      */
     private function hasEntries(array $routes, FrontendRoute $route): bool
     {
-        // Two, since one of them may be the home page.
-        foreach ($this->pages($route, null, 2) as [$rows]) {
-            return array_filter($rows, fn (Entry $row) => $this->listed($routes, $route, $row)) !== [];
+        $reads = 0;
+
+        foreach ($this->pages($route, null, self::LOOK) as [$rows, $next]) {
+            foreach ($rows as $row) {
+                if ($this->listed($routes, $route, $row)) {
+                    return true;
+                }
+            }
+
+            if (++$reads >= self::LOOKS) {
+                return $next !== null;
+            }
         }
 
         return false;

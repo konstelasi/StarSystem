@@ -56,6 +56,74 @@ class ModuleMigrationTest extends TestCase
         $this->assertSame(0, Module::count());
     }
 
+    public function test_the_data_of_a_module_that_is_off_is_removed_by_its_own_classes()
+    {
+        $path = $this->addFixtureModule('Example', withMigrations: true);
+        File::put($path.'/src/DropsNotes.php', '<?php
+
+            namespace Modules\\Example;
+
+            class DropsNotes
+            {
+                public static function now(): void
+                {
+                    \Illuminate\Support\Facades\Schema::dropIfExists(\'mod_example_notes\');
+                }
+            }');
+        $migration = $path.'/database/migrations/2026_01_01_000000_create_mod_example_notes_table.php';
+        File::put($migration, str_replace("Schema::dropIfExists('mod_example_notes');", '\\Modules\\Example\\DropsNotes::now();', File::get($migration)));
+
+        // What an install holds after the module was switched off, without
+        // this request ever having loaded its classes.
+        app('migrator')->run([$path.'/database/migrations']);
+        Module::create(['slug' => 'example', 'name' => 'Example', 'version' => '1.0.0', 'enabled' => false, 'installed_at' => now()]);
+
+        app(ModuleManager::class)->uninstall('example', deleteData: true);
+
+        $this->assertFalse(Schema::hasTable('mod_example_notes'));
+        $this->assertSame(0, Module::count());
+        $this->assertDirectoryDoesNotExist($path);
+    }
+
+    public function test_a_migration_name_another_module_has_used_is_refused()
+    {
+        $name = '2026_01_01_000000_create_mod_example_notes_table.php';
+        $this->addFixtureModule('Example', withMigrations: true);
+        $folder = $this->addFixtureModule('Forms').'/database/migrations';
+        File::ensureDirectoryExists($folder);
+        // Nothing to run or roll back, under whichever name it gets.
+        $empty = '<?php
+            return new class extends Illuminate\\Database\\Migrations\\Migration {
+                public function up(): void {}
+            };';
+        File::put($folder.'/'.$name, $empty);
+        $modules = app(ModuleManager::class);
+
+        // Forms has run nothing yet, so it holds nobody back.
+        $modules->enable('example');
+
+        try {
+            $modules->enable('forms');
+            $this->fail('The module was switched on.');
+        } catch (ModuleException $e) {
+            $this->assertSame("Forms can't be switched on, because its migration {$name} has the same name as one of Example. Ask its author to rename it.", $e->getMessage());
+        }
+
+        $this->assertSame(['example'], Module::pluck('slug')->all());
+
+        File::delete($folder.'/'.$name);
+        $modules->enable('forms');
+
+        $this->assertTrue(Module::where('slug', 'forms')->sole()->enabled);
+
+        // StarSystem's own names are taken too.
+        $core = basename((glob(database_path('migrations/*_*.php')) ?: [])[0]);
+        File::put($folder.'/'.$core, $empty);
+        $this->expectExceptionMessage('has the same name as one of StarSystem.');
+
+        $modules->enable('forms');
+    }
+
     #[TestWith(["Schema::create('notes', fn (\$table) => \$table->id());", 'notes'])]
     #[TestWith(["DB::statement('CREATE TABLE IF NOT EXISTS `ss_notes` (id int)');", 'ss_notes'])]
     #[TestWith(["Schema::rename('nothing', 'mod_other_notes');", 'mod_other_notes'])]

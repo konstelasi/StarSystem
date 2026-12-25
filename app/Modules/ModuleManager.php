@@ -19,7 +19,8 @@ use Throwable;
  * tables. A table has to be named after the slug, such as
  * `mod_example_notes`. Name the migration files after it too
  * (`2026_01_01_000000_create_mod_example_notes_table.php`), because every
- * migration shares the one migrations table.
+ * migration shares the one migrations table. A name that is in use there is
+ * refused.
  */
 class ModuleManager
 {
@@ -409,11 +410,21 @@ class ModuleManager
             throw new ModuleException("{$manifest->name} was installed with Composer, so remove it with `composer remove {$manifest->package}`.");
         }
 
+        // What it hooked into this request would still look for its classes
+        // once their files are gone. Loaded, not enabled, so that safe mode
+        // can still remove a broken one.
+        if (isset($this->container->make(ModuleLoader::class)->loaded()[$slug])) {
+            throw new ModuleException("Disable {$manifest->name} first, then uninstall it.");
+        }
+
         if ($deleteData && is_dir($manifest->migrationsPath())) {
             // Rolling back runs the module's own migration code.
             $this->refuseInSafeMode();
 
             try {
+                // A down() may use the module's own classes, which aren't
+                // loaded while it is switched off.
+                $this->autoloader->addModule($manifest);
                 $this->migrator()->reset([$manifest->migrationsPath()]);
             } catch (Throwable $e) {
                 throw new ModuleException("{$manifest->name}'s data couldn't be removed, so it's still installed: {$e->getMessage()}", previous: $e);
@@ -424,11 +435,30 @@ class ModuleManager
 
         $this->autoloader->removeModule($manifest);
 
-        // deleteDirectory() doesn't follow symlinks, so a link inside the
-        // module can't take files outside it along.
-        if (! File::deleteDirectory($manifest->path)) {
+        // An old copy that an upgrade left behind goes first. Without the
+        // module's folder it would be put back as a stopped upgrade.
+        $old = $this->replacedPath($manifest->name);
+
+        if (is_dir($old) && ! $this->deleteFolder($old)) {
+            throw new ModuleException("{$manifest->name} was switched off, but an old copy of it couldn't be deleted. Delete modules/.old-{$manifest->name} and modules/{$manifest->name} over FTP.");
+        }
+
+        if (! $this->deleteFolder($manifest->path)) {
             throw new ModuleException("{$manifest->name} was switched off, but its folder couldn't be deleted. Delete modules/{$manifest->name} over FTP.");
         }
+    }
+
+    /**
+     * Whether the folder is gone afterwards. deleteDirectory() says yes even
+     * when something stayed, so the folder is looked for. It doesn't follow
+     * symlinks, so a link inside can't take files outside it along.
+     */
+    private function deleteFolder(string $folder): bool
+    {
+        File::deleteDirectory($folder);
+        clearstatcache();
+
+        return ! is_dir($folder);
     }
 
     public function dismissError(string $slug): void
@@ -544,6 +574,8 @@ class ModuleManager
             return;
         }
 
+        $this->refuseTakenNames($manifest);
+
         $migrator = $this->migrator();
 
         if (! $migrator->repositoryExists()) {
@@ -554,6 +586,34 @@ class ModuleManager
             $this->tables->during($manifest, fn () => $migrator->run([$manifest->migrationsPath()]));
         } catch (Throwable $e) {
             throw new ModuleException("{$manifest->name}'s migrations failed: {$e->getMessage()}", previous: $e);
+        }
+    }
+
+    /**
+     * Laravel records a migration by its file name alone. A name that is in
+     * use would be skipped here, and removing this module's data would forget
+     * the other's record. A module that was never switched on has recorded
+     * nothing, so it holds nobody back.
+     *
+     * @throws ModuleException
+     */
+    private function refuseTakenNames(Manifest $manifest): void
+    {
+        $names = fn (string $folder) => array_map(basename(...), glob($folder.'/*_*.php') ?: []);
+        $mine = $names($manifest->migrationsPath());
+        $installed = Module::query()->pluck('slug')->all();
+        $others = ['StarSystem' => database_path('migrations')];
+
+        foreach ($this->discover() as $other) {
+            if ($other instanceof Manifest && $other->slug !== $manifest->slug && in_array($other->slug, $installed, true)) {
+                $others[$other->name] = $other->migrationsPath();
+            }
+        }
+
+        foreach ($others as $owner => $folder) {
+            foreach (array_intersect($mine, $names($folder)) as $file) {
+                throw new ModuleException("{$manifest->name} can't be switched on, because its migration {$file} has the same name as one of {$owner}. Ask its author to rename it.");
+            }
         }
     }
 
