@@ -23,16 +23,17 @@ final class EntryRestorer
     ) {}
 
     /**
+     * @param  int|null  $keyId  The API key doing it, for the entry's history.
      * @return bool Whether it was published and came back as a draft.
      */
-    public function restore(SchemaModel $model, Entry $entry, User $by): bool
+    public function restore(SchemaModel $model, Entry $entry, User $by, ?int $keyId = null): bool
     {
         $box = $this->publishing->keyToUntick($model, $entry, $by);
 
         if ($box !== null) {
             // Unticked while still in the trash, so it is never public in between.
             $fields = Arr::only($entry->fields, $model->fields->pluck('key')->all());
-            $this->entries->update($model, $entry->id, [...$fields, $box => 0], $by->id);
+            $this->entries->update($model, $entry->id, [...$fields, $box => 0], $by->id, keyId: $keyId);
             $entry = $this->entries->get($model, $entry->id) ?? $entry;
         }
 
