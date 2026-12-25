@@ -116,6 +116,17 @@ const options = (webhook: Webhook) => ({
     onFinish: () => (busy.value = null),
 });
 
+// Each pair of buttons replaces the other, so the focus is handed over.
+function ask(id: number) {
+    deleting.value = id;
+    void focusOn(`webhook-keep-${id}`);
+}
+
+function keep(id: number) {
+    deleting.value = null;
+    void focusOn(`webhook-delete-${id}`);
+}
+
 function sendTest(webhook: Webhook) {
     router.visit(test(webhook.id), options(webhook));
 }
@@ -282,15 +293,18 @@ const full = computed(() => props.webhooks.length >= props.most);
                         <Button
                             variant="destructive"
                             size="sm"
+                            :aria-label="`Delete ${webhook.name} for good`"
                             :disabled="busy === webhook.id"
                             @click="remove(webhook)"
                         >
                             Delete for good
                         </Button>
                         <Button
+                            :id="`webhook-keep-${webhook.id}`"
                             variant="secondary"
                             size="sm"
-                            @click="deleting = null"
+                            :aria-label="`Keep ${webhook.name}`"
+                            @click="keep(webhook.id)"
                         >
                             Keep
                         </Button>
@@ -300,6 +314,7 @@ const full = computed(() => props.webhooks.length >= props.most);
                             <Button
                                 variant="secondary"
                                 size="sm"
+                                :aria-label="`Send a test to ${webhook.name}`"
                                 :disabled="busy === webhook.id"
                                 @click="sendTest(webhook)"
                             >
@@ -308,6 +323,7 @@ const full = computed(() => props.webhooks.length >= props.most);
                             <Button
                                 variant="secondary"
                                 size="sm"
+                                :aria-label="`${webhook.active ? 'Switch off' : 'Switch on'} ${webhook.name}`"
                                 :disabled="busy === webhook.id"
                                 @click="toggle(webhook)"
                             >
@@ -318,9 +334,11 @@ const full = computed(() => props.webhooks.length >= props.most);
                         </template>
                         <Button
                             v-if="can('keys.revoke')"
+                            :id="`webhook-delete-${webhook.id}`"
                             variant="ghost"
                             size="sm"
-                            @click="deleting = webhook.id"
+                            :aria-label="`Delete ${webhook.name}`"
+                            @click="ask(webhook.id)"
                         >
                             Delete
                         </Button>
