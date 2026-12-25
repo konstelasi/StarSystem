@@ -258,6 +258,26 @@ The component receives `field`, `modelValue`, `error` and `disabled`, and emits 
 
 To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
 
+## Saving from a page
+
+A page saves through an address the module adds itself, under `admin/pages/{slug}/`. The `module-admin` middleware group asks for a signed-in member of the site, and `can()` adds one of the module's abilities. This goes in the provider.
+
+```php
+public function boot(): void
+{
+    Route::middleware(['module-admin', $this->can('view')])
+        ->post('admin/pages/notes/add', function (Request $request) {
+            $request->validate(['text' => ['required', 'string', 'max:200']]);
+
+            // Keep the note here, for the current site only.
+
+            return back();
+        });
+}
+```
+
+On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.errors` holds what validation refused. A module that changes something should declare a second ability for that and ask for it here.
+
 ## When something is wrong
 
 | What you see | Where to look |

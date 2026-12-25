@@ -85,6 +85,24 @@ class ModulePageTest extends TestCase
         $this->actingAs($viewer)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('modulePages', []));
     }
 
+    public function test_an_address_a_module_adds_asks_what_every_admin_page_asks()
+    {
+        $this->run_screens();
+        $url = '/admin/pages/screens/save';
+
+        $this->put($url)->assertRedirect(route('login'));
+
+        // A member of another site only, then one here without the ability.
+        $stranger = $this->memberAs(Role::ADMINISTRATOR);
+        SiteUser::query()->where('user_id', $stranger->id)->delete();
+        app(SiteAccess::class)->forget();
+        $this->actingAs($stranger)->put($url)->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->actingAs($this->memberAs(Role::VIEWER))->put($url)->assertForbidden();
+
+        $this->actingAs($this->memberAs(Role::ADMINISTRATOR))->from(self::URL)->put($url)->assertRedirect(self::URL);
+    }
+
     public function test_a_guest_is_sent_to_sign_in()
     {
         $this->run_screens();
