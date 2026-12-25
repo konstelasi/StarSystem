@@ -159,7 +159,7 @@ class ProfileUpdateTest extends TestCase
     {
         $user = User::factory()->create();
         $other = User::factory()->create();
-        SiteUser::query()->where('user_id', $other->id)->update(['suspended_at' => now()]);
+        SiteUser::withoutGlobalScopes()->where('user_id', $other->id)->update(['suspended_at' => now()]);
         User::factory()->installOwner()->create();
 
         $this->actingAs($user)
@@ -170,7 +170,7 @@ class ProfileUpdateTest extends TestCase
         $this->assertNotNull($user->fresh());
         $this->assertSame(0, Activity::query()->count());
 
-        SiteUser::query()->where('user_id', $other->id)->update(['suspended_at' => null]);
+        SiteUser::withoutGlobalScopes()->where('user_id', $other->id)->update(['suspended_at' => null]);
         $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('home'));
         $this->assertNull($user->fresh());
     }
