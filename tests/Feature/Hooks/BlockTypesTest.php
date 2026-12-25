@@ -17,6 +17,7 @@ use App\Models\Site;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -101,6 +102,30 @@ class BlockTypesTest extends TestCase
         $this->assertStringStartsWith('Its block type shop.broken failed: RuntimeException: No values today.', (string) Module::where('slug', 'shop')->sole()->last_error);
     }
 
+    public function test_a_block_that_fails_is_left_out_and_the_rest_of_the_page_stays()
+    {
+        Exceptions::fake();
+        $this->add('shop.product', new ProductBlock(template: 'broken'));
+        $text = fn (string $id, string $words) => ['id' => $id, 'type' => 'text', 'data' => ['body' => "<p>{$words}</p>"]];
+        $product = fn (string $id) => ['id' => $id, 'type' => 'shop.product', 'data' => ['name' => 'Rye']];
+        $blocks = [$text('aaaaaaaa', 'Before it.'), $product('bbbbbbbb'), $product('cccccccc'), $text('dddddddd', 'After it.')];
+
+        $html = $this->page($blocks);
+
+        $this->assertStringContainsString('Before it.', $html);
+        $this->assertStringContainsString('After it.', $html);
+        $this->assertStringContainsString('</html>', $html);
+        $this->assertStringNotContainsString('block--shop-product', $html);
+        $this->assertStringNotContainsString('could not be shown', $html);
+        $this->assertStringStartsWith('Its block type shop.product could not be drawn: ', (string) Module::where('slug', 'shop')->sole()->last_error);
+        Exceptions::assertReportedCount(1);
+
+        $preview = $this->page($blocks, preview: true);
+
+        $this->assertSame(2, substr_count($preview, 'This block (Product) could not be shown. The reason is in the log.'));
+        $this->assertStringContainsString('After it.', $preview);
+    }
+
     public function test_a_module_that_does_not_list_the_point_is_refused()
     {
         $this->expectException(InvalidArgumentException::class);
@@ -133,7 +158,7 @@ class BlockTypesTest extends TestCase
     /**
      * @param  list<array<string, mixed>>  $blocks
      */
-    private function page(array $blocks): string
+    private function page(array $blocks, bool $preview = false): string
     {
         $fields = collect([['slug', 'text'], ['title', 'text'], ['content', 'blocks']])->map(fn (array $field) => (new SchemaField)->forceFill([
             'id' => (string) Str::uuid(), 'key' => $field[0], 'label' => ucfirst($field[0]), 'type' => $field[1], 'settings' => [],
@@ -142,7 +167,7 @@ class BlockTypesTest extends TestCase
         $route = new FrontendRoute(7, '', $fields[0]->id, $fields[1]->id, false, null, 'Pages');
         $entry = new Entry(1, 1, 1, ['slug' => 'about', 'title' => 'Welcome', 'content' => $blocks], CarbonImmutable::parse('2026-10-22'), null);
 
-        return app(PageRenderer::class)->html(new FrontendMatch(FrontendMatch::ENTRY, $route, $model, $entry, routes: [$route]));
+        return app(PageRenderer::class)->html(new FrontendMatch(FrontendMatch::ENTRY, $route, $model, $entry, routes: [$route]), preview: $preview);
     }
 }
 
@@ -151,7 +176,7 @@ class BlockTypesTest extends TestCase
  */
 class ProductBlock extends BlockType
 {
-    public function __construct(private readonly string $key = 'shop.product', private readonly bool $offeredHere = true, private readonly bool $breaks = false) {}
+    public function __construct(private readonly string $key = 'shop.product', private readonly bool $offeredHere = true, private readonly bool $breaks = false, private readonly string $template = 'product') {}
 
     public function key(): string
     {
@@ -189,6 +214,6 @@ class ProductBlock extends BlockType
 
     public function template(): ?string
     {
-        return __DIR__.'/../../Fixtures/blocks/product.blade.php';
+        return __DIR__."/../../Fixtures/blocks/{$this->template}.blade.php";
     }
 }

@@ -44,8 +44,9 @@ final class PageRenderer
      * @param  array<string, string>  $problems  Why it was refused, by field.
      * @param  bool  $sent  Whether a visitor has just sent a message from this page.
      * @param  bool  $closed  Whether the form takes nothing, on a page visitors can't see yet.
+     * @param  bool  $preview  Whether someone who edits is looking, who is told of a block that failed.
      */
-    public function html(FrontendMatch $match, array $typed = [], array $problems = [], bool $sent = false, bool $closed = false): string
+    public function html(FrontendMatch $match, array $typed = [], array $problems = [], bool $sent = false, bool $closed = false, bool $preview = false): string
     {
         $site = $this->site->get();
         $theme = $this->themes->active($site);
@@ -70,7 +71,7 @@ final class PageRenderer
         ];
 
         $form = $this->contact->html($match, $typed, $problems, $sent, $closed);
-        $this->blocks->with($theme, $shared, $form);
+        $this->blocks->with($theme, $shared, $form, $preview);
         $inBlock = $form->isNotEmpty() && $this->hasFormBlock($data['entry'] ?? null);
 
         // The template is rendered from its file. The layout and the partials

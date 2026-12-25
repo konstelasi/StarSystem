@@ -196,6 +196,8 @@ A folder with a bad name, a `theme.json` with a mistake or a version requirement
 
 A mistake inside a template is different. A missing template or a PHP error makes that page fail, with the reason in `storage/logs`. Open each kind of page after you change something.
 
+A block is the exception. When drawing one fails, visitors get the rest of the page without it, and the preview in the admin names the block that could not be shown. The reason is in `storage/logs`. The Modules page shows it too when the template came with a module, or with a theme the site no longer uses.
+
 ## A complete small theme
 
 Make these files in `themes/plain`, then choose **Plain** on the Website page.
