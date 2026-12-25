@@ -226,6 +226,8 @@ class FieldTypesTest extends TestCase
         $this->assertNotSame([], $errors(OptionsSource::static([['value' => 'a', 'label' => 'A'], ['value' => 'a', 'label' => 'Again']])));
         $this->assertNotSame([], $errors(['kind' => 'model', 'model' => 'authors', 'label_field' => 'name']));
         $this->assertNotSame([], $errors(['kind' => 'hook', 'name' => 'menus']));
+        $this->assertNotSame([], $errors(OptionsSource::static([['value' => '', 'label' => 'Nothing']])));
+        $this->assertNotSame([], $errors(OptionsSource::static([['value' => 'a', 'label' => ' ']])));
         $this->assertNotSame([], $errors('red,blue'));
     }
 

@@ -88,8 +88,9 @@ final class OptionsSource
 
         $seen = [];
         foreach ($options as $option) {
-            if (! is_array($option) || ! is_string($option['value'] ?? null) || ! is_string($option['label'] ?? null)) {
-                return ['Every option needs a text value and a label.'];
+            if (! is_array($option) || ! is_string($option['value'] ?? null) || ! is_string($option['label'] ?? null)
+                || trim($option['value']) === '' || trim($option['label']) === '') {
+                return ['Every choice needs a stored value and a label.'];
             }
 
             if (isset($seen[$option['value']])) {
