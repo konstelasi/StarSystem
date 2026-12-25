@@ -182,6 +182,16 @@ class EntryProposalsTest extends TestCase
         $this->assertSame('Find us', $entries->get($this->posts, $online)->fields['title']);
         $this->assertSame([$newer], EntryProposal::query()->where('status', EntryProposal::WAITING)->pluck('id')->all());
 
+        // However many older ones are for other people, one's own is listed.
+        $row = EntryProposal::query()->findOrFail($newer);
+        foreach (range(1, 100) as $n) {
+            $row->replicate()->save();
+        }
+        $mine = $entries->create($this->posts, ['title' => 'Mine', 'published' => 0], $ownOnly->id);
+        $suggest($mine, ['title' => 'Still mine']);
+        $dashboard($ownOnly, 1)->assertInertia(fn (Assert $props) => $props->where('proposals.0.title', 'Mine'));
+        $dashboard($editor, 10);
+
         // Another site sees none of it.
         $third = $suggest($online, ['title' => 'Elsewhere']);
         $this->makeSite('other.example');
