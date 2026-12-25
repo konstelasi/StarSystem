@@ -1,0 +1,159 @@
+/*
+  Rich text in the admin, while it is edited and in the suggestions of the
+  writing help. Tailwind takes the browser's own look off headings, lists and
+  quotes, so it is put back here. Colours come from the theme.
+*/
+.rich-text {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+.rich-text > * + *,
+.rich-text :is(li, td, th, blockquote, figure) > * + * {
+    margin-top: 0.75em;
+}
+
+.rich-text :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.rich-text > * + :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 1.25em;
+}
+
+.rich-text h1 {
+    font-size: 1.75em;
+}
+
+.rich-text h2 {
+    font-size: 1.45em;
+}
+
+.rich-text h3 {
+    font-size: 1.2em;
+}
+
+.rich-text h4 {
+    font-size: 1.05em;
+}
+
+.rich-text a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.rich-text :is(ul, ol) {
+    padding-left: 1.5em;
+}
+
+.rich-text ul {
+    list-style: disc;
+}
+
+.rich-text ol {
+    list-style: decimal;
+}
+
+.rich-text ol[type='a'] {
+    list-style: lower-alpha;
+}
+
+.rich-text ol[type='A'] {
+    list-style: upper-alpha;
+}
+
+.rich-text ol[type='i'] {
+    list-style: lower-roman;
+}
+
+.rich-text ol[type='I'] {
+    list-style: upper-roman;
+}
+
+.rich-text li > * + *,
+.rich-text li + li {
+    margin-top: 0.25em;
+}
+
+.rich-text blockquote {
+    border-left: 3px solid var(--input);
+    padding-left: 1em;
+    color: var(--muted-foreground);
+}
+
+.rich-text code {
+    border-radius: 4px;
+    background: var(--muted);
+    padding: 0.1em 0.3em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+}
+
+.rich-text pre {
+    overflow-x: auto;
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+    padding: 0.75em 1em;
+    white-space: pre;
+}
+
+.rich-text pre code {
+    background: none;
+    padding: 0;
+}
+
+.rich-text hr {
+    border-top: 1px solid var(--input);
+}
+
+.rich-text > hr {
+    margin-block: 1.5em;
+}
+
+.rich-text img {
+    display: inline-block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+}
+
+.rich-text figcaption {
+    font-size: 0.9em;
+    color: var(--muted-foreground);
+}
+
+.rich-text table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.rich-text :is(td, th) {
+    position: relative;
+    min-width: 3em;
+    border: 1px solid var(--input);
+    padding: 0.35em 0.6em;
+    text-align: left;
+    vertical-align: top;
+}
+
+.rich-text th {
+    background: var(--muted);
+    font-weight: 600;
+}
+
+/* What is selected. The browser marks neither a picture nor cells. */
+.rich-text .ProseMirror-selectednode:is(img, hr) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.rich-text .selectedCell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ring);
+    opacity: 0.15;
+    pointer-events: none;
+}
