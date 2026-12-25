@@ -118,7 +118,7 @@
         {
             "name": "read_entry",
             "title": "Read an entry",
-            "description": "Returns one entry with its fields and its version, which update_entry, set_published and trash_entry need. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\". A text inside a block is named by field, block id and value, such as \"content.k3f9a2c1.title\".",
+            "description": "Returns one entry with its fields and its version, which every change to the entry needs. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\". A text inside a block is named by field, block id and value, such as \"content.k3f9a2c1.title\".",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -155,7 +155,7 @@
         {
             "name": "create_entry",
             "title": "Create a draft entry",
-            "description": "Creates an entry and saves it as a draft that visitors do not see. The answer gives its id and a review_url, the page where a person can check and publish it. Rich text is written as simple HTML. A date with a time needs its offset, such as \"2026-12-31T17:00:00+07:00\". A relation takes the id of an entry of the linked model, and a file takes the id from find_files.",
+            "description": "Creates an entry and saves it as a draft that visitors do not see. The answer gives its id and a review_url, the page where a person can check and publish it. Rich text is written as simple HTML. A date with a time needs its offset, such as \"2026-12-31T17:00:00+07:00\". A relation takes the id of an entry of the linked model, and a file takes the id of a file of the site.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -217,7 +217,7 @@
                                 "find": {
                                     "type": "string",
                                     "minLength": 1,
-                                    "description": "The exact passage as read_entry returned it, HTML tags included. It has to occur exactly once."
+                                    "description": "The exact passage as the entry holds it, HTML tags included. It has to occur exactly once."
                                 },
                                 "with": {
                                     "type": "string",
@@ -278,7 +278,7 @@
                                 "find": {
                                     "type": "string",
                                     "minLength": 1,
-                                    "description": "The exact passage as read_entry returned it, HTML tags included. It has to occur exactly once."
+                                    "description": "The exact passage as the entry holds it, HTML tags included. It has to occur exactly once."
                                 },
                                 "with": {
                                     "type": "string",

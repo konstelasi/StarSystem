@@ -147,7 +147,9 @@ class WritingToolsTest extends TestCase
         $wrong = $this->use($token, 'create_entry', ['model' => 'posts', 'fields' => ['title' => 'x', 'price' => '4', 'colour' => 'red']]);
         $this->assertToolRefused($wrong, 'validation_failed', '/arguments/fields/price');
         $this->assertSame(['/arguments/fields/price', '/arguments/fields/colour'], array_column($wrong['details']['errors'], 'pointer'));
-        $this->assertToolRefused($this->use($token, 'create_entry', ['model' => 'posts', 'fields' => ['title' => 'x', 'published' => true]]), 'request_malformed', '/arguments/fields/published');
+        $boxed = $this->use($token, 'create_entry', ['model' => 'posts', 'fields' => ['title' => 'x', 'published' => true]]);
+        $this->assertToolRefused($boxed, 'request_malformed', '/arguments/fields/published');
+        $this->assertStringNotContainsString('set_published', $boxed['message'], 'This key has no such tool.');
 
         // Everything in this model is public, so making one is publishing.
         $this->assertToolRefused($this->use($token, 'create_entry', ['model' => 'authors', 'fields' => ['name' => 'Budi']]), 'permission_denied', '/arguments/model');
@@ -235,6 +237,11 @@ class WritingToolsTest extends TestCase
         foreach (['authors', 'orders'] as $model) {
             $this->assertToolRefused($this->use($token, 'set_published', ['model' => $model, 'id' => 1, 'version' => 1, 'published' => true]), 'request_malformed', '/arguments/model');
         }
+
+        // The way to take an entry offline is named only where the key has it.
+        $all = fn (string $key) => $this->use($key, 'set_published', ['model' => 'authors', 'id' => 1, 'version' => 1, 'published' => false])['message'];
+        $this->assertStringContainsString('trash_entry', $all($token));
+        $this->assertStringNotContainsString('trash_entry', $all($this->keyFor([$this->authors->id => [Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]])));
     }
 
     public function test_one_app_saves_only_so_often()

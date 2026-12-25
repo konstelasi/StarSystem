@@ -3,6 +3,7 @@
 namespace Tests\Feature\AiApps;
 
 use App\Access\Ability;
+use App\Access\KeyAbility;
 use App\AiApps\AiAppsSwitch;
 use App\Models\ApiKey;
 use App\Models\SchemaModel;
@@ -225,6 +226,30 @@ class EndpointTest extends TestCase
         $this->assertToolRefused($refused, 'permission_denied');
         $this->assertSame(['permission' => 'create'], $refused['details']);
         $this->newest($reader, 'tools/call', ['name' => 'delete_everything', 'arguments' => (object) []])->assertOk()->assertJsonPath('error.code', -32602);
+    }
+
+    public function test_no_wording_names_a_tool_the_key_cannot_call()
+    {
+        $all = array_column(json_decode((string) file_get_contents(app_path('AiApps/Tools/tools.json')))->tools, 'name');
+        $keys = [
+            ...array_map(fn (string $ability) => $this->connected([$ability]), [
+                KeyAbility::ENTRIES_VIEW_PUBLISHED, Ability::ENTRIES_VIEW, Ability::ENTRIES_CREATE, Ability::ENTRIES_UPDATE, Ability::ENTRIES_TRASH,
+            ]),
+            $this->connected([Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]),
+            ...array_map(fn (string $ability) => $this->token($this->rina, [$ability]), [Ability::MEDIA_VIEW, Ability::MEDIA_UPLOAD, Ability::MEDIA_UPDATE]),
+        ];
+
+        foreach ($keys as $key) {
+            $tools = $this->newest($key, 'tools/list')->assertOk()->json('result.tools');
+            $said = json_encode($tools).$this->sendMcp($key, self::INITIALIZE)->json('result.instructions');
+
+            foreach (array_diff($all, array_column($tools, 'name')) as $hidden) {
+                $this->assertStringNotContainsString($hidden, $said);
+            }
+        }
+
+        $editor = $this->sendMcp($this->connected([Ability::ENTRIES_UPDATE]), self::INITIALIZE);
+        $this->assertStringContainsString('use propose_change.', $editor->json('result.instructions'));
     }
 
     public function test_wrong_arguments_are_named()
