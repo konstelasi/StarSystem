@@ -77,7 +77,7 @@ final class VersionRestorer
         $fields = [...$now, ...$this->entries->normalizeFields($model, $old)];
 
         // These two look at the entry as a whole, so they come last.
-        $problems = [...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current)];
+        $problems = [...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current, $user)];
 
         foreach (array_keys($problems) as $name) {
             $key = explode('.', $name)[1] ?? '';

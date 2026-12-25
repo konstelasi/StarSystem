@@ -8,11 +8,13 @@ use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryLinks;
 use App\Entries\EntryManager;
+use App\Entries\EntryRestorer;
 use App\Files\File;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\PublicAccess\PublishRule;
 use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\ModelSchema;
@@ -40,6 +42,8 @@ class EntryController extends Controller
         private readonly SiteAccess $access,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly PublishRule $publishing,
+        private readonly EntryRestorer $restorer,
     ) {}
 
     public function index(Request $request, SchemaModel $model): Response
@@ -121,11 +125,12 @@ class EntryController extends Controller
     {
         $found = $this->entryOr404($model, $entry);
         $this->authorize($request, $model, Ability::ENTRIES_RESTORE, $found);
+        $unpublished = false;
 
         if ($this->entries->isTrashed($found)) {
             // Something may have changed while it was away, such as its address
             // being given to another entry.
-            $problems = $this->checks->problems($model, $found->fields, $found);
+            $problems = $this->checks->problems($model, $found->fields, $found, $this->user($request));
 
             if ($problems !== []) {
                 Inertia::flash('toast', ['type' => 'error', 'message' => "Can't restore it. ".array_values($problems)[0][0]]);
@@ -133,10 +138,12 @@ class EntryController extends Controller
                 return back(fallback: route('admin.models.entries.trash', $model));
             }
 
-            $this->entries->restore($model, $found, $request->user()?->id);
+            $unpublished = $this->restorer->restore($model, $found, $this->user($request));
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry restored.']);
+        Inertia::flash('toast', $unpublished
+            ? ['type' => 'warning', 'message' => 'Entry restored as a draft, because you may not publish entries of this model.']
+            : ['type' => 'success', 'message' => 'Entry restored.']);
 
         return back(fallback: route('admin.models.entries.trash', $model));
     }
@@ -221,11 +228,14 @@ class EntryController extends Controller
         ]);
     }
 
-    public function create(SchemaModel $model): Response
+    public function create(Request $request, SchemaModel $model): Response
     {
         return Inertia::render('admin/entries/Create', [
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
+            'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
+            // Why nothing can be created here, on a model where all is public.
+            'refused' => $this->publishing->problems($model, [], null, $this->user($request))['publish'][0] ?? null,
         ]);
     }
 
@@ -255,6 +265,8 @@ class EntryController extends Controller
 
         $savedBy = $this->entries->updatedBy($found);
         $names = $this->userNames([$this->entries->createdBy($found), $savedBy]);
+        $mayEdit = $this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($found), $model->id);
+        $refused = $mayEdit ? $this->publishing->problems($model, $found->fields, $found, $this->user($request))['publish'][0] ?? null : null;
 
         return Inertia::render('admin/entries/Edit', [
             'model' => ['id' => $model->id, 'label' => $model->label],
@@ -268,8 +280,13 @@ class EntryController extends Controller
                 'author' => $this->author($this->entries->createdBy($found), $names),
                 'saved_by' => $savedBy === null ? null : ($names[$savedBy] ?? null),
                 // Whether this account may save changes to this entry.
-                'can_update' => $this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($found), $model->id),
+                'can_update' => $mayEdit && $refused === null,
+                // Why not, when it is published and this account may not publish.
+                'refused' => $refused,
+                'published' => $this->publishing->isPublished($model, $found),
             ],
+            // The published box, when this account may not change it.
+            'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
             'values' => (object) Arr::only($found->fields, $model->fields->pluck('key')->all()),
             'files' => (object) $this->fileNames($model->fields, [$found]),
             // Every linked entry of the form, not just the first few of a cell.
@@ -446,7 +463,7 @@ class EntryController extends Controller
             }
         }
 
-        $errors = array_merge_recursive($this->links->check($model, $fields, $stored), $this->checks->problems($model, $fields, $stored));
+        $errors = array_merge_recursive($this->links->check($model, $fields, $stored), $this->checks->problems($model, $fields, $stored, $this->user($request)));
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);

@@ -9,10 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\SiteUser;
 use App\Models\User;
-use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /**
@@ -28,7 +26,6 @@ class UserBulkController extends Controller
 
     public function __construct(
         private readonly SiteAccess $access,
-        private readonly CurrentSite $site,
         private readonly ActivityLog $activity,
     ) {}
 
@@ -39,9 +36,7 @@ class UserBulkController extends Controller
         $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:'.self::MOST],
             'ids.*' => ['integer'],
-            'role_id' => ['required', 'integer', Rule::exists('ss_roles', 'id')->where(
-                fn ($query) => $query->whereNull('tenant_id')->orWhere('tenant_id', $this->site->tenantId()),
-            )],
+            'role_id' => ['required', 'integer', Role::existsHere()],
         ]);
 
         $role = Role::query()->findOrFail($request->integer('role_id'));

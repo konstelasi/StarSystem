@@ -4,6 +4,10 @@ namespace App\Access;
 
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +22,10 @@ class AccessServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Accounts that belong to people. An API key's account is not one.
+        Auth::provider('people', fn (Application $app, array $config) => (new EloquentUserProvider($app->make('hash'), $config['model']))
+            ->withQuery(fn (Builder $query) => $query->where('is_api_key', false)));
+
         // One gate per ability, StarSystem's own and those of the modules
         // running now, which are registered before any provider boots.
         $this->app->make(AbilityRegistry::class)->defineGates();

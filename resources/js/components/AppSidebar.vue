@@ -46,6 +46,7 @@ import {
 } from '@/routes/admin';
 import { show as aiHelp } from '@/routes/admin/ai';
 import { index as imports } from '@/routes/admin/import';
+import { index as keys } from '@/routes/admin/keys';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
@@ -172,6 +173,13 @@ const groups = computed<NavGroup[]>(() => {
                     href: roles(),
                     icon: ShieldCheck,
                     ability: 'roles.view',
+                    matchPrefix: true,
+                },
+                {
+                    title: 'API keys',
+                    href: keys(),
+                    icon: KeyRound,
+                    ability: 'keys.view',
                     matchPrefix: true,
                 },
                 {

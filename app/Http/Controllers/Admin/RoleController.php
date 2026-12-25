@@ -95,7 +95,7 @@ class RoleController extends Controller
 
         $this->activity->record(ActivityAction::ROLE_CREATED, $role, array_filter([
             'abilities' => $data['abilities'],
-            'models' => $this->modelChanges([], $role->modelAbilities()),
+            'models' => Role::modelChanges([], $role->modelAbilities()),
         ], fn ($value) => $value !== []));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$role->name} was created."]);
@@ -136,7 +136,7 @@ class RoleController extends Controller
         $added = array_values(array_diff($data['abilities'], $before));
         $removed = array_values(array_diff($before, $data['abilities']));
 
-        $models = $this->modelChanges($modelsBefore, $role->modelAbilities());
+        $models = Role::modelChanges($modelsBefore, $role->modelAbilities());
 
         if ($added !== [] || $removed !== [] || $models !== [] || $oldName !== $role->name) {
             $this->activity->record(ActivityAction::ROLE_UPDATED, $role, array_filter([
@@ -376,37 +376,6 @@ class RoleController extends Controller
         }
 
         return $grants;
-    }
-
-    /**
-     * What changed between two sets of grants, by the model's label, for the
-     * activity log: the abilities added and removed on each model.
-     *
-     * @param  array<int, list<string>>  $before
-     * @param  array<int, list<string>>  $after
-     * @return array<string, array{added?: list<string>, removed?: list<string>}>
-     */
-    private function modelChanges(array $before, array $after): array
-    {
-        $ids = array_values(array_unique([...array_keys($before), ...array_keys($after)]));
-
-        if ($ids === []) {
-            return [];
-        }
-
-        $labels = SchemaModel::query()->whereIn('id', $ids)->pluck('label', 'id');
-        $changes = [];
-
-        foreach ($ids as $id) {
-            $added = array_values(array_diff($after[$id] ?? [], $before[$id] ?? []));
-            $removed = array_values(array_diff($before[$id] ?? [], $after[$id] ?? []));
-
-            if ($added !== [] || $removed !== []) {
-                $changes[(string) ($labels[$id] ?? "Model {$id}")] = array_filter(['added' => $added, 'removed' => $removed]);
-            }
-        }
-
-        return $changes;
     }
 
     /**

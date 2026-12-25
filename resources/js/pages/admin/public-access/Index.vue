@@ -84,7 +84,7 @@ function toggle(model: PublicAccessModel, on: boolean) {
                         v-if="editable && !model.may_open"
                         class="text-xs text-muted-foreground"
                     >
-                        You need View entries on this model to
+                        You need to be able to view and publish its entries to
                         {{ model.public ? 'change this' : 'open it' }}.
                     </p>
                 </div>

@@ -36,6 +36,7 @@ import { relativeTime } from '@/lib/time';
 import { index, show, update } from '@/routes/admin/users';
 import { update as bulkUpdate } from '@/routes/admin/users/bulk';
 import { destroy as withdraw, resend } from '@/routes/admin/users/invites';
+import type { KnownKeys } from '@/types/keys';
 
 type Member = {
     id: number;
@@ -49,6 +50,8 @@ type Member = {
     joinedAt: string | null;
     suspended: boolean;
     editable: boolean;
+    /** The working API keys they made or were shown, if any. */
+    keys: KnownKeys | null;
 };
 
 /** The install owner, who uses every site without a membership. */
@@ -174,6 +177,12 @@ function visit(values: UserFilterValues, pageNumber: number) {
 /** The memberships ticked for a bulk action. */
 const selected = ref<number[]>([]);
 
+const knowing = computed(() =>
+    props.members.flatMap(({ id, name, keys }) =>
+        keys && selected.value.includes(id) ? [{ id, name, keys }] : [],
+    ),
+);
+
 const selectable = computed(() =>
     props.members.filter((member) => member.editable),
 );
@@ -292,6 +301,7 @@ function changeRole(member: Member, roleId: unknown) {
             <BulkRemoveDialog
                 v-if="can('users.remove')"
                 :ids="selected"
+                :knowing="knowing"
                 @done="selected = []"
             />
             <Button variant="ghost" @click="selected = []">
@@ -505,7 +515,7 @@ function changeRole(member: Member, roleId: unknown) {
                         <td class="px-4 py-2 text-right whitespace-nowrap">
                             <RemoveUserDialog
                                 v-if="member.editable && can('users.remove')"
-                                :member="{ id: member.id, name: member.name }"
+                                :member="member"
                             />
                         </td>
                     </tr>

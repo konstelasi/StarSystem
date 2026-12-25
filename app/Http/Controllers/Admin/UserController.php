@@ -8,18 +8,18 @@ use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
 use App\Activity\ActivityRow;
+use App\Api\ApiKeys;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
+use App\Models\ApiKey;
 use App\Models\Role;
 use App\Models\SiteInvite;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Security\Sessions;
-use App\Sites\CurrentSite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,9 +35,9 @@ class UserController extends Controller
 
     public function __construct(
         private readonly SiteAccess $access,
-        private readonly CurrentSite $site,
         private readonly Invitations $invitations,
         private readonly ActivityLog $activity,
+        private readonly ApiKeys $keys,
     ) {}
 
     public function index(Request $request): Response
@@ -49,6 +49,8 @@ class UserController extends Controller
         $filtered = $filters['q'] !== null || $filters['role'] !== null || $filters['status'] !== null;
 
         $page = $this->query($filters)->paginate(self::PAGE_SIZE);
+
+        $known = $this->keysKnown($actor, $page->getCollection()->pluck('user_id')->map(fn ($id) => (int) $id)->all());
 
         $rows = $page->getCollection()->map(fn (SiteUser $member) => [
             'id' => $member->id,
@@ -64,6 +66,7 @@ class UserController extends Controller
             // What the page may offer for this row. The server decides again
             // when the action arrives.
             'editable' => $this->mayChange($actor, $member),
+            'keys' => $known[$member->user_id] ?? null,
         ])->values();
 
         // The install owner uses every site without a membership, so they
@@ -151,6 +154,7 @@ class UserController extends Controller
                 'joinedAt' => $member->created_at?->toIso8601String(),
                 'suspended' => $member->suspended_at !== null,
                 'editable' => $this->mayChange($actor, $member),
+                'keys' => $this->keysKnown($actor, [$user->id])[$user->id] ?? null,
                 'invitedBy' => $invitation?->inviter?->name,
                 // Whether they belong to another site too, where signing them out
                 // everywhere or making a reset link for them is not ours to do.
@@ -179,9 +183,7 @@ class UserController extends Controller
         abort_unless($this->mayChange($actor, $member), 403);
 
         $request->validate([
-            'role_id' => ['required', 'integer', Rule::exists('ss_roles', 'id')->where(
-                fn ($query) => $query->whereNull('tenant_id')->orWhere('tenant_id', $this->site->tenantId()),
-            )],
+            'role_id' => ['required', 'integer', Role::existsHere()],
         ]);
 
         $role = Role::query()->findOrFail($request->integer('role_id'));
@@ -224,6 +226,24 @@ class UserController extends Controller
     private function mayChange(User $actor, SiteUser $member): bool
     {
         return $this->access->mayManage($actor, $member);
+    }
+
+    /**
+     * The working API keys each of these people made or was shown, which go on
+     * working when they are paused or removed. Someone who may not see the
+     * keys is told only how many there are.
+     *
+     * @param  array<int, int>  $userIds
+     * @return array<int, array{count: int, list: list<array{id: int, name: string}>}>
+     */
+    private function keysKnown(User $actor, array $userIds): array
+    {
+        $named = $actor->can(Ability::KEYS_VIEW);
+
+        return array_map(fn (array $keys) => [
+            'count' => count($keys),
+            'list' => $named ? array_map(fn (ApiKey $key) => ['id' => $key->id, 'name' => $key->name], $keys) : [],
+        ], $this->keys->knownByPerson(array_values($userIds)));
     }
 
     /**

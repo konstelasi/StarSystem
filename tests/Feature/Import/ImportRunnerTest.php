@@ -2,12 +2,16 @@
 
 namespace Tests\Feature\Import;
 
+use App\Access\Ability;
+use App\Access\SiteAccess;
 use App\Entries\EntryManager;
 use App\Files\File;
 use App\Import\WordPress\ImportRunner;
 use App\Import\WordPress\ModelPlanner;
 use App\Import\WordPress\UrlGuard;
+use App\Models\Role;
 use App\Models\SchemaModel;
+use App\Models\SiteUser;
 use App\Models\User;
 use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
@@ -127,5 +131,32 @@ class ImportRunnerTest extends TestCase
         $this->assertSame([], $entries->page($posts)->rows);
         $this->assertCount(2, $entries->page($posts, trashed: true)->rows);
         $this->assertSame(1, File::query()->count());
+    }
+
+    public function test_someone_who_may_not_publish_brings_nothing_into_a_model_where_all_is_public()
+    {
+        config(['starsystem.multisite' => true]);
+        $posts = app(ModelPlanner::class)->create('posts', 'Posts', null)->model;
+        $this->assertNotNull($posts);
+        $this->site->update(['settings' => ['public_access' => ['models' => [['model_id' => $posts->id, 'published_field' => null]]]]]);
+
+        $role = Role::create(['tenant_id' => $this->site->id, 'name' => 'Importer']);
+        $role->syncAbilities([Ability::IMPORT_RUN, Ability::ENTRIES_VIEW, Ability::ENTRIES_CREATE]);
+        $person = User::factory()->create();
+        SiteUser::query()->where('user_id', $person->id)->update(['role_id' => $role->id]);
+        app(SiteAccess::class)->forget();
+
+        // The choice is refused, and so is each post of an import already going.
+        $import = $this->scanned();
+        $this->actingAs($person)->post('http://'.$this->site->domains[0].route('admin.import.start', $import, absolute: false), [
+            'types' => [['type' => 'post', 'model_id' => $posts->id, 'mapping' => ['title' => 'title']]], 'media' => false, 'hosts' => [],
+        ])->assertSessionHasErrors('import');
+
+        $import->update(['created_by' => $person->id]);
+        $this->begin($import, ['post' => $posts]);
+        $failed = $import->rows()->where('state', WordPressImportRow::FAILED)->get();
+        $this->assertCount(2, $failed);
+        $this->assertStringContainsString('may not publish', $failed[0]->notes[0]);
+        $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
     }
 }
