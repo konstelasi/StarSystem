@@ -8,11 +8,13 @@ use App\Models\SchemaChange;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\PublicAccess\PublicAccess;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\Operations\Operation;
 use App\Schema\Operations\RenameField;
 use App\Schema\Operations\RetypeField;
 use App\StarDust\StarDustService;
+use App\Webhooks\ChangeLog;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
@@ -352,6 +354,9 @@ class SchemaManager
             throw new SchemaException(SchemaException::text($problem));
         }
 
+        // Asked first, since a model being deleted counts as private.
+        $wasPublic = app(PublicAccess::class)->forModel($model) !== null;
+
         try {
             $this->stardust->deleteModel($model->stardust_model_id);
         } catch (Throwable $e) {
@@ -364,6 +369,10 @@ class SchemaManager
         });
 
         $this->log(ActivityAction::MODEL_DELETED, $model);
+
+        if ($wasPublic) {
+            app(ChangeLog::class)->publicAccess($model, false);
+        }
     }
 
     /**
