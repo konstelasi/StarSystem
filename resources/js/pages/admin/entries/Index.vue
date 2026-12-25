@@ -212,7 +212,8 @@ watch(
 
 setLayoutProps({
     breadcrumbs: [
-        { title: 'Models', href: models() },
+        // The list of models is closed to roles that only write entries.
+        ...(can('models.view') ? [{ title: 'Models', href: models() }] : []),
         { title: props.model.label, href: index(props.model.id) },
         ...(props.view === 'trash'
             ? [{ title: 'Trash', href: trash(props.model.id) }]
