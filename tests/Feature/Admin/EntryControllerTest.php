@@ -320,6 +320,17 @@ class EntryControllerTest extends TestCase
         $this->assertCount(1, app(EntryManager::class)->page($model)->rows);
     }
 
+    public function test_a_model_being_deleted_has_no_entry_pages()
+    {
+        $model = $this->create('articles', 'Articles');
+        $model->update(['status' => SchemaModel::DELETING]);
+        $this->actingAs(User::factory()->create());
+
+        $this->get($this->url('admin.models.entries.index', ['model' => $model->id]))->assertNotFound();
+        $this->get($this->url('admin.models.entries.create', ['model' => $model->id]))->assertNotFound();
+        $this->post($this->url('admin.models.entries.store', ['model' => $model->id]), ['fields' => ['title' => 'Hello']])->assertNotFound();
+    }
+
     public function test_an_entry_of_another_model_or_site_is_not_found()
     {
         $model = $this->create('articles', 'Articles');
