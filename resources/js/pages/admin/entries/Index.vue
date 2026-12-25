@@ -263,7 +263,7 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
 </script>
 
 <template>
-    <Head :title="inTrash ? `${model.label}: trash` : model.label" />
+    <Head :title="inTrash ? `Trash of ${model.label}` : model.label" />
 
     <PageBody>
         <PageHeader :title="inTrash ? 'Trash' : model.label" :description>
