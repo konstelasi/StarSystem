@@ -20,6 +20,19 @@ defineProps<{
 
 /** The browser's zone, which is most likely the owner's and the site's. */
 const timezone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+
+const kinds = [
+    {
+        value: 'website',
+        label: 'A website',
+        help: 'Visitors read your pages at this address.',
+    },
+    {
+        value: 'headless',
+        label: 'Content only (headless)',
+        help: 'Your own app or site reads the content. This one has no public pages.',
+    },
+];
 </script>
 
 <template>
@@ -69,6 +82,30 @@ const timezone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
                 </p>
                 <InputError :message="errors.app_url" />
             </div>
+
+            <fieldset class="grid gap-2 text-sm">
+                <legend class="mb-2 font-medium">What is this site?</legend>
+                <label
+                    v-for="kind in kinds"
+                    :key="kind.value"
+                    class="flex items-start gap-2"
+                >
+                    <input
+                        type="radio"
+                        name="site_kind"
+                        class="mt-1 accent-primary"
+                        :value="kind.value"
+                        :checked="kind.value === 'website'"
+                    />
+                    <span>
+                        {{ kind.label }}
+                        <span class="block text-xs text-muted-foreground">
+                            {{ kind.help }}
+                        </span>
+                    </span>
+                </label>
+                <InputError :message="errors.site_kind" />
+            </fieldset>
 
             <div class="grid gap-2">
                 <Label for="timezone">Time zone</Label>

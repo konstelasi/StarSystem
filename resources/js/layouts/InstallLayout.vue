@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 
 const steps = [
@@ -14,6 +15,9 @@ const steps = [
 ];
 
 const page = usePage();
+
+/** Asked of the browser, which knows even behind a host's own proxy. */
+const unprotected = window.location.protocol !== 'https:';
 
 const current = computed(() =>
     steps.findIndex((step) => step.page === page.component),
@@ -55,6 +59,16 @@ const current = computed(() =>
                     {{ step.title }}
                 </li>
             </ol>
+
+            <Alert v-if="unprotected" variant="destructive">
+                <AlertTitle>This connection is not protected</AlertTitle>
+                <AlertDescription>
+                    The address does not start with https://, so passwords you
+                    type here could be read on the way. If your host offers a
+                    certificate, turn it on and open this page with https://.
+                    You can still install without it.
+                </AlertDescription>
+            </Alert>
 
             <Card>
                 <CardContent>

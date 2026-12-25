@@ -150,6 +150,7 @@ class InstallController extends Controller
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'timezone' => ['nullable', 'timezone:all_with_bc'],
+            'site_kind' => ['nullable', 'in:website,headless'],
         ], [], [
             'site_name' => 'site name',
             'app_url' => 'site address',
@@ -170,6 +171,7 @@ class InstallController extends Controller
             email: strtolower($input['email']),
             password: $input['password'],
             timezone: $input['timezone'] ?? 'UTC',
+            publicPages: ($input['site_kind'] ?? 'website') === 'website',
         );
 
         // Rendered here rather than redirected to: from now on /install is

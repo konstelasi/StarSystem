@@ -93,6 +93,14 @@ const copy = async (key: string, text: string) => {
             </div>
         </section>
 
+        <section class="grid gap-1 text-sm">
+            <h2 class="font-medium">Email is not set up yet</h2>
+            <p class="text-muted-foreground">
+                Invitations and password resets can't be emailed until it is.
+                After you sign in, set it up on the Mail page.
+            </p>
+        </section>
+
         <p class="text-sm text-muted-foreground">
             Copy these now: this page isn't shown again. The Health page tells
             you if background work stops running.

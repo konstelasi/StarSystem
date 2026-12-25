@@ -258,6 +258,7 @@ class InstallFlowTest extends TestCase
             'password' => 'A-long-Passw0rd!',
             'password_confirmation' => 'A-long-Passw0rd!',
             'timezone' => 'Asia/Jakarta',
+            'site_kind' => 'headless',
         ])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -283,6 +284,7 @@ class InstallFlowTest extends TestCase
         $this->assertStringStartsWith('base64:', $env['APP_KEY']);
         $this->assertSame(48, strlen($env['STARDUST_TICK_SECRET']));
         $this->assertSame('Sunrise Bakery', $env['APP_NAME']);
+        $this->assertSame('false', $env['STARSYSTEM_ENABLE_BUNDLED']);
         $this->assertSame(config('database.connections.mysql.database'), (new EnvironmentFile("{$this->dir}/.env"))->get('DB_DATABASE'));
         $this->assertFileExists("{$this->dir}/installed");
         $this->assertFileDoesNotExist("{$this->dir}/install-owner");
