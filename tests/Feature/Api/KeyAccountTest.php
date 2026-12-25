@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\MakesApiKeys;
 use Tests\TestCase;
@@ -63,5 +64,14 @@ class KeyAccountTest extends TestCase
         $this->post(route('admin.users.invites.store'), ['email' => 'sam@example.com', 'role_id' => $role->id])->assertSessionHasErrors('role_id');
         $this->get(route('admin.roles.edit', $role->id))->assertNotFound();
         $this->delete(route('admin.roles.destroy', $role->id))->assertNotFound();
+    }
+
+    public function test_the_install_owner_does_not_find_it_among_the_accounts()
+    {
+        $this->actingAs(User::factory()->installOwner()->create())->withSession(['auth.password_confirmed_at' => time()]);
+
+        $this->withoutVite()->get(route('admin.accounts', ['q' => 'Booking']))
+            ->assertInertia(fn (Assert $page) => $page->has('accounts.data', 0));
+        $this->post(route('admin.accounts.reset-link', $this->account))->assertForbidden();
     }
 }
