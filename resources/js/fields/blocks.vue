@@ -10,7 +10,7 @@ import {
     Plus,
     Trash2,
 } from '@lucide/vue';
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, toRaw, useTemplateRef, watch } from 'vue';
 import SuggestBlocks from '@/components/ai/SuggestBlocks.vue';
 import { useWritingHelp } from '@/components/ai/writingHelpContext';
 import WritingHelpInBlock from '@/components/ai/WritingHelpInBlock.vue';
@@ -396,9 +396,7 @@ const form = useEntryFormContext();
 
 /**
  * What a refused save said, by block id and then value key, with an empty key
- * for the block as a whole. The server names a block by its place, so the
- * places are turned into ids when the messages arrive and a message stays
- * with its block when that is moved.
+ * for the block as a whole.
  */
 const problems = ref<Record<string, Record<string, string>>>({});
 
@@ -408,8 +406,8 @@ watch(
         const found: Record<string, Record<string, string>> = {};
 
         for (const [path, message] of Object.entries(inside ?? {})) {
-            const [place, part, key] = path.split('.');
-            const block = blocks.value[Number(place)];
+            const [id, part, key] = path.split('.');
+            const block = blocks.value.find((block) => block.id === id);
 
             if (block !== undefined) {
                 (found[block.id] ??= {})[part === 'data' ? (key ?? '') : ''] ??=
@@ -431,8 +429,15 @@ watch(
             (field) => found[first.id][field.key] !== undefined,
         );
 
-        // Only when no field above this one is waiting for the person.
-        if (wrong !== undefined && form?.firstError.value === props.field.key) {
+        // Only when no field above this one is waiting for the person, and
+        // only once for each refused save.
+        if (
+            form &&
+            wrong !== undefined &&
+            form.firstError.value === props.field.key &&
+            toRaw(form.focusedInside.value) !== toRaw(inside)
+        ) {
+            form.focusedInside.value = toRaw(inside) ?? null;
             void focusInput(first.id, wrong.key);
         }
     },

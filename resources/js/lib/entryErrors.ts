@@ -1,4 +1,4 @@
-import type { FieldSpecJson, ModelSchemaJson } from '@/types/schema';
+import type { Block, FieldSpecJson, ModelSchemaJson } from '@/types/schema';
 
 /** Where a field sits in the form: inside which block's slot, if any. */
 export type FieldPlace = {
@@ -58,6 +58,27 @@ export function errorsPerSlot(
     }
 
     return counts;
+}
+
+/**
+ * What the server said about blocks, which it names by their place, with each
+ * place turned into the id of the block in `blocks`, the list that was sent. A
+ * message then stays with its block when the list changes.
+ */
+export function insideById(
+    inside: Record<string, string>,
+    blocks: Block[],
+): Record<string, string> {
+    return Object.fromEntries(
+        Object.entries(inside).flatMap(([path, message]) => {
+            const [place, ...rest] = path.split('.');
+            const block = blocks[Number(place)];
+
+            return block === undefined
+                ? []
+                : [[[block.id, ...rest].join('.'), message]];
+        }),
+    );
 }
 
 /**

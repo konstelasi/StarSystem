@@ -1,5 +1,10 @@
 import { expect, test } from 'vite-plus/test';
-import { errorsPerSlot, firstError, sortErrors } from '@/lib/entryErrors';
+import {
+    errorsPerSlot,
+    firstError,
+    insideById,
+    sortErrors,
+} from '@/lib/entryErrors';
 import type { FieldSpecJson, ModelSchemaJson } from '@/types/schema';
 
 function field(key: string, slot: string | null): FieldSpecJson {
@@ -84,6 +89,21 @@ test('an error on a value of a block is kept with its place', () => {
     ).toEqual({
         body: { '1.data.title': 'Title in block 2 (Hero) is required.' },
     });
+});
+
+test('what was said about a block is kept under its id', () => {
+    const blocks = [
+        { id: 'aaaa1111', type: 'text', data: {} },
+        { id: 'bbbb2222', type: 'hero', data: {} },
+    ];
+
+    // There is no third block, so that message has nowhere to go.
+    expect(
+        insideById(
+            { '1.data.title': 'Title is required.', '0': 'x', '2.data': 'y' },
+            blocks,
+        ),
+    ).toEqual({ 'bbbb2222.data.title': 'Title is required.', aaaa1111: 'x' });
 });
 
 test('an error no field can show is kept for the form', () => {

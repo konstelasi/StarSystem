@@ -162,3 +162,28 @@ test('loading theirs drops what I typed', () => {
     expect(conflict.value).toBe(false);
     expect(dirty.value).toBe(false);
 });
+
+test('what was said about a block follows it when another is put first', () => {
+    visit.mockClear();
+    const page = {
+        ...schema,
+        fields: [{ key: 'body', type: 'blocks', settings: {} }],
+    } as unknown as ModelSchemaJson;
+    const hero = { id: 'bbbb2222', type: 'hero', data: {} };
+    const text = { id: 'aaaa1111', type: 'text', data: {} };
+    const { errorsInside, updateValue, submit } = useEntryForm(page, {
+        body: [text, hero],
+    });
+
+    submit('/entries', 'put');
+    visit.mock.calls[0][1].onError({
+        'fields.body.1.data.title': 'Title in block 2 (Hero) is required.',
+    });
+    updateValue('body', [{ ...text, id: 'cccc3333' }, text, hero]);
+
+    expect(errorsInside.value).toEqual({
+        body: {
+            'bbbb2222.data.title': 'Title in block 2 (Hero) is required.',
+        },
+    });
+});

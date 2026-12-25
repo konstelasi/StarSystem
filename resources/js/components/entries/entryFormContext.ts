@@ -13,6 +13,11 @@ export type EntryFormContext = {
     links: Ref<Record<string, Record<string, LinkLabel>>>;
     /** What a refused save said about parts of a field, such as one block. */
     errorsInside: Ref<Record<string, Record<string, string>>>;
+    /**
+     * The messages about a field's parts that already took the cursor there,
+     * so a field built again when its tab reopens leaves the cursor alone.
+     */
+    focusedInside: ShallowRef<object | null>;
     /** The field the form takes the person to after a refused save. */
     firstError: Ref<string | null>;
     /** The names of the files the entry already points at, by uuid. */
@@ -33,10 +38,15 @@ export const entryFormKey: InjectionKey<EntryFormContext> =
     Symbol('entry-form');
 
 export function provideEntryForm(
-    context: Omit<EntryFormContext, 'picked' | 'wanted'>,
+    context: Omit<EntryFormContext, 'picked' | 'wanted' | 'focusedInside'>,
 ) {
     const wanted: EntryFormContext['wanted'] = shallowRef(null);
-    provide(entryFormKey, { ...context, picked: reactive(new Map()), wanted });
+    provide(entryFormKey, {
+        ...context,
+        picked: reactive(new Map()),
+        wanted,
+        focusedInside: shallowRef(null),
+    });
 
     return wanted;
 }
