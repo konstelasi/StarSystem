@@ -66,6 +66,26 @@ final class OptionsSource
     }
 
     /**
+     * A typed list with the values an entry already holds added to it.
+     */
+    public static function withHeld(mixed $source, mixed $held): mixed
+    {
+        $allowed = self::staticValues($source);
+
+        if ($allowed === null) {
+            return $source;
+        }
+
+        foreach (is_array($held) ? $held : [$held] as $value) {
+            if ((is_string($value) || is_int($value)) && ! in_array((string) $value, $allowed, true)) {
+                $source['options'][] = ['value' => (string) $value, 'label' => (string) $value];
+            }
+        }
+
+        return $source;
+    }
+
+    /**
      * @return list<string>
      */
     public static function errors(mixed $source): array

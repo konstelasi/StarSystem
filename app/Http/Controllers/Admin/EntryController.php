@@ -547,7 +547,7 @@ class EntryController extends Controller
         }
 
         $rules = [];
-        foreach ($this->entries->rulesFor($model) as $key => $fieldRules) {
+        foreach ($this->entries->rulesFor($model, $stored->fields ?? []) as $key => $fieldRules) {
             if (! in_array(explode('.', $key)[0], $kept, true)) {
                 $rules["fields.{$key}"] = $fieldRules;
             }

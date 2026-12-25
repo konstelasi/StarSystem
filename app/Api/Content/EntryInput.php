@@ -104,7 +104,7 @@ final class EntryInput
         // A new entry is checked whole, so an empty required field is found. A
         // change is only checked where it changes something.
         $asked = array_diff($stored === null ? $model->fields->pluck('key')->all() : array_keys($given), $wrongKeys);
-        $errors = [...$errors, ...$this->broken($model, $given, array_values($asked))];
+        $errors = [...$errors, ...$this->broken($model, $given, array_values($asked), $stored->fields ?? [])];
 
         $new = $this->entries->normalizeFields($model, Arr::except($given, array_map(fn (array $error) => $error['field'], $errors)));
         $fields = [...$kept, ...$new];
@@ -171,11 +171,12 @@ final class EntryInput
     /**
      * @param  array<string, mixed>  $given
      * @param  list<string>  $keys  The fields to check.
+     * @param  array<array-key, mixed>  $held  What the entry holds already.
      * @return list<array{field: string, pointer: string, message: string}>
      */
-    private function broken(SchemaModel $model, array $given, array $keys): array
+    private function broken(SchemaModel $model, array $given, array $keys, array $held): array
     {
-        $rules = array_filter($this->entries->rulesFor($model), fn (string $path) => in_array(explode('.', $path)[0], $keys, true), ARRAY_FILTER_USE_KEY);
+        $rules = array_filter($this->entries->rulesFor($model, $held), fn (string $path) => in_array(explode('.', $path)[0], $keys, true), ARRAY_FILTER_USE_KEY);
         $labels = $model->fields->pluck('label', 'key')->all();
 
         // An item of a list is called by the name of its field.

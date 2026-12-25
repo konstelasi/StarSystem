@@ -17,6 +17,7 @@ import {
     booleanSetting,
     optionsSourceSetting,
     staticOptions,
+    withHeld,
 } from '@/fields/support';
 import type { FieldRendererProps } from '@/fields/support';
 
@@ -27,7 +28,11 @@ const emit = defineEmits<{
 
 const multiple = computed(() => booleanSetting(props.field, 'multiple'));
 const source = computed(() => optionsSourceSetting(props.field));
-const options = computed(() => staticOptions(source.value));
+const options = computed(() => {
+    const listed = staticOptions(source.value);
+
+    return listed && withHeld(listed, props.modelValue);
+});
 
 const value = computed(() =>
     multiple.value

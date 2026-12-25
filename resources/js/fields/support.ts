@@ -138,6 +138,23 @@ export function staticOptions(source: OptionsSource): Option[] | null {
     return source.options.filter((option) => option.value !== '');
 }
 
+/**
+ * The options plus one for each value the entry holds that the list no longer
+ * has, so it stays visible and can be left or changed.
+ */
+export function withHeld(options: Option[], value: unknown): Option[] {
+    const listed = new Set(options.map((option) => option.value));
+    const held = Array.isArray(value) ? value : [value];
+
+    return [
+        ...options,
+        ...held
+            .map(asString)
+            .filter((item) => item !== '' && !listed.has(item))
+            .map((item) => ({ value: item, label: item })),
+    ];
+}
+
 export function asString(value: unknown): string {
     if (typeof value === 'string') {
         return value;

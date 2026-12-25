@@ -8,6 +8,7 @@ import {
     asStringList,
     optionsSourceSetting,
     staticOptions,
+    withHeld,
 } from '@/fields/support';
 import type { FieldRendererProps } from '@/fields/support';
 
@@ -15,7 +16,11 @@ const props = defineProps<FieldRendererProps>();
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
 
 const source = computed(() => optionsSourceSetting(props.field));
-const options = computed(() => staticOptions(source.value));
+const options = computed(() => {
+    const listed = staticOptions(source.value);
+
+    return listed && withHeld(listed, props.modelValue);
+});
 const selected = computed(() => asStringList(props.modelValue));
 
 const toggle = (value: string, checked: boolean) => {
