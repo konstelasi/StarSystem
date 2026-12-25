@@ -2,7 +2,10 @@
 
 namespace App\Entries;
 
+use App\Blocks\BlockList;
+use App\Blocks\BlockTypeRegistry;
 use App\Files\File;
+use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use StarDust\Read\Entry;
 
@@ -14,9 +17,15 @@ use StarDust\Read\Entry;
  */
 final class EntryFiles
 {
+    public function __construct(
+        private readonly BlockList $blocks,
+        private readonly BlockTypeRegistry $blockTypes,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $fields  Normalized values, keyed by field key.
-     * @return array<string, string> Messages keyed `fields.<key>`.
+     * @return array<string, string> Messages keyed `fields.<key>`, and for a file in a block
+     *                               `fields.<key>.<place of the block>.data.<value>`.
      */
     public function check(SchemaModel $model, array $fields, ?Entry $stored): array
     {
@@ -24,15 +33,15 @@ final class EntryFiles
         $accept = [];
 
         foreach ($model->fields as $field) {
-            if ($field->type !== 'file' || ! array_key_exists($field->key, $fields)) {
+            if (! array_key_exists($field->key, $fields)) {
                 continue;
             }
 
-            $uuids = array_diff($this->uuids($fields[$field->key]), $this->uuids($stored?->fields[$field->key] ?? null));
-
-            if ($uuids !== []) {
-                $fresh[$field->key] = $uuids;
-                $accept[$field->key] = array_values(array_filter(array_map('trim', (array) ($field->settings['accept'] ?? []))));
+            foreach ($this->added($field, $fields[$field->key], $stored?->fields[$field->key] ?? null) as [$place, $uuids, $allowed]) {
+                if ($uuids !== []) {
+                    $fresh[$place] = $uuids;
+                    $accept[$place] = array_values(array_filter(array_map('trim', $allowed)));
+                }
             }
         }
 
@@ -56,7 +65,7 @@ final class EntryFiles
                 };
 
                 if ($problem !== null) {
-                    $errors["fields.{$key}"] = $problem;
+                    $errors[$key] = $problem;
 
                     break;
                 }
@@ -64,6 +73,36 @@ final class EntryFiles
         }
 
         return $errors;
+    }
+
+    /**
+     * The files this value names that the stored one didn't, for each place
+     * that takes a file. Moving a picture to another block asks nothing.
+     *
+     * @return list<array{string, array<int, string>, array<array-key, mixed>}> The place, the files and the types it allows.
+     */
+    private function added(SchemaField $field, mixed $value, mixed $stored): array
+    {
+        if ($field->type === 'file') {
+            return [["fields.{$field->key}", array_diff($this->uuids($value), $this->uuids($stored)), (array) ($field->settings['accept'] ?? [])]];
+        }
+
+        if ($field->type !== 'blocks') {
+            return [];
+        }
+
+        $held = $this->blocks->fileIds($stored);
+        $places = [];
+
+        foreach (BlockList::read($value) as $position => $block) {
+            foreach ($this->blockTypes->find($block['type'])?->fields() ?? [] as $inside) {
+                if ($inside->type === 'file') {
+                    $places[] = ["fields.{$field->key}.{$position}.data.{$inside->key}", array_diff($this->uuids($block['data'][$inside->key] ?? null), $held), (array) ($inside->settings['accept'] ?? [])];
+                }
+            }
+        }
+
+        return $places;
     }
 
     /**

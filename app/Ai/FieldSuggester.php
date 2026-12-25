@@ -180,7 +180,7 @@ class FieldSuggester
         return match ($setting->input) {
             'boolean' => strtolower($text) === 'true',
             'number' => is_numeric($text) ? $text + 0 : $text,
-            'string_list' => array_values(array_filter(array_map(trim(...), explode(',', $text)), fn (string $item) => $item !== '')),
+            'string_list', 'choice_list' => array_values(array_filter(array_map(trim(...), explode(',', $text)), fn (string $item) => $item !== '')),
             default => $text,
         };
     }

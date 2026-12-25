@@ -2,6 +2,7 @@
 
 namespace App\Entries;
 
+use App\Blocks\BlockList;
 use App\Hooks\HookRegistry;
 use App\Models\EntryProposal;
 use App\Models\SchemaField;
@@ -260,16 +261,9 @@ class EntryManager
      */
     public function changedKeys(SchemaModel $model, array $before, array $after): array
     {
-        $value = fn (mixed $value) => match (true) {
-            $value === '', $value === [] => null,
-            // A number can come back from StarDust as text.
-            is_int($value), is_float($value) => (string) $value,
-            default => $value,
-        };
-
         $keys = array_unique([...$model->fields->pluck('key')->all(), ...array_keys($after)]);
 
-        return array_values(array_filter($keys, fn (string $key) => $value($before[$key] ?? null) !== $value($after[$key] ?? null)));
+        return array_values(array_filter($keys, fn (string $key) => BlockList::comparable($before[$key] ?? null) !== BlockList::comparable($after[$key] ?? null)));
     }
 
     /**
@@ -723,6 +717,11 @@ class EntryManager
 
             $settings = $type->resolveSettings($field->settings ?? []);
 
+            // A block or a file the entry already has isn't refused again.
+            if ($field->type === 'blocks') {
+                $settings['held'] = $held[$field->key] ?? null;
+            }
+
             if (isset($settings['options'])) {
                 $settings['options'] = OptionsSource::withHeld($settings['options'], $held[$field->key] ?? null);
             }
@@ -744,6 +743,11 @@ class EntryManager
     {
         if ($value === null) {
             return null;
+        }
+
+        // Its list is the value, so a single block is not unwrapped below.
+        if ($field->type === 'blocks') {
+            return BlockList::read($value);
         }
 
         $settings = $this->types->get($field->type)->resolveSettings($field->settings ?? []);

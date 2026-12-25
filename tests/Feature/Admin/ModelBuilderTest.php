@@ -41,7 +41,7 @@ class ModelBuilderTest extends TestCase
 
     private const CORE_TYPES = [
         'text', 'email', 'url', 'color', 'hidden', 'radio', 'select', 'number',
-        'range', 'checkbox', 'datetime', 'textarea', 'rich_text', 'code', 'checkboxes', 'file', 'relation',
+        'range', 'checkbox', 'datetime', 'textarea', 'rich_text', 'blocks', 'code', 'checkboxes', 'file', 'relation',
     ];
 
     private const TITLE = '10000000-0000-4000-8000-000000000001';

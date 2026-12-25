@@ -124,6 +124,22 @@ curl http://localhost:8000/api/v1/files \
 
 Put the `id` from the answer into a file field of an entry.
 
+### A page made of blocks
+
+A field of type `blocks` holds a list, in the order the page shows it. Each block has a `type` and the values of that type under `data`. The model's description lists the types the field takes, and the values of each, under `settings.types`.
+
+```bash
+curl -X PATCH http://localhost:8000/api/v1/entries/pages/3 \
+  -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"fields": {"body": [
+        {"type": "hero", "data": {"title": "Fresh bread daily", "button_text": "Visit us", "button_link": "/contact"}},
+        {"type": "text", "data": {"body": "<p>We open at seven.</p>"}}
+      ]}}'
+```
+
+Every block you read has an `id`. Sending the field replaces the whole list, so send back the blocks you want to keep, with their ids. A block of a kind the site no longer has is read with `"data": null`. Send it back like that to keep it, since its values can't be changed.
+
 ## When the answer is no
 
 Every refusal has the same four names.

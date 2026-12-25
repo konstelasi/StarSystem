@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Blocks\FieldFiles;
 use App\Entries\AddressFill;
 use App\Entries\CheckedRestore;
 use App\Entries\CheckedWrites;
@@ -666,18 +667,16 @@ class EntryController extends Controller
     }
 
     /**
-     * The file uuids an entry holds in the list's file columns, one or many
-     * per field.
+     * The file uuids an entry holds in these fields, one or many per field,
+     * those inside blocks included.
      *
      * @param  Collection<int, SchemaField>  $columns
      * @return list<string>
      */
     private function fileUuids(Collection $columns, Entry $entry): array
     {
-        return array_values($columns->where('type', 'file')
-            ->flatMap(fn (SchemaField $field) => (array) ($entry->fields[$field->key] ?? []))
-            ->filter(fn ($uuid) => is_string($uuid) && $uuid !== '')
-            ->map(fn (string $uuid) => strtolower($uuid))
+        return array_values($columns
+            ->flatMap(fn (SchemaField $field) => FieldFiles::ids($field, $entry->fields[$field->key] ?? null))
             ->all());
     }
 

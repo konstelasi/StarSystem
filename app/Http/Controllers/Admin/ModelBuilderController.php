@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Blocks\BlockTypeRegistry;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
@@ -50,6 +51,8 @@ class ModelBuilderController extends Controller
             'missingModules' => fn () => (object) app(MissingTypes::class)->modules($model->fields),
             'model' => fn () => ['id' => $model->id, 'schema_rev' => $model->schema_rev],
             'fieldTypes' => fn () => $this->fieldTypes->toArray(),
+            // For the preview of a blocks field, which may not be saved yet.
+            'blockTypes' => fn () => app(BlockTypeRegistry::class)->toArray(),
             'schema' => fn () => $this->schema->export($model),
             'states' => fn () => $this->schema->states($model),
             'otherSlugs' => fn () => SchemaModel::query()->whereKeyNot($model->id)->pluck('slug'),

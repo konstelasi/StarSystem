@@ -197,6 +197,26 @@ final class BlockList
     }
 
     /**
+     * A value in the form two copies of it are compared in. An empty text or
+     * list is no value, a number is the same as its text, since it can come
+     * back from the database as one, and the order of keys doesn't count.
+     */
+    public static function comparable(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return match (true) {
+                $value === '' => null,
+                is_int($value), is_float($value) => (string) $value,
+                default => $value,
+            };
+        }
+
+        $value = self::sorted(array_map(self::comparable(...), $value));
+
+        return $value === [] ? null : $value;
+    }
+
+    /**
      * The declared values of a known type, each as its field type stores it.
      * What the type doesn't declare is dropped.
      *

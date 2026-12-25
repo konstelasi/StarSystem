@@ -4,6 +4,10 @@ namespace App\Api\Content;
 
 use App\Access\Ability;
 use App\Access\KeyAbility;
+use App\Blocks\BlockField;
+use App\Blocks\BlocksRule;
+use App\Blocks\BlockType;
+use App\Blocks\BlockTypeRegistry;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Schema\FieldTypes\Core\RelationType;
@@ -37,6 +41,7 @@ final class ModelForms
         private readonly FieldTypeRegistry $types,
         private readonly ValueForms $values,
         private readonly ListQuery $lists,
+        private readonly BlockTypeRegistry $blockTypes,
     ) {}
 
     /**
@@ -130,8 +135,43 @@ final class ModelForms
             'relation' => ['links_to' => $this->linkedName($view, $field)],
             'file' => ['accept' => array_values(array_filter((array) ($settings['accept'] ?? []), is_string(...)))],
             'code' => ['language' => (string) ($settings['language'] ?? 'plaintext')],
+            'blocks' => [
+                'max' => (int) ($settings['max'] ?? BlocksRule::MOST_BLOCKS),
+                'types' => $this->blocks($view, $model, (array) ($settings['allowed'] ?? [])),
+            ],
             default => [],
         };
+    }
+
+    /**
+     * The blocks a blocks field takes, each value described as a field is.
+     *
+     * @param  array<array-key, mixed>  $allowed  Empty for every kind.
+     * @return list<array<string, mixed>>
+     */
+    private function blocks(CallerView $view, SchemaModel $model, array $allowed): array
+    {
+        $types = array_filter($this->blockTypes->all(), fn (BlockType $type) => $allowed === [] || in_array($type->key(), $allowed, true));
+
+        return array_values(array_map(fn (BlockType $type) => [
+            'type' => $type->key(),
+            'label' => $type->label(),
+            'description' => $type->description(),
+            'fields' => array_map(function (BlockField $inside) use ($view, $model) {
+                $field = $inside->field();
+                $settings = $this->types->get($inside->type)->resolveSettings($inside->settings);
+
+                return [
+                    'name' => $inside->key,
+                    'label' => $inside->label,
+                    'type' => $inside->type,
+                    'help' => $inside->help,
+                    'required' => $inside->required,
+                    'multiple' => $this->values->several($field),
+                    'settings' => (object) $this->settings($view, $model, $field, $settings),
+                ];
+            }, $type->fields()),
+        ], $types));
     }
 
     /**

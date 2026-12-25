@@ -1,0 +1,234 @@
+<?php
+
+namespace Tests\Feature\Entries;
+
+use App\Entries\EntryManager;
+use App\Files\File;
+use App\Files\FileStore;
+use App\Models\SchemaModel;
+use App\Models\User;
+use App\Schema\FieldSpec;
+use App\Schema\ModelSchema;
+use App\Schema\SaveResult;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\CrossSite;
+use Tests\Concerns\FakeUploads;
+use Tests\Concerns\ManagesTestModels;
+use Tests\Concerns\UsesStarDust;
+use Tests\TestCase;
+
+/**
+ * One long scenario, because a StarDust test costs a set-up and a drain
+ * however small. It saves through the admin, sending back what the edit page
+ * was given, as the form does.
+ */
+class BlocksFieldTest extends TestCase
+{
+    use CrossSite, FakeUploads, ManagesTestModels, RefreshDatabase, UsesStarDust;
+
+    private User $editor;
+
+    private SchemaModel $pages;
+
+    private int $entry;
+
+    private string $titleId;
+
+    private string $bodyId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['starsystem.multisite' => true]);
+        Storage::fake('files');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->drain();
+
+        parent::tearDown();
+    }
+
+    public function test_a_page_of_blocks_from_a_rich_text_field_to_a_restore()
+    {
+        $this->editor = User::factory()->create();
+        $this->titleId = (string) Str::uuid();
+        $this->bodyId = (string) Str::uuid();
+        $made = $this->manager()->createModel($this->shape('rich_text'));
+        $this->assertSame(SaveResult::DONE, $made->status, (string) $made->error());
+        $this->pages = $made->model;
+
+        $this->actingAs($this->editor)
+            ->post($this->url('admin.models.entries.store', ['model' => $this->pages->id]), ['fields' => ['title' => 'Home', 'body' => '<p>We open at seven.</p>']])
+            ->assertSessionHasNoErrors();
+        $this->entry = app(EntryManager::class)->page($this->pages)->rows[0]->id;
+
+        // The text the field held is one text block, and saving it changes
+        // nothing that a person wrote.
+        $this->reshape('blocks');
+        $text = ['id' => 'imported', 'type' => 'text', 'data' => ['body' => '<p>We open at seven.</p>']];
+        $this->assertSame('<p>We open at seven.</p>', $this->body());
+        $this->save([$text])->assertSessionHasNoErrors();
+        $this->assertVersion(1);
+
+        $hero = ['id' => 'hero0001', 'type' => 'hero', 'data' => ['title' => 'Fresh bread', 'button_text' => 'Visit us', 'button_link' => '/contact']];
+        $this->save([$text, $hero])->assertSessionHasNoErrors();
+        $this->assertVersion(2);
+
+        // Back as the database gives it, with its keys in its own order.
+        $this->save($this->body())->assertSessionHasNoErrors();
+        $this->assertVersion(2);
+
+        $this->save(array_reverse($this->body()))->assertSessionHasNoErrors();
+        $this->assertVersion(3);
+        $this->assertSame(['hero0001', 'imported'], array_column($this->body(), 'id'));
+
+        $this->refusesWhatIsWrong();
+        $this->keepsWhatItHolds();
+        $this->asksAboutFiles();
+        $this->restoresOneBlock();
+    }
+
+    private function refusesWhatIsWrong(): void
+    {
+        [$hero, $text] = $this->body();
+        $many = array_map(fn (int $n) => ['id' => sprintf('%08d', $n), 'type' => 'text', 'data' => ['body' => '<p>More.</p>']], range(1, 51));
+
+        $this->save($many)->assertSessionHasErrors(['fields.body' => 'This page can hold at most 50 blocks.']);
+        $this->save([$text, [...$hero, 'data' => [...$hero['data'], 'title' => '']]])
+            ->assertSessionHasErrors(['fields.body.1.data.title' => 'The Title in block 2 (Hero) field is required.']);
+        $this->save([[...$hero, 'data' => [...$hero['data'], 'button_link' => 'javascript:alert(1)']]])->assertSessionHasErrors('fields.body.0.data.button_link');
+        $this->save([['id' => 'abcd1234', 'type' => 'shop.product', 'data' => ['sku' => '1']]])
+            ->assertSessionHasErrors(['fields.body.0' => "Block 1 is of a kind this site doesn't have, so it can't be added or changed."]);
+        $this->save(['not a block'])->assertSessionHasErrors(['fields.body.0' => "Block 1 isn't a block."]);
+        $this->save([['type' => 'text', 'data' => ['body' => str_repeat('a', 500_001)]]])
+            ->assertSessionHasErrors(['fields.body' => 'This page holds more than 500 KB of text. Move a part of it to another page.']);
+        $this->assertVersion(3);
+    }
+
+    private function keepsWhatItHolds(): void
+    {
+        // Lowered below what the page has, and offering text only.
+        $this->reshape('blocks', ['max' => 1, 'allowed' => ['text']]);
+        [$hero, $text] = $this->body();
+
+        $this->save([[...$hero, 'data' => [...$hero['data'], 'title' => 'Still fresh']], $text])->assertSessionHasNoErrors();
+        $this->assertVersion(4);
+        $this->save([$hero, $text, [...$text, 'id' => 'third001']])->assertSessionHasErrors(['fields.body' => 'This page can hold at most 1 block.']);
+        // The same number of blocks, but a second hero is a new one.
+        $this->save([$hero, [...$hero, 'id' => 'hero0002']])->assertSessionHasErrors(['fields.body.1' => "Block 2 (Hero) can't be used on this page."]);
+
+        // A block of a kind that is gone, with the space the form cuts off.
+        $gone = ['id' => 'gone0001', 'type' => 'shop.product', 'data' => ['sku' => 'A1', 'note' => 'Sold out ']];
+        app(EntryManager::class)->update($this->pages, $this->entry, ['title' => 'Home', 'body' => [$text, $gone]]);
+        $this->save($this->body())->assertSessionHasNoErrors();
+        $this->assertSame('shop.product', $this->body()[1]['type']);
+        $this->save([$text, [...$gone, 'data' => ['sku' => 'B2']]])->assertSessionHasErrors('fields.body.1');
+
+        $this->reshape('blocks');
+    }
+
+    private function asksAboutFiles(): void
+    {
+        $picture = app(FileStore::class)->store($this->png());
+        $theirs = $this->theirFile();
+        $text = $this->body()[0];
+        $block = fn (File $file) => ['id' => 'pict0001', 'type' => 'picture', 'data' => ['picture' => $file->uuid, 'caption' => 'The oven']];
+
+        $this->save([$text, $block($theirs)])->assertSessionHasErrors(['fields.body.1.data.picture' => 'The selected file does not exist.']);
+        $this->save([$text, $block($picture)])->assertSessionHasNoErrors();
+
+        // The edit page names the files in blocks and describes the types.
+        $this->actingAs($this->editor)->get($this->url('admin.models.entries.edit', ['model' => $this->pages->id, 'entry' => $this->entry]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where("files.{$picture->uuid}", 'photo.png')
+                ->where('blockTypes.0.key', 'hero'));
+
+        app(FileStore::class)->delete($picture);
+        $this->save([$this->body()[1], $text])->assertSessionHasNoErrors();
+        $this->assertSame(['pict0001', 'imported'], array_column($this->body(), 'id'));
+    }
+
+    private function restoresOneBlock(): void
+    {
+        $alone = [['id' => 'alone001', 'type' => 'text', 'data' => ['body' => '<p>Alone.</p>']]];
+        $this->save($alone)->assertSessionHasNoErrors();
+        $then = $this->version();
+        $this->save([...$alone, ['id' => 'other001', 'type' => 'text', 'data' => ['body' => '<p>Other.</p>']]])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->editor)
+            ->post($this->url('admin.models.entries.versions.restore', ['model' => $this->pages->id, 'entry' => $this->entry, 'version' => $then]), ['current' => $then + 1])
+            ->assertSessionHasNoErrors();
+
+        $this->assertVersion($then + 2);
+        $this->assertEquals($alone, $this->body());
+    }
+
+    /**
+     * The model with its two fields, the second of the given type.
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    private function shape(string $type, array $settings = []): ModelSchema
+    {
+        return new ModelSchema('pages', 'Pages', fields: [
+            new FieldSpec($this->titleId, 'title', 'Title', 'text'),
+            new FieldSpec($this->bodyId, 'body', 'Body', $type, $settings),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     */
+    private function reshape(string $type, array $settings = []): void
+    {
+        $result = $this->manager()->save($this->pages->refresh(), $this->shape($type, $settings));
+        $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
+        $this->drain();
+        $this->pages->refresh()->load('fields');
+    }
+
+    /**
+     * @param  array<array-key, mixed>|string  $body
+     */
+    private function save(array|string $body): TestResponse
+    {
+        $this->app['session']->forget('errors');
+
+        return $this->actingAs($this->editor)->put(
+            $this->url('admin.models.entries.update', ['model' => $this->pages->id, 'entry' => $this->entry]),
+            ['fields' => ['title' => 'Home', 'body' => $body]],
+        );
+    }
+
+    private function body(): mixed
+    {
+        return app(EntryManager::class)->get($this->pages, $this->entry)->fields['body'];
+    }
+
+    private function version(): int
+    {
+        return app(EntryManager::class)->version(app(EntryManager::class)->get($this->pages, $this->entry));
+    }
+
+    private function assertVersion(int $version): void
+    {
+        $this->assertSame($version, $this->version());
+    }
+
+    private function theirFile(): File
+    {
+        $ours = $this->site;
+        $this->asSite($this->makeSite(Str::lower(Str::random(12)).'.test'));
+        $file = app(FileStore::class)->store($this->png('theirs.png'));
+        $this->asSite($ours);
+
+        return $file;
+    }
+}

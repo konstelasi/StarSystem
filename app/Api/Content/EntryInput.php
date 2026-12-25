@@ -3,6 +3,7 @@
 namespace App\Api\Content;
 
 use App\Api\Refusal;
+use App\Blocks\BlockList;
 use App\Entries\AddressFill;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
@@ -54,6 +55,7 @@ final class EntryInput
         private readonly EntryFiles $files,
         private readonly PublishRule $publishing,
         private readonly FieldTypeRegistry $types,
+        private readonly BlockList $blocks,
     ) {}
 
     /**
@@ -91,6 +93,11 @@ final class EntryInput
             }
 
             [$read, $wrong] = $this->values->in($field, $value);
+
+            // A block of a kind the site doesn't have is read without its values.
+            if ($field->type === 'blocks' && is_array($read)) {
+                $read = $this->blocks->keep($read, $stored?->fields[$field->key] ?? null);
+            }
 
             if ($wrong === []) {
                 $given[$field->key] = $read;
@@ -138,7 +145,7 @@ final class EntryInput
         $errors = [...$errors, ...$this->badLinks($view, $model, $new, $kept)];
 
         foreach ($this->files->check($model, $new, $stored) as $place => $message) {
-            $errors[] = self::error([substr($place, 7)], $message);
+            $errors[] = self::error(explode('.', substr($place, 7)), $message);
         }
 
         if ($errors === [] && ! $proposal) {

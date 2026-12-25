@@ -2,6 +2,7 @@
 
 namespace App\Entries;
 
+use App\Blocks\BlockTypeRegistry;
 use App\Models\SchemaModel;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\FieldTypes\MissingTypes;
@@ -17,10 +18,11 @@ final class EntryFormProps
         private readonly FieldTypeRegistry $types,
         private readonly MissingTypes $missing,
         private readonly CurrentSite $site,
+        private readonly BlockTypeRegistry $blocks,
     ) {}
 
     /**
-     * @return array{fieldComponents: object, missingModules: object, siteTimezone: string}
+     * @return array{fieldComponents: object, missingModules: object, siteTimezone: string, blockTypes: list<array<string, mixed>>}
      */
     public function for(SchemaModel $model): array
     {
@@ -28,6 +30,7 @@ final class EntryFormProps
             'fieldComponents' => (object) $this->types->components(),
             'missingModules' => (object) $this->missing->modules($model->fields),
             'siteTimezone' => $this->site->get()->timezone,
+            'blockTypes' => $model->fields->contains('type', 'blocks') ? $this->blocks->toArray() : [],
         ];
     }
 }

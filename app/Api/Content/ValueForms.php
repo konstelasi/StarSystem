@@ -2,6 +2,8 @@
 
 namespace App\Api\Content;
 
+use App\Blocks\BlockList;
+use App\Blocks\BlockTypeRegistry;
 use App\Entries\HtmlCleaner;
 use App\Models\SchemaField;
 use App\Schema\FieldTypes\Core\RelationType;
@@ -25,6 +27,7 @@ final class ValueForms
     public function __construct(
         private readonly FieldTypeRegistry $types,
         private readonly HtmlCleaner $cleaner,
+        private readonly BlockTypeRegistry $blockTypes,
     ) {}
 
     /**
@@ -45,6 +48,7 @@ final class ValueForms
             $field->type === 'rich_text' => ($html = self::text($stored)) === null ? null : $this->cleaner->clean($html),
             $field->type === 'number', $field->type === 'range' => is_numeric($stored) ? $stored + 0 : null,
             $field->type === 'datetime' => $this->time($stored, (bool) ($field->settings['date_only'] ?? false)),
+            $field->type === 'blocks' => $this->blocksOut($stored, $files),
             // Whatever a module stores for a type of its own.
             default => $stored,
         };
@@ -60,6 +64,10 @@ final class ValueForms
     {
         if ($sent === null || $sent === '') {
             return [$field->type === 'checkbox' ? false : null, []];
+        }
+
+        if ($field->type === 'blocks') {
+            return $this->blocksIn($field, $sent);
         }
 
         if ($this->several($field)) {
@@ -138,6 +146,73 @@ final class ValueForms
         $text = is_scalar($value) && ! is_bool($value) ? trim((string) $value) : '';
 
         return $text === '' ? null : $text;
+    }
+
+    /**
+     * Every value of a block is given as a field of its type is, so rich text
+     * is cleaned. A block of a kind the site doesn't have gives no values.
+     *
+     * @param  array<string, array<string, mixed>>  $files
+     * @return list<array{id: string, type: string, data: array<string, mixed>|null}>
+     */
+    private function blocksOut(mixed $stored, array $files): array
+    {
+        return array_map(function (array $block) use ($files) {
+            $type = $this->blockTypes->find($block['type']);
+            $data = null;
+
+            if ($type !== null) {
+                $data = [];
+
+                foreach ($type->fields() as $field) {
+                    $data[$field->key] = $this->out($field->field(), $block['data'][$field->key] ?? null, files: $files);
+                }
+            }
+
+            return ['id' => $block['id'], 'type' => $block['type'], 'data' => $data];
+        }, BlockList::read($stored));
+    }
+
+    /**
+     * Only the values are read here. Whether each item is a block the field
+     * can take is asked by its rules, with those of the admin's form.
+     *
+     * @return array{mixed, list<array{list<string|int>, string}>}
+     */
+    private function blocksIn(SchemaField $field, mixed $sent): array
+    {
+        if (! is_array($sent) || ! array_is_list($sent)) {
+            return [null, [[[], "{$field->label} must be a list."]]];
+        }
+
+        $wrong = [];
+
+        foreach ($sent as $position => $block) {
+            $type = is_array($block) && is_string($block['type'] ?? null) ? $this->blockTypes->find($block['type']) : null;
+
+            if ($type === null || ! is_array($block['data'] ?? null)) {
+                continue;
+            }
+
+            foreach ($block['data'] as $key => $value) {
+                $inside = $type->value((string) $key);
+
+                if ($inside === null) {
+                    $wrong[] = [[$position, 'data', (string) $key], "\"{$type->label()}\" has no value \"{$key}\"."];
+
+                    continue;
+                }
+
+                [$read, $problems] = $this->in($inside->field(), $value);
+                $sent[$position]['data'][$key] = $read;
+
+                foreach ($problems as [$place, $message]) {
+                    $wrong[] = [[$position, 'data', (string) $key, ...$place], $message];
+                }
+            }
+        }
+
+        return [$sent === [] ? null : $sent, $wrong];
     }
 
     /**

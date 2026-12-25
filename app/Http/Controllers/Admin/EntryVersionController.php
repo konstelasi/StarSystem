@@ -6,6 +6,7 @@ use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
+use App\Blocks\FieldFiles;
 use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryLinks;
@@ -325,14 +326,13 @@ class EntryVersionController extends Controller
      */
     private function fileNames(SchemaModel $model, array $entries, array $removed): array
     {
-        $keys = $model->fields->where('type', 'file')->pluck('key')->all();
-
         $uuids = collect($entries)
-            ->flatMap(fn (Entry $entry) => Arr::only($entry->fields, $keys))
-            ->merge(array_column(array_filter($removed, fn (array $field) => $field['type'] === 'file'), 'value'))
-            ->flatten()
-            ->filter(fn (mixed $uuid) => is_string($uuid) && $uuid !== '')
-            ->map(fn (string $uuid) => strtolower($uuid))
+            ->flatMap(fn (Entry $entry) => $model->fields->flatMap(fn (SchemaField $field) => FieldFiles::ids($field, $entry->fields[$field->key] ?? null)))
+            // A field that is gone can't be asked what it held, only its type.
+            ->merge(array_merge([], ...array_values(array_map(
+                fn (array $field) => FieldFiles::ids((new SchemaField)->forceFill(['type' => $field['type']]), $field['value']),
+                $removed,
+            ))))
             ->unique();
 
         /** @var array<string, string> */

@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
  */
 final class Setting
 {
-    public const INPUTS = ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link', 'field'];
+    public const INPUTS = ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link', 'field', 'choice_list'];
 
     /**
      * @param  list<array{value: string, label: string}>|null  $choices
@@ -72,6 +72,22 @@ final class Setting
     }
 
     /**
+     * Any number of a set of choices, ticked. It isn't held against the
+     * choices when saved, since one may have gone since it was ticked.
+     *
+     * @param  array<string, string>  $choices  value => label
+     */
+    public static function choices(string $key, string $label, array $choices, ?string $help = null): self
+    {
+        $list = [];
+        foreach ($choices as $value => $choiceLabel) {
+            $list[] = ['value' => (string) $value, 'label' => $choiceLabel];
+        }
+
+        return new self($key, $label, 'choice_list', [], $help, $list);
+    }
+
+    /**
      * The model an entry field links to and the field that names its
      * entries, as {model: <ss_models id>, label_field: <ss_fields uuid>}.
      * Whether they exist is checked when the model is saved.
@@ -109,6 +125,7 @@ final class Setting
             'select' => ['' => ['required', 'string', Rule::in(array_column($this->choices ?? [], 'value'))]],
             'options_source' => ['' => ['required', 'array', $this->optionsRule()]],
             'string_list' => ['' => ['array', 'list'], '.*' => ['string', 'max:255']],
+            'choice_list' => ['' => ['array', 'list'], '.*' => ['string', 'max:100', 'distinct', 'regex:/^[a-z0-9][a-z0-9._-]*$/']],
             'model_link' => ['' => ['nullable', 'array', $this->linkRule()]],
             'field' => ['' => ['nullable', 'uuid']],
             default => ['' => []],

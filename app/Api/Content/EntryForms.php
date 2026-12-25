@@ -2,6 +2,7 @@
 
 namespace App\Api\Content;
 
+use App\Blocks\FieldFiles;
 use App\Entries\EntryManager;
 use App\Files\File;
 use App\Models\SchemaField;
@@ -146,9 +147,9 @@ final class EntryForms
     {
         $ids = [];
 
-        foreach ($fields->where('type', 'file') as $field) {
+        foreach ($fields as $field) {
             foreach ($entries as $entry) {
-                $ids = [...$ids, ...ValueForms::fileIds($entry->fields[$field->key] ?? null)];
+                $ids = [...$ids, ...FieldFiles::ids($field, $entry->fields[$field->key] ?? null)];
             }
         }
 

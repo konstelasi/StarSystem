@@ -4,6 +4,7 @@ namespace App\Schema\FieldTypes;
 
 use App\Modules\ModuleLoader;
 use App\Modules\SafeMode;
+use App\Schema\FieldTypes\Core\BlocksType;
 use App\Schema\FieldTypes\Core\CheckboxesType;
 use App\Schema\FieldTypes\Core\CheckboxType;
 use App\Schema\FieldTypes\Core\CodeType;
@@ -31,10 +32,10 @@ use Throwable;
 class FieldTypeRegistry
 {
     /**
-     * Keys held for types that arrive later: a repeater of nested fields and
-     * a field of blocks. Nothing else may take them in the meantime.
+     * Held for a type that arrives later, a repeater of nested fields.
+     * Nothing else may take the key in the meantime.
      */
-    public const RESERVED = ['repeater', 'blocks'];
+    public const RESERVED = ['repeater'];
 
     /** @var array<string, FieldType> */
     private array $types = [];
@@ -47,7 +48,7 @@ class FieldTypeRegistry
         $registry = new self;
 
         foreach ([
-            new TextType, new TextareaType, new RichTextType, new EmailType, new UrlType,
+            new TextType, new TextareaType, new RichTextType, new BlocksType, new EmailType, new UrlType,
             new NumberType, new RangeType,
             new SelectType, new RadioType, new CheckboxType, new CheckboxesType,
             new DatetimeType,

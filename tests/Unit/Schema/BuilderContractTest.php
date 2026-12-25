@@ -36,7 +36,7 @@ class BuilderContractTest extends TestCase
             $this->assertIsList($type['settings']);
             foreach ($type['settings'] as $setting) {
                 $this->assertKeys(['key', 'label', 'input', 'default'], ['help', 'choices'], $setting);
-                $this->assertContains($setting['input'], ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link', 'field']);
+                $this->assertContains($setting['input'], ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link', 'field', 'choice_list']);
 
                 if (isset($setting['help'])) {
                     $this->assertIsString($setting['help']);
@@ -69,6 +69,7 @@ class BuilderContractTest extends TestCase
             'datetime' => ['date_only' => 'boolean'],
             'textarea' => ['rows' => 'number'],
             'rich_text' => [],
+            'blocks' => ['allowed' => 'choice_list', 'max' => 'number'],
             'code' => ['language' => 'select'],
             'checkboxes' => ['options' => 'options_source'],
             'file' => ['multiple' => 'boolean', 'accept' => 'string_list'],

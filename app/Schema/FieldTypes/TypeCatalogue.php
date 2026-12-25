@@ -40,6 +40,7 @@ class TypeCatalogue
                         'number' => 'a number',
                         'select' => 'one of '.implode(', ', array_column($setting->choices ?? [], 'value')),
                         'string_list' => 'a list with commas between',
+                        'choice_list' => 'a list, each one of '.implode(', ', array_column($setting->choices ?? [], 'value')),
                         default => 'text',
                     };
                 }
