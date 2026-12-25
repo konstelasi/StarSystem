@@ -118,6 +118,41 @@ export function newBlock(type: BlockTypeJson, taken: Block[]): Block {
     };
 }
 
+/** A block AI help proposes, with the texts it wrote by value key. */
+export type SuggestedBlock = { type: string; data: Record<string, string> };
+
+/**
+ * New blocks holding the proposed texts. They are made as added blocks are,
+ * so ids and empty values come from one place.
+ */
+export function suggestedBlocks(
+    suggested: SuggestedBlock[],
+    types: BlockTypeJson[],
+): Block[] {
+    const blocks: Block[] = [];
+
+    for (const { type, data } of suggested) {
+        const known = types.find((other) => other.key === type);
+
+        if (known !== undefined) {
+            const block = newBlock(known, blocks);
+            blocks.push({ ...block, data: { ...block.data, ...data } });
+        }
+    }
+
+    return blocks;
+}
+
+/** Whether a required picture of a block is still to be chosen. */
+export function needsPicture(block: Block, field: BlockFieldJson): boolean {
+    return (
+        field.type === 'file' &&
+        field.required &&
+        holdsPictures(blockField(block.id, field)) &&
+        count(block.data[field.key]) === 0
+    );
+}
+
 /** The list with the block at `from` moved to `to`. */
 export function move(blocks: Block[], from: number, to: number): Block[] {
     const last = blocks.length - 1;
@@ -156,6 +191,15 @@ function count(value: unknown): number {
         .length;
 }
 
+/** Anything but a list of picture types may hold other files. */
+function holdsPictures(field: FieldSpecJson): boolean {
+    const accept = stringListSetting(field, 'accept');
+
+    return (
+        accept.length > 0 && accept.every((item) => item.startsWith('image/'))
+    );
+}
+
 /**
  * What a closed block holds, in a few words: its first text, else how many
  * pictures or files it has.
@@ -189,19 +233,11 @@ export function summary(block: Block, type: BlockTypeJson | undefined): string {
             continue;
         }
 
-        const spec = blockField(block.id, field);
         const held = count(block.data[field.key]);
 
         files += held;
 
-        // Anything but a list of picture types may hold other files.
-        const accept = stringListSetting(spec, 'accept');
-
-        if (
-            held > 0 &&
-            (accept.length === 0 ||
-                accept.some((item) => !item.startsWith('image/')))
-        ) {
+        if (held > 0 && !holdsPictures(blockField(block.id, field))) {
             pictures = false;
         }
     }

@@ -11,6 +11,8 @@ import {
     Trash2,
 } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import SuggestBlocks from '@/components/ai/SuggestBlocks.vue';
+import { useWritingHelp } from '@/components/ai/writingHelpContext';
 import WritingHelpInBlock from '@/components/ai/WritingHelpInBlock.vue';
 import FieldTypeIcon from '@/components/builder/FieldTypeIcon.vue';
 import { useSortable } from '@/components/builder/sortable';
@@ -35,14 +37,18 @@ import FieldShell from '@/fields/parts/FieldShell.vue';
 import { numberSetting, stringListSetting } from '@/fields/support';
 import type { FieldRendererProps } from '@/fields/support';
 import { formValue } from '@/fields/values';
+import { useAiHelp } from '@/lib/ai';
 import {
     blockField,
     duplicate,
     move,
+    needsPicture,
     newBlock,
     readBlocks,
+    suggestedBlocks,
     summary,
 } from '@/lib/blocks';
+import type { SuggestedBlock } from '@/lib/blocks';
 import type { Block, BlockFieldJson, BlockTypeJson } from '@/types/schema';
 
 /**
@@ -198,6 +204,60 @@ function set(id: string, key: string, value: unknown) {
 
 const shown = (block: Block, field: BlockFieldJson) =>
     formValue(blockField(block.id, field), block.data[field.key]);
+
+/** The model of the entry form, when this account can ask for AI help. */
+const help = useWritingHelp();
+const aiHelp = useAiHelp();
+const suggestFor = computed(() => (aiHelp.value ? help?.model : undefined));
+
+/** The blocks AI help proposed, which hold no picture yet. */
+const fromSuggestion = ref(new Set<string>());
+
+function inputFor(block: Block, value: BlockFieldJson) {
+    const field = blockField(onPage(block.id), value);
+
+    return fromSuggestion.value.has(block.id) && needsPicture(block, value)
+        ? { ...field, helper: 'Choose a picture.' }
+        : field;
+}
+
+/** The list as AI help filled it, to offer to empty it again. */
+const filled = ref<string | null>(null);
+const canEmpty = computed(() => filled.value === JSON.stringify(blocks.value));
+const filledText = computed(() =>
+    blocks.value.length === 1
+        ? '1 block was added.'
+        : `${blocks.value.length} blocks were added.`,
+);
+const empty = useTemplateRef<HTMLElement>('empty');
+
+function fill(proposed: SuggestedBlock[]) {
+    // Only an empty page is filled, so nothing a person wrote is replaced.
+    if (blocks.value.length > 0) {
+        return;
+    }
+
+    const made = suggestedBlocks(proposed, types.value);
+
+    removed.value = null;
+    fromSuggestion.value = new Set(made.map((block) => block.id));
+    filled.value = JSON.stringify(made);
+    change(made);
+    void announce(
+        made.length === 1
+            ? '1 block was added.'
+            : `${made.length} blocks were added.`,
+    );
+    thenFocus(() => empty.value?.focus());
+}
+
+async function emptyAgain() {
+    filled.value = null;
+    change([]);
+    void announce('The added blocks were removed.');
+    await nextTick();
+    document.getElementById(`field-${props.field.uuid}`)?.focus();
+}
 
 function moved(from: number, to: number) {
     const block = blocks.value[from];
@@ -407,6 +467,22 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
         <div ref="root" class="grid gap-2">
             <p class="sr-only" role="status">{{ announcement }}</p>
 
+            <div
+                v-if="canEmpty"
+                class="flex flex-wrap items-center gap-2 rounded-md border border-dashed px-3 py-1 text-sm text-muted-foreground"
+            >
+                <span>{{ filledText }}</span>
+                <button
+                    ref="empty"
+                    type="button"
+                    class="h-11 rounded-sm px-2 font-medium text-foreground underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:h-8"
+                    :class="disabled && 'invisible'"
+                    @click="emptyAgain"
+                >
+                    Undo
+                </button>
+            </div>
+
             <ul ref="list" class="grid gap-2">
                 <template v-for="entry in rows" :key="entry.key">
                     <li
@@ -597,12 +673,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                             entry.block.type,
                                         )!.fields"
                                         :key="value.key"
-                                        :field="
-                                            blockField(
-                                                onPage(entry.block.id),
-                                                value,
-                                            )
-                                        "
+                                        :field="inputFor(entry.block, value)"
                                         :model-value="shown(entry.block, value)"
                                         :error="
                                             problems[entry.block.id]?.[
@@ -662,6 +733,15 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                     <Plus />
                     Add a block
                 </Button>
+                <SuggestBlocks
+                    v-if="suggestFor !== undefined && !disabled"
+                    :model="suggestFor"
+                    :field="field.uuid"
+                    :types="types"
+                    :button="blocks.length === 0"
+                    @add="fill"
+                    @close-auto-focus="closed"
+                />
                 <p v-if="full" class="text-sm text-muted-foreground">
                     {{
                         blocks.length > most
