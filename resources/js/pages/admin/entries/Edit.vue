@@ -2,6 +2,7 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { AlertTriangle, Save } from '@lucide/vue';
 import { computed } from 'vue';
+import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryConflict from '@/components/entries/EntryConflict.vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
 import EntryHistory from '@/components/entries/EntryHistory.vue';
@@ -38,6 +39,8 @@ const props = defineProps<{
     /** How the entries this one links to read, by field key, then entry id. */
     links: Record<string, Record<string, LinkLabel>>;
 }>();
+
+provideWritingHelp(props.model.id);
 
 setLayoutProps({
     breadcrumbs: [

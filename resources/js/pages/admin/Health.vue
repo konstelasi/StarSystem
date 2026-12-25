@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, PauseCircle } from '@lucide/vue';
 import { computed } from 'vue';
+import { toast } from 'vue-sonner';
+import TickSecretController from '@/actions/App/Http/Controllers/Admin/TickSecretController';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
@@ -53,6 +56,8 @@ const props = defineProps<{
     };
     paths: { name: string; path: string; writable: boolean; public: boolean }[];
     tickUrlEnabled: boolean;
+    /** Null for anyone but the install owner. */
+    schedule: { cron: string; tickUrl: string | null } | null;
 }>();
 
 defineOptions({
@@ -85,6 +90,24 @@ const stopReasonLabel: Record<string, string> = {
 };
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString();
+
+async function copy(text: string) {
+    try {
+        await navigator.clipboard.writeText(text);
+        toast.success('Copied.');
+    } catch {
+        toast.error('Your browser blocked copying. Select the text instead.');
+    }
+}
+
+function renew() {
+    if (
+        !props.schedule?.tickUrl ||
+        confirm('The old address stops working at once. Make a new one?')
+    ) {
+        router.post(TickSecretController().url, {}, { preserveScroll: true });
+    }
+}
 </script>
 
 <template>
@@ -142,6 +165,50 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                 10.11+.
             </AlertDescription>
         </Alert>
+
+        <Card v-if="schedule && tick.expected">
+            <CardHeader>
+                <CardTitle>Starting background work</CardTitle>
+                <CardDescription>
+                    Use one of the two. Your host's scheduler runs the cron
+                    line, or a scheduling service fetches the address every
+                    minute.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="grid gap-3 text-sm">
+                <div class="flex flex-wrap items-center gap-2">
+                    <code class="min-w-0 break-all">{{ schedule.cron }}</code>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        @click="copy(schedule.cron)"
+                    >
+                        Copy
+                    </Button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <code v-if="schedule.tickUrl" class="min-w-0 break-all">{{
+                        schedule.tickUrl
+                    }}</code>
+                    <span v-else class="text-muted-foreground">
+                        The secret address is off.
+                    </span>
+                    <Button
+                        v-if="schedule.tickUrl"
+                        size="sm"
+                        variant="outline"
+                        @click="copy(schedule.tickUrl)"
+                    >
+                        Copy
+                    </Button>
+                    <Button size="sm" variant="ghost" @click="renew">
+                        {{
+                            schedule.tickUrl ? 'Renew the secret' : 'Turn it on'
+                        }}
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
 
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <Card>

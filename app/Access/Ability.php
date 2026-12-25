@@ -57,6 +57,10 @@ final class Ability
 
     public const MEDIA_DELETE = 'media.delete';
 
+    public const PUBLIC_ACCESS_VIEW = 'public_access.view';
+
+    public const PUBLIC_ACCESS_UPDATE = 'public_access.update';
+
     public const SITE_VIEW = 'site.view';
 
     public const SITE_UPDATE = 'site.update';
@@ -88,6 +92,12 @@ final class Ability
     public const ACTIVITY_VIEW = 'activity.view';
 
     public const HISTORY_UPDATE = 'history.update';
+
+    public const IMPORT_RUN = 'import.run';
+
+    public const AI_USE = 'ai.use';
+
+    public const AI_MANAGE = 'ai.manage';
 
     /**
      * The form of an ability that covers only the entries the account
@@ -136,6 +146,10 @@ final class Ability
                 self::MEDIA_UPDATE => 'Rename and move files',
                 self::MEDIA_DELETE => 'Delete files',
             ],
+            'Public access' => [
+                self::PUBLIC_ACCESS_VIEW => 'See which models are open to everyone',
+                self::PUBLIC_ACCESS_UPDATE => 'Open models to everyone or make them private',
+            ],
             'Site' => [
                 self::SITE_VIEW => 'See the site\'s theme and addresses',
                 self::SITE_UPDATE => 'Change the site\'s theme and addresses',
@@ -159,6 +173,11 @@ final class Ability
                 self::HEALTH_VIEW => 'See the Health page',
                 self::ACTIVITY_VIEW => 'See the activity log',
                 self::HISTORY_UPDATE => 'Change how long old versions of entries are kept',
+                self::IMPORT_RUN => 'Import from WordPress',
+            ],
+            'AI help' => [
+                self::AI_USE => 'Use AI help, which sends text to the connected provider',
+                self::AI_MANAGE => 'Connect an AI provider and set its limit',
             ],
         ];
     }

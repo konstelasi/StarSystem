@@ -29,23 +29,30 @@ class RolesSchemaTest extends TestCase
         $editor = Role::builtIn(Role::EDITOR)->abilities();
         $viewer = Role::builtIn(Role::VIEWER)->abilities();
 
-        $this->assertCount(36, $administrator);
+        $this->assertCount(41, $administrator);
         $this->assertContains('roles.delete', $administrator);
         $this->assertContains('activity.view', $administrator);
+        $this->assertContains('public_access.view', $administrator);
+        $this->assertContains('public_access.update', $administrator);
+        $this->assertContains('import.run', $administrator);
         $this->assertContains('history.update', $administrator);
         $this->assertContains('site.view', $administrator);
         $this->assertContains('site.update', $administrator);
         $this->assertContains('users.suspend', $administrator);
         $this->assertContains('users.sign_out', $administrator);
         $this->assertContains('users.reset_password', $administrator);
+        $this->assertContains('ai.manage', $administrator);
 
-        $this->assertCount(10, $editor);
+        $this->assertCount(11, $editor);
+        $this->assertContains('ai.use', $editor);
+        $this->assertNotContains('ai.manage', $editor);
         $this->assertContains('entries.delete', $editor);
         $this->assertContains('media.upload', $editor);
         $this->assertNotContains('models.view', $editor);
         $this->assertNotContains('users.view', $editor);
         $this->assertNotContains('health.view', $editor);
         $this->assertNotContains('activity.view', $editor);
+        $this->assertNotContains('public_access.view', $editor);
         $this->assertNotContains('site.view', $editor);
         $this->assertNotContains('site.update', $editor);
         $this->assertNotContains('users.suspend', $editor);

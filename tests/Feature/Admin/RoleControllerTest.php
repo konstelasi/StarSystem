@@ -79,7 +79,7 @@ class RoleControllerTest extends TestCase
                 ->where('roles.0.mine', true)
                 ->where('roles.0.editable', false)
                 ->where('roles.1.people', 1)
-                ->where('roles.1.abilities', 10)
+                ->where('roles.1.abilities', 11)
                 ->where('roles.3.name', 'Proofreader')
                 ->where('roles.3.editable', true)
             );
@@ -230,7 +230,7 @@ class RoleControllerTest extends TestCase
         $this->actingConfirmed($admin)->put(route('admin.roles.update', $editor), ['name' => 'Editor', 'abilities' => []])->assertForbidden();
         $this->actingConfirmed($admin)->delete(route('admin.roles.destroy', $editor))->assertForbidden();
 
-        $this->assertCount(10, $editor->abilities());
+        $this->assertCount(11, $editor->abilities());
     }
 
     public function test_the_page_of_a_locked_role_is_read_only()
@@ -241,7 +241,7 @@ class RoleControllerTest extends TestCase
                 ->component('admin/roles/Form')
                 ->where('readonly', true)
                 ->where('role.system', true)
-                ->has('selected', 10)
+                ->has('selected', 11)
             );
     }
 
@@ -313,6 +313,23 @@ class RoleControllerTest extends TestCase
         $this->actingConfirmed($this->admin())->delete(route('admin.roles.destroy', $role))->assertRedirect(route('admin.roles.index'));
 
         $this->assertTrue(Role::query()->whereKey($role->id)->exists());
+    }
+
+    public function test_a_role_whose_invitations_were_all_taken_up_can_be_deleted()
+    {
+        $role = $this->custom('Proofreader', [Ability::ENTRIES_VIEW]);
+        SiteInvite::create([
+            'email' => 'ana@example.com',
+            'role_id' => $role->id,
+            'token_hash' => hash('sha256', 'token'),
+            'expires_at' => now()->addDay(),
+            'accepted_at' => now(),
+        ]);
+
+        $this->actingConfirmed($this->admin())->delete(route('admin.roles.destroy', $role))->assertRedirect(route('admin.roles.index'));
+
+        $this->assertFalse(Role::query()->whereKey($role->id)->exists());
+        $this->assertSame(0, SiteInvite::query()->count());
     }
 
     public function test_a_built_in_role_is_copied_into_a_custom_one()

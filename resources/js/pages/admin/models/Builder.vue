@@ -2,6 +2,7 @@
 import { Head, router, setLayoutProps, usePoll } from '@inertiajs/vue3';
 import { AlertTriangle, Braces, Eye, Hammer, Save } from '@lucide/vue';
 import { computed, nextTick, ref, watch, watchEffect } from 'vue';
+import SuggestFields from '@/components/ai/SuggestFields.vue';
 import BlockInspector from '@/components/builder/BlockInspector.vue';
 import BuilderCanvas from '@/components/builder/BuilderCanvas.vue';
 import BuilderPalette from '@/components/builder/BuilderPalette.vue';
@@ -171,6 +172,7 @@ function finishSave() {
                 </Badge>
             </template>
             <template #actions>
+                <SuggestFields />
                 <Button
                     :disabled="!builder.isDirty.value || unfinished !== null"
                     @click="saveDialogOpen = true"

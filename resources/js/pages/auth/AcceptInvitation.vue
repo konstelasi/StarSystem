@@ -119,8 +119,9 @@ setLayoutProps({
         </div>
 
         <p v-else-if="mode === 'unverified'" class="text-center text-sm">
-            This account never confirmed {{ email }}, so it cannot take up the
-            invitation. Ask the person who invited you for help.
+            This account never confirmed {{ email }}, and this install can't
+            send the email that would do it. Ask the person who invited you to
+            use another address for you.
         </p>
 
         <div v-else class="grid gap-4">
