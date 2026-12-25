@@ -45,7 +45,10 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$site['name']` | The site's name |
 | `$site['locale']` | The language code, such as `en` |
 | `$site['url']` | The home page's address |
+| `$site['logo']` | The logo as a file, or null when there is none |
+| `$site['color']` | The main color, or null when the owner chose none |
 | `$menu` | A list of links, each with `label`, `url` and `current` |
+| `$business` | The business details from the Site page, described below |
 | `$page['head']` | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>` |
 | `$page['title']` | The page's title on its own, already in `head` |
 | `$page['description']` | The summary for search engines, which can be empty and is already in `head` |
@@ -53,6 +56,18 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$theme` | The theme. `$theme->assetUrl('style.css')` gives a file's address and `$theme->has('partials.card')` says whether a template exists |
 
 `$model` has `slug` and `label`. `$route` has `label`, the list's heading, and `path`. `$next` is the address of the next page of a list, or null on the last one.
+
+`$business` holds `address`, `phone`, `email` and `hours`, each an empty string when the owner gave none, and `links`, a list of social profiles with `label` and `url`. `address` and `hours` can have several lines. `phone_url` and `email_url` are `tel:` and `mailto:` addresses, empty when what was typed isn't a phone number or an email address, so print the text on its own then. The structured data in `$page['head']` already has these details.
+
+The logo is a picture with the same properties as any file, and its `alt` is the site's name. The Site page takes any picture for it, so size it in your styles.
+
+`$site['color']` prints as `#rrggbb`, the color as chosen. That color can be hard to read on your background, so for text ask `$site['color']->on('#ffffff')` with your background's color. It gives the color itself when the contrast reaches 4.5 to 1, and otherwise a darker or lighter shade that does. The same shade works behind text of the background's color, such as on a button.
+
+```blade
+@if ($site['color'])
+    <style>a { color: {{ $site['color']->on('#ffffff') }}; }</style>
+@endif
+```
 
 ## An entry
 

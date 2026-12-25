@@ -153,3 +153,33 @@
     gap: 0.5rem;
     font-weight: 400;
 }
+
+.frontend-logo {
+    max-width: 12rem;
+    max-height: 4rem;
+    object-fit: contain;
+}
+
+.frontend-actions,
+.frontend-color {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.frontend-color {
+    flex-wrap: nowrap;
+    max-width: 16rem;
+}
+
+.frontend-swatch {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0.125rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius);
+    background: transparent;
+    cursor: pointer;
+}

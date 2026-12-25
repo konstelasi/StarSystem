@@ -126,13 +126,13 @@ final class ContentWriter
     }
 
     /**
-     * A save builds the entry from the fields StarSystem knows, so it waits
-     * while StarDust already has another name for one of them.
+     * Saves and restores read the entry by the field names StarSystem knows,
+     * so they wait while StarDust already has another name for one of them.
      */
     private function inStep(SchemaModel $model): void
     {
         if ($this->schema->outOfStep($model)) {
-            throw Refusal::unavailable(60, "The last change to this model didn't finish, so entries can't be saved yet. Somebody has to open the model builder and finish it.");
+            throw Refusal::unavailable(60, "The last change to this model didn't finish, so entries can't be saved or restored yet. Somebody has to open the model builder and finish it.");
         }
     }
 
@@ -177,9 +177,13 @@ final class ContentWriter
             $restored = $this->writes->run($model, function () use ($caller, $view, $model, $by, $id) {
                 $entry = $this->entry($view, $model, $id, Ability::ENTRIES_RESTORE);
 
-                return $this->entries->isTrashed($entry)
-                    ? $this->takeBack($caller, $model, $entry, $by)
-                    : new RestoredEntry(false, []);
+                if (! $this->entries->isTrashed($entry)) {
+                    return new RestoredEntry(false, []);
+                }
+
+                $this->inStep($model);
+
+                return $this->takeBack($caller, $model, $entry, $by);
             });
         } catch (EntryChangedException) {
             throw Refusal::unavailable(1, 'This entry is being changed by others right now. Try again shortly.');
