@@ -102,6 +102,19 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         wrote = false;
     }
 
+    /** Removes what this form kept. Earlier text nobody answered about stays. */
+    function dropOwn() {
+        drop();
+
+        if (
+            keeping !== undefined &&
+            found.value !== null &&
+            !clearedSince(openedAt)
+        ) {
+            keep(keeping.key, found.value);
+        }
+    }
+
     /**
      * The fields of an earlier visit that can still go in: the model has them
      * with the same type, this person may change them, and they differ.
@@ -151,12 +164,7 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
                 cancel();
 
                 if (wrote) {
-                    drop();
-
-                    // Still unanswered, so it stays for the next visit.
-                    if (found.value !== null) {
-                        keep(keeping.key, found.value);
-                    }
+                    dropOwn();
                 }
             },
         );
@@ -199,8 +207,7 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
     }
 
     function saved() {
-        found.value = null;
-        drop();
+        dropOwn();
     }
 
     /** The person chose to leave, so what they typed goes. */
@@ -208,7 +215,7 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         cancel();
 
         if (wrote) {
-            drop();
+            dropOwn();
         }
     }
 

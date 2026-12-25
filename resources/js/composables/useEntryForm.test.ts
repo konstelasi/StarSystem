@@ -399,7 +399,31 @@ test('leaving on purpose drops what was typed, not what waits', async () => {
     await wait();
     guard.leave();
     await wait();
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)?.fields).toEqual({
+        slug: { type: 'text', value: 'old' },
+    });
+});
+
+test('a save leaves earlier text nobody answered about', async () => {
+    left({ slug: 'old' }, 1);
+
+    const { updateValue, submit, takeTheirs, keptText } = open(
+        { title: 'Roti', slug: 'roti' },
+        1,
+    );
+
+    updateValue('title', 'Bread');
+    await wait();
+    submit('/entries/1', 'put', () =>
+        takeTheirs({ title: 'Bread', slug: 'roti' }, 2),
+    );
+    visit.mock.calls[0][1].onSuccess({ component: 'admin/entries/Edit' });
+    await wait();
+
+    expect(keptText.value?.savedSince).toBe(true);
+    expect(kept(KEY)?.fields).toEqual({
+        slug: { type: 'text', value: 'old' },
+    });
 });
 
 test('a tab put away keeps the last keystrokes at once', async () => {
