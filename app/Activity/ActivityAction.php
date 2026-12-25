@@ -63,6 +63,12 @@ final class ActivityAction
 
     public const SITE_UPDATED = 'site.updated';
 
+    public const MODEL_CREATED = 'model.created';
+
+    public const MODEL_UPDATED = 'model.updated';
+
+    public const MODEL_DELETED = 'model.deleted';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
@@ -110,6 +116,11 @@ final class ActivityAction
             ],
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s settings',
+            ],
+            'Models' => [
+                self::MODEL_CREATED => 'Created a model',
+                self::MODEL_UPDATED => 'Changed a model',
+                self::MODEL_DELETED => 'Deleted a model',
             ],
             'Account' => [
                 self::ACCOUNT_UPDATED => 'Changed their profile',

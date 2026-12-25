@@ -33,6 +33,8 @@ final class ActivityDescriber
             ActivityAction::ROLE_DUPLICATED => self::copied($with),
             ActivityAction::TWO_FACTOR_REQUIREMENT_CHANGED => self::twoFactor($with),
             ActivityAction::SITE_UPDATED => self::site($with),
+            ActivityAction::MODEL_CREATED,
+            ActivityAction::MODEL_UPDATED => self::strings($with, 'changes'),
             ActivityAction::SESSIONS_ENDED,
             ActivityAction::USER_SIGNED_OUT => self::devices($with),
             ActivityAction::USER_RESET_LINK => self::resetLink($with),

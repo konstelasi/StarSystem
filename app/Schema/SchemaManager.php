@@ -2,6 +2,8 @@
 
 namespace App\Schema;
 
+use App\Activity\ActivityAction;
+use App\Activity\ActivityLog;
 use App\Models\SchemaChange;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
@@ -35,6 +37,7 @@ class SchemaManager
         private readonly SchemaApplier $applier,
         private readonly RelationCheck $relations,
         private readonly FrontendCheck $frontend,
+        private readonly ActivityLog $activity,
     ) {}
 
     /**
@@ -77,10 +80,13 @@ class SchemaManager
         ]);
 
         if ($plan->isEmpty()) {
+            $this->log(ActivityAction::MODEL_CREATED, $model);
+
             return new SaveResult(SaveResult::DONE, $model, $plan->toPreview());
         }
 
         $batch = $this->applier->apply($model, $plan->operations);
+        $this->log(ActivityAction::MODEL_CREATED, $model, $plan);
 
         return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
     }
@@ -125,6 +131,7 @@ class SchemaManager
             }
 
             $batch = $this->applier->apply($model, $plan->operations);
+            $this->log(ActivityAction::MODEL_UPDATED, $model, $plan);
 
             return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
         });
@@ -272,6 +279,8 @@ class SchemaManager
             $model->fields()->delete();
             $model->update(['status' => SchemaModel::DELETING]);
         });
+
+        $this->log(ActivityAction::MODEL_DELETED, $model);
     }
 
     /**
@@ -410,6 +419,23 @@ class SchemaManager
         }
 
         return $plan;
+    }
+
+    /**
+     * Notes a change to a model in the activity log, with what each
+     * operation did. A save that stopped partway is noted too, since part
+     * of it applied.
+     */
+    private function log(string $action, SchemaModel $model, ?DiffResult $plan = null): void
+    {
+        $changes = array_column($plan?->toPreview()['operations'] ?? [], 'summary');
+
+        // A first save of a large model would otherwise fill the row.
+        if (count($changes) > 20) {
+            $changes = [...array_slice($changes, 0, 20), 'and '.(count($changes) - 20).' more'];
+        }
+
+        $this->activity->record($action, $model, $changes === [] ? [] : ['changes' => $changes]);
     }
 
     public function slugProblem(string $slug): ?string
