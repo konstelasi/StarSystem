@@ -95,6 +95,15 @@ class FrontendSettings
     }
 
     /**
+     * Whether search engines may list the site, which they may until someone
+     * switches that off.
+     */
+    public function inSearch(): bool
+    {
+        return ($this->saved()['search'] ?? true) !== false;
+    }
+
+    /**
      * Every stored row whose model still exists, working or not, in the order
      * they were saved. What the admin edits, where routes() is what visitors
      * get.
@@ -215,7 +224,7 @@ class FrontendSettings
      * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
-     * @param  array{description?: string, assistants?: bool}  $choices  The rest of the page. What is left out stays as it is.
+     * @param  array{description?: string, assistants?: bool, search?: bool}  $choices  The rest of the page. What is left out stays as it is.
      *
      * @throws InvalidFrontendSettings
      */

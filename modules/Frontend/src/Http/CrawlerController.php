@@ -22,6 +22,15 @@ class CrawlerController extends Controller
         return $this->file($text->write(), 'text/plain');
     }
 
+    /**
+     * Everything may be read, on a site kept out of search too. A search
+     * engine has to read a page to learn that it shouldn't list it.
+     */
+    public function robots(): Response
+    {
+        return $this->file("User-agent: *\nDisallow:\n", 'text/plain');
+    }
+
     private function file(string $body, string $type): Response
     {
         return response($body, 200, [

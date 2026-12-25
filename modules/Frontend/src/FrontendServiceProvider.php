@@ -5,6 +5,8 @@ namespace Modules\Frontend;
 use App\Entries\EntryChecks;
 use App\Modules\ModuleServiceProvider;
 use App\Schema\SchemaGuards;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Support\Facades\Event;
 
 class FrontendServiceProvider extends ModuleServiceProvider
 {
@@ -21,6 +23,8 @@ class FrontendServiceProvider extends ModuleServiceProvider
         // Loaded before routes/web.php, so a catch-all page route there can
         // never shadow /_themes.
         $this->loadRoutesFrom(__DIR__.'/../routes.php');
+
+        Event::listen(RequestHandled::class, KeepOutOfSearch::class);
 
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);

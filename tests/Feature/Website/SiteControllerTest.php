@@ -148,6 +148,10 @@ class SiteControllerTest extends TestCase
         $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.description', 'A family bakery.'));
         $this->assertSame(['description' => 'A family bakery.'], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->sole()->properties);
 
+        $save(['search' => false, 'assistants' => false])->assertSessionHasNoErrors();
+        $save([])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.search', false)->where('props.assistants', false));
+
         $save(['description' => ''])->assertSessionHasNoErrors();
         $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.description', ''));
     }

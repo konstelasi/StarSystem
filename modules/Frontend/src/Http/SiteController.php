@@ -34,6 +34,7 @@ class SiteController extends Controller
             'theme' => ['nullable', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:'.FrontendSettings::MOST_DESCRIPTION],
             'assistants' => ['sometimes', 'boolean'],
+            'search' => ['sometimes', 'boolean'],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
         ]);
@@ -59,6 +60,7 @@ class SiteController extends Controller
         $choices = [
             ...($request->exists('description') ? ['description' => PlainText::oneLine($request->string('description')->toString())] : []),
             ...($request->exists('assistants') ? ['assistants' => $request->boolean('assistants')] : []),
+            ...($request->exists('search') ? ['search' => $request->boolean('search')] : []),
         ];
 
         $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found()];
@@ -93,6 +95,7 @@ class SiteController extends Controller
         return [
             'description' => $this->settings->description(),
             'assistants' => $this->settings->offersMarkdown(),
+            'search' => $this->settings->inSearch(),
         ];
     }
 

@@ -25,7 +25,9 @@ Route::get('/_themes/{name}/{path}', ThemeAssetController::class)
 Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(function () {
     Route::get('/', [FrontendController::class, 'home'])->name('home');
     Route::get('/llms.txt', [CrawlerController::class, 'llms'])->name('frontend.llms');
-    Route::fallback([FrontendController::class, 'show']);
+    // A file of that name in public/ wins, since the web server sends it.
+    Route::get('/robots.txt', [CrawlerController::class, 'robots'])->name('frontend.robots');
+    Route::fallback([FrontendController::class, 'show'])->name('frontend.page');
 });
 
 // Saving the Site page. The page itself is one the module lists, so StarSystem

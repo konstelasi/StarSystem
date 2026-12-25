@@ -48,6 +48,8 @@ const props = defineProps<{
     /** What the site says about itself. */
     description: string;
     mostDescription: number;
+    /** Whether search engines may list the site. */
+    search: boolean;
     /** Whether each page is offered as Markdown too. */
     assistants: boolean;
     routes: SiteRoute[];
@@ -64,11 +66,13 @@ const AUTOMATIC = 'automatic';
 const form = useForm<{
     theme: string | null;
     description: string;
+    search: boolean;
     assistants: boolean;
     routes: SiteRoute[];
 }>({
     theme: props.theme,
     description: props.description,
+    search: props.search,
     assistants: props.assistants,
     routes: props.routes.map((route) => ({ ...route })),
 });
@@ -220,6 +224,24 @@ function save() {
                         app where somebody shares its link.
                     </p>
                     <InputError :message="form.errors.description" />
+                </div>
+
+                <div class="frontend-field">
+                    <Label class="frontend-check">
+                        <Checkbox
+                            :model-value="form.search"
+                            :disabled="!editable"
+                            @update:model-value="
+                                (on) => (form.search = on === true)
+                            "
+                        />
+                        Let search engines list this site
+                    </Label>
+                    <p class="frontend-note">
+                        Turn this off while the site is still being built. It
+                        only asks search engines to stay away and hides nothing
+                        from people, who can open every public page as before.
+                    </p>
                 </div>
 
                 <div class="frontend-field">

@@ -43,6 +43,7 @@ final class SitePageProps implements ModulePageProps
             'defaultTheme' => config()->string('starsystem.themes.default'),
             'description' => $this->settings->description(),
             'assistants' => $this->settings->offersMarkdown(),
+            'search' => $this->settings->inSearch(),
             'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
             // Rows of models that are private for now too, or saving the page
             // would drop them.

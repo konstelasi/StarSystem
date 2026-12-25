@@ -84,6 +84,44 @@ class FrontendControllerTest extends TestCase
         }
     }
 
+    public function test_search_engines_are_welcome_until_the_owner_says_otherwise()
+    {
+        $site = Site::query()->findOrFail(config()->integer('starsystem.default_site'));
+        $addresses = ['/', '/nothing-here', '/robots.txt', '/llms.txt', '/files/0b4a3d4e-7f1b-4c47-9f6e-1c2d3e4f5a01/x.png'];
+
+        foreach ($addresses as $path) {
+            $this->get($path)->assertHeaderMissing('X-Robots-Tag');
+        }
+
+        $site->update(['settings' => [...($site->settings ?? []), 'frontend' => ['search' => false]]]);
+
+        foreach ($addresses as $path) {
+            $this->get($path)->assertHeader('X-Robots-Tag', 'noindex');
+        }
+
+        // They still may read, or they would never see the request.
+        $this->assertSame("User-agent: *\nDisallow:\n", $this->get('/robots.txt')->assertOk()->getContent());
+        $this->get('/login')->assertHeaderMissing('X-Robots-Tag');
+    }
+
+    public function test_an_update_removes_the_shipped_robots_file_and_keeps_an_owners()
+    {
+        $folder = sys_get_temp_dir().DIRECTORY_SEPARATOR.'starsystem-public-'.Str::random(10);
+        File::ensureDirectoryExists($folder);
+        $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($folder));
+        $this->app->usePublicPath($folder);
+        $migration = require database_path('migrations/2026_12_25_180001_remove_the_shipped_robots_file.php');
+
+        File::put($folder.'/robots.txt', "User-agent: *\r\nDisallow: /private\r\n");
+        $migration->up();
+        $this->assertFileExists($folder.'/robots.txt');
+
+        File::put($folder.'/robots.txt', "User-agent: *\r\nDisallow:\r\n");
+        $migration->up();
+        $this->assertFileDoesNotExist($folder.'/robots.txt');
+        $migration->up();
+    }
+
     public function test_head_requests_work()
     {
         $this->call('HEAD', '/')->assertOk();
