@@ -150,7 +150,7 @@ An answer without a key may be kept for 60 seconds by a browser or a cache, so a
 
 ## Hear about changes
 
-A website that is built ahead of time can't see that an editor corrected a price. Add the address of your build hook or automation under System, Webhooks, and StarSystem calls it when public content changes. The address has to be `https` on the usual port and reachable from the internet. Most build hooks, such as those of static site hosts, take the call as it is.
+A website that is built ahead of time can't see that an editor corrected a price. Add the address of your build hook or automation under Connections, Webhooks, and StarSystem calls it when public content changes. The address has to be `https` on the usual port and reachable from the internet. Most build hooks, such as those of static site hosts, take the call as it is.
 
 ```json
 {
