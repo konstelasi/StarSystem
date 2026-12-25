@@ -237,12 +237,17 @@ class ModelTransferTest extends TestCase
         $this->assertNotNull($posts);
         $message = '"Author": your role can\'t view Authors entries, so it can\'t link to them.';
 
+        // A copy needs what an export needs.
         $this->actingAs($this->member([Ability::MODELS_CREATE]))
+            ->post($this->url('admin.models.duplicate', ['model' => $posts->id]), ['slug' => 'posts_copy', 'label' => 'Posts Copy'])
+            ->assertForbidden();
+
+        $this->actingAs($this->member([Ability::MODELS_CREATE, Ability::MODELS_EXPORT]))
             ->post($this->url('admin.models.duplicate', ['model' => $posts->id]), ['slug' => 'posts_copy', 'label' => 'Posts Copy'])
             ->assertSessionHasErrors(['slug' => $message]);
         $this->assertFalse(SchemaModel::where('slug', 'posts_copy')->exists());
 
-        $this->actingAs($this->member([Ability::MODELS_CREATE], ['authors' => [Ability::ENTRIES_VIEW]]))
+        $this->actingAs($this->member([Ability::MODELS_CREATE, Ability::MODELS_EXPORT], ['authors' => [Ability::ENTRIES_VIEW]]))
             ->post($this->url('admin.models.duplicate', ['model' => $posts->id]), ['slug' => 'posts_copy', 'label' => 'Posts Copy'])
             ->assertSessionHasNoErrors();
         $this->assertTrue(SchemaModel::where('slug', 'posts_copy')->exists());
