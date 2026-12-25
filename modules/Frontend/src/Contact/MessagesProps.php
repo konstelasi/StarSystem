@@ -4,6 +4,7 @@ namespace Modules\Frontend\Contact;
 
 use App\Modules\ModulePageProps;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * What the Messages page lists: what visitors sent to this site, newest first.
@@ -11,6 +12,8 @@ use Illuminate\Http\Request;
 final class MessagesProps implements ModulePageProps
 {
     private const PER_PAGE = 50;
+
+    public function __construct(private readonly ContactForm $form) {}
 
     public function props(Request $request): array
     {
@@ -43,6 +46,8 @@ final class MessagesProps implements ModulePageProps
                 'delete_url' => route('frontend.messages.destroy', $row->id, false),
             ])->values()->all(),
             'unread' => VisitorMessage::query()->whereNull('read_at')->count(),
+            // When the form last turned people away for having taken all it takes in a day.
+            'full_at' => Cache::get($this->form->fullKey()),
             'read_all_url' => route('frontend.messages.read-all', absolute: false),
             'older_url' => $rows->count() > self::PER_PAGE ? $this->url(['before' => $shown->last()?->id]) : null,
             'newest_url' => $before === null ? null : $this->url(),

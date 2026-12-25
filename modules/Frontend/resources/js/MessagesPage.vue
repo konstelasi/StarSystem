@@ -22,6 +22,8 @@ defineProps<{
     messages: Message[];
     /** Over the whole list, not only what is shown. */
     unread: number;
+    /** When the form turned people away in the last day, having taken all it takes. */
+    full_at: string | null;
     read_all_url: string;
     older_url: string | null;
     /** Null on the first page. */
@@ -63,6 +65,11 @@ const when = (iso: string) => new Date(iso).toLocaleString();
                 </Button>
             </template>
         </PageHeader>
+
+        <p v-if="full_at" class="frontend-help">
+            The form took 200 messages in a day, so later visitors were asked to
+            come back.
+        </p>
 
         <p v-if="messages.length === 0" class="frontend-help">
             No messages yet. To get some, put the contact form on a page under

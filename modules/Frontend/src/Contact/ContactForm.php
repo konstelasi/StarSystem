@@ -146,6 +146,14 @@ final class ContactForm
     }
 
     /**
+     * Where it is noted that the form turned people away, having taken all it takes in a day.
+     */
+    public function fullKey(): string
+    {
+        return 'contact-full:'.$this->site->tenantId();
+    }
+
+    /**
      * The language of the form's words, which is the site's.
      */
     public function locale(): string

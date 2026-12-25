@@ -8,6 +8,7 @@ use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -32,7 +33,10 @@ class ContactController extends Controller
     /** Messages one network address may send to a site in ten minutes. Many phones can share one address. */
     private const PER_VISITOR = 10;
 
-    /** Messages a site takes in a day. */
+    /** Good messages one network address may send to a site in a day, so it can't use up the site's. */
+    private const PER_VISITOR_A_DAY = 30;
+
+    /** Messages a site takes in a day. Likely spam has as many of its own, so it can't use up the others'. */
     private const PER_SITE = 200;
 
     /** A message with more web addresses than this is likely spam. */
@@ -82,8 +86,19 @@ class ContactController extends Controller
             return $this->refused($match, $typed, $problems, 422);
         }
 
-        // Only what is about to be kept counts for the site, so wrong tries can't use up its day.
-        if (RateLimiter::hit('contact:'.$this->site->tenantId(), 86400) > self::PER_SITE) {
+        // Only what is about to be kept counts for a day, so wrong tries use up none of it.
+        if (RateLimiter::hit($this->visitorKey($request).':day', 86400) > self::PER_VISITOR_A_DAY) {
+            return $this->refused($match, $typed, $this->tooMany(), 429);
+        }
+
+        $suspicious = preg_match_all('~https?://|(?<![/.\w])www\.~i', $typed['name']."\n".$typed['message']) > self::MOST_LINKS;
+
+        if (RateLimiter::hit(($suspicious ? 'contact-spam:' : 'contact:').$this->site->tenantId(), 86400) > self::PER_SITE) {
+            // The Messages page tells the owner that people were turned away.
+            if (! $suspicious) {
+                Cache::put($this->form->fullKey(), now()->toIso8601String(), 86400);
+            }
+
             return $this->refused($match, $typed, $this->tooMany(), 429);
         }
 
@@ -91,7 +106,7 @@ class ContactController extends Controller
             ...$typed,
             'phone' => $typed['phone'] === '' ? null : $typed['phone'],
             'page' => $page,
-            'suspicious' => preg_match_all('~https?://|(?<![/.\w])www\.~i', $typed['name']."\n".$typed['message']) > self::MOST_LINKS,
+            'suspicious' => $suspicious,
         ]));
 
         return $sent;

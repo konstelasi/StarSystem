@@ -123,11 +123,36 @@ class ContactFormTest extends TestCase
         $this->comingFrom('2001:db8:1:2:ffff::1')->send()->assertStatus(429);
         $this->comingFrom('2001:db8:1:3::1')->send()->assertStatus(303);
 
-        // Two hundred a day for the whole site.
+        // Thirty a day from one address, so one sender can't use up the site's day.
+        // Wrong tries don't count towards these.
+        $dayOf = fn (string $address): string => 'contact:'.$this->site->id.':'.hash('sha256', $address).':day';
+        $this->assertSame(0, RateLimiter::attempts($dayOf('10.0.0.3')));
+        RateLimiter::increment($dayOf('10.0.0.7'), 86400, 30);
+        $this->comingFrom('10.0.0.7')->send()->assertStatus(429);
+        $this->comingFrom('10.0.0.8')->send()->assertStatus(303);
+
+        $owner = User::factory()->installOwner()->create();
+        $fullAt = function () use ($owner): ?string {
+            $at = $this->actingAs($owner)->get($this->address('/admin/pages/frontend/messages'))->assertOk()->inertiaProps('props.full_at');
+            $this->app['auth']->forgetGuards();
+
+            return $at;
+        };
+
+        // Likely spam has a day of 200 of its own, so it can't use up the others'.
+        $links = ['message' => str_repeat('http://spam.test ', 4)];
+        RateLimiter::increment('contact-spam:'.$this->site->id, 86400, 200);
+        $this->comingFrom('10.0.0.9')->send($links)->assertStatus(429);
+        $this->send()->assertStatus(303);
+        $this->assertNull($fullAt());
+        RateLimiter::clear('contact-spam:'.$this->site->id);
+
+        // Two hundred a day of the others for the whole site, and the owner is told.
         $kept = VisitorMessage::query()->count();
         RateLimiter::increment('contact:'.$this->site->id, 86400, 200);
         $this->comingFrom('10.0.0.5')->send()->assertStatus(429);
         $this->assertSame($kept, VisitorMessage::query()->count());
+        $this->assertSame(now()->toDateString(), substr((string) $fullAt(), 0, 10));
         RateLimiter::clear('contact:'.$this->site->id);
 
         $this->assertTheOwnerIsEmailed();
