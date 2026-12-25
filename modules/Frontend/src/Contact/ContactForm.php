@@ -3,18 +3,15 @@
 namespace Modules\Frontend\Contact;
 
 use App\Blocks\BlockList;
-use App\Entries\EntryChange;
-use App\Entries\EntryManager;
-use App\Entries\EntryVersions;
 use App\Entries\EntryWritten;
 use App\Models\SchemaField;
 use App\Sites\CurrentSite;
 use Illuminate\Support\HtmlString;
-use Modules\Frontend\AddressLookup;
 use Modules\Frontend\Blocks\ContactBlock;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\RenamedPage;
 
 /**
  * The form a visitor writes to the site's owner with. A site has one, on the
@@ -29,9 +26,7 @@ final class ContactForm
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
         private readonly FrontendRouter $router,
-        private readonly AddressLookup $addresses,
-        private readonly EntryManager $entries,
-        private readonly EntryVersions $versions,
+        private readonly RenamedPage $renamed,
     ) {}
 
     /**
@@ -104,42 +99,11 @@ final class ContactForm
     public function follow(EntryWritten $event): void
     {
         $page = $this->settings->contact()['page'];
+        $new = $page === '' ? null : $this->renamed->from($event, $page);
 
-        // A page taken out of the trash can come back under another address.
-        if ($page === '' || ! in_array($event->change, [EntryChange::Updated, EntryChange::Restored], true)) {
-            return;
+        if ($new !== null) {
+            $this->settings->moveContactPage($page, $new);
         }
-
-        $route = null;
-
-        foreach ($this->settings->rows() as $row) {
-            if ($row->modelId === $event->model->id && $row->isRoot()) {
-                $route = $row;
-            }
-        }
-
-        /** @var SchemaField|null $field */
-        $field = $route === null ? null : $event->model->fields->firstWhere('id', $route->slugField);
-        $entry = $field === null ? null : $this->entries->get($event->model, $event->entryId);
-
-        if ($route === null || $field === null || $entry === null) {
-            return;
-        }
-
-        $new = $entry->fields[$field->key] ?? null;
-
-        if (! is_string($new) || $new === $page || preg_match(FrontendSettings::ADDRESS_PATTERN, $new) !== 1) {
-            return;
-        }
-
-        $before = $this->versions->find($event->model, $entry->id, $this->entries->version($entry) - 1);
-
-        // Another page can have taken the address while this one was in the trash, and has the form now.
-        if ($before === null || $before->held($field)['value'] !== $page || $this->addresses->taken($event->model, $route, $page, $entry->id)) {
-            return;
-        }
-
-        $this->settings->moveContactPage($page, $new);
     }
 
     /**
