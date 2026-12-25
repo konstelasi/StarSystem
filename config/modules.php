@@ -47,15 +47,17 @@ return [
     |--------------------------------------------------------------------------
     |
     | A module whose provider throws is switched off on its own. If a module
-    | breaks the site in a way that can't be caught, turn on safe mode and no
-    | module loads: set STARSYSTEM_SAFE_MODE=true, or, without a shell,
-    | upload an empty file named `safe-mode` into the storage folder. Then
+    | breaks the site in a way that can't be caught, turn on safe mode and
+    | only the modules that ship with StarSystem load: set
+    | STARSYSTEM_SAFE_MODE=true, or, without a shell, upload an empty file
+    | named `safe-mode` into the storage folder. The value `all`, in the
+    | variable or as the text in the file, stops the shipped ones too. Then
     | disable the module under Modules in the admin (App\Modules\SafeMode
     | lists other ways) and delete the file again.
     |
     */
 
-    'safe_mode' => (bool) env('STARSYSTEM_SAFE_MODE', false),
+    'safe_mode' => env('STARSYSTEM_SAFE_MODE', false),
 
     'safe_mode_file' => storage_path('safe-mode'),
 

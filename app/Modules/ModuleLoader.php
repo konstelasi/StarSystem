@@ -33,14 +33,26 @@ class ModuleLoader
 
     public function registerEnabled(): void
     {
-        if ($this->safeMode->isOn()) {
+        $safe = $this->safeMode->isOn();
+
+        if ($safe && $this->safeMode->stopsAll()) {
             return;
         }
 
         foreach ($this->enabled() as $row) {
+            // Safe mode leaves the others unread, so none is switched off
+            // for what it might say about itself.
+            if ($safe && (ModuleManager::SHIPPED[$row->slug] ?? null) !== $row->name) {
+                continue;
+            }
+
             $manifest = $this->manifestFor($row->slug, $row->name);
 
             if ($manifest === null) {
+                continue;
+            }
+
+            if ($safe && ! $this->modules->ships($manifest)) {
                 continue;
             }
 

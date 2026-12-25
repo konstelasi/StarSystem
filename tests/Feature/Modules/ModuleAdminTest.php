@@ -157,7 +157,7 @@ class ModuleAdminTest extends TestCase
 
         $this->asOwner()
             ->post(route('admin.modules.enable', 'example'))
-            ->assertInertiaFlash('toast.message', 'Safe mode is on, so no module code may run. Turn safe mode off first.');
+            ->assertInertiaFlash('toast.message', 'Safe mode is on, so a module can\'t be switched on or updated, and its data can\'t be removed. Turn safe mode off first.');
 
         $this->assertSame(0, Module::count());
     }
@@ -194,7 +194,7 @@ class ModuleAdminTest extends TestCase
 
         $this->asOwner()
             ->delete(route('admin.modules.destroy', 'example'), ['delete_data' => 'on'])
-            ->assertInertiaFlash('toast.message', 'Safe mode is on, so no module code may run. Turn safe mode off first.');
+            ->assertInertiaFlash('toast.message', 'Safe mode is on, so a module can\'t be switched on or updated, and its data can\'t be removed. Turn safe mode off first.');
 
         $this->assertDirectoryExists($this->modulesPath.'/Example');
         $this->assertSame(1, Module::count());

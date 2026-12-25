@@ -12,6 +12,7 @@ use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\InteractsWithModules;
@@ -68,7 +69,7 @@ class WebsiteModuleTest extends TestCase
         $migration->up();
         $this->assertSame(0, Module::query()->count());
 
-        // Safe mode runs no module code, and the website must survive an update made in it.
+        // Safe mode switches nothing on, and the website must survive an update made in it.
         config(['modules.enable_bundled' => true, 'modules.safe_mode' => true]);
         $migration->up();
         $this->assertTrue(Module::query()->where('slug', 'frontend')->sole()->enabled);
@@ -76,6 +77,32 @@ class WebsiteModuleTest extends TestCase
         app(ModuleManager::class)->disable('frontend');
         $migration->up();
         $this->assertFalse(Module::query()->where('slug', 'frontend')->sole()->enabled);
+    }
+
+    public function test_safe_mode_keeps_the_website_up_unless_it_is_told_to_stop_everything()
+    {
+        $this->useTemporaryModulesFolder();
+        File::copyDirectory(base_path('modules/Frontend'), $this->modulesPath.'/Frontend');
+        // Says it is bundled, and is not one StarSystem ships.
+        $this->addFixtureModule('Bundled');
+        app(ModuleManager::class)->enable('frontend');
+        app(ModuleManager::class)->enable('bundled');
+        $loaded = fn () => array_keys($this->bootModules()->loaded());
+        $flag = $this->modulesPath.'/.safe-mode';
+        config(['modules.safe_mode_file' => $flag]);
+
+        File::put($flag, '');
+        $this->assertSame(['frontend'], $loaded());
+
+        File::put($flag, "all\n");
+        $this->assertSame([], $loaded());
+
+        File::delete($flag);
+        config(['modules.safe_mode' => 'all']);
+        $this->assertSame([], $loaded());
+
+        // Stopping is not switching off.
+        $this->assertSame(2, Module::query()->where('enabled', true)->count());
     }
 
     public function test_each_role_keeps_what_it_could_do_on_the_site_page()
