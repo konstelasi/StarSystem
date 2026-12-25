@@ -64,6 +64,9 @@ class FrontendServiceProvider extends ModuleServiceProvider
         DashboardSlot::add('frontend.start', StartPart::class);
         DashboardSlot::add('frontend.contact', HiddenFormPart::class, 20);
         EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(OldAddresses::class)->note($event));
+        // After the line above, which gives the home page no old address only
+        // while the setting still names it by the one it had.
+        EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(HomePage::class)->follow($event));
         EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(ContactForm::class)->follow($event));
     }
 }

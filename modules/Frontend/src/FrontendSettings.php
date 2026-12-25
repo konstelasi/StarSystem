@@ -146,6 +146,40 @@ class FrontendSettings
         });
     }
 
+    /**
+     * The address of the home page as stored, or empty when none is chosen. It
+     * asks the database nothing, so an ordinary save of an entry stays cheap.
+     */
+    public function homeAddress(): string
+    {
+        foreach (array_map(FrontendRoute::fromArray(...), $this->stored()) as $row) {
+            if ($row->isRoot()) {
+                return $row->homeSlug ?? '';
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Gives the home page its new address, unless another has been named
+     * meanwhile.
+     */
+    public function moveHomePage(string $from, string $to): void
+    {
+        $this->site->changeSettings(function (array $settings) use ($from, $to) {
+            foreach ($settings['frontend']['routes'] ?? [] as $position => $row) {
+                $route = FrontendRoute::fromArray(is_array($row) ? $row : []);
+
+                if ($route->isRoot() && $route->homeSlug === $from) {
+                    $settings['frontend']['routes'][$position]['home_slug'] = $to;
+                }
+            }
+
+            return $settings;
+        });
+    }
+
     public function business(): Business
     {
         return Business::fromStored($this->saved()['business'] ?? null);
