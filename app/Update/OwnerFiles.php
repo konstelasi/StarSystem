@@ -16,6 +16,10 @@ use SplFileInfo;
  * A release records the fingerprint of each such file in bootstrap/, and
  * the next update compares the live one with it. Plain PHP, so the release
  * build and the updater share it.
+ *
+ * A host's panel adds its own marked block to .htaccess, such as the one
+ * that picks the PHP version. Those lines aren't the owner's changes, and
+ * they go along into the new file.
  */
 final class OwnerFiles
 {
@@ -36,7 +40,13 @@ final class OwnerFiles
     public static function fingerprint(string $path): string
     {
         if (! is_dir($path)) {
-            return (string) hash_file('sha256', $path);
+            if (basename($path) !== '.htaccess') {
+                return (string) hash_file('sha256', $path);
+            }
+
+            $own = self::hostBlocks((string) file_get_contents($path))['rest'];
+
+            return hash('sha256', trim(str_replace("\r\n", "\n", $own)));
         }
 
         $lines = [];
@@ -67,6 +77,55 @@ final class OwnerFiles
         }
 
         return $manifest;
+    }
+
+    /**
+     * Splits an .htaccess into the blocks between a BEGIN and an END comment
+     * and everything else. `top` holds the blocks that come before any other
+     * line, `bottom` the ones after. A BEGIN without an END isn't a block.
+     *
+     * @return array{top: string, bottom: string, rest: string}
+     */
+    public static function hostBlocks(string $text): array
+    {
+        preg_match_all('/^[ \t]*#[^\n]*\bBEGIN\b[^\n]*\n.*?^[ \t]*#[^\n]*\bEND\b[^\n]*(?:\n|\z)/ms', $text, $matches, PREG_OFFSET_CAPTURE);
+
+        $top = $bottom = [];
+        $rest = '';
+        $at = 0;
+
+        foreach ($matches[0] as [$block, $offset]) {
+            $rest .= substr($text, $at, $offset - $at);
+
+            if (trim($rest) === '') {
+                $top[] = rtrim($block);
+            } else {
+                $bottom[] = rtrim($block);
+            }
+
+            $at = $offset + strlen($block);
+        }
+
+        return ['top' => implode("\n\n", $top), 'bottom' => implode("\n\n", $bottom), 'rest' => $rest.substr($text, $at)];
+    }
+
+    /**
+     * Puts the host's blocks of $live around the new file in $staged. Doing
+     * it twice gives the same file.
+     */
+    public static function carryHostBlocks(string $live, string $staged): void
+    {
+        $host = self::hostBlocks(is_file($live) ? (string) file_get_contents($live) : '');
+
+        if ($host['top'] === '' && $host['bottom'] === '') {
+            return;
+        }
+
+        $shipped = trim(self::hostBlocks((string) file_get_contents($staged))['rest']);
+        $merged = implode("\n\n", array_filter([$host['top'], $shipped, $host['bottom']]))."\n";
+
+        file_put_contents($staged.'.tmp', $merged);
+        rename($staged.'.tmp', $staged);
     }
 
     /**

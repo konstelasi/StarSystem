@@ -54,6 +54,33 @@ class OwnerFilesTest extends TestCase
         $this->assertSame($expected, OwnerFiles::decide($unit, "{$this->base}/root", "{$this->base}/staging", $manifest));
     }
 
+    private const HANDLER = "# php -- BEGIN cPanel-generated handler, do not edit\nAddHandler application/x-httpd-ea-php83 .php\n# php -- END cPanel-generated handler, do not edit";
+
+    public function test_the_hosts_block_is_not_the_owners_change(): void
+    {
+        $this->write('staging/.htaccess', "new rules\n");
+        $this->write('before/.htaccess', "old rules\n");
+        $this->write('root/.htaccess', "old rules\r\n\r\n".self::HANDLER."\r\n");
+        $shipped = ['.htaccess' => OwnerFiles::fingerprint("{$this->base}/before/.htaccess")];
+
+        $this->assertSame('replace', OwnerFiles::decide('.htaccess', "{$this->base}/root", "{$this->base}/staging", $shipped));
+
+        $this->write('root/.htaccess', "old rules\n# php -- BEGIN with no end\n");
+
+        $this->assertSame('keep', OwnerFiles::decide('.htaccess', "{$this->base}/root", "{$this->base}/staging", $shipped));
+    }
+
+    public function test_the_hosts_blocks_go_around_the_new_file_once(): void
+    {
+        $this->write('live', self::HANDLER."\n\nold rules\n\n# BEGIN other\nx\n# END other\n");
+        $this->write('staged', "new rules\n");
+
+        OwnerFiles::carryHostBlocks("{$this->base}/live", "{$this->base}/staged");
+        OwnerFiles::carryHostBlocks("{$this->base}/live", "{$this->base}/staged");
+
+        $this->assertSame(self::HANDLER."\n\nnew rules\n\n# BEGIN other\nx\n# END other\n", file_get_contents("{$this->base}/staged"));
+    }
+
     public function test_a_folder_changes_when_any_file_in_it_does(): void
     {
         $this->write('theme/theme.json', '{}');

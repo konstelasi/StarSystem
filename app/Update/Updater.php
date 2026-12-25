@@ -520,6 +520,12 @@ class Updater
             $setAside[$theme] = $theme.'-before-'.strtolower(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $version), '-'));
         }
 
+        foreach ($units as $unit) {
+            if (basename($unit) === '.htaccess') {
+                OwnerFiles::carryHostBlocks($this->root.'/'.$unit, $staged.'/'.$unit);
+            }
+        }
+
         $state['units'] = $units;
         $state['added'] = $this->fileSwap()->additions($units);
         $state['kept'] = $kept;

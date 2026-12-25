@@ -306,6 +306,30 @@ class UpdaterTest extends TestCase
         $this->assertSame('new home', file_get_contents("{$this->work}/new/themes/default/views/home.blade.php"));
     }
 
+    public function test_the_hosts_htaccess_block_survives(): void
+    {
+        $block = "# BEGIN cPanel\nAddHandler ea-php83 .php\n# END cPanel";
+        $path = "{$this->base}/htaccess.zip";
+        file_put_contents($path, $this->releaseZip('1.1.0'));
+        $archive = new ZipArchive;
+        $archive->open($path);
+        $archive->addFromString('starsystem/.htaccess', "new rules\n");
+        $archive->close();
+        $zip = (string) file_get_contents($path);
+
+        $this->write($this->root, '.htaccess', "old rules\n");
+        $this->write($this->root, OwnerFiles::MANIFEST, (string) json_encode(OwnerFiles::manifest($this->root)));
+        $this->write($this->root, '.htaccess', "old rules\n\n{$block}\n");
+        Http::fake(['https://example.com/*' => Http::response($zip)]);
+
+        $updater = $this->updater();
+        $updater->start(new Release('1.1.0', 'https://example.com/starsystem-1.1.0.zip', hash('sha256', $zip)));
+        $this->drive($updater);
+
+        $this->assertSame('done', $updater->state()['status']);
+        $this->assertSame("new rules\n\n{$block}\n", file_get_contents("{$this->root}/.htaccess"));
+    }
+
     public function test_a_changed_default_theme_that_is_too_old_is_set_aside(): void
     {
         $zip = $this->ownerZip();
