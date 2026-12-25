@@ -41,7 +41,8 @@ const newId = () => Math.random().toString(36).slice(2);
  *
  * Text is removed only when somebody answers about it, or the entry holds it.
  * A form writes and removes only its own text and the one just answered, so
- * what another tab keeps for the same place stays as it is. Once somebody has
+ * what another tab keeps for the same place stays as it is. Words typed where
+ * an earlier text is put back wait in their turn. Once somebody has
  * signed out it leaves the store alone, and the key names the account.
  */
 export function useKeptText(keeping: Keeping | undefined, form: Form) {
@@ -79,26 +80,36 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         }
     }
 
+    /** These fields as a text to keep. */
+    function textOf(id: string, fields: KeptText['fields']): KeptText {
+        // A copy, since the form and what goes with it change afterwards.
+        return JSON.parse(
+            JSON.stringify({
+                id,
+                at: Date.now(),
+                version: form.version.value ?? null,
+                fields,
+                extra: keeping?.extra?.() ?? {},
+            }),
+        ) as KeptText;
+    }
+
     /** What is typed now, or null when nothing is. */
     function typed(): KeptText | null {
         const fields = changed();
 
-        return Object.keys(fields).length === 0
-            ? null
-            : {
-                  id: visit,
-                  at: Date.now(),
-                  version: form.version.value ?? null,
-                  fields,
-                  extra: keeping?.extra?.() ?? {},
-              };
+        return Object.keys(fields).length === 0 ? null : textOf(visit, fields);
     }
 
     /**
-     * Writes this visit's text, or removes it, and drops the ones in `gone`.
-     * It is one write, so a full store keeps what it had.
+     * Writes this visit's text, or removes it, drops the ones in `gone` and
+     * adds `aside` last. It is one write, so a full store keeps what it had.
      */
-    function rewrite(own: KeptText | null, gone: string[] = []) {
+    function rewrite(
+        own: KeptText | null,
+        gone: string[] = [],
+        aside: KeptText | null = null,
+    ) {
         if (keeping === undefined || clearedSince(openedAt)) {
             return;
         }
@@ -107,7 +118,10 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
             ({ id }) => id !== visit && !gone.includes(id),
         );
 
-        keep(keeping.key, own === null ? others : [own, ...others]);
+        keep(
+            keeping.key,
+            [own, ...others, aside].filter((text) => text !== null),
+        );
     }
 
     function write() {
@@ -208,6 +222,19 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         }
     }
 
+    /** Whether putting the text back takes the place of something typed. */
+    const replacesTyped = computed(() => {
+        const text = found.value;
+
+        if (text === null) {
+            return false;
+        }
+
+        const fields = usable(text);
+
+        return Object.keys(changed()).some((key) => Object.hasOwn(fields, key));
+    });
+
     /** Fills the form with the text, and says which fields and what else. */
     function putBack() {
         const text = found.value;
@@ -217,6 +244,15 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         }
 
         const fields = usable(text);
+        const replaced = Object.fromEntries(
+            Object.entries(changed()).filter(([key]) =>
+                Object.hasOwn(fields, key),
+            ),
+        );
+        const aside =
+            Object.keys(replaced).length === 0
+                ? null
+                : textOf(newId(), replaced);
 
         for (const [key, { value }] of Object.entries(fields)) {
             form.values.value[key] = value;
@@ -224,7 +260,13 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
 
         // The form holds it now, so it is this visit's own text.
         cancel();
-        rewrite(typed(), answered());
+        const gone = answered();
+
+        if (aside !== null) {
+            waiting.push(aside);
+        }
+
+        rewrite(typed(), gone, aside);
         ask();
 
         return { keys: Object.keys(fields), extra: text.extra };
@@ -246,6 +288,7 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
     return {
         found,
         more,
+        replacesTyped,
         write,
         putBack,
         discard,

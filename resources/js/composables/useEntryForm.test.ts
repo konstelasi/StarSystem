@@ -447,7 +447,70 @@ test('typing before answering keeps the earlier text beside the new', async () =
     expect(later.keptText.value?.more).toBe(false);
     later.putBack();
     expect(later.values.value.slug).toBe('old');
+
+    // The newer words were in the form, so they are offered once more.
+    expect(later.keptText.value?.replacesTyped).toBe(true);
+    later.putBack();
+    expect(later.values.value.slug).toBe('new');
+});
+
+test('kept texts for different fields all go back, and nothing waits', () => {
+    left({ slug: 'old' }, 1);
+
+    const stored = { title: 'Roti', slug: 'roti' };
+    const first = open(stored, 1);
+
+    first.updateValue('title', 'Bread');
+    first.submit('/entries/1', 'put');
+
+    const later = open(stored, 1);
+
+    later.putBack();
+    later.putBack();
+    expect(later.values.value).toEqual({ title: 'Bread', slug: 'old' });
     expect(later.keptText.value).toBeNull();
+});
+
+test('what was typed before answering outlasts the text put over it', async () => {
+    left({ slug: 'monday' }, 1);
+
+    const stored = { title: 'Roti', slug: 'roti' };
+    const first = open(stored, 1);
+
+    expect(first.keptText.value?.replacesTyped).toBe(false);
+    first.updateValue('slug', 'today');
+    expect(first.keptText.value?.replacesTyped).toBe(true);
+    first.putBack();
+    expect(first.values.value.slug).toBe('monday');
+    // Nothing is waiting to be written, so a tab closed now still has it.
+    expect(held()).toContain('today');
+
+    await wait();
+
+    const later = open(stored, 1);
+
+    later.putBack();
+    later.putBack();
+    expect([later.values.value.slug, held()]).toEqual([
+        'today',
+        expect.stringContaining('monday'),
+    ]);
+});
+
+test('text set aside keeps what went with it at the time', () => {
+    const went = { from: 'earlier' };
+    const keep = { key: KEY, extra: () => went };
+
+    left({ slug: 'old' });
+
+    const form = useEntryForm(shop, undefined, undefined, null, { keep });
+
+    form.updateValue('slug', 'mine');
+    went.from = 'mine';
+    form.putBack();
+    went.from = 'earlier';
+
+    expect(form.putBack().extra).toEqual({ from: 'mine' });
 });
 
 test('each of two kept texts is thrown away on its own', async () => {

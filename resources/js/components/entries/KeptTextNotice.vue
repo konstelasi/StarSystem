@@ -15,8 +15,10 @@ const props = defineProps<{
     savedSince: boolean;
     /** The labels of the fields that putting the text back replaces. */
     labels?: string[];
-    /** Whether older text waits to be asked about after this. */
+    /** Whether other text waits to be asked about after this. */
     more?: boolean;
+    /** Whether putting it back takes the place of something typed. */
+    replacesTyped?: boolean;
     disabled?: boolean;
 }>();
 
@@ -51,9 +53,17 @@ const when = computed(() =>
                     replaces what {{ named }}
                     {{ several ? 'hold' : 'holds' }} now, so look
                     {{ several ? 'them' : 'it' }} over before you save.
+                    <template v-if="replacesTyped">
+                        What you typed there can be got back the same way.
+                    </template>
+                </template>
+                <template v-else-if="replacesTyped">
+                    Putting this back replaces what {{ named }}
+                    {{ several ? 'hold' : 'holds' }} now. You can get that back
+                    the same way.
                 </template>
                 <template v-if="more">
-                    There is older unsaved text too, and you will be asked about
+                    There is other unsaved text too, and you will be asked about
                     it next.
                 </template>
             </p>
