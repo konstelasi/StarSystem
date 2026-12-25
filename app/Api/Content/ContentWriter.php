@@ -9,12 +9,15 @@ use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
+use App\Entries\EntryProposals;
 use App\Entries\EntryRestorer;
 use App\Entries\RestoredEntry;
+use App\Models\EntryProposal;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\SchemaManager;
 use Closure;
+use Illuminate\Support\Arr;
 use StarDust\Exception\EntryNotFoundException;
 use StarDust\Exception\ModelDeletionInProgressException;
 use StarDust\Exception\UncoercibleSlotValueException;
@@ -40,6 +43,7 @@ final class ContentWriter
         private readonly EntryChecks $checks,
         private readonly CheckedWrites $writes,
         private readonly EntryRestorer $restorer,
+        private readonly EntryProposals $proposals,
         private readonly SchemaManager $schema,
     ) {}
 
@@ -123,6 +127,38 @@ final class ContentWriter
         }
 
         throw Refusal::unavailable(1, 'This entry is being changed by others right now. Try again shortly.');
+    }
+
+    /**
+     * Keeps a change for a person to accept, with the permission to edit and
+     * without the one to publish. Nothing of the entry changes here.
+     *
+     * @param  array<array-key, mixed>  $fields
+     * @param  int  $version  The version the change was made from.
+     */
+    public function propose(ApiCaller $caller, string $name, int $id, array $fields, int $version, ?string $reason): EntryProposal
+    {
+        [$view, $model, $by] = $this->open($caller, $name, Ability::ENTRIES_UPDATE);
+        $this->inStep($model);
+        $entry = $this->entry($view, $model, $id, Ability::ENTRIES_UPDATE);
+        $key = $caller->key ?? throw Refusal::keyRequired();
+
+        if ($this->entries->isTrashed($entry)) {
+            throw Refusal::entryInTrash();
+        }
+
+        if ($version !== $this->entries->version($entry)) {
+            throw $this->conflict($view, $model, $entry);
+        }
+
+        $values = $this->input->read($view, $model, $fields, $entry, $by, proposal: true);
+
+        if ($this->proposals->full($key->id, $id)) {
+            throw new Refusal('rate_limited', 429, EntryProposals::MOST_WAITING.' suggestions of this connection are waiting for a person. Ask them to look at those first.');
+        }
+
+        return $this->proposals->keep($model, $entry, $key->id, Arr::only($values, array_map(strval(...), array_keys($fields))), $reason)
+            ?? throw Refusal::malformed('The entry already holds these values.', '/arguments');
     }
 
     /**

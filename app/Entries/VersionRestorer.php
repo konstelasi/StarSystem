@@ -3,7 +3,6 @@
 namespace App\Entries;
 
 use App\Models\EntryVersion;
-use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\PublicAccess\PublicAccess;
@@ -70,7 +69,7 @@ final class VersionRestorer
             };
 
             if ($reason === null) {
-                $old[$field->key] = $this->submitted($field, $value);
+                $old[$field->key] = $this->entries->submitted($field, $value);
             } else {
                 $kept[$field->key] = $reason;
             }
@@ -127,31 +126,5 @@ final class VersionRestorer
         $failed = array_map(fn (string $name) => explode('.', $name)[0], Validator::make($values, $rules)->errors()->keys());
 
         return array_values(array_unique($failed));
-    }
-
-    /**
-     * A stored value the way the form would send it, which is what the rules
-     * of a field expect: a date without a time, and a list wherever the field
-     * takes several.
-     */
-    private function submitted(SchemaField $field, mixed $value): mixed
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $settings = $this->types->get($field->type)->resolveSettings($field->settings ?? []);
-
-        if ($field->type === 'datetime' && ($settings['date_only'] ?? false) && is_string($value)) {
-            return substr($value, 0, 10);
-        }
-
-        $several = $field->type === 'checkboxes' || ($settings['multiple'] ?? false) === true;
-
-        return match (true) {
-            $several && ! is_array($value) => [$value],
-            ! $several && is_array($value) && count($value) === 1 => reset($value),
-            default => $value,
-        };
     }
 }

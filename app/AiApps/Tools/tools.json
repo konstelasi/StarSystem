@@ -261,6 +261,81 @@
       }
     },
     {
+      "name": "propose_change",
+      "title": "Suggest a change",
+      "description": "Suggests a change to an entry for a person to accept. Nothing changes until they do. Use it when the entry is published and this connection may not publish, or when the person should decide first. Read the entry first to get its version. A new suggestion for the same entry replaces the last one this connection made.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The id of the entry."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
+          },
+          "fields": {
+            "type": "object",
+            "description": "New values by field name. null empties a field that is not required. A list replaces the stored list."
+          },
+          "replace": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Passages to change inside text fields, applied in order. A field can not be in both \"fields\" and \"replace\".",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "The name of a text or rich text field."
+                },
+                "find": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The exact passage as read_entry returned it, HTML tags included. It has to occur exactly once."
+                },
+                "with": {
+                  "type": "string",
+                  "description": "What to put in its place. Empty removes the passage."
+                }
+              },
+              "required": [
+                "field",
+                "find",
+                "with"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "One sentence for the person who decides, saying what changes and why."
+          }
+        },
+        "required": [
+          "model",
+          "id",
+          "version",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "title": "Suggest a change",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "set_published",
       "title": "Publish or unpublish an entry",
       "description": "Puts an entry online for everyone, or takes it offline. Use this when the person asked for it to be public.",

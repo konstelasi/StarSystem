@@ -75,6 +75,7 @@ const did: Record<string, string> = {
     create_entry: 'Created',
     update_entry: 'Changed',
     set_published: 'Published or unpublished',
+    propose_change: 'Suggested a change to',
     trash_entry: 'Moved to the trash',
     add_file_from_address: 'Added a file from a web address',
 };

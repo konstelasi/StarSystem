@@ -112,6 +112,35 @@ final class WritingTools
     }
 
     /**
+     * @param  array<string, mixed>|object  $fields
+     * @param  list<array{field: string, find: string, with: string}>  $replace
+     * @return array<string, mixed>
+     */
+    public function proposeChange(string $model, int $id, int $version, string $reason, array|object $fields = [], array $replace = []): array
+    {
+        $sent = ['model' => $model, 'id' => $id, 'version' => $version, 'reason' => $reason, 'fields' => $fields, 'replace' => $replace];
+        $fields = (array) $fields;
+
+        if ($fields === [] && $replace === []) {
+            throw Refusal::malformed('Send "fields", "replace" or both.', '/arguments');
+        }
+
+        $this->writer->expect($this->caller, $model, Ability::ENTRIES_UPDATE);
+        [$described, $box] = $this->model($model);
+        $this->mustNotPublish($box, $fields);
+
+        return $this->log->run($this->key, 'propose_change', $sent, function () use ($model, $described, $id, $version, $reason, $fields, $replace) {
+            $fields = [...$fields, ...$this->replaced($described, $id, $version, $fields, $replace)];
+            $this->writer->propose($this->caller, $model, $id, $fields, $version, trim($reason) === '' ? null : trim($reason));
+
+            return [
+                $this->saved($described, ['id' => $id, 'model' => $model, 'version' => $version], 'The suggestion is waiting for a person. Nothing has changed yet. They can look at it at the review_url.'),
+                ['model_id' => $described->id, 'entry_id' => $id],
+            ];
+        });
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function setPublished(string $model, int $id, int $version, bool $published): array
@@ -202,10 +231,18 @@ final class WritingTools
         try {
             return $this->writer->update($this->caller, $model->slug, $id, $fields, $version)['data'];
         } catch (Refusal $e) {
+            if ($e->reason !== 'permission_denied') {
+                throw $e;
+            }
+
+            // A change to the fields of a published entry can wait for a
+            // person, and going online or offline can't.
+            $message = $at === null && $e->pointer === '/path/id' && ($e->details['permission'] ?? null) === 'publish'
+                ? 'This entry is published, and this connection may not publish. Use propose_change to suggest the change to a person.'
+                : $e->getMessage();
+
             // Where a person can do what the app may not.
-            throw $e->reason === 'permission_denied'
-                ? new Refusal($e->reason, $e->status, $e->getMessage(), $at ?? $e->pointer, [...$e->details, 'review_url' => $this->address->review($model->id, $id)])
-                : $e;
+            throw new Refusal($e->reason, $e->status, $message, $at ?? $e->pointer, [...$e->details, 'review_url' => $this->address->review($model->id, $id)]);
         }
     }
 
