@@ -239,8 +239,8 @@ class PresentedEntryTest extends TestCase
         );
 
         $this->assertSame([
-            ['key' => 'body', 'label' => 'Body', 'type' => 'rich_text', 'value' => '<p>x</p>'],
-            ['key' => 'when', 'label' => 'When', 'type' => 'datetime', 'value' => null],
+            ['key' => 'body', 'label' => 'Body', 'type' => 'rich_text', 'value' => '<p>x</p>', 'part' => null],
+            ['key' => 'when', 'label' => 'When', 'type' => 'datetime', 'value' => null, 'part' => null],
         ], $entry->fields());
 
         $this->assertSame('internal', $entry->raw('secret'), 'A theme can still ask for a hidden field by key.');

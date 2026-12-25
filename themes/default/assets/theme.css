@@ -213,6 +213,10 @@ td {
     margin-bottom: 0;
 }
 
+.lead {
+    font-size: 1.2rem;
+}
+
 .multiline {
     white-space: pre-line;
 }
@@ -290,6 +294,12 @@ figcaption {
     gap: 0 1.5rem;
     padding: 0.75rem 0;
     border-top: 1px solid var(--line);
+}
+
+.entry-list p {
+    flex-basis: 100%;
+    margin: 0.25rem 0 0;
+    color: var(--muted);
 }
 
 .entry-list time {

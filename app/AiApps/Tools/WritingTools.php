@@ -59,6 +59,13 @@ final class WritingTools
         $fields = (array) $fields;
         $this->writer->expect($this->caller, $model, Ability::ENTRIES_CREATE);
         [$described, $box] = $this->model($model);
+
+        // An app that copies the shape of an entry it read says false itself,
+        // and a new entry is a draft anyway.
+        if ($box !== null && ($fields[$box] ?? null) === false) {
+            unset($fields[$box]);
+        }
+
         $this->mustNotPublish($box, $fields);
 
         return $this->log->run($this->key, 'create_entry', ['model' => $model, 'fields' => $fields], function () use ($model, $described, $box, $fields) {

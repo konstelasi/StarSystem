@@ -121,6 +121,35 @@ class StarterSiteTest extends TestCase
         $this->assertNull($other->refresh()->settings['frontend'] ?? null);
     }
 
+    public function test_what_visitors_read_is_in_the_language_of_the_site()
+    {
+        config(['starsystem.multisite' => true]);
+        $this->site->update(['name' => 'Toko <Roti>', 'locale' => 'id']);
+        $this->actingAs($owner = User::factory()->installOwner()->create());
+
+        for ($round = 0; $round < 8 && in_array($this->state(), [null, 'working'], true); $round++) {
+            $this->start()->assertSessionHasNoErrors();
+            $this->drain();
+        }
+
+        $this->assertSame('done', $this->state());
+        $this->visit('/')->assertOk()->assertSee('<h1>Selamat datang</h1>', false)->assertSee('Selamat datang di Toko &lt;Roti&gt;.', false);
+
+        $pages = SchemaModel::query()->where('slug', 'pages')->firstOrFail();
+        $entries = app(EntryManager::class);
+        $contact = $this->site->refresh()->settings['frontend']['start']['entries']['contact'];
+        $entries->update($pages, $contact, [...$entries->normalizeFields($pages, $entries->get($pages, $contact)->fields), 'published' => 1]);
+        $this->visit('/kontak')->assertOk()->assertSee('<input type="hidden" name="page" value="kontak">', false);
+
+        // The summary stands in the list and opens the article, without a label.
+        $news = SchemaModel::query()->where('slug', 'news')->firstOrFail();
+        $this->assertSame('News', $news->label);
+        $entries->create($news, $entries->normalizeFields($news, ['title' => 'Promo', 'address' => 'promo', 'summary' => 'Diskon akhir tahun.', 'published' => true]), $owner->id);
+        $this->visit('/berita')->assertOk()->assertSee('<h1>Berita</h1>', false)->assertSee('<p>Diskon akhir tahun.</p>', false);
+        $this->visit('/berita/promo')->assertOk()->assertSee('Diskon akhir tahun.')->assertDontSee('Summary');
+        $this->assertStringNotContainsString('Summary', (string) $this->visit('/berita/promo.md')->assertOk()->getContent());
+    }
+
     public function test_rounds_the_host_cut_off_are_finished_by_the_next_ones()
     {
         config(['starsystem.multisite' => true]);

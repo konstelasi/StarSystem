@@ -83,14 +83,15 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 | `date('starts', 'j F Y')`           | A date field written out in the site's language and time zone                                                                     |
 | `created('j F Y')`                  | The day the entry was made                                                                                                        |
 | `description()`                     | A short plain text about the entry, from the field chosen on the Site page, else the start of its first long text                 |
+| `ownDescription()`                  | The same from the chosen field only, or an empty string, for a list                                                               |
 | `picture()`                         | The picture that link previews show, as a file, or null                                                                           |
 | `file('photo')`, `files('photo')`   | The first file or all of them                                                                                                     |
 | `link('author')`, `links('author')` | The linked entries that visitors may see                                                                                          |
-| `fields()`                          | Every field to show in a loop, each with `key`, `label`, `type` and `value`                                                       |
+| `fields()`                          | Every field to show in a loop, each with `key`, `label`, `type`, `value` and `part`                                               |
 | `blocks('content')`                 | The blocks of a blocks field, each as described under [Blocks](#blocks)                                                           |
 | `leads()`                           | Whether the page starts with a hero, whose title is then the main heading                                                         |
 
-`fields()` leaves out the title, the address, hidden fields, the box that publishes an entry and the box that puts it in the menu. `has()`, `text()` and `raw()` still answer for those two boxes. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
+`fields()` leaves out the title, the address, hidden fields, the box that publishes an entry and the box that puts it in the menu. `has()`, `text()` and `raw()` still answer for those two boxes. `part` is `description` or `picture` for the field the Site page chose for that, and null for the rest. The default theme prints those two without their label. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
 
 A file has `url`, `name`, `mime`, `alt` and `isImage`. A picture also has `srcset`, its smaller copies for the attribute of that name, and `width` and `height` in pixels. Give the `<img>` a `sizes` and a `width` along with `srcset`, or a small picture is stretched. `srcset` is empty and the two sizes are null when StarSystem doesn't know them, so check before you print them. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
 

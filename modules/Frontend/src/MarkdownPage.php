@@ -88,7 +88,7 @@ final class MarkdownPage
 
         foreach ($entry->fields() as $field) {
             if ($entry->has($field['key'])) {
-                $parts[] = $this->field($entry, $field['key'], $field['type'], '**'.Markdown::inline(PlainText::oneLine($field['label'])).'**');
+                $parts[] = $this->field($entry, $field['key'], $field['type'], $field['part'] === null ? '**'.Markdown::inline(PlainText::oneLine($field['label'])).'**' : null);
             }
         }
 
@@ -96,9 +96,9 @@ final class MarkdownPage
     }
 
     /**
-     * @param  string  $label  Markdown already.
+     * @param  string|null  $label  Markdown already. Null for a part of the page that needs none, as in the theme.
      */
-    private function field(PresentedEntry $entry, string $key, string $type, string $label): string
+    private function field(PresentedEntry $entry, string $key, string $type, ?string $label): string
     {
         $value = match ($type) {
             'rich_text' => $this->html->convert((string) $entry->html($key)),
@@ -117,7 +117,7 @@ final class MarkdownPage
         return match (true) {
             $value === '' => '',
             // Rich text and blocks are the page itself, so they stand without a label, as in the theme.
-            $type === 'rich_text', $type === 'blocks' => $value,
+            $type === 'rich_text', $type === 'blocks', $label === null => $value,
             in_array($type, ['textarea', 'code', 'file', 'relation'], true) => $label."\n\n".$value,
             default => $label.': '.$value,
         };
