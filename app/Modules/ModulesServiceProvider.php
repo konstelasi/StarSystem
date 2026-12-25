@@ -37,6 +37,7 @@ class ModulesServiceProvider extends ServiceProvider
         // core and module, has booted.
         $this->app->booted(fn () => Hook::doAction('core.modules:init'));
 
+        Inertia::share('websiteOn', fn () => isset($this->app->make(ModuleLoader::class)->loaded()['frontend']));
         Inertia::share('moduleNotices', fn (Request $request) => $this->notices($request));
         Inertia::share('modulePages', fn (Request $request) => $request->user() === null
             ? []

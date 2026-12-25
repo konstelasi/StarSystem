@@ -1,0 +1,13 @@
+{
+    "name": "Frontend",
+    "slug": "frontend",
+    "version": "1.0.0",
+    "description": "Shows your entries as web pages, with themes.",
+    "author": "Konstelasi",
+    "requires": {
+        "starsystem": "^0.1"
+    },
+    "provider": "Modules\\Frontend\\FrontendServiceProvider",
+    "points": ["entry_check", "model_guard"],
+    "bundled": true
+}

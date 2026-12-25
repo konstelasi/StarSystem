@@ -27,7 +27,6 @@ import {
     withModel,
 } from '@/lib/siteRoutes';
 import type { SiteField, SiteModel, SiteRoute } from '@/lib/siteRoutes';
-import { index, update } from '@/routes/admin/site';
 
 type ThemeRow = {
     name: string;
@@ -51,7 +50,7 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Site', href: index() }],
+        breadcrumbs: [{ title: 'Site', href: '/admin/site' }],
     },
 });
 
@@ -120,7 +119,7 @@ function mark(field: SiteField): string {
 const NONE = 'none';
 
 function save() {
-    form.put(update().url, { preserveScroll: true });
+    form.put('/admin/site', { preserveScroll: true });
 }
 </script>
 

@@ -55,7 +55,6 @@ import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
 import { index as publicAccess } from '@/routes/admin/public-access';
 import { index as roles } from '@/routes/admin/roles';
-import { index as site } from '@/routes/admin/site';
 import { edit as siteSettings } from '@/routes/admin/site-settings';
 import { index as users } from '@/routes/admin/users';
 import type { ModulePageNav, NavGroup, NavItem } from '@/types';
@@ -130,12 +129,16 @@ const groups = computed<NavGroup[]>(() => {
                     icon: Eye,
                     ability: 'public_access.view',
                 },
-                {
-                    title: 'Site',
-                    href: site(),
-                    icon: Globe,
-                    ability: 'site.view',
-                },
+                ...(page.props.websiteOn
+                    ? [
+                          {
+                              title: 'Site',
+                              href: '/admin/site',
+                              icon: Globe,
+                              ability: 'site.view',
+                          },
+                      ]
+                    : []),
                 {
                     title: 'Modules',
                     href: modules(),

@@ -1,0 +1,112 @@
+<?php
+
+namespace Tests\Feature\Website;
+
+use App\Entries\EntryManager;
+use App\Models\Module;
+use App\Models\SchemaModel;
+use App\Modules\ModuleAutoloader;
+use App\Modules\ModuleManager;
+use App\Schema\FieldSpec;
+use App\Schema\ModelSchema;
+use App\Schema\SchemaManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\Concerns\CrossSite;
+use Tests\Concerns\InteractsWithModules;
+use Tests\Concerns\UsesStarDust;
+use Tests\TestCase;
+
+/**
+ * The website as a module that can be off. Tests start with it off, as an
+ * install made with STARSYSTEM_ENABLE_BUNDLED=false does.
+ */
+class WebsiteModuleTest extends TestCase
+{
+    use CrossSite, InteractsWithModules, RefreshDatabase, UsesStarDust;
+
+    protected function tearDown(): void
+    {
+        $this->drain();
+        $this->app->make(ModuleAutoloader::class)->unregister();
+
+        parent::tearDown();
+    }
+
+    public function test_the_public_pages_come_and_go_with_the_module_and_keep_their_addresses()
+    {
+        config(['starsystem.multisite' => true]);
+        $posts = $this->publishedPost();
+        $settings = $this->site->refresh()->settings;
+        $site = 'http://'.$this->site->domains[0];
+
+        $this->assertSame(0, Module::query()->count());
+        $this->get($site.'/')->assertOk()->assertSee('This site has no public pages.');
+        $this->get($site.'/blog/hello')->assertNotFound();
+        $this->get($site.'/_themes/default/theme.css')->assertNotFound();
+
+        app(ModuleManager::class)->enable('frontend');
+        $this->bootModules();
+
+        $this->get($site.'/blog/hello')->assertOk()->assertSee('Hello post');
+        $this->get($site.'/_themes/default/theme.css')->assertOk();
+
+        app(ModuleManager::class)->disable('frontend');
+        $this->assertSame($settings, $this->site->refresh()->settings);
+
+        // A booted app keeps its routes, so what the next request would load
+        // is asked of a loader of its own.
+        $this->assertArrayNotHasKey('frontend', $this->bootModules()->loaded());
+    }
+
+    public function test_an_update_switches_the_module_on_and_keeps_a_choice_already_made()
+    {
+        $migration = require database_path('migrations/2026_12_25_170001_switch_on_the_website_module.php');
+
+        config(['modules.enable_bundled' => false]);
+        $migration->up();
+        $this->assertSame(0, Module::query()->count());
+
+        // Safe mode runs no module code, and the website must survive an update made in it.
+        config(['modules.enable_bundled' => true, 'modules.safe_mode' => true]);
+        $migration->up();
+        $this->assertTrue(Module::query()->where('slug', 'frontend')->sole()->enabled);
+
+        app(ModuleManager::class)->disable('frontend');
+        $migration->up();
+        $this->assertFalse(Module::query()->where('slug', 'frontend')->sole()->enabled);
+    }
+
+    public function test_the_installer_has_the_last_word_on_the_module()
+    {
+        app(ModuleManager::class)->chooseBundled(true);
+        $this->assertTrue(Module::query()->where('slug', 'frontend')->sole()->enabled);
+
+        app(ModuleManager::class)->chooseBundled(false);
+        $this->assertFalse(Module::query()->where('slug', 'frontend')->sole()->enabled);
+    }
+
+    /**
+     * A public Posts model at /blog with one published entry.
+     */
+    private function publishedPost(): SchemaModel
+    {
+        $slug = (string) Str::uuid();
+        $title = (string) Str::uuid();
+
+        $model = app(SchemaManager::class)->createModel(new ModelSchema('posts', 'Posts', fields: [
+            new FieldSpec($slug, 'slug', 'Slug', 'text', required: true, filterable: true),
+            new FieldSpec($title, 'title', 'Title', 'text'),
+        ]))->model;
+
+        app(EntryManager::class)->create($model, ['slug' => 'hello', 'title' => 'Hello post']);
+        $this->drain();
+
+        $this->site->update(['settings' => [
+            'frontend' => ['routes' => [['model_id' => $model->id, 'path' => 'blog', 'slug_field' => $slug, 'title_field' => $title, 'list' => true, 'home_slug' => null, 'label' => 'Journal']]],
+            'public_access' => ['models' => [['model_id' => $model->id, 'published_field' => null]]],
+        ]]);
+
+        return $model;
+    }
+}

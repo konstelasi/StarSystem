@@ -4,15 +4,18 @@ namespace Tests\Feature\Sites;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CrossSite;
+use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 class MainDomainRedirectTest extends TestCase
 {
-    use CrossSite, RefreshDatabase;
+    use CrossSite, RefreshDatabase, WithWebsiteModule;
 
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->loadWebsiteModule();
 
         $this->defaultSite()->update(['domains' => ['toko.example', 'www.toko.example']]);
     }
