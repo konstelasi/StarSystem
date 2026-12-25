@@ -7,6 +7,7 @@ use App\Entries\EntryManager;
 use App\Entries\EntryVersions;
 use App\Entries\EntryWritten;
 use App\Http\AddressConflicts;
+use App\Models\EntryVersion;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
@@ -30,6 +31,9 @@ final class OldAddresses
     private const MOST_PATH = 191;
 
     private const MOST_TARGET = 500;
+
+    /** How many versions are read to find that an address was once public. */
+    private const MOST_VERSIONS = 20;
 
     /** How many rows of the address table a last part is looked for in. */
     private const MOST_ROUTES = 5;
@@ -84,7 +88,7 @@ final class OldAddresses
     }
 
     /**
-     * Remembers the former address of a published entry that was renamed.
+     * Remembers the former address of a renamed entry that was public there.
      */
     public function note(EntryWritten $event): void
     {
@@ -110,7 +114,7 @@ final class OldAddresses
 
         $old = $before->held($field)['value'];
 
-        if (is_string($old) && $this->router->hasPage($routes, $route, $old) && $this->publishing->wasPublished($event->model, $before)) {
+        if (is_string($old) && $this->router->hasPage($routes, $route, $old) && $this->wasPublicAt($event->model, $field, $before, $old)) {
             $path = $this->pathOf($route, $old);
             $row = OldAddress::query()->firstOrNew(['path' => $path]);
 
@@ -128,6 +132,26 @@ final class OldAddresses
             OldAddress::query()->where('path', $this->pathOf($route, $new))->whereNull('target')
                 ->where('model_id', $event->model->id)->where('entry_id', $entry->id)->delete();
         }
+    }
+
+    /**
+     * Whether anyone could read the entry while it had this address: at the
+     * version given, or at an earlier one with the same address. A page is
+     * often taken offline and saved before it is renamed.
+     */
+    private function wasPublicAt(SchemaModel $model, SchemaField $field, EntryVersion $before, string $old): bool
+    {
+        $version = $before;
+
+        for ($read = 1; $version !== null && $version->held($field)['value'] === $old; $read++) {
+            if ($this->publishing->wasPublished($model, $version)) {
+                return true;
+            }
+
+            $version = $read < self::MOST_VERSIONS ? $this->versions->find($model, $version->entry_id, $version->version - 1) : null;
+        }
+
+        return false;
     }
 
     /**

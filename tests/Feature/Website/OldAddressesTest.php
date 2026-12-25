@@ -154,6 +154,21 @@ class OldAddressesTest extends TestCase
         $this->leadsTo('/story', '/about');
         $this->save($pages, $draft, ['published' => 1]);
         $this->visit('/story')->assertOk();
+
+        // Taken offline, then renamed, then published again, one save each.
+        $hello = $this->create($posts, 'hello');
+        $secret = $this->create($posts, 'secret', published: 0);
+        $this->drain();
+        $this->save($posts, $hello, ['published' => 0]);
+        $this->save($posts, $hello, ['slug' => 'hullo']);
+        $this->visit('/blog/hello')->assertNotFound();
+        $this->save($posts, $hello, ['published' => 1]);
+        $this->leadsTo('/blog/hello', '/blog/hullo');
+
+        // An entry that was never online at an address leaves nothing behind.
+        $this->save($posts, $secret, ['title' => 'Still secret']);
+        $this->save($posts, $secret, ['slug' => 'still-secret']);
+        $this->assertSame(0, OldAddress::query()->where('path', 'blog/secret')->count());
     }
 
     /**
