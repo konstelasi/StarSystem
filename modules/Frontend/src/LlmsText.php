@@ -112,7 +112,8 @@ final class LlmsText
         }
 
         if ($lines !== [] && $page->nextCursor !== null && $route->list) {
-            $lines[] = '- '.$this->link($route->label, $this->address->to($route->path)).': the full list, with '.($route->orderField === null ? 'older' : 'more').' entries';
+            $rest = $route->orderField === null ? 'the full list, with older entries' : 'the full list, with more entries';
+            $lines[] = '- '.$this->link($route->label, $this->address->to($route->path)).': '.__($rest, [], $this->site->get()->locale ?: config()->string('app.locale'));
         }
 
         return $lines;
