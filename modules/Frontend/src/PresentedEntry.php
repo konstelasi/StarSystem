@@ -6,6 +6,7 @@ use App\Entries\HtmlCleaner;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\HtmlString;
+use Modules\Frontend\Blocks\NewestBlock;
 use Throwable;
 
 /**
@@ -406,11 +407,15 @@ final class PresentedEntry
     /**
      * The first text in the blocks that says something about the page. A hero's
      * large title says what it is called, and the words on a button say what
-     * the button does.
+     * the button does. A block of newest entries is about other pages.
      */
     private function firstWords(string $key): string
     {
         foreach ($this->blocks($key) as $block) {
+            if ($block->type === NewestBlock::KEY) {
+                continue;
+            }
+
             foreach ($block->words() as $value => $words) {
                 if (($block->type !== 'hero' || $value !== 'title') && ! $block->holdsLinkWords($value)) {
                     return $words;

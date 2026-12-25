@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Feature\Website;
+
+use App\Entries\EntryManager;
+use App\Models\SchemaField;
+use App\Models\SchemaModel;
+use App\Schema\FieldSpec;
+use App\Schema\ModelSchema;
+use App\Schema\SaveResult;
+use App\Schema\SchemaManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Modules\Frontend\FrontendRoute;
+use Tests\Concerns\CrossSite;
+use Tests\Concerns\UsesStarDust;
+use Tests\Concerns\WithWebsiteModule;
+use Tests\TestCase;
+
+/**
+ * One scenario, because a StarDust test costs set-up and a drain however
+ * small.
+ */
+class NewestBlockTest extends TestCase
+{
+    use CrossSite, RefreshDatabase, UsesStarDust, WithWebsiteModule;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->loadWebsiteModule();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->drain();
+
+        parent::tearDown();
+    }
+
+    public function test_the_newest_published_entries_of_a_list_are_shown()
+    {
+        config(['starsystem.multisite' => true]);
+
+        $pages = $this->model('pages', new FieldSpec((string) Str::uuid(), 'content', 'Content', 'blocks'));
+        $news = $this->model('news');
+        $secret = $this->model('secret');
+        $entries = app(EntryManager::class);
+
+        foreach (range(1, 5) as $n) {
+            $entries->create($news, ['slug' => "bread-{$n}", 'title' => "Bread {$n}", 'published' => 1]);
+        }
+
+        $entries->create($news, ['slug' => 'unbaked', 'title' => 'Unbaked draft', 'published' => 0]);
+        $entries->create($secret, ['slug' => 'plan', 'title' => 'Secret recipe', 'published' => 1]);
+
+        $newest = fn (string $id, array $data) => ['id' => $id, 'type' => 'frontend.newest', 'data' => $data];
+        $entries->create($pages, ['slug' => 'home', 'title' => 'Welcome', 'published' => 1, 'content' => [
+            $newest('aaaaaaaa', ['title' => 'Latest news', 'list' => '/news']),
+            $newest('bbbbbbbb', ['title' => 'One more look', 'list' => 'news', 'count' => 1]),
+            $newest('cccccccc', ['title' => 'Nowhere', 'list' => 'nowhere']),
+            $newest('dddddddd', ['title' => 'Not for visitors', 'list' => 'secret']),
+            ['id' => 'eeeeeeee', 'type' => 'text', 'data' => ['body' => '<p>We bake at six.</p>']],
+        ]]);
+        $this->drain();
+
+        $published = fn (SchemaModel $model) => ['published_field' => $this->field($model, 'published')];
+        $rows = [
+            $this->row($pages, ['path' => '', 'home_slug' => 'home', 'label' => 'Pages', ...$published($pages)]),
+            $this->row($news, ['path' => 'news', 'list' => true, 'label' => 'News', ...$published($news)]),
+        ];
+        // The model at "secret" has an address and is not public.
+        $this->site->update(['settings' => [
+            'frontend' => ['routes' => [...$rows, $this->row($secret, ['path' => 'secret', 'list' => true, 'label' => 'Secret'])]],
+            'public_access' => ['models' => $rows],
+        ]]);
+
+        $html = $this->get('http://'.$this->site->domains[0])->assertOk()->getContent();
+
+        $this->assertStringContainsString('<h2>Latest news</h2>', $html);
+        $this->assertStringContainsString('<div id="block-aaaaaaaa" class="block block--frontend-newest">', $html);
+        // Three when nothing is said, newest first, and one where one is asked for.
+        $this->assertSame([2, 1, 1, 0, 0], array_map(fn (int $n) => substr_count($html, ">Bread {$n}</a>"), [5, 4, 3, 2, 1]));
+        $this->assertStringNotContainsString('Unbaked draft', $html);
+        $this->assertStringNotContainsString('Secret recipe', $html);
+        $this->assertStringNotContainsString('Nowhere', $html);
+        $this->assertStringNotContainsString('Not for visitors', $html);
+        $this->assertStringContainsString('<meta name="description" content="We bake at six.">', $html);
+
+        $markdown = $this->get('http://'.$this->site->domains[0].'/index.md')->assertOk()->getContent();
+
+        $this->assertStringContainsString('## One more look', $markdown);
+        $this->assertStringContainsString('[Bread 5](http://'.$this->site->domains[0].'/news/bread-5.md)', $markdown);
+        $this->assertStringNotContainsString('Which list', $markdown);
+        $this->assertStringNotContainsString('Nowhere', $markdown);
+    }
+
+    private function model(string $slug, FieldSpec ...$more): SchemaModel
+    {
+        $result = app(SchemaManager::class)->createModel(new ModelSchema($slug, Str::headline($slug), fields: [
+            new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+            ...$more,
+        ]));
+
+        $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
+
+        return $result->model;
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private function row(SchemaModel $model, array $changes): array
+    {
+        return [
+            ...(new FrontendRoute($model->id, '', $this->field($model, 'slug'), $this->field($model, 'title'), false, null, $model->label))->toArray(),
+            ...$changes,
+        ];
+    }
+
+    private function field(SchemaModel $model, string $key): string
+    {
+        return SchemaField::query()->where('model_id', $model->id)->where('key', $key)->firstOrFail()->id;
+    }
+}

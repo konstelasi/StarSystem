@@ -137,6 +137,14 @@ A hero at the top of a page is told so by `leads`, and its title has to be the `
 | `quote`        | `text`, `name`, `about`                                                                                    |
 | `question`     | `question`, and `answer`, which is rich text                                                               |
 
+The website module adds one more kind, **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the newest published entries of that list, which you use as the ones on a list page. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
+
+```blade
+@foreach ($entries as $item)
+    <a href="{{ $item->url }}">{{ $item->title }}</a>
+@endforeach
+```
+
 ### Blocks of your own
 
 A theme can add kinds of block that fit its design. Each one is described in `theme.json` under `blocks` and drawn by a template in `views/blocks/`, and editors see it under **Add a block** while the site uses your theme. This is a `blocks` key with one block, a price table.

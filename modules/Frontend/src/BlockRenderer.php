@@ -4,6 +4,8 @@ namespace Modules\Frontend;
 
 use App\Blocks\BlockTypeRegistry;
 use Illuminate\Support\HtmlString;
+use Modules\Frontend\Blocks\AddsValues;
+use Modules\Frontend\Blocks\NewestEntries;
 
 /**
  * Draws blocks with the theme's template for each type, or else with the plain
@@ -20,7 +22,10 @@ final class BlockRenderer
     /** @var array<string, int> How often each block id was printed on this page. */
     private array $printed = [];
 
-    public function __construct(private readonly BlockTypeRegistry $types) {}
+    public function __construct(
+        private readonly BlockTypeRegistry $types,
+        private readonly NewestEntries $newest,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $shared  The variables every block's template gets besides the block.
@@ -30,6 +35,7 @@ final class BlockRenderer
         $this->theme = $theme;
         $this->shared = $shared;
         $this->printed = [];
+        $this->newest->forget();
     }
 
     /**
@@ -40,7 +46,9 @@ final class BlockRenderer
         $html = '';
 
         foreach ($blocks as $block) {
-            $inside = view()->file($this->template($block->type), [...$this->shared, 'block' => $block])->render();
+            $type = $this->types->find($block->type);
+            $added = $type instanceof AddsValues ? $type->values($block) : [];
+            $inside = view()->file($this->template($block->type), [...$added, ...$this->shared, 'block' => $block])->render();
 
             // A block with nothing to show leaves no empty box behind.
             if (trim($inside) === '') {
