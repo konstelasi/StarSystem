@@ -2,12 +2,14 @@
 
 namespace Modules\Frontend\Http;
 
+use App\Blocks\BlocksRule;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaModel;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Frontend\Start\PageWriter;
 use Modules\Frontend\Start\SitePlanner;
@@ -97,6 +99,25 @@ class StartController extends Controller
             (string) ($input['purpose'] ?? ''),
             (bool) ($input['home'] ?? false),
         ));
+    }
+
+    public function save(Request $request): JsonResponse
+    {
+        [$user, $model] = $this->writer($request);
+        $input = $request->validate([
+            'kind' => ['required', Rule::in(['home', 'about', 'contact', 'new'])],
+            'title' => ['required', 'string', 'max:'.SitePlanner::LONGEST_TITLE],
+            'blocks' => ['required', 'array', 'list', 'max:'.BlocksRule::MOST_BLOCKS],
+        ], [
+            'title.required' => 'Give the page a title.',
+            'blocks.required' => 'There is nothing to save on this page.',
+        ]);
+        $saved = $this->writing->save($model, $input['kind'], $input['title'], $input['blocks'], $user);
+
+        return response()->json([
+            'url' => route('admin.models.entries.edit', [$model, $saved['id']], false),
+            'published' => $saved['published'],
+        ]);
     }
 
     /**

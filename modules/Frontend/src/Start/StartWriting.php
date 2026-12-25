@@ -4,25 +4,45 @@ namespace Modules\Frontend\Start;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Ai\NewPictures;
+use App\Blocks\BlockList;
+use App\Blocks\BlockTypeRegistry;
+use App\Entries\CheckedWrites;
+use App\Entries\EntryChangedException;
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
+use App\Entries\HtmlCleaner;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\PublicAccess\PublicAccess;
 use App\Schema\SchemaManager;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use StarDust\Read\Entry;
 
 /**
- * Whether a first draft of pages can be written into a starter site, and which
- * of the pages it made are still as it left them.
+ * Whether a first draft of pages can be written into a starter site, which of
+ * the pages it made are still as it left them, and the saving of one page. A
+ * page is checked and written as one saved by hand is.
  */
 final class StartWriting
 {
+    /** How many numbers are tried for an address before giving up. */
+    private const MOST_ADDRESSES = 30;
+
     public function __construct(
         private readonly StarterSite $starter,
         private readonly SiteAccess $access,
         private readonly SchemaManager $schema,
         private readonly EntryManager $entries,
         private readonly PublicAccess $public,
+        private readonly EntryChecks $checks,
+        private readonly CheckedWrites $writes,
+        private readonly BlockTypeRegistry $types,
+        private readonly HtmlCleaner $cleaner,
     ) {}
 
     /**
@@ -74,5 +94,133 @@ final class StartWriting
         }
 
         return $this->access->mayOnEntry($user, Ability::ENTRIES_UPDATE, $this->entries->createdBy($entry), $model->id) ? $entry : null;
+    }
+
+    /**
+     * Saves a page the person has read. The home, about and contact pages the
+     * starter made are filled in while untouched. Otherwise about and contact
+     * become a new draft, and the home page is left alone.
+     *
+     * @param  'home'|'about'|'contact'|'new'  $kind
+     * @param  array<array-key, mixed>  $blocks  As a browser sent them.
+     * @return array{id: int, published: bool}
+     *
+     * @throws ValidationException
+     */
+    public function save(SchemaModel $model, string $kind, string $title, array $blocks, User $user): array
+    {
+        try {
+            return $this->writes->run($model, function () use ($model, $kind, $title, $blocks, $user) {
+                $entry = $kind === 'new' ? null : $this->untouched($model, $kind, $user);
+
+                if ($entry === null && $kind === 'home') {
+                    $this->refuse('The home page has changed since the starter site made it, so it stays as it is. Open it to change it.');
+                }
+
+                $written = ['title' => $title, 'body' => $this->wordsOf($blocks)];
+
+                return $entry === null ? $this->add($model, $written, $user) : $this->fill($model, $entry, $written, $user);
+            });
+        } catch (LockTimeoutException) {
+            $this->refuse('Someone else is saving a page. Try again in a moment.');
+        } catch (EntryChangedException) {
+            $this->refuse('Somebody changed this page just now, so nothing was saved. Try again.');
+        }
+    }
+
+    /**
+     * @param  array{title: string, body: list<mixed>}  $written
+     * @return array{id: int, published: bool}
+     */
+    private function fill(SchemaModel $model, Entry $entry, array $written, User $user): array
+    {
+        $rules = Arr::only($this->entries->rulesFor($model, $entry->fields), array_keys($written));
+        Validator::make($written, $rules)->validate();
+
+        $fields = [
+            ...Arr::only($entry->fields, $model->fields->pluck('key')->all()),
+            ...$this->entries->normalizeFields($model, $written),
+        ];
+        $this->check($this->checks->problems($model, $fields, $entry, $user));
+        $this->entries->update($model, $entry->id, $fields, $user->id, $this->entries->version($entry));
+
+        return ['id' => $entry->id, 'published' => (bool) ($fields['published'] ?? false)];
+    }
+
+    /**
+     * A new draft in the menu, at an address made from its title.
+     *
+     * @param  array{title: string, body: list<mixed>}  $written
+     * @return array{id: int, published: bool}
+     */
+    private function add(SchemaModel $model, array $written, User $user): array
+    {
+        $slug = trim(mb_substr(Str::slug($written['title']), 0, 100), '-') ?: 'page';
+        $row = [...$written, 'address' => $slug, 'published' => false, 'in_menu' => true];
+        Validator::make($row, $this->entries->rulesFor($model))->validate();
+        $fields = $this->entries->normalizeFields($model, $row);
+
+        // The entry checks know which addresses are taken, so they are asked
+        // again with a number until only the address stops being in the way.
+        for ($number = 2; ; $number++) {
+            $problems = $this->checks->problems($model, $fields, null, $user);
+
+            if (array_keys($problems) !== ['address'] || $number > self::MOST_ADDRESSES) {
+                break;
+            }
+
+            $fields['address'] = "{$slug}-{$number}";
+        }
+
+        $this->check($problems);
+
+        return ['id' => $this->entries->create($model, $fields, $user->id), 'published' => false];
+    }
+
+    /**
+     * Only the type and the words of each block are taken, which is all a page
+     * is written with, so a request can't name a file or an address here. The
+     * rules of the field refuse what is left if it is no block of this site.
+     *
+     * @param  array<array-key, mixed>  $blocks
+     * @return list<mixed>
+     */
+    private function wordsOf(array $blocks): array
+    {
+        return array_values(array_map(function (mixed $block) {
+            $type = is_array($block) && is_string($block['type'] ?? null) ? $this->types->find($block['type']) : null;
+
+            if ($type === null) {
+                return $block;
+            }
+
+            $sent = is_array($block['data'] ?? null) ? $block['data'] : [];
+            $data = [];
+
+            foreach ($type->fields() as $value) {
+                $text = $sent[$value->key] ?? null;
+
+                if (in_array($value->type, BlockList::WORDS, true) && is_string($text)) {
+                    $data[$value->key] = $value->type === 'rich_text' ? NewPictures::remove($this->cleaner->clean($text)) : $text;
+                }
+            }
+
+            return ['type' => $type->key(), 'data' => $data];
+        }, $blocks));
+    }
+
+    /**
+     * @param  array<string, list<string>>  $problems
+     */
+    private function check(array $problems): void
+    {
+        if ($problems !== []) {
+            throw ValidationException::withMessages(EntryChecks::formErrors($problems));
+        }
+    }
+
+    private function refuse(string $message): never
+    {
+        throw ValidationException::withMessages(['form' => $message]);
     }
 }

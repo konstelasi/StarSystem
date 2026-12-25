@@ -70,6 +70,7 @@ Route::middleware(['module-admin', 'can:frontend.update'])->prefix('admin/pages/
         Route::post('plan', [StartController::class, 'plan'])->name('frontend.start.plan');
         Route::post('page', [StartController::class, 'page'])->name('frontend.start.page');
     });
+    Route::post('save', [StartController::class, 'save'])->middleware('throttle:60,1')->name('frontend.start.save');
 });
 
 // What the Messages page does with what visitors sent.

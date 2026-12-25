@@ -11,6 +11,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Modules\Frontend\FrontendRouter;
+use Modules\Frontend\PageCheck;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakesAiProvider;
 use Tests\Concerns\UsesStarDust;
@@ -131,6 +133,58 @@ class StartPagesTest extends TestCase
         $this->assertNotContains('picture', $types);
     }
 
+    public function test_a_saved_page_is_a_draft_and_only_untouched_ones_are_filled()
+    {
+        $this->starter();
+        $pages = $this->model();
+        $entries = app(EntryManager::class);
+        $made = $this->site->refresh()->settings['frontend']['start']['entries'];
+        $text = fn (string $html) => [['type' => 'text', 'data' => ['body' => $html]]];
+
+        // The untouched About draft is filled in place, and its address stays.
+        $about = $this->save('about', 'Who we are', $text('<p onclick="x()">We bake.<script>alert(1)</script><img src="https://example.net/a.png"></p>'))
+            ->assertOk()->assertJsonPath('published', false)->json('url');
+        $this->assertStringEndsWith("/entries/{$made['about']}", $about);
+        $filled = $entries->get($pages, $made['about']);
+        $this->assertSame(['Who we are', 'about', 0], [$filled->fields['title'], $filled->fields['address'], (int) $filled->fields['published']]);
+        $this->assertSame('<p>We bake.</p>', $filled->fields['body'][0]['data']['body']);
+        $this->visit('/about')->assertNotFound();
+
+        // Saved again it is no longer untouched, so it becomes a second page.
+        $second = $this->save('about', 'About', $text('<p>Still us.</p>'))->assertOk()->json('url');
+        $this->assertNotSame($about, $second);
+        $this->save('new', 'About', $text('<p>Third.</p>'))->assertOk();
+        $this->save('new', 'Admin', $text('<p>Not ours.</p>'))->assertOk();
+        $this->save('new', '!!', $text('<p>No letters.</p>'))->assertOk();
+        $addresses = array_map(fn ($entry) => $entry->fields['address'], $entries->page($pages, null)->rows);
+        sort($addresses);
+        $this->assertSame(['about', 'about-2', 'about-3', 'admin-2', 'contact', 'home', 'page'], $addresses);
+
+        // The home page is online, and filled only as the starter left it.
+        $this->save('home', 'Home', [['type' => 'hero', 'data' => ['title' => 'Fresh bread [Add a number]', 'picture' => 'a-made-up-id', 'button_link' => 'https://other.example.net']]])
+            ->assertOk()->assertJsonPath('published', true);
+        $this->visit('/')->assertOk()->assertSee('Fresh bread')->assertDontSee('other.example.net');
+        $home = $entries->get($pages, $made['home']);
+        $this->assertArrayNotHasKey('button_link', array_filter($home->fields['body'][0]['data']));
+        $this->assertNotEmpty(app(PageCheck::class)->problems(app(FrontendRouter::class)->resolve('')));
+        $this->save('home', 'Home', $text('<p>Again.</p>'))->assertUnprocessable()
+            ->assertJsonPath('message', 'The home page has changed since the starter site made it, so it stays as it is. Open it to change it.');
+
+        // What is no block of this site is refused, and so is an empty page.
+        $this->save('new', 'Odd', [['type' => 'shop.product', 'data' => ['name' => 'Bread']]])->assertUnprocessable();
+        $this->save('new', 'Odd', [['type' => 'question', 'data' => ['question' => 'Why?']]])->assertUnprocessable();
+        $this->save('new', '', $text('<p>x</p>'))->assertJsonValidationErrors('title');
+        $this->save('new', 'Odd', [])->assertJsonValidationErrors('blocks');
+        $this->assertCount(7, $entries->page($pages, null)->rows);
+
+        // With the About and Home pages gone from untouched, a new list says so.
+        $this->connectAi();
+        $this->answer(['pages' => [$this->planned('home', 'Home'), $this->planned('about', 'About'), $this->planned('contact', 'Contact')]]);
+        $listed = $this->plan()->assertOk()->json('pages');
+        $this->assertSame(['new', 'contact'], array_column($listed, 'kind'));
+        $this->assertSame([false, true], array_column($listed, 'fills'));
+    }
+
     /**
      * A site with the starter's pages, and its owner signed in.
      */
@@ -207,6 +261,19 @@ class StartPagesTest extends TestCase
     private function write(string $title): TestResponse
     {
         return $this->postJson($this->address('/admin/pages/frontend/start/page'), ['about' => self::ABOUT, 'title' => $title, 'purpose' => 'Who bakes.']);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function save(string $kind, string $title, array $blocks): TestResponse
+    {
+        return $this->postJson($this->address('/admin/pages/frontend/start/save'), ['kind' => $kind, 'title' => $title, 'blocks' => $blocks]);
+    }
+
+    private function visit(string $path): TestResponse
+    {
+        return $this->get($this->address($path));
     }
 
     private function address(string $path): string
