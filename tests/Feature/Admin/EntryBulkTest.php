@@ -16,6 +16,8 @@ use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\ManagesTestModels;
@@ -77,6 +79,24 @@ class EntryBulkTest extends TestCase
 
         $this->actingAs($user)->post($this->url('admin.models.entries.bulk.trash', ['model' => $model->id]), ['ids' => range(1, 51)])
             ->assertSessionHasErrors('ids');
+    }
+
+    public function test_entries_are_not_waited_for_one_after_another_while_someone_else_saves()
+    {
+        $model = $this->notes();
+        $entries = app(EntryManager::class);
+        $ids = [];
+
+        foreach (['One', 'Two', 'Three', 'Four'] as $title) {
+            $ids[] = $id = $entries->create($model, ['title' => $title]);
+            $entries->trash($model, $entries->get($model, $id));
+        }
+
+        $this->assertTrue(Cache::lock("entry-checks:{$model->id}", 600)->get());
+        Sleep::fake(syncWithCarbon: true);
+
+        $this->act(User::factory()->create(), $model, 'restore', $ids, 'error',
+            'No entry was restored. 4 entries were left as they are. Someone else was saving it (2 entries). It was not tried, because others were saving entries (2 entries).');
     }
 
     /**

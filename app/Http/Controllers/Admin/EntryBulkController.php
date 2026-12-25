@@ -27,7 +27,12 @@ class EntryBulkController extends Controller
 
     private const BUSY = 'Someone else was saving it';
 
+    private const NOT_TRIED = 'It was not tried, because others were saving entries';
+
     private const GONE = 'It is no longer there';
+
+    /** How many entries may keep the request waiting, since a host cuts a long one off. */
+    private const MOST_WAITS = 2;
 
     public function __construct(
         private readonly EntryManager $entries,
@@ -113,18 +118,21 @@ class EntryBulkController extends Controller
         $found = $this->entries->getMany($model, $ids);
         $done = 0;
         $left = [];
+        $waits = 0;
 
         foreach ($ids as $id) {
             $entry = $found[$id] ?? null;
 
             try {
                 $why = match (true) {
+                    $waits === self::MOST_WAITS => self::NOT_TRIED,
                     $entry === null => self::GONE,
                     ! $this->access->mayOnEntry($this->user($request), $ability, $this->entries->createdBy($entry), $model->id) => self::DENIED,
                     default => $act($entry),
                 };
             } catch (LockTimeoutException) {
                 $why = self::BUSY;
+                $waits++;
             }
 
             if ($why === null) {
