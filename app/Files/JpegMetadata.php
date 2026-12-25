@@ -10,8 +10,8 @@ use Closure;
  *
  * The picture itself is copied byte for byte, never encoded again. EXIF stays,
  * without its location, so the rotation and camera details survive. XMP, IPTC
- * and whatever follows the picture (a phone's motion video, a second frame)
- * can all name a place, so they are left out.
+ * comments and whatever follows the picture (a phone's motion video, a second
+ * frame) can all name a place, so they are left out.
  */
 final class JpegMetadata
 {
@@ -143,7 +143,8 @@ final class JpegMetadata
     /**
      * What to write for a segment, or null to leave it out. Of the
      * application segments only JFIF, EXIF, the colour profile and Adobe's
-     * colour note are kept, since any other may hold anything.
+     * colour note are kept, since any other may hold anything, as a comment
+     * may.
      */
     private function kept(int $marker, string $data): ?string
     {
@@ -155,7 +156,7 @@ final class JpegMetadata
             return str_starts_with($data, "ICC_PROFILE\0") ? $data : null;
         }
 
-        if ($marker >= 0xE3 && $marker <= 0xEF && $marker !== 0xEE) {
+        if (($marker >= 0xE3 && $marker <= 0xEF && $marker !== 0xEE) || $marker === 0xFE) {
             return null;
         }
 

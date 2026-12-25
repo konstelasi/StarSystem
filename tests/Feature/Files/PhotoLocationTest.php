@@ -59,6 +59,7 @@ class PhotoLocationTest extends TestCase
             .$this->segment(0xE1, "http://ns.adobe.com/xap/1.0/\0<exif:GPSLatitude>SECRET-XMP</exif:GPSLatitude>")
             .$this->segment(0xED, "Photoshop 3.0\0SECRET-CITY")
             .$this->segment(0xE2, "ICC_PROFILE\0COLOURS")
+            .$this->segment(0xFE, 'SECRET-COMMENT')
             .$this->segment(0xC0, "\x08".pack('nn', 2, 4)."\x01\x01\x11\0")
             .$this->segment(0xDA, "\x01\x01\0\0\x3F\0")
             .self::PIXELS
