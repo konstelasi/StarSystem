@@ -4,6 +4,66 @@
     max-width: 48rem;
 }
 
+/* The save bar stays at the bottom, so a field moved to must not end up under it. */
+.frontend-form :is(input, textarea, button, summary) {
+    scroll-margin-bottom: 5rem;
+}
+
+/* The names wrap on a narrow screen, so the row never scrolls sideways. */
+.frontend-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.frontend-tab {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    border-bottom: 2px solid transparent;
+    padding: 0.5rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.frontend-tab[aria-selected='true'] {
+    border-bottom-color: var(--foreground);
+    color: var(--foreground);
+    font-weight: 500;
+}
+
+.frontend-tab:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+.frontend-attention {
+    color: var(--destructive);
+    font-size: 0.75rem;
+}
+
+.frontend-panel {
+    display: grid;
+    gap: 2rem;
+}
+
+.frontend-savebar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    border-top: 1px solid var(--border);
+    background: var(--background);
+    padding-block: 0.75rem;
+}
+
 .frontend-section,
 .frontend-row {
     display: grid;
@@ -20,6 +80,21 @@
 .frontend-heading {
     font-size: 1rem;
     font-weight: 600;
+}
+
+.frontend-summary {
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+/* A heading inside stays on the line of the marker. */
+.frontend-summary .frontend-heading {
+    display: inline;
+}
+
+details[open] > .frontend-summary {
+    margin-bottom: 1rem;
 }
 
 .frontend-legend {

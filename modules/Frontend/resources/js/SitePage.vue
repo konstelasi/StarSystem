@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { PlusCircle, Trash2 } from '@lucide/vue';
+import { PlusCircle } from '@lucide/vue';
 import {
     Button,
     Checkbox,
@@ -12,38 +12,23 @@ import {
     PageHeader,
     RadioGroup,
     RadioGroupItem,
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
     Spinner,
 } from '@starsystem/ui';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import AddressRow from './AddressRow.vue';
 import BusinessSection from './BusinessSection.vue';
 import type { BusinessForm } from './BusinessSection.vue';
 import ContactSection from './ContactSection.vue';
 import type { ContactFields } from './ContactSection.vue';
 import LookSection from './LookSection.vue';
 import OldAddressesSection from './OldAddressesSection.vue';
-import {
-    addressFields,
-    descriptionFields,
-    entryAddress,
-    forSaving,
-    imageFields,
-    leftOutOfOrder,
-    menuFields,
-    NEWEST_FIRST,
-    newRoute,
-    orderChoices,
-    orderedByDate,
-    orderValue,
-    titleFields,
-    withModel,
-    withOrder,
-} from './siteRoutes';
-import type { SiteField, SiteModel, SiteRoute } from './siteRoutes';
+import { pagesToChoose } from './sitePages';
+import type { PageList } from './sitePages';
+import { forSaving, newRoute } from './siteRoutes';
+import type { SiteModel, SiteRoute } from './siteRoutes';
+import SiteTabs from './SiteTabs.vue';
+import { tabFromHash, tabsWithErrors } from './siteTabs';
+import type { TabName } from './siteTabs';
 
 type ThemeRow = {
     name: string;
@@ -82,6 +67,8 @@ const props = defineProps<{
     logo_url: string | null;
     color: string | null;
     routes: SiteRoute[];
+    /** The pages at the saved root address, or null when there are none to offer. */
+    pages: PageList | null;
     /** The owner's old addresses, one a line. */
     oldAddresses: string;
     models: SiteModel[];
@@ -91,9 +78,6 @@ const props = defineProps<{
     public_access_url: string | null;
     guide_url: string;
 }>();
-
-/** Stands for no field of its own, since a choice can't be empty. */
-const AUTOMATIC = 'automatic';
 
 const form = useForm<{
     theme: string | null;
@@ -129,6 +113,11 @@ const missingPage = computed(() =>
 /** The form sits on a page at the root, so a model has to have that address. */
 const hasRoot = computed(() => form.routes.some((row) => row.path === ''));
 
+/** The pages to choose the home page and the contact page from, or null to type. */
+const choosable = computed(() =>
+    pagesToChoose(props.pages, props.routes, form.routes),
+);
+
 /** The theme shown as chosen: the default one while the site has none. */
 const chosen = computed(() => form.theme ?? props.defaultTheme);
 
@@ -160,6 +149,39 @@ const free = computed(() =>
 
 const anyPublic = computed(() => props.models.some((model) => model.public));
 
+/** A choice between themes shows only when there is something to choose or put right. */
+const themeChoice = computed(() => {
+    const theme = props.themes.find((row) => row.name === chosen.value);
+
+    return (
+        props.themes.length > 1 ||
+        theme === undefined ||
+        theme.block_problems.length > 0 ||
+        form.errors.theme !== undefined
+    );
+});
+
+const tab = ref<TabName>('look');
+const refusedTabs = computed(() => tabsWithErrors(Object.keys(form.errors)));
+
+/** The open tab is kept in the address, so a reload or a link opens it again. */
+function keepInAddress() {
+    // Inertia keeps the page's state in the history entry, so it is passed on.
+    window.history.replaceState(window.history.state, '', `#${tab.value}`);
+}
+
+function openFromAddress() {
+    tab.value = tabFromHash(window.location.hash) ?? tab.value;
+}
+
+watch(tab, keepInAddress);
+
+onMounted(() => {
+    openFromAddress();
+    window.addEventListener('hashchange', openFromAddress);
+});
+onUnmounted(() => window.removeEventListener('hashchange', openFromAddress));
+
 function chooseTheme(name: unknown) {
     if (typeof name === 'string') {
         form.theme = name === props.defaultTheme ? null : name;
@@ -169,10 +191,17 @@ function chooseTheme(name: unknown) {
 const formElement = ref<HTMLFormElement | null>(null);
 const addresses = ref<HTMLElement | null>(null);
 
+/** A key of its own for each row, so "Set up" stays with its row when one above it goes. */
+let lastKey = 0;
+const rowKeys = ref(props.routes.map(() => ++lastKey));
+const added = new Set<number>();
+
 async function addRow() {
     const model = free.value[0];
 
     if (model !== undefined) {
+        added.add(++lastKey);
+        rowKeys.value.push(lastKey);
         form.routes.push(
             newRoute(
                 model,
@@ -182,13 +211,14 @@ async function addRow() {
 
         await nextTick();
         addresses.value
-            ?.querySelector<HTMLElement>(`#model-${form.routes.length - 1}`)
+            ?.querySelector<HTMLElement>(`#path-${form.routes.length - 1}`)
             ?.focus();
     }
 }
 
 async function removeRow(position: number) {
     form.routes.splice(position, 1);
+    rowKeys.value.splice(position, 1);
     await nextTick();
 
     // The button stays off while no public model is free, so the heading
@@ -204,43 +234,37 @@ async function removeRow(position: number) {
     next?.focus();
 }
 
-function chooseModel(position: number, value: unknown) {
-    const model = modelOf(Number(value));
-    const row = form.routes[position];
-
-    if (model !== undefined && row !== undefined) {
-        form.routes[position] = withModel(row, model, modelOf(row.model_id));
-    }
-}
-
-function chooseOrder(position: number, value: unknown) {
-    const row = form.routes[position];
-
-    if (typeof value === 'string' && row !== undefined) {
-        form.routes[position] = withOrder(row, value, modelOf(row.model_id));
-    }
-}
-
-function picked(value: unknown): string | null {
-    return typeof value === 'string' && value !== AUTOMATIC ? value : null;
-}
-
-function mark(field: SiteField): string {
-    return field.indexed ? field.label : `${field.label} (still being indexed)`;
-}
-
-/** A refused field can be far above the button that was pressed. */
+/** A refused field can be in another tab, or far above the button that was pressed. */
 async function showFirstRefusal() {
+    tab.value = refusedTabs.value[0] ?? tab.value;
     await nextTick();
 
+    const root = formElement.value;
+
+    if (root === null) {
+        return;
+    }
+
     // InputError hides itself while it has nothing to say.
-    Array.from(
-        formElement.value?.querySelectorAll<HTMLElement>(
-            'p.text-destructive',
-        ) ?? [],
-    )
-        .find((message) => message.offsetParent !== null)
-        ?.scrollIntoView({ block: 'center' });
+    const messages = Array.from(
+        root.querySelectorAll<HTMLElement>('p.text-destructive'),
+    ).filter((message) => message.parentElement?.style.display !== 'none');
+
+    for (const details of root.querySelectorAll('details')) {
+        details.open ||=
+            details.closest('[data-refused]') !== null ||
+            messages.some((message) => details.contains(message));
+    }
+
+    const first = messages.find((message) => message.offsetParent !== null);
+
+    first
+        ?.closest('.frontend-field, fieldset')
+        ?.querySelector<HTMLElement>(
+            'input:not([type="color"]), textarea, button',
+        )
+        ?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: 'center' });
 }
 
 function save() {
@@ -249,6 +273,8 @@ function save() {
         routes: data.routes.map(forSaving),
     })).put(props.save_url, {
         preserveScroll: true,
+        // The page comes back without the tab in its address.
+        onSuccess: keepInAddress,
         onError: () => void showFirstRefusal(),
     });
 }
@@ -263,589 +289,271 @@ function save() {
         />
 
         <form ref="formElement" class="frontend-form" @submit.prevent="save">
-            <section class="frontend-section" data-test="site-theme">
-                <h2 class="frontend-heading">Theme</h2>
-                <p class="frontend-help">
-                    <a :href="guide_url">Read the guide to making a theme</a>
-                </p>
+            <SiteTabs v-model="tab" :refused="refusedTabs" />
 
-                <RadioGroup
-                    v-if="themes.length > 0"
-                    :model-value="chosen"
-                    :disabled="!editable"
-                    class="frontend-themes"
-                    aria-label="Theme"
-                    @update:model-value="chooseTheme"
-                >
-                    <Label
-                        v-for="theme in themes"
-                        :key="theme.name"
-                        class="frontend-theme"
+            <div
+                v-show="tab === 'look'"
+                id="site-panel-look"
+                class="frontend-panel"
+                role="tabpanel"
+                aria-labelledby="site-tab-look"
+            >
+                <section class="frontend-section" data-test="site-theme">
+                    <h2 class="frontend-heading">Theme</h2>
+                    <p class="frontend-help">
+                        <a :href="guide_url"
+                            >Read the guide to making a theme</a
+                        >
+                    </p>
+
+                    <p v-if="themes.length === 0" class="frontend-help">
+                        No theme is installed. Copy a theme folder into the
+                        themes folder on the server.
+                    </p>
+                    <p v-else-if="!themeChoice">
+                        The site uses the theme
+                        <span class="frontend-strong">{{
+                            themes[0].title
+                        }}</span
+                        >.
+                    </p>
+                    <RadioGroup
+                        v-else
+                        :model-value="chosen"
+                        :disabled="!editable"
+                        class="frontend-themes"
+                        aria-label="Theme"
+                        @update:model-value="chooseTheme"
                     >
-                        <RadioGroupItem
-                            :value="theme.name"
-                            class="frontend-radio"
-                        />
-                        <span class="frontend-theme-text">
-                            <span>
-                                <span class="frontend-strong">{{
-                                    theme.title
-                                }}</span>
-                                <span class="frontend-meta"
-                                    >{{ theme.version
-                                    }}<template v-if="theme.author">
-                                        by {{ theme.author }}</template
-                                    ></span
+                        <Label
+                            v-for="theme in themes"
+                            :key="theme.name"
+                            class="frontend-theme"
+                        >
+                            <RadioGroupItem
+                                :value="theme.name"
+                                class="frontend-radio"
+                            />
+                            <span class="frontend-theme-text">
+                                <span>
+                                    <span class="frontend-strong">{{
+                                        theme.title
+                                    }}</span>
+                                    <span class="frontend-meta"
+                                        >{{ theme.version
+                                        }}<template v-if="theme.author">
+                                            by {{ theme.author }}</template
+                                        ></span
+                                    >
+                                </span>
+                                <span
+                                    v-if="theme.description"
+                                    class="frontend-help"
+                                    >{{ theme.description }}</span
+                                >
+                                <span
+                                    v-for="line in theme.block_problems"
+                                    :key="line"
+                                    class="frontend-help"
+                                    >{{ line }}</span
                                 >
                             </span>
-                            <span
-                                v-if="theme.description"
-                                class="frontend-help"
-                                >{{ theme.description }}</span
-                            >
-                            <span
-                                v-for="line in theme.block_problems"
-                                :key="line"
-                                class="frontend-help"
-                                >{{ line }}</span
-                            >
-                        </span>
-                    </Label>
-                </RadioGroup>
-                <p v-else class="frontend-help">
-                    No theme is installed. Copy a theme folder into the themes
-                    folder on the server.
-                </p>
-                <InputError :message="form.errors.theme" />
+                        </Label>
+                    </RadioGroup>
+                    <InputError :message="form.errors.theme" />
 
-                <ul v-if="broken.length > 0" class="frontend-broken">
-                    <li v-for="item in broken" :key="item.folder">
-                        <code>{{ item.folder }}</code> isn't used.
-                        {{ item.message }}
-                    </li>
-                </ul>
-            </section>
+                    <ul v-if="broken.length > 0" class="frontend-broken">
+                        <li v-for="item in broken" :key="item.folder">
+                            <code>{{ item.folder }}</code> isn't used.
+                            {{ item.message }}
+                        </li>
+                    </ul>
+                </section>
 
-            <LookSection
-                v-model:logo="form.logo"
-                v-model:color="form.color"
-                :logo-url="logo_url"
-                :errors="form.errors"
-                :disabled="!editable"
-            />
-
-            <section class="frontend-section" data-test="site-found">
-                <h2 class="frontend-heading">Being found</h2>
-
-                <div class="frontend-field">
-                    <Label for="site-description"
-                        >Description of the site</Label
-                    >
-                    <textarea
-                        id="site-description"
-                        v-model="form.description"
-                        class="frontend-textarea"
-                        rows="2"
-                        :maxlength="mostDescription"
-                        :disabled="!editable"
-                        placeholder="A family bakery in Yogyakarta."
-                    />
-                    <p class="frontend-note">
-                        One or two sentences on what the site is about. Search
-                        engines can show them under the home page, and so can an
-                        app where somebody shares its link.
-                    </p>
-                    <InputError :message="form.errors.description" />
-                </div>
-
-                <div class="frontend-field">
-                    <Label class="frontend-check">
-                        <Checkbox
-                            :model-value="form.search"
-                            :disabled="!editable"
-                            @update:model-value="
-                                (on) => (form.search = on === true)
-                            "
-                        />
-                        Let search engines list this site
-                    </Label>
-                    <p class="frontend-note">
-                        Turn this off while the site is still being built. It
-                        only asks search engines to stay away and hides nothing
-                        from people, who can open every public page as before.
-                    </p>
-                </div>
-
-                <div class="frontend-field">
-                    <Label class="frontend-check">
-                        <Checkbox
-                            :model-value="form.assistants"
-                            :disabled="!editable"
-                            @update:model-value="
-                                (on) => (form.assistants = on === true)
-                            "
-                        />
-                        Offer pages to AI assistants as plain text
-                    </Label>
-                    <p class="frontend-note">
-                        Each page can also be read without the theme at its
-                        address with <code>.md</code> added, and
-                        <code>/llms.txt</code> lists the pages. They show
-                        nothing a visitor can't already read. Turning this off
-                        doesn't stop an assistant from reading the ordinary
-                        pages.
-                    </p>
-                </div>
-            </section>
-
-            <BusinessSection
-                v-model="form.business"
-                :errors="form.errors"
-                :disabled="!editable"
-            />
-
-            <ContactSection
-                v-model="form.contact"
-                :errors="form.errors"
-                :disabled="!editable"
-                :has-root="hasRoot"
-                :hidden-by="hidesForm"
-                :missing-page="missingPage"
-                :mail="mail"
-                :may-choose-recipient="may_choose_recipient"
-            />
-
-            <section
-                ref="addresses"
-                class="frontend-section"
-                data-test="site-addresses"
-            >
-                <div class="frontend-intro">
-                    <h2 class="frontend-heading" tabindex="-1">Addresses</h2>
-                    <p class="frontend-help">
-                        Each row gives a public model an address on the site.
-                        Its entries appear under that address, so with the
-                        address <code>blog</code> an entry whose address field
-                        says <code>hello</code> is at <code>/blog/hello</code>.
-                        Give one model no address and its entries sit right
-                        after your domain, such as <code>/about</code>. A model
-                        needs a required, filterable text field for the address.
-                    </p>
-                </div>
-
-                <p v-if="models.length === 0" class="frontend-help">
-                    There are no models yet. Build one under Models first.
-                </p>
-                <p v-else-if="!anyPublic" class="frontend-help">
-                    No model is public yet. Make one public under
-                    <a v-if="public_access_url" :href="public_access_url"
-                        >Public access</a
-                    ><template v-else>Public access</template> first.
-                </p>
-
-                <fieldset
-                    v-for="(route, position) in form.routes"
-                    :key="position"
-                    class="frontend-row"
+                <LookSection
+                    v-model:logo="form.logo"
+                    v-model:color="form.color"
+                    :logo-url="logo_url"
+                    :errors="form.errors"
                     :disabled="!editable"
-                >
-                    <legend class="frontend-legend">
-                        {{ modelOf(route.model_id)?.label ?? 'Model' }}
-                    </legend>
+                />
+            </div>
 
-                    <p
-                        v-if="modelOf(route.model_id)?.public === false"
-                        class="frontend-help"
-                    >
-                        This model is private, so this address shows nothing
-                        until it is made public under Public access.
+            <div
+                v-show="tab === 'business'"
+                id="site-panel-business"
+                class="frontend-panel"
+                role="tabpanel"
+                aria-labelledby="site-tab-business"
+            >
+                <BusinessSection
+                    v-model="form.business"
+                    :errors="form.errors"
+                    :disabled="!editable"
+                />
+
+                <ContactSection
+                    v-model="form.contact"
+                    :errors="form.errors"
+                    :disabled="!editable"
+                    :has-root="hasRoot"
+                    :pages="choosable"
+                    :hidden-by="hidesForm"
+                    :missing-page="missingPage"
+                    :mail="mail"
+                    :may-choose-recipient="may_choose_recipient"
+                />
+            </div>
+
+            <div
+                v-show="tab === 'pages'"
+                id="site-panel-pages"
+                class="frontend-panel"
+                role="tabpanel"
+                aria-labelledby="site-tab-pages"
+            >
+                <section
+                    ref="addresses"
+                    class="frontend-section"
+                    data-test="site-addresses"
+                >
+                    <div class="frontend-intro">
+                        <h2 class="frontend-heading" tabindex="-1">
+                            Addresses
+                        </h2>
+                        <p class="frontend-help">
+                            Each row gives a public model an address on the
+                            site. Its entries appear under that address, so with
+                            the address <code>blog</code> an entry whose address
+                            field says <code>hello</code> is at
+                            <code>/blog/hello</code>. Give one model no address
+                            and its entries sit right after your domain, such as
+                            <code>/about</code>. A model needs a required,
+                            filterable text field for the address.
+                        </p>
+                    </div>
+
+                    <p v-if="models.length === 0" class="frontend-help">
+                        There are no models yet. Build one under Models first.
+                    </p>
+                    <p v-else-if="!anyPublic" class="frontend-help">
+                        No model is public yet. Make one public under
+                        <a v-if="public_access_url" :href="public_access_url"
+                            >Public access</a
+                        ><template v-else>Public access</template> first.
                     </p>
 
-                    <div class="frontend-fields">
-                        <div class="frontend-field">
-                            <Label :for="`model-${position}`">Model</Label>
-                            <Select
-                                :model-value="
-                                    route.model_id === null
-                                        ? undefined
-                                        : String(route.model_id)
-                                "
-                                @update:model-value="
-                                    (value) => chooseModel(position, value)
-                                "
-                            >
-                                <SelectTrigger
-                                    :id="`model-${position}`"
-                                    class="frontend-wide"
-                                >
-                                    <SelectValue
-                                        placeholder="Choose a model…"
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="model in modelsFor(route)"
-                                        :key="model.id"
-                                        :value="String(model.id)"
-                                    >
-                                        {{ model.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
+                    <AddressRow
+                        v-for="(route, position) in form.routes"
+                        :key="rowKeys[position]"
+                        v-model="form.routes[position]"
+                        :position="position"
+                        :models="models"
+                        :choices="modelsFor(route)"
+                        :pages="choosable"
+                        :editable="editable"
+                        :error="form.errors[`routes.${position}`]"
+                        :fresh="added.has(rowKeys[position])"
+                        @remove="removeRow(position)"
+                    />
 
-                        <div class="frontend-field">
-                            <Label :for="`path-${position}`">Address</Label>
-                            <div class="frontend-path">
-                                <span class="frontend-slash">/</span>
-                                <Input
-                                    :id="`path-${position}`"
-                                    v-model="route.path"
-                                    autocomplete="off"
-                                    spellcheck="false"
-                                    placeholder="Leave empty for pages like /about"
-                                />
-                            </div>
-                            <p class="frontend-note">
-                                Entries appear at
-                                <code>{{ entryAddress(route) }}</code>
-                            </p>
-                        </div>
-
-                        <div class="frontend-field">
-                            <Label :for="`slug-${position}`"
-                                >Field that holds the address</Label
-                            >
-                            <Select
-                                :model-value="route.slug_field ?? undefined"
-                                @update:model-value="
-                                    (value) =>
-                                        (route.slug_field = value as string)
-                                "
-                            >
-                                <SelectTrigger
-                                    :id="`slug-${position}`"
-                                    class="frontend-wide"
-                                >
-                                    <SelectValue
-                                        placeholder="Choose a field…"
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="field in addressFields(
-                                            modelOf(route.model_id),
-                                        )"
-                                        :key="field.uuid"
-                                        :value="field.uuid"
-                                    >
-                                        {{ mark(field) }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p
-                                v-if="
-                                    addressFields(modelOf(route.model_id))
-                                        .length === 0
-                                "
-                                class="frontend-note"
-                            >
-                                This model has no required, filterable text
-                                field. Add one in the builder.
-                            </p>
-                        </div>
-
-                        <div class="frontend-field">
-                            <Label :for="`title-${position}`"
-                                >Field that names an entry</Label
-                            >
-                            <Select
-                                :model-value="route.title_field ?? undefined"
-                                @update:model-value="
-                                    (value) =>
-                                        (route.title_field = value as string)
-                                "
-                            >
-                                <SelectTrigger
-                                    :id="`title-${position}`"
-                                    class="frontend-wide"
-                                >
-                                    <SelectValue
-                                        placeholder="Choose a field…"
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="field in titleFields(
-                                            modelOf(route.model_id),
-                                        )"
-                                        :key="field.uuid"
-                                        :value="field.uuid"
-                                    >
-                                        {{ field.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div class="frontend-field">
-                            <Label :for="`label-${position}`"
-                                >Name in the menu</Label
-                            >
-                            <Input
-                                :id="`label-${position}`"
-                                v-model="route.label"
-                                autocomplete="off"
-                            />
-                        </div>
-
-                        <div class="frontend-field">
-                            <Label :for="`described-${position}`"
-                                >Description in search results</Label
-                            >
-                            <Select
-                                :model-value="
-                                    route.description_field ?? AUTOMATIC
-                                "
-                                @update:model-value="
-                                    (value) =>
-                                        (route.description_field =
-                                            picked(value))
-                                "
-                            >
-                                <SelectTrigger
-                                    :id="`described-${position}`"
-                                    class="frontend-wide"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem :value="AUTOMATIC">
-                                        Automatic
-                                    </SelectItem>
-                                    <SelectItem
-                                        v-for="field in descriptionFields(
-                                            modelOf(route.model_id),
-                                        )"
-                                        :key="field.uuid"
-                                        :value="field.uuid"
-                                    >
-                                        {{ field.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p class="frontend-note">
-                                Automatic takes the start of the entry's text.
-                            </p>
-                        </div>
-
-                        <div class="frontend-field">
-                            <Label :for="`pictured-${position}`"
-                                >Picture in shared links</Label
-                            >
-                            <Select
-                                :model-value="route.image_field ?? AUTOMATIC"
-                                @update:model-value="
-                                    (value) =>
-                                        (route.image_field = picked(value))
-                                "
-                            >
-                                <SelectTrigger
-                                    :id="`pictured-${position}`"
-                                    class="frontend-wide"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem :value="AUTOMATIC">
-                                        Automatic
-                                    </SelectItem>
-                                    <SelectItem
-                                        v-for="field in imageFields(
-                                            modelOf(route.model_id),
-                                        )"
-                                        :key="field.uuid"
-                                        :value="field.uuid"
-                                    >
-                                        {{ field.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p class="frontend-note">
-                                Automatic takes the entry's first picture.
-                            </p>
-                        </div>
-                    </div>
-
-                    <Label v-if="route.path !== ''" class="frontend-check">
-                        <Checkbox
-                            :model-value="route.list"
-                            @update:model-value="
-                                (on) => (route.list = on === true)
-                            "
-                        />
-                        Show a list of its entries at /{{ route.path }}
-                    </Label>
-
-                    <div v-else class="frontend-field">
-                        <Label :for="`home-${position}`">Home page entry</Label>
-                        <Input
-                            :id="`home-${position}`"
-                            :model-value="route.home_slug ?? ''"
-                            autocomplete="off"
-                            spellcheck="false"
-                            placeholder="The address of the entry shown at /"
-                            @update:model-value="
-                                (value) =>
-                                    (route.home_slug =
-                                        String(value) === ''
-                                            ? null
-                                            : String(value))
-                            "
-                        />
-                    </div>
-
-                    <div
-                        v-if="route.path !== '' && route.list"
-                        class="frontend-field"
-                    >
-                        <Label :for="`order-${position}`"
-                            >Order of the list</Label
-                        >
-                        <Select
-                            :model-value="orderValue(route)"
-                            @update:model-value="
-                                (value) => chooseOrder(position, value)
-                            "
-                        >
-                            <SelectTrigger
-                                :id="`order-${position}`"
-                                class="frontend-wide"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem :value="NEWEST_FIRST">
-                                    Newest first
-                                </SelectItem>
-                                <SelectItem
-                                    v-for="choice in orderChoices(
-                                        modelOf(route.model_id),
-                                    )"
-                                    :key="choice.value"
-                                    :value="choice.value"
-                                >
-                                    {{ choice.label }}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <p
-                            v-if="leftOutOfOrder(modelOf(route.model_id))"
-                            class="frontend-note"
-                        >
-                            Only filterable fields can be chosen.
-                        </p>
-
-                        <template
-                            v-if="orderedByDate(route, modelOf(route.model_id))"
-                        >
-                            <Label class="frontend-check">
-                                <Checkbox
-                                    :model-value="route.hide_past"
-                                    @update:model-value="
-                                        (on) => (route.hide_past = on === true)
-                                    "
-                                />
-                                Leave out what is over
-                            </Label>
-                            <p class="frontend-note">
-                                An entry is left out the day after its date, and
-                                so is one without a date.
-                            </p>
-                        </template>
-                    </div>
-
-                    <div v-if="route.path === ''" class="frontend-field">
-                        <Label :for="`menu-${position}`"
-                            >Box that puts a page in the menu (optional)</Label
-                        >
-                        <Select
-                            v-if="
-                                menuFields(modelOf(route.model_id)).length > 0
-                            "
-                            :model-value="route.menu_field ?? AUTOMATIC"
-                            @update:model-value="
-                                (value) => (route.menu_field = picked(value))
-                            "
-                        >
-                            <SelectTrigger
-                                :id="`menu-${position}`"
-                                class="frontend-wide"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem :value="AUTOMATIC">
-                                    None
-                                </SelectItem>
-                                <SelectItem
-                                    v-for="field in menuFields(
-                                        modelOf(route.model_id),
-                                    )"
-                                    :key="field.uuid"
-                                    :value="field.uuid"
-                                >
-                                    {{ mark(field) }}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <p class="frontend-note">
-                            {{
-                                menuFields(modelOf(route.model_id)).length > 0
-                                    ? 'Pages with this box ticked are listed in the menu, oldest first, up to 8.'
-                                    : 'Add a tick box to the model and make it filterable to use this.'
-                            }}
-                        </p>
-                    </div>
-
-                    <InputError :message="form.errors[`routes.${position}`]" />
+                    <InputError :message="form.errors.routes" />
 
                     <div v-if="editable">
                         <Button
                             type="button"
-                            variant="ghost"
-                            size="sm"
-                            @click="removeRow(position)"
+                            variant="outline"
+                            data-test="add-address"
+                            :disabled="free.length === 0"
+                            @click="addRow"
                         >
-                            <Trash2 />
-                            Remove this address
+                            <PlusCircle />
+                            Add an address
                         </Button>
                     </div>
-                </fieldset>
+                </section>
 
-                <InputError :message="form.errors.routes" />
+                <OldAddressesSection
+                    v-model="form.old_addresses"
+                    :error="form.errors.old_addresses"
+                    :disabled="!editable"
+                />
+            </div>
 
-                <div v-if="editable">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        data-test="add-address"
-                        :disabled="free.length === 0"
-                        @click="addRow"
-                    >
-                        <PlusCircle />
-                        Add an address
-                    </Button>
-                </div>
-            </section>
+            <div
+                v-show="tab === 'search'"
+                id="site-panel-search"
+                class="frontend-panel"
+                role="tabpanel"
+                aria-labelledby="site-tab-search"
+            >
+                <section class="frontend-section" data-test="site-found">
+                    <h2 class="frontend-heading">Being found</h2>
 
-            <OldAddressesSection
-                v-model="form.old_addresses"
-                :error="form.errors.old_addresses"
-                :disabled="!editable"
-            />
+                    <div class="frontend-field">
+                        <Label for="site-description"
+                            >Description of the site</Label
+                        >
+                        <textarea
+                            id="site-description"
+                            v-model="form.description"
+                            class="frontend-textarea"
+                            rows="2"
+                            :maxlength="mostDescription"
+                            :disabled="!editable"
+                            placeholder="A family bakery in Yogyakarta."
+                        />
+                        <p class="frontend-note">
+                            One or two sentences on what the site is about.
+                            Search engines can show them under the home page,
+                            and so can an app where somebody shares its link.
+                        </p>
+                        <InputError :message="form.errors.description" />
+                    </div>
 
-            <div v-if="editable" class="frontend-actions">
+                    <div class="frontend-field">
+                        <Label class="frontend-check">
+                            <Checkbox
+                                :model-value="form.search"
+                                :disabled="!editable"
+                                @update:model-value="
+                                    (on) => (form.search = on === true)
+                                "
+                            />
+                            Let search engines list this site
+                        </Label>
+                        <p class="frontend-note">
+                            Turn this off while the site is still being built.
+                            It only asks search engines to stay away and hides
+                            nothing from people, who can open every public page
+                            as before.
+                        </p>
+                    </div>
+
+                    <div class="frontend-field">
+                        <Label class="frontend-check">
+                            <Checkbox
+                                :model-value="form.assistants"
+                                :disabled="!editable"
+                                @update:model-value="
+                                    (on) => (form.assistants = on === true)
+                                "
+                            />
+                            Offer pages to AI assistants as plain text
+                        </Label>
+                        <p class="frontend-note">
+                            Each page can also be read without the theme at its
+                            address with <code>.md</code> added, and
+                            <code>/llms.txt</code> lists the pages. They show
+                            nothing a visitor can't already read. Turning this
+                            off doesn't stop an assistant from reading the
+                            ordinary pages.
+                        </p>
+                    </div>
+                </section>
+            </div>
+
+            <div v-if="editable" class="frontend-savebar">
                 <Button type="submit" :disabled="form.processing">
                     <Spinner v-if="form.processing" />
                     Save
