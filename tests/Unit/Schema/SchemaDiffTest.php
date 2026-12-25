@@ -324,7 +324,7 @@ class SchemaDiffTest extends TestCase
         $this->assertSame(['delete'], array_values(array_diff($this->kinds($this->diff($current, $this->current())), ['metadata'])));
 
         foreach ([['settings' => ['nights' => 3]], ['filterable' => true], ['type' => 'text', 'settings' => []]] as $changes) {
-            $this->assertRefused($this->diff($current, $change($changes)), self::NEW, 'is switched off');
+            $this->assertRefused($this->diff($current, $change($changes)), self::NEW, 'is turned off');
         }
 
         $this->assertRefused($this->diff($current, $change(['type' => 'events.other'])), self::NEW, 'unknown field type');

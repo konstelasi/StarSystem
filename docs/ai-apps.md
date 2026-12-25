@@ -4,9 +4,9 @@ You can work on your site from an AI app such as Claude or ChatGPT. You write "a
 
 The site needs `https`, and it has to be open to the internet, because the app's maker connects to it from outside. A site on your own computer only works with an app that runs on that computer.
 
-## Switch it on
+## Turn it on
 
-Open **AI apps** in the admin and switch on "Let AI apps connect". The page then shows an address such as `https://bakery.example/api/mcp` and tries it from your browser. If your web host blocks something, the page says what to ask the host for.
+Open **AI apps** in the admin and turn on "Let AI apps connect". The page then shows an address such as `https://bakery.example/api/mcp` and tries it from your browser. If your web host blocks something, the page says what to ask the host for.
 
 You need a role that may create API keys, because connecting an app makes one.
 
@@ -61,7 +61,7 @@ A text on your site can contain a sentence meant to mislead an AI, for example i
 
 The AI apps page lists each connected app with the day it was last used. Open one to see the last 50 things it saved. Every entry also shows the app as its author, and its History brings back an earlier version.
 
-**Disconnect** stops one app from its next request on. The switch at the top stops all of them, and switching it on again brings them back.
+**Disconnect** stops one app from its next request on. The switch at the top stops all of them, and turning it on again brings them back.
 
 ## Apps that can't sign in
 

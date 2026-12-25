@@ -130,7 +130,7 @@ class FileStore
         }
 
         if (! extension_loaded('fileinfo')) {
-            throw FileRejected::because('Uploads are off because this server can\'t check file types. Ask your host to enable the PHP fileinfo extension.');
+            throw FileRejected::because('Uploads are off because this server can\'t check file types. Ask your host to turn on the PHP fileinfo extension.');
         }
 
         $extension = strtolower($upload->getClientOriginalExtension());

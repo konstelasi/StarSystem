@@ -170,7 +170,7 @@ function lastCall(webhook: Webhook): string {
 /** What happens to a call that has not got through yet. */
 function next(webhook: Webhook): string | null {
     if (!webhook.active) {
-        return 'Switched off, so it is not called.';
+        return 'Turned off, so it is not called.';
     }
 
     if (webhook.givenUp) {
@@ -323,13 +323,11 @@ const full = computed(() => props.webhooks.length >= props.most);
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                :aria-label="`${webhook.active ? 'Switch off' : 'Switch on'} ${webhook.name}`"
+                                :aria-label="`${webhook.active ? 'Turn off' : 'Turn on'} ${webhook.name}`"
                                 :disabled="busy === webhook.id"
                                 @click="toggle(webhook)"
                             >
-                                {{
-                                    webhook.active ? 'Switch off' : 'Switch on'
-                                }}
+                                {{ webhook.active ? 'Turn off' : 'Turn on' }}
                             </Button>
                         </template>
                         <Button

@@ -75,7 +75,7 @@ final class ActivityDescriber
         $host = self::string($with, 'host');
 
         return [
-            ...(array_key_exists('active', $with) ? [$with['active'] === true ? 'switched on' : 'switched off'] : []),
+            ...(array_key_exists('active', $with) ? [$with['active'] === true ? 'turned on' : 'turned off'] : []),
             ...($host === null ? [] : ["calls {$host}"]),
         ];
     }

@@ -138,7 +138,7 @@ final class SchemaDiff
 
             $oldType = $type instanceof MissingType ? $type : $this->types->find($old->type);
             if ($oldType === null) {
-                $fail($field->uuid, "The module that adds \"{$old->label}\" is switched off, so its type can't change.");
+                $fail($field->uuid, "The module that adds \"{$old->label}\" is turned off, so its type can't change.");
 
                 continue;
             }
@@ -319,7 +319,7 @@ final class SchemaDiff
                 $type = new MissingType($field->type);
 
                 if ($field->settings != $was->settings || $field->filterable !== $was->filterable) {
-                    $fail($field->uuid, "The module that adds \"{$name}\" is switched off, so its settings and filtering can't change.");
+                    $fail($field->uuid, "The module that adds \"{$name}\" is turned off, so its settings and filtering can't change.");
                     $valid = false;
                 }
             }

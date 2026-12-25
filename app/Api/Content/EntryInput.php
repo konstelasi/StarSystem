@@ -85,7 +85,7 @@ final class EntryInput
 
             // Nothing can check it without the module that adds the type.
             if (! $this->types->has($field->type) && $value != ($stored?->fields[$field->key] ?? null)) {
-                $errors[] = self::error([$field->key], "{$field->label} comes from a module that is switched off, so it can't be changed.");
+                $errors[] = self::error([$field->key], "{$field->label} comes from a module that is turned off, so it can't be changed.");
 
                 continue;
             }

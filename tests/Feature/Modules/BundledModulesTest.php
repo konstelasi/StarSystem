@@ -75,7 +75,7 @@ class BundledModulesTest extends TestCase
         $this->actingAs(User::factory()->installOwner()->create())
             ->withSession(['auth.password_confirmed_at' => time()])
             ->delete(route('admin.modules.destroy', 'bundled'))
-            ->assertInertiaFlash('toast.message', 'Bundled is part of StarSystem, so it can be disabled but not removed.');
+            ->assertInertiaFlash('toast.message', 'Bundled is part of StarSystem, so it can be turned off but not removed.');
 
         $this->assertFileExists($this->bundled.'/module.json');
         $this->assertSame(['bundled'], $this->enabled());

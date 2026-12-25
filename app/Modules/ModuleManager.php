@@ -379,7 +379,7 @@ class ModuleManager
         } catch (ModuleException $e) {
             $module->update(['enabled' => false, 'last_error' => $e->getMessage(), 'last_error_at' => now()]);
 
-            throw new ModuleException($e->getMessage().' The module was switched off.', previous: $e);
+            throw new ModuleException($e->getMessage().' The module was turned off.', previous: $e);
         }
 
         $module->update(['name' => $manifest->name, 'version' => $manifest->version]);
@@ -403,7 +403,7 @@ class ModuleManager
         }
 
         if ($manifest->bundled) {
-            throw new ModuleException("{$manifest->name} is part of StarSystem, so it can be disabled but not removed.");
+            throw new ModuleException("{$manifest->name} is part of StarSystem, so it can be turned off but not removed.");
         }
 
         if ($manifest->package !== null) {
@@ -414,7 +414,7 @@ class ModuleManager
         // once their files are gone. Loaded, not enabled, so that safe mode
         // can still remove a broken one.
         if (isset($this->container->make(ModuleLoader::class)->loaded()[$slug])) {
-            throw new ModuleException("Disable {$manifest->name} first, then uninstall it.");
+            throw new ModuleException("Turn off {$manifest->name} first, then uninstall it.");
         }
 
         if ($deleteData && is_dir($manifest->migrationsPath())) {
@@ -440,11 +440,11 @@ class ModuleManager
         $old = $this->replacedPath($manifest->name);
 
         if (is_dir($old) && ! $this->deleteFolder($old)) {
-            throw new ModuleException("{$manifest->name} was switched off, but an old copy of it couldn't be deleted. Delete modules/.old-{$manifest->name} and modules/{$manifest->name} over FTP.");
+            throw new ModuleException("{$manifest->name} was turned off, but an old copy of it couldn't be deleted. Delete modules/.old-{$manifest->name} and modules/{$manifest->name} over FTP.");
         }
 
         if (! $this->deleteFolder($manifest->path)) {
-            throw new ModuleException("{$manifest->name} was switched off, but its folder couldn't be deleted. Delete modules/{$manifest->name} over FTP.");
+            throw new ModuleException("{$manifest->name} was turned off, but its folder couldn't be deleted. Delete modules/{$manifest->name} over FTP.");
         }
     }
 
@@ -612,7 +612,7 @@ class ModuleManager
 
         foreach ($others as $owner => $folder) {
             foreach (array_intersect($mine, $names($folder)) as $file) {
-                throw new ModuleException("{$manifest->name} can't be switched on, because its migration {$file} has the same name as one of {$owner}. Ask its author to rename it.");
+                throw new ModuleException("{$manifest->name} can't be turned on, because its migration {$file} has the same name as one of {$owner}. Ask its author to rename it.");
             }
         }
     }
@@ -626,7 +626,7 @@ class ModuleManager
     private function refuseInSafeMode(): void
     {
         if ($this->container->make(SafeMode::class)->isOn()) {
-            throw new ModuleException('Safe mode is on, so a module can\'t be switched on or updated, and its data can\'t be removed. Turn safe mode off first.');
+            throw new ModuleException('Safe mode is on, so a module can\'t be turned on or updated, and its data can\'t be removed. Turn safe mode off first.');
         }
     }
 

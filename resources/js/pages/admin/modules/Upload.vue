@@ -65,7 +65,7 @@ defineOptions({
                     A zip with one module folder in it, with its
                     <code>module.json</code> at the top. Uploading a newer
                     version of an installed module upgrades it. New modules
-                    start disabled.
+                    start turned off.
                 </CardDescription>
             </CardHeader>
             <CardContent>

@@ -188,7 +188,7 @@ function submit() {
                         you add to the site later stays closed to this key until
                         you open it here.
                         <template v-if="limited">
-                            What you can't do yourself is switched off, because
+                            What you can't do yourself is greyed out, because
                             nobody can give a key more than they hold.
                         </template>
                     </p>

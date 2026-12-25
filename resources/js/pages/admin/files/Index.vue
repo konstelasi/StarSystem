@@ -245,7 +245,7 @@ function createFolder() {
             <AlertTitle>Uploads are off</AlertTitle>
             <AlertDescription>
                 This server can't check what kind of file an upload is, so
-                nothing can be uploaded. Ask your host to enable the PHP
+                nothing can be uploaded. Ask your host to turn on the PHP
                 fileinfo extension.
             </AlertDescription>
         </Alert>

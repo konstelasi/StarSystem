@@ -359,7 +359,7 @@ final class EntryProposals
 
             // Nothing can check its value without the module.
             if (! $this->types->has($field->type)) {
-                return "{$field->label} comes from a module that is switched off, so this can't be accepted now.";
+                return "{$field->label} comes from a module that is turned off, so this can't be accepted now.";
             }
         }
 

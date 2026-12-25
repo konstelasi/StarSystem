@@ -63,8 +63,8 @@ final class CompatibilityReport
                 'version' => $manifest->version,
                 'requires' => $manifest->requires,
                 'effect' => in_array($manifest->slug, $enabled, true)
-                    ? "The update switches it off and keeps its data. You can switch it on again once you add a version of it that accepts {$version}."
-                    : "It is off now, and it can't be switched on after the update until you add a version of it that accepts {$version}.",
+                    ? "The update turns it off and keeps its data. You can turn it on again once you add a version of it that accepts {$version}."
+                    : "It is off now, and it can't be turned on after the update until you add a version of it that accepts {$version}.",
             ];
         }
 
