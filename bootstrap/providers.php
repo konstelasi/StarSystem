@@ -3,6 +3,7 @@
 use App\Access\AccessServiceProvider;
 use App\Activity\ActivityServiceProvider;
 use App\Ai\AiServiceProvider;
+use App\Api\ApiServiceProvider;
 use App\Files\FilesServiceProvider;
 use App\Frontend\FrontendServiceProvider;
 use App\Hooks\HooksServiceProvider;
@@ -32,6 +33,7 @@ return [
     EntriesServiceProvider::class,
     PublicAccessServiceProvider::class,
     AiServiceProvider::class,
+    ApiServiceProvider::class,
     FrontendServiceProvider::class,
     ImportServiceProvider::class,
 ];

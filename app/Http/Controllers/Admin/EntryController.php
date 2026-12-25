@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
@@ -23,14 +24,12 @@ use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use App\Settings\KeepingTimes;
-use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -51,6 +50,7 @@ class EntryController extends Controller
         private readonly SiteAccess $access,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly CheckedWrites $writes,
         private readonly PublishRule $publishing,
         private readonly EntryRestorer $restorer,
         private readonly EntryFiles $files,
@@ -146,7 +146,7 @@ class EntryController extends Controller
             $by = $this->user($request);
 
             try {
-                $restored = $this->checked($model, function () use ($by, $model, $entry) {
+                $restored = $this->writes->run($model, function () use ($by, $model, $entry) {
                     $current = $this->entryOr404($model, $entry);
 
                     // Something may have changed while it was away, such as its
@@ -171,25 +171,6 @@ class EntryController extends Controller
         Inertia::flash('toast', $this->restoredToast($restored));
 
         return back(fallback: route('admin.models.entries.trash', $model));
-    }
-
-    /**
-     * Runs $work while no other request of this model is between its entry
-     * checks and its write, so two can't both take what only one may have,
-     * such as an address. A model without checks isn't slowed.
-     *
-     * It is taken before the lock of a single entry, never inside it.
-     *
-     * @template T
-     *
-     * @param  Closure(): T  $work
-     * @return T
-     */
-    private function checked(SchemaModel $model, Closure $work): mixed
-    {
-        return $this->checks->isEmpty()
-            ? $work()
-            : Cache::lock("entry-checks:{$model->id}", 30)->block(10, $work);
     }
 
     private function busy(): RedirectResponse
@@ -321,7 +302,7 @@ class EntryController extends Controller
     public function store(Request $request, SchemaModel $model): RedirectResponse
     {
         try {
-            $this->checked($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
+            $this->writes->run($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
         } catch (LockTimeoutException) {
             throw ValidationException::withMessages(['form' => 'Someone else is saving entries of this model. Try again in a moment.']);
         }
@@ -390,7 +371,7 @@ class EntryController extends Controller
         $basedOn = $request->validate(['version' => ['nullable', 'integer', 'min:1']])['version'] ?? null;
 
         try {
-            $this->checked($model, function () use ($request, $model, $entry, $basedOn) {
+            $this->writes->run($model, function () use ($request, $model, $entry, $basedOn) {
                 // Read again, so the checks see what the last holder wrote.
                 $current = $this->entryOr404($model, $entry);
 
