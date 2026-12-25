@@ -153,6 +153,38 @@
             }
         },
         {
+            "name": "check_pages",
+            "title": "Check the pages",
+            "description": "Lists what a visitor would trip over on the pages of a model, such as links that lead nowhere and placeholder text nobody replaced. Give an id to check one entry, or leave it out to go through them newest first. Only entries with something to fix are listed. When next_cursor is there, call again with it, because the rest hasn't been checked.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The id of the entry."
+                    },
+                    "cursor": {
+                        "type": "string",
+                        "description": "The next_cursor of the previous answer, sent back unchanged with the same other arguments."
+                    }
+                },
+                "required": ["model"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Check the pages",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
             "name": "create_entry",
             "title": "Create a draft entry",
             "description": "Creates an entry and saves it as a draft that visitors do not see. The answer gives its id and a review_url, the page where a person can check and publish it. Rich text is written as simple HTML. A date with a time needs its offset, such as \"2026-12-31T17:00:00+07:00\". A relation takes the id of an entry of the linked model, and a file takes the id of a file of the site.",

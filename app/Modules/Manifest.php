@@ -57,7 +57,7 @@ final class Manifest
     public const CURRENT = 1;
 
     /** The extension points a module can attach to, by their names in "points". */
-    public const POINTS = ['entry_written', 'entry_check', 'model_guard', 'view_slot', 'block_type'];
+    public const POINTS = ['entry_written', 'entry_check', 'model_guard', 'view_slot', 'block_type', 'page_check'];
 
     /** The keys that are read. Any other is ignored and named to the owner. */
     private const KEYS = ['$schema', 'manifest', 'name', 'slug', 'version', 'description', 'author', 'requires', 'namespace', 'provider', 'assets', 'abilities', 'points', 'field_types', 'ui', 'pages', 'bundled'];
@@ -328,7 +328,7 @@ final class Manifest
             return [];
         }
 
-        $wrong = new InvalidManifest('"points" can hold entry_written, entry_check, model_guard, view_slot and block_type, each once.');
+        $wrong = new InvalidManifest('"points" can hold entry_written, entry_check, model_guard, view_slot, block_type and page_check, each once.');
 
         if (! is_array($declared) || ! array_is_list($declared)) {
             throw $wrong;

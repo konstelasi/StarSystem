@@ -78,6 +78,12 @@ The alt text of a picture is what somebody who can't see it gets instead. An app
 
 Tick "See files" and "Set the alt text of files" when you connect it. Neither is ticked at first. A new text shows at once on every page that uses the file, with no draft and no suggestion in between, even for an app that may not publish. An app can only know what a picture shows if it can look at it, so read what it wrote.
 
+## Find what a visitor would trip over
+
+Ask the app to "check our pages for dead links and leftover text, and suggest corrections". It gets the same sentences the form of an entry shows, such as a link that leads to no page or "[Your phone number]" that nobody replaced. The check changes nothing. A correction is saved or suggested the way any other change is, so what the app may do decides which.
+
+An app is offered this only while the Website module is on, since that is what draws the pages. It checks only entries it may read, and it goes through a long list in several calls.
+
 ## Good to know
 
 What the app reads goes to the company that runs it. If a model holds things such as customers' addresses, leave it unticked.

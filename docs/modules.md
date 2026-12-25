@@ -172,11 +172,11 @@ Administrators see the page at once. Any other role needs **See the notes**, whi
 
 `module.json` also takes these keys. StarSystem reads them before any of your PHP runs, so the owner can see what a module does.
 
-| Key           | What it holds                                                                                                                    |
-| :------------ | :------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest`    | The version of this format, `1` when you leave it out.                                                                           |
-| `points`      | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard`, `view_slot` and `block_type`, each once. |
-| `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`.                                     |
+| Key           | What it holds                                                                                                                                  |
+| :------------ | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest`    | The version of this format, `1` when you leave it out.                                                                                         |
+| `points`      | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard`, `view_slot`, `block_type` and `page_check`, each once. |
+| `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`.                                                   |
 
 A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as one with `pages` does. A key StarSystem doesn't know is ignored, and the Modules page names it, so check there if something you wrote has no effect.
 
@@ -218,6 +218,38 @@ $this->app->make(EntryChecks::class)->add('notes.title', TitleCheck::class);
 | `by`      | The id of the account saving it, or `null` when no account is.                      |
 
 Answer with a list of sentences under each field's key, and under `''` for the whole entry. An empty array lets the save through. If your check throws or answers in another shape, nothing is saved and the person reads that your module could not check it.
+
+### A page check
+
+List `page_check` under `points`. StarSystem has no pages of its own, so a module that draws a page for an entry can say what a visitor would trip over there. A connected AI app asks with its `check_pages` tool, which it is offered only while some module has added a check.
+
+```php
+use App\Entries\ChecksPage;
+use App\Entries\EntryManager;
+use App\Entries\PageChecks;
+use App\Models\SchemaModel;
+
+class NotesPageCheck implements ChecksPage
+{
+    public function __construct(private readonly EntryManager $entries) {}
+
+    public function problems(SchemaModel $model, int $entryId): ?array
+    {
+        $entry = $model->slug === 'notes' ? $this->entries->get($model, $entryId) : null;
+
+        if ($entry === null || $this->entries->isTrashed($entry)) {
+            return null;
+        }
+
+        return str_contains((string) ($entry->fields['body'] ?? ''), 'TODO') ? ['The page still says TODO.'] : [];
+    }
+}
+
+// In your provider's boot():
+$this->app->make(PageChecks::class)->add('notes.page', NotesPageCheck::class);
+```
+
+Answer with a list of sentences, an empty list when nothing is wrong, or `null` when your module draws no page for the entry. StarSystem asks only about entries the caller may read, and only to report, so a check can't stop a save. If your check throws or answers in another shape, the app reads that the check failed.
 
 ### A listener for saved entries
 
