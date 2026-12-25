@@ -123,6 +123,7 @@ class TickTest extends TestCase
 
         $this->get('/_system/tick')->assertNotFound();
         $this->get('/_system/tick?key=wrong')->assertNotFound();
+        $this->get('/_system/tick?key[]=correct-horse')->assertNotFound();
         $this->assertSame(0, TickRun::count());
     }
 

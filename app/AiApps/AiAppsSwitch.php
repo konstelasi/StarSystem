@@ -20,10 +20,10 @@ final class AiAppsSwitch
 
     public function set(bool $on): void
     {
-        $site = $this->site->get();
-        $settings = $site->settings ?? [];
-        $apps = is_array($settings['ai_apps'] ?? null) ? $settings['ai_apps'] : [];
+        $this->site->changeSettings(function (array $settings) use ($on) {
+            $apps = is_array($settings['ai_apps'] ?? null) ? $settings['ai_apps'] : [];
 
-        $site->update(['settings' => [...$settings, 'ai_apps' => [...$apps, 'on' => $on]]]);
+            return [...$settings, 'ai_apps' => [...$apps, 'on' => $on]];
+        });
     }
 }

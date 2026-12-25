@@ -131,6 +131,21 @@ class SecurityTest extends TestCase
         $this->assertSame(['theirs'], DB::table('sessions')->where('user_id', $other->id)->pluck('id')->all());
     }
 
+    public function test_changing_the_password_keeps_this_browser_signed_in_under_a_new_count()
+    {
+        $user = User::factory()->create();
+        $before = (int) $user->fresh()->session_epoch;
+
+        $this->actingAs($user->fresh())->put(route('user-password.update'), [
+            'current_password' => 'password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame($before + 1, (int) $user->fresh()->session_epoch);
+        $this->get(route('dashboard'))->assertOk();
+    }
+
     public function test_a_refused_password_change_leaves_the_other_devices_signed_in()
     {
         config(['session.driver' => 'database']);
