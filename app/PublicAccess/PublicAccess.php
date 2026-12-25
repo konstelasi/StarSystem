@@ -6,6 +6,7 @@ use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
+use Closure;
 
 /**
  * Which of the site's models anyone may read without signing in, kept in the
@@ -131,18 +132,17 @@ final class PublicAccess
             throw new InvalidPublicAccess($problems);
         }
 
-        $rows = $this->stored();
+        $this->change(function (array $rows) use ($row) {
+            foreach ($rows as $position => $existing) {
+                if ($existing->modelId === $row->modelId) {
+                    $rows[$position] = $row;
 
-        foreach ($rows as $position => $existing) {
-            if ($existing->modelId === $row->modelId) {
-                $rows[$position] = $row;
-                $this->store($rows);
-
-                return;
+                    return $rows;
+                }
             }
-        }
 
-        $this->store([...$rows, $row]);
+            return [...$rows, $row];
+        });
     }
 
     /**
@@ -150,7 +150,7 @@ final class PublicAccess
      */
     public function forget(int $modelId): void
     {
-        $this->store(array_filter($this->stored(), fn (PublicModel $row) => $row->modelId !== $modelId));
+        $this->change(fn (array $rows) => array_filter($rows, fn (PublicModel $row) => $row->modelId !== $modelId));
     }
 
     /**
@@ -169,27 +169,31 @@ final class PublicAccess
     }
 
     /**
-     * The saved rows, working or not.
+     * The saved rows, working or not, of the settings given or of the current
+     * site's.
      *
+     * @param  array<string, mixed>|null  $settings
      * @return list<PublicModel>
      */
-    private function stored(): array
+    private function stored(?array $settings = null): array
     {
-        $rows = $this->site->get()->settings['public_access']['models'] ?? [];
+        $rows = ($settings ?? $this->site->get()->settings)['public_access']['models'] ?? [];
 
         return is_array($rows) ? array_map(PublicModel::fromArray(...), array_values(array_filter($rows, is_array(...)))) : [];
     }
 
     /**
-     * @param  array<int, PublicModel>  $rows
+     * Saves what $change makes of the rows as they are stored right now.
+     *
+     * @param  Closure(list<PublicModel>): array<int, PublicModel>  $change
      */
-    private function store(array $rows): void
+    private function change(Closure $change): void
     {
-        $site = $this->site->get();
-        $settings = $site->settings ?? [];
-        $access = is_array($settings['public_access'] ?? null) ? $settings['public_access'] : [];
-        $models = array_map(fn (PublicModel $row) => $row->toArray(), array_values($rows));
+        $this->site->changeSettings(function (array $settings) use ($change) {
+            $access = is_array($settings['public_access'] ?? null) ? $settings['public_access'] : [];
+            $models = array_map(fn (PublicModel $row) => $row->toArray(), array_values($change($this->stored($settings))));
 
-        $site->update(['settings' => [...$settings, 'public_access' => [...$access, 'models' => $models]]]);
+            return [...$settings, 'public_access' => [...$access, 'models' => $models]];
+        });
     }
 }

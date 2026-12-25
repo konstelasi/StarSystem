@@ -43,9 +43,7 @@ class TwoFactorRequirement
      */
     public function setRoleIds(array $ids): void
     {
-        $site = $this->site->get();
-
-        $site->update(['settings' => [...($site->settings ?? []), 'two_factor_roles' => array_values(array_unique($ids))]]);
+        $this->site->changeSettings(fn (array $settings) => [...$settings, 'two_factor_roles' => array_values(array_unique($ids))]);
     }
 
     /**
