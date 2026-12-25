@@ -15,3 +15,21 @@ export const ExampleNotice = defineComponent({
             );
     },
 });
+
+export const RatingInput = defineComponent({
+    props: ['field', 'modelValue', 'error', 'disabled'],
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+        return () =>
+            h('input', {
+                type: 'number',
+                min: 1,
+                max: 5,
+                value: props.modelValue ?? '',
+                disabled: props.disabled,
+                class: 'rounded-md border px-3 py-2 text-sm',
+                onInput: (event) =>
+                    emit('update:modelValue', event.target.value),
+            });
+    },
+});

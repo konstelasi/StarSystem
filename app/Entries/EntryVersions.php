@@ -73,8 +73,16 @@ final class EntryVersions
             ->get();
     }
 
-    public function forget(int $entryId): void
+    public function count(SchemaModel $model, int $entryId): int
     {
-        EntryVersion::query()->where('entry_id', $entryId)->delete();
+        return EntryVersion::query()->where('model_id', $model->id)->where('entry_id', $entryId)->count();
+    }
+
+    /**
+     * @return int How many versions were removed.
+     */
+    public function forget(int $entryId): int
+    {
+        return (int) EntryVersion::query()->where('entry_id', $entryId)->delete();
     }
 }

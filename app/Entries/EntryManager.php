@@ -446,6 +446,17 @@ class EntryManager
     }
 
     /**
+     * Removes every earlier version of an entry, and leaves the entry itself
+     * as it is. It waits for a save under way, which would keep one more.
+     *
+     * @return int How many versions were removed.
+     */
+    public function forgetVersions(int $entryId): int
+    {
+        return $this->alone($entryId, fn () => $this->versions->forget($entryId));
+    }
+
+    /**
      * The entry is stored by now, so a listener that throws is noted and
      * doesn't turn a good save into an error. A listener may save entries
      * itself, so announcing stops at a depth, or two modules could keep each

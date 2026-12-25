@@ -3,7 +3,7 @@
 namespace Modules\Example;
 
 /**
- * What the example module's action saw, for tests to read.
+ * What the example module's listener saw, for tests to read.
  */
 class Activity
 {

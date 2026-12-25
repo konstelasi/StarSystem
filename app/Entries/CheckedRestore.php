@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Entries;
+
+use App\Models\SchemaModel;
+use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+
+/**
+ * Takes one trashed entry back out for a person, after the entry checks,
+ * whether it was asked for alone or as one of several.
+ */
+final class CheckedRestore
+{
+    public function __construct(
+        private readonly EntryManager $entries,
+        private readonly EntryChecks $checks,
+        private readonly CheckedWrites $writes,
+        private readonly EntryRestorer $restorer,
+    ) {}
+
+    /**
+     * @return RestoredEntry|string|null Why it may not come back, or null when the entry is gone.
+     *
+     * @throws LockTimeoutException when somebody else keeps the entry or its model.
+     */
+    public function restore(SchemaModel $model, int $entryId, User $by): RestoredEntry|string|null
+    {
+        return $this->writes->run($model, function () use ($model, $entryId, $by) {
+            $current = $this->entries->get($model, $entryId);
+
+            if ($current === null) {
+                return null;
+            }
+
+            // Something may have changed while it was away, such as its
+            // address being given to another entry.
+            $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $current->fields), $current, $by);
+
+            return $problems !== []
+                ? array_values($problems)[0][0]
+                : $this->restorer->restore($model, $current, $by);
+        });
+    }
+}

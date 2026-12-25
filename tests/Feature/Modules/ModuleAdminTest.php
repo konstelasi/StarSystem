@@ -69,7 +69,7 @@ class ModuleAdminTest extends TestCase
             );
     }
 
-    public function test_the_list_shows_modules_and_their_view_slot()
+    public function test_the_list_shows_modules()
     {
         $this->addFixtureModule('Example');
         app(ModuleManager::class)->enable('example');
@@ -89,8 +89,6 @@ class ModuleAdminTest extends TestCase
                     ->where('problem', null)
                     ->etc()
                 )
-                // Slot names contain dots, so no dot-path lookup here.
-                ->where('hookSlots', fn ($slots) => collect($slots)->get('backend.view:modules:index')[0]['component'] === 'example::ExampleNotice')
             );
     }
 

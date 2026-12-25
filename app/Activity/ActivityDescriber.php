@@ -44,6 +44,7 @@ final class ActivityDescriber
             ActivityAction::MODEL_CREATED,
             ActivityAction::MODEL_UPDATED => self::strings($with, 'changes'),
             ActivityAction::HISTORY_UPDATED => self::history($with),
+            ActivityAction::ENTRY_HISTORY_DELETED => self::forgotten($with),
             ActivityAction::MODEL_MADE_PUBLIC,
             ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
             ActivityAction::AI_CONNECTED => self::ai($with),
@@ -126,6 +127,17 @@ final class ActivityDescriber
         $count = (int) ($with['count'] ?? 0);
 
         return [$days === 0 ? 'for good' : 'for '.$days.($days === 1 ? ' day' : ' days'), "at most {$count} of each entry"];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function forgotten(array $with): array
+    {
+        $count = (int) ($with['versions'] ?? 0);
+
+        return ['entry '.(int) ($with['entry'] ?? 0), $count === 1 ? '1 version removed' : "{$count} versions removed"];
     }
 
     /**

@@ -126,8 +126,8 @@ class ModuleLoader
 
     /**
      * Takes back what a failing module added, as far as that's possible:
-     * its hooks, what it attached and its classes. Container bindings and
-     * routes it already added stay for this request; from the next one it isn't loaded.
+     * what it attached and its classes. Container bindings and routes it already
+     * added stay for this request; from the next one it isn't loaded.
      */
     private function fail(Manifest $manifest, string $why, Throwable $e): void
     {

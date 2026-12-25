@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\CheckedRestore;
 use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
@@ -11,7 +12,6 @@ use App\Entries\EntryFiles;
 use App\Entries\EntryLinks;
 use App\Entries\EntryList;
 use App\Entries\EntryManager;
-use App\Entries\EntryRestorer;
 use App\Entries\RestoredEntry;
 use App\Files\File;
 use App\Http\Controllers\Controller;
@@ -25,6 +25,10 @@ use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use App\Settings\KeepingTimes;
+use App\Slots\EntryFormSlot;
+use App\Slots\EntryListSlot;
+use App\Slots\Slot;
+use App\Slots\SlotRenderer;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +57,7 @@ class EntryController extends Controller
         private readonly EntryChecks $checks,
         private readonly CheckedWrites $writes,
         private readonly PublishRule $publishing,
-        private readonly EntryRestorer $restorer,
+        private readonly CheckedRestore $restores,
         private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
     ) {}
@@ -145,20 +149,8 @@ class EntryController extends Controller
         $restored = new RestoredEntry(false, []);
 
         if ($this->entries->isTrashed($found)) {
-            $by = $this->user($request);
-
             try {
-                $restored = $this->writes->run($model, function () use ($by, $model, $entry) {
-                    $current = $this->entryOr404($model, $entry);
-
-                    // Something may have changed while it was away, such as its
-                    // address being given to another entry.
-                    $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $current->fields), $current, $by);
-
-                    return $problems !== []
-                        ? array_values($problems)[0][0]
-                        : $this->restorer->restore($model, $current, $by);
-                });
+                $restored = $this->restores->restore($model, $entry, $this->user($request)) ?? abort(404);
             } catch (LockTimeoutException) {
                 return $this->busy();
             }
@@ -248,7 +240,7 @@ class EntryController extends Controller
         $query = $list->read($model, $request->query(), $this->links->hiddenKeys($model, $this->user($request)));
 
         try {
-            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match);
+            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order);
         } catch (InvalidCursorException) {
             abort(404);
         }
@@ -288,8 +280,12 @@ class EntryController extends Controller
                 // What this account may do to this entry, which depends on who
                 // made it. The server asks again when the action arrives.
                 'can' => $this->can($request, $model, $entry),
+                // Nothing in the trash is online, whatever its box says.
+                'state' => $trashed ? null : $this->publishing->state($model, $entry),
             ])->values()),
             'mine' => $mine,
+            'sort' => $query->sort,
+            'sortable' => $query->sortable,
             'filters' => [
                 'fields' => $query->fields,
                 'values' => (object) $query->values,
@@ -299,6 +295,7 @@ class EntryController extends Controller
             ],
             'nextCursor' => $page->nextCursor?->opaque,
             'trashDays' => app(KeepingTimes::class)->entryTrashDays(),
+            'hookSlots' => fn () => ['entry_list' => $trashed ? [] : $this->parts(new EntryListSlot($model), $request)],
         ]);
     }
 
@@ -311,6 +308,7 @@ class EntryController extends Controller
             // Why nothing can be created here, on a model where all is public.
             'refused' => $this->publishing->problems($model, [], null, $this->user($request))[''][0] ?? null,
             'fieldComponents' => (object) $this->types->components(),
+            'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, null), $request)],
         ]);
     }
 
@@ -349,6 +347,7 @@ class EntryController extends Controller
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
             'fieldComponents' => (object) $this->types->components(),
+            'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, $found->id), $request)],
             'entry' => [
                 'id' => $found->id,
                 // Sent back with the save, so one made from an older version
@@ -362,6 +361,7 @@ class EntryController extends Controller
                 // Why not, when it is published and this account may not publish.
                 'refused' => $refused,
                 'published' => $this->publishing->isPublished($model, $found),
+                'state' => $this->publishing->state($model, $found),
             ],
             // The published box, when this account may not change it.
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
@@ -490,6 +490,14 @@ class EntryController extends Controller
         return isset($names[$id])
             ? ['state' => 'known', 'name' => $names[$id]]
             : ['state' => 'former', 'name' => null];
+    }
+
+    /**
+     * @return list<array{component: string, props: array<string, mixed>, src: string}>
+     */
+    private function parts(Slot $slot, Request $request): array
+    {
+        return app(SlotRenderer::class)->render($slot, $this->user($request));
     }
 
     private function user(Request $request): User

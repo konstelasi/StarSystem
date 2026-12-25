@@ -2,6 +2,7 @@
 
 namespace App\Ai;
 
+use App\Net\UrlGuard;
 use Closure;
 
 /**
@@ -15,15 +16,14 @@ use Closure;
  */
 class AddressGuard
 {
-    /** @var Closure(string): list<string> */
-    private readonly Closure $resolve;
+    private readonly UrlGuard $guard;
 
     /**
      * @param  (Closure(string): list<string>)|null  $resolve  Host name to IP addresses.
      */
     public function __construct(?Closure $resolve = null)
     {
-        $this->resolve = $resolve ?? self::lookup(...);
+        $this->guard = new UrlGuard($resolve);
     }
 
     /**
@@ -50,7 +50,7 @@ class AddressGuard
         $parts = parse_url($address);
         $private = config()->boolean('starsystem.ai.allow_private_addresses');
 
-        if (! is_array($parts) || ! isset($parts['scheme'], $parts['host']) || array_intersect_key($parts, ['user' => 1, 'pass' => 1, 'query' => 1, 'fragment' => 1]) !== []) {
+        if (! UrlGuard::isPlain($address) || ! is_array($parts) || ! isset($parts['scheme'], $parts['host']) || array_intersect_key($parts, ['user' => 1, 'pass' => 1, 'query' => 1, 'fragment' => 1]) !== []) {
             throw AiException::because('Enter a full address, such as https://api.example.com/v1, without a user name or a question mark.');
         }
 
@@ -69,14 +69,14 @@ class AddressGuard
 
         $host = trim($parts['host'], '[]');
         $literal = filter_var($host, FILTER_VALIDATE_IP) !== false;
-        $ips = $literal ? [$host] : ($this->resolve)($host);
+        $ips = $this->guard->addresses($host);
 
         if ($ips === []) {
             throw AiException::because("The address {$host} can't be found. Check it for a typing mistake.");
         }
 
         foreach ($ips as $ip) {
-            if (! self::isPublic($ip)) {
+            if (! UrlGuard::isPublic($ip)) {
                 throw AiException::because('This address belongs to a private or local network, which StarSystem doesn\'t connect to. Whoever runs the server can allow it with STARSYSTEM_AI_ALLOW_PRIVATE_ADDRESSES.');
             }
         }
@@ -87,51 +87,5 @@ class AddressGuard
         }
 
         return $options;
-    }
-
-    public static function isPublic(string $ip): bool
-    {
-        $packed = @inet_pton($ip);
-
-        if ($packed === false) {
-            return false;
-        }
-
-        // IPv6 forms that carry an IPv4 address inside (mapped, NAT64, 6to4
-        // and Teredo) could lead to a private one, so none is accepted. No
-        // provider needs them.
-        if (strlen($packed) === 16) {
-            foreach (["\0\0\0\0\0\0\0\0\0\0", "\x00\x64\xff\x9b", "\x20\x02", "\x20\x01\x00\x00"] as $prefix) {
-                if (str_starts_with($packed, $prefix)) {
-                    return false;
-                }
-            }
-
-            // Multicast.
-            if ($packed[0] === "\xff") {
-                return false;
-            }
-        } elseif (ord($packed[0]) >= 224) {
-            return false;
-        }
-
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE) !== false;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function lookup(string $host): array
-    {
-        $v4 = gethostbynamel($host);
-
-        if ($v4 !== false && $v4 !== []) {
-            return $v4;
-        }
-
-        // Shared hosts sometimes disable this function.
-        $records = function_exists('dns_get_record') ? @dns_get_record($host, DNS_AAAA) : false;
-
-        return array_values(array_filter(array_column($records ?: [], 'ipv6'), is_string(...)));
     }
 }

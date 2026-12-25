@@ -1,45 +1,43 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import { hookComponent } from '@/lib/hooks';
-import type { HookSlotItem } from '@/lib/hooks';
+import SlotPart from '@/components/SlotPart.vue';
+import { moduleComponent } from '@/lib/moduleComponent';
 
 /**
- * Renders what modules added to a view slot. Items come from the page's
- * `hookSlots` prop (HookRegistry::viewSlot() on the server), or `items`.
+ * Draws what modules added to one place on a page, from the page's
+ * `hookSlots` prop.
  */
 const props = defineProps<{
-    name: string;
-    items?: HookSlotItem[];
+    name: 'dashboard' | 'entry_list' | 'entry_form';
 }>();
+
+type Item = {
+    component: string;
+    props: Record<string, unknown> | unknown[];
+    src: string;
+};
 
 const page = usePage();
 
-const rendered = computed(() => {
-    const slots = page.props.hookSlots as
-        | Record<string, HookSlotItem[]>
-        | undefined;
+const parts = computed(() => {
+    const slots = page.props.hookSlots as Record<string, Item[]> | undefined;
 
-    return (props.items ?? slots?.[props.name] ?? []).flatMap((item, index) => {
-        const component = hookComponent(item);
-
-        if (!component) {
-            return [];
-        }
-
+    return (slots?.[props.name] ?? []).map((item, index) => ({
+        key: `${index}:${item.component}:${item.src}`,
+        component: moduleComponent(
+            item.src,
+            item.component.split('::')[1],
+            true,
+        ),
         // PHP sends an empty props array as [] rather than {}.
-        const bound = Array.isArray(item.props) ? {} : item.props;
-
-        return [{ key: `${index}:${item.component}`, component, bound }];
-    });
+        bound: Array.isArray(item.props) ? {} : item.props,
+    }));
 });
 </script>
 
 <template>
-    <component
-        :is="entry.component"
-        v-for="entry in rendered"
-        :key="entry.key"
-        v-bind="entry.bound"
-    />
+    <SlotPart v-for="part in parts" :key="part.key">
+        <component :is="part.component" v-bind="part.bound" />
+    </SlotPart>
 </template>

@@ -3,7 +3,7 @@ import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { AlertTriangle, Save } from '@lucide/vue';
 import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryForm from '@/components/entries/EntryForm.vue';
-import PageBody from '@/components/PageBody.vue';
+import EntryPageBody from '@/components/entries/EntryPageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,7 @@ const {
 <template>
     <Head :title="`New ${model.label}`" />
 
-    <PageBody>
+    <EntryPageBody>
         <PageHeader :title="`New ${model.label}`" />
 
         <p
@@ -83,5 +83,5 @@ const {
                 <Link :href="index(model.id)">Cancel</Link>
             </Button>
         </div>
-    </PageBody>
+    </EntryPageBody>
 </template>
