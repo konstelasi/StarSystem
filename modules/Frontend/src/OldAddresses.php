@@ -123,8 +123,10 @@ final class OldAddresses
         $new = $entry->fields[$field->key] ?? null;
 
         // The address shows the entry again, so there is nothing to lead from.
+        // Another entry's memory stays: this one may be a draft.
         if (is_string($new) && $new !== '') {
-            OldAddress::query()->where('path', $this->pathOf($route, $new))->whereNull('target')->delete();
+            OldAddress::query()->where('path', $this->pathOf($route, $new))->whereNull('target')
+                ->where('model_id', $event->model->id)->where('entry_id', $entry->id)->delete();
         }
     }
 
