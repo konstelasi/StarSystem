@@ -76,7 +76,7 @@ A block can be hidden for now, on the entry's page or by asking the app to hide 
 
 The alt text of a picture is what somebody who can't see it gets instead. An app can add it to files that are already on the site, so you can ask it to "describe the pictures that have no alt text". It finds them in the list of files and saves one text at a time.
 
-Tick "See files" and "Set the alt text of files" when you connect it. Neither is ticked at first. A new text shows at once on every page that uses the file, with no draft and no suggestion in between, even for an app that may not publish. An app can only know what a picture shows if it can look at it, so read what it wrote.
+Tick "See files" and "Set the alt text of files" when you connect it. Neither is ticked at first. A new text shows at once on every page that uses the file, with no draft and no suggestion in between. So when a published entry holds the file, the app also needs the permission to publish for each model with such an entry, and when the site's settings hold it (a logo, for example), for any one model. Without that you change the text in the admin yourself. An app can only know what a picture shows if it can look at it, so read what it wrote.
 
 ## Find what a visitor would trip over
 

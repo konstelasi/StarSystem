@@ -241,7 +241,14 @@ final class WritingTools
         $this->files->expect($this->caller, Ability::MEDIA_UPDATE);
 
         return $this->log->run($this->key, 'update_file', ['id' => $id, 'alt' => $alt], function () use ($id, $alt) {
-            $file = $this->files->describe($this->caller, $id, $alt)['data'];
+            try {
+                $file = $this->files->describe($this->caller, $id, $alt)['data'];
+            } catch (Refusal $e) {
+                // An app has no way to suggest this one to a person.
+                throw ($e->details['permission'] ?? null) === 'publish'
+                    ? new Refusal($e->reason, $e->status, 'Published pages show this file, and this connection may not publish. Ask a person to change the alt text in the admin.', $e->pointer, $e->details)
+                    : $e;
+            }
 
             return [
                 ['message' => $file['alt'] === null ? 'Saved. The file has no alt text now.' : 'Saved. Every page that shows the file uses this text now.', 'site_content' => $file],

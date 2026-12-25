@@ -487,7 +487,7 @@
         {
             "name": "update_file",
             "title": "Set the alt text of a file",
-            "description": "Sets the alt text of a file that is already on the site, which people who can not see a picture get in its place. Every page that shows the file uses the new text at once. Write only what you know the picture shows, and ask the person when you can not see it.",
+            "description": "Sets the alt text of a file that is already on the site, which people who can not see a picture get in its place. Every page that shows the file uses the new text at once. A file that published pages show also needs the permission to publish. Write only what you know the picture shows, and ask the person when you can not see it.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

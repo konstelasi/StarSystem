@@ -110,10 +110,16 @@ final class FileUses
             }
         }
 
-        // Any setting that holds its id, so this knows nothing of what modules keep there.
-        $settings = str_contains(strtolower((string) json_encode($this->site->get()->settings)), strtolower($file->uuid));
+        return ['total' => $total, 'entries' => $named, 'settings' => $this->inSettings($file)];
+    }
 
-        return ['total' => $total, 'entries' => $named, 'settings' => $settings];
+    /**
+     * Whether the site's settings hold the file, under any name, so this
+     * knows nothing of what modules keep there.
+     */
+    public function inSettings(File $file): bool
+    {
+        return str_contains(strtolower((string) json_encode($this->site->get()->settings)), strtolower($file->uuid));
     }
 
     /**

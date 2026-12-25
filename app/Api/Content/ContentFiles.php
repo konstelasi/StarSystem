@@ -5,10 +5,12 @@ namespace App\Api\Content;
 use App\Access\Ability;
 use App\Api\ApiCaller;
 use App\Api\Refusal;
+use App\Entries\EntryManager;
 use App\Files\File;
 use App\Files\FileKind;
 use App\Files\FileRejected;
 use App\Files\FileStore;
+use App\Files\FileUses;
 use App\Files\FolderPath;
 use App\Files\UploadLimits;
 use Illuminate\Http\UploadedFile;
@@ -24,10 +26,15 @@ final class ContentFiles
 
     private const LONGEST_ALT = 1000;
 
+    /** How many entries that hold a file are read at once, to find a published one. */
+    private const READ_AT_ONCE = 200;
+
     public function __construct(
         private readonly FileStore $store,
         private readonly FileForms $forms,
         private readonly UploadLimits $limits,
+        private readonly FileUses $uses,
+        private readonly EntryManager $entries,
     ) {}
 
     /**
@@ -135,7 +142,8 @@ final class ContentFiles
     }
 
     /**
-     * Sets or removes the alt text of one file.
+     * Sets or removes the alt text of one file. Where visitors get the new
+     * text at once, changing it also takes the permission to publish.
      *
      * @return array{data: array<string, mixed>}
      */
@@ -144,6 +152,11 @@ final class ContentFiles
         $this->expect($caller, Ability::MEDIA_UPDATE);
         $alt = self::alt($alt);
         $file = File::query()->where('uuid', $id)->first() ?? throw Refusal::fileNotFound();
+
+        // Sending the stored text again changes nothing, so it needs no more.
+        if (trim((string) $alt) !== (string) $file->alt && $this->needsPublish($caller, $file)) {
+            throw Refusal::permission('publish', 'Published pages show this file, and this key may not publish. Ask someone who may.', '/path/id');
+        }
 
         return ['data' => $this->forms->whole($this->store->describe($file, $alt))];
     }
@@ -168,6 +181,48 @@ final class ContentFiles
 
             throw Refusal::permission($word, "This key lacks the permission \"{$word}\".");
         }
+    }
+
+    /**
+     * Whether visitors are shown the file somewhere this caller may not
+     * publish.
+     */
+    private function needsPublish(ApiCaller $caller, File $file): bool
+    {
+        // The settings belong to no model, so publishing on any one will do.
+        if (! $caller->may(Ability::ENTRIES_PUBLISH) && $this->uses->inSettings($file)) {
+            return true;
+        }
+
+        $view = CallerView::of($caller);
+
+        foreach ($this->uses->holding($file) as $modelId => $ids) {
+            if ($caller->mayPublish($modelId)) {
+                continue;
+            }
+
+            $model = $view->modelById($modelId);
+            $public = $model === null ? null : $view->public($model);
+
+            if ($public === null) {
+                continue;
+            }
+
+            // Without a published box every entry on the list is public.
+            if ($public->publishedField === null) {
+                return true;
+            }
+
+            foreach (array_chunk($ids, self::READ_AT_ONCE) as $chunk) {
+                foreach ($this->entries->getMany($model, $chunk) as $entry) {
+                    if ($view->isPublished($model, $entry)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

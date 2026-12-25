@@ -135,7 +135,7 @@ curl -X PATCH http://localhost:8000/api/v1/files/0b9f6f0e-2c1d-4a55-9a41-8c5b7f0
   -d '{"alt": "Bread in a stone oven"}'
 ```
 
-The key needs "Set the alt text of files", and a refusal calls it `edit_files`. The text is at most 1,000 characters, and `null` or an empty text removes it. The new text shows at once wherever the file is used, even without the publish permission. A file can't be renamed, moved or deleted here.
+The key needs "Set the alt text of files", and a refusal calls it `edit_files`. The text is at most 1,000 characters, and `null` or an empty text removes it. The new text shows at once wherever the file is used. So when a published entry holds the file, a key also needs the publish permission for each model with such an entry, and when the site's settings hold it (a logo, for example), the publish permission for any one model. Without that the change is refused with 403, and a refusal calls it `publish`. Sending the text the file already has changes nothing and is not refused. A file can't be renamed, moved or deleted here.
 
 ### A page made of blocks
 
