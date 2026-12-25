@@ -13,6 +13,7 @@ use App\Entries\EntryRestorer;
 use App\Entries\RestoredEntry;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\Schema\SchemaManager;
 use Closure;
 use StarDust\Exception\EntryNotFoundException;
 use StarDust\Exception\ModelDeletionInProgressException;
@@ -39,6 +40,7 @@ final class ContentWriter
         private readonly EntryChecks $checks,
         private readonly CheckedWrites $writes,
         private readonly EntryRestorer $restorer,
+        private readonly SchemaManager $schema,
     ) {}
 
     /**
@@ -60,6 +62,7 @@ final class ContentWriter
     {
         [$view, $model, $by] = $this->open($caller, $name, Ability::ENTRIES_CREATE);
         $id = $this->writes->run($model, function () use ($caller, $view, $model, $by, $fields) {
+            $this->inStep($model);
             $values = $this->input->read($view, $model, $fields, null, $by);
 
             return $this->saved(fn () => $this->entries->create($model, $values, $by->id, $caller->key?->id));
@@ -88,6 +91,8 @@ final class ContentWriter
      */
     private function change(ApiCaller $caller, CallerView $view, SchemaModel $model, User $by, int $id, array $fields, ?int $version): void
     {
+        $this->inStep($model);
+
         for ($try = 1; $try <= self::TRIES; $try++) {
             $entry = $this->entry($view, $model, $id, Ability::ENTRIES_UPDATE);
 
@@ -118,6 +123,17 @@ final class ContentWriter
         }
 
         throw Refusal::unavailable(1, 'This entry is being changed by others right now. Try again shortly.');
+    }
+
+    /**
+     * Saves and restores read the entry by the field names StarSystem knows,
+     * so they wait while StarDust already has another name for one of them.
+     */
+    private function inStep(SchemaModel $model): void
+    {
+        if ($this->schema->outOfStep($model)) {
+            throw Refusal::unavailable(60, "The last change to this model didn't finish, so entries can't be saved or restored yet. Somebody has to open the model builder and finish it.");
+        }
     }
 
     /**
@@ -161,9 +177,13 @@ final class ContentWriter
             $restored = $this->writes->run($model, function () use ($caller, $view, $model, $by, $id) {
                 $entry = $this->entry($view, $model, $id, Ability::ENTRIES_RESTORE);
 
-                return $this->entries->isTrashed($entry)
-                    ? $this->takeBack($caller, $model, $entry, $by)
-                    : new RestoredEntry(false, []);
+                if (! $this->entries->isTrashed($entry)) {
+                    return new RestoredEntry(false, []);
+                }
+
+                $this->inStep($model);
+
+                return $this->takeBack($caller, $model, $entry, $by);
             });
         } catch (EntryChangedException) {
             throw Refusal::unavailable(1, 'This entry is being changed by others right now. Try again shortly.');

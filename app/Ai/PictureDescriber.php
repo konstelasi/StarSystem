@@ -60,6 +60,11 @@ class PictureDescriber
             throw AiException::because('Only a JPEG, PNG, GIF or WebP picture can be described.');
         }
 
+        // Reading a file the memory has no room for ends the request with no message.
+        if ($file->size > self::LARGEST && ! $this->fits((int) $file->width, (int) $file->height, $file->size)) {
+            throw $this->tooLarge();
+        }
+
         $bytes = $this->store->exists($file) ? $this->store->disk()->get($file->path) : null;
 
         if ($bytes === null || $bytes === '') {
@@ -80,7 +85,12 @@ class PictureDescriber
             return new Picture($file->mime, $bytes);
         }
 
-        throw AiException::because('This picture is too large to send, and this server can\'t make it smaller. Upload a smaller copy to have it described.');
+        throw $this->tooLarge();
+    }
+
+    private function tooLarge(): AiException
+    {
+        return AiException::because('This picture is too large to send, and this server can\'t make it smaller. Upload a smaller copy to have it described.');
     }
 
     /**
@@ -94,10 +104,7 @@ class PictureDescriber
             return null;
         }
 
-        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
-
-        // GD keeps about 5 bytes for each pixel, and the scaled copy comes on top.
-        if ($limit > 0 && memory_get_usage(true) + $width * $height * 5 + 24_000_000 > $limit) {
+        if (! $this->fits($width, $height)) {
             return null;
         }
 
@@ -119,5 +126,17 @@ class PictureDescriber
         $jpeg = (string) ob_get_clean();
 
         return $written && $jpeg !== '' ? $jpeg : null;
+    }
+
+    /**
+     * Whether the memory limit leaves room to open a picture of this size,
+     * with $more bytes still to be read into it.
+     */
+    private function fits(int $width, int $height, int $more = 0): bool
+    {
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+
+        // GD keeps about 5 bytes for each pixel, and the scaled copy comes on top.
+        return $limit <= 0 || memory_get_usage(true) + $more + $width * $height * 5 + 24_000_000 <= $limit;
     }
 }

@@ -10,12 +10,19 @@
     {{-- The title, and all that search engines and link previews read. --}}
     {{ $page['head'] }}
     <link rel="stylesheet" href="{{ $theme->assetUrl('theme.css') }}">
+    @include('theme::partials.color')
 </head>
 <body>
     <a class="skip" href="#main">{{ __('Skip to content', [], $site['locale']) }}</a>
 
     <header class="site-header">
-        <a class="site-name" href="{{ $site['url'] }}">{{ $site['name'] }}</a>
+        <a class="site-name" href="{{ $site['url'] }}">
+            @if ($site['logo'] ?? null)
+                <img class="site-logo" src="{{ $site['logo']->url }}" alt="{{ $site['logo']->alt }}"@if ($site['logo']->srcset !== '') srcset="{{ $site['logo']->srcset }}" sizes="12rem"@endif>
+            @else
+                {{ $site['name'] }}
+            @endif
+        </a>
         @if (count($menu) > 0)
             <nav aria-label="{{ __('Main menu', [], $site['locale']) }}">
                 <ul>
@@ -33,6 +40,7 @@
 
     <footer class="site-footer">
         <p>{{ $site['name'] }}</p>
+        @include('theme::partials.contact')
     </footer>
 </body>
 </html>

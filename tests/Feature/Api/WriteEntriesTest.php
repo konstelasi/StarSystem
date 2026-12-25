@@ -11,10 +11,15 @@ use App\Entries\EntryManager;
 use App\Entries\EntryRestorer;
 use App\Models\ApiKey;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
+use App\Schema\Operations\RenameField;
+use App\Schema\SaveResult;
+use App\Schema\SchemaManager;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -85,6 +90,36 @@ class WriteEntriesTest extends TestCase
         $this->api('DELETE', "entries/posts/{$id}", key: $key)->assertNotFound();
 
         $this->repeatsSafely($key);
+    }
+
+    public function test_entries_wait_for_a_rename_that_was_only_half_recorded()
+    {
+        $this->openBakery();
+        $id = $this->add($this->posts, ['title' => 'Hello', 'body' => 'World']);
+        $key = $this->keyFor([$this->posts->id => self::EVERYTHING]);
+        $this->drain();
+
+        $body = $this->posts->fields()->where('key', 'body')->firstOrFail();
+        $batch = (string) Str::uuid();
+        $rename = new RenameField($body->id, $body->stardust_field_id, 'Body', 'body', 'text');
+        SchemaChange::create(['batch' => $batch, 'model_id' => $this->posts->id, 'op' => 'rename', 'field_id' => $body->id, 'payload' => $rename->payload(), 'status' => SchemaChange::FAILED]);
+        app(StarDustService::class)->renameField($this->posts->stardust_model_id, $body->stardust_field_id, 'text');
+        $this->drain();
+
+        $this->assertRefused($this->api('PATCH', "entries/posts/{$id}", ['fields' => ['title' => 'Changed']], $key), 503, 'temporarily_unavailable');
+        $this->assertRefused($this->api('POST', 'entries/posts', ['fields' => ['title' => 'New']], $key), 503, 'temporarily_unavailable');
+
+        $entries = app(EntryManager::class);
+        $this->assertSame(['Hello', 'World'], [$entries->get($this->posts, $id)?->fields['title'], $entries->get($this->posts, $id)?->fields['text']]);
+        $this->assertCount(1, $entries->page($this->posts)->rows);
+
+        $this->api('POST', "entries/posts/{$id}/trash", key: $key)->assertOk();
+        $this->assertRefused($this->api('POST', "entries/posts/{$id}/restore", key: $key), 503, 'temporarily_unavailable');
+
+        $this->assertSame(SaveResult::DONE, app(SchemaManager::class)->retry($batch)->status);
+        $this->api('POST', "entries/posts/{$id}/restore", key: $key)->assertOk()->assertJsonPath('data.fields.text', 'World');
+
+        $this->api('PATCH', "entries/posts/{$id}", ['fields' => ['title' => 'Changed']], $key)->assertOk()->assertJsonPath('data.fields.text', 'World');
     }
 
     private function refusesWhatIsWrong(int $id, string $key, string $photo): void

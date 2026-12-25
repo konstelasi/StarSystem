@@ -39,7 +39,7 @@ class UserKeysTest extends TestCase
             ->where('member.keys', ['count' => 1, 'list' => [['id' => $key->id, 'name' => 'Newsletter']]]));
 
         // Told how many, and not which, without the ability to see keys.
-        $this->actingAs($this->person([Ability::USERS_VIEW]))->get(route('admin.users.index', ['q' => 'Sam']))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->person([Ability::USERS_VIEW]))->get(route('admin.users.index', ['q' => $sam->email]))->assertInertia(fn (Assert $page) => $page
             ->where('members.0.keys', ['count' => 1, 'list' => []]));
 
         $this->actingAs($admin)->delete(route('admin.users.destroy', $member));

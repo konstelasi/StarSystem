@@ -4,6 +4,7 @@ namespace App\Entries;
 
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\Schema\SchemaManager;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 
 /**
@@ -17,6 +18,7 @@ final class CheckedRestore
         private readonly EntryChecks $checks,
         private readonly CheckedWrites $writes,
         private readonly EntryRestorer $restorer,
+        private readonly SchemaManager $schema,
     ) {}
 
     /**
@@ -31,6 +33,12 @@ final class CheckedRestore
 
             if ($current === null) {
                 return null;
+            }
+
+            // A published box under its new name reads as unticked, so an
+            // account that may not publish would put the entry back online.
+            if ($this->schema->outOfStep($model)) {
+                return "The last change to this model didn't finish. Open the model builder and finish it, then try again.";
             }
 
             // Something may have changed while it was away, such as its

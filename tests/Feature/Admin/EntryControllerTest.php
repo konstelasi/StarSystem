@@ -282,6 +282,51 @@ class EntryControllerTest extends TestCase
         $this->assertSame('Changed', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
     }
 
+    public function test_a_restore_waits_for_a_rename_that_was_only_half_recorded()
+    {
+        $box = (string) Str::uuid();
+        $model = $this->manager()->createModel(new ModelSchema('articles', 'Articles', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'body', 'Body', 'text'),
+            new FieldSpec($box, 'live', 'Live', 'checkbox', filterable: true),
+        ]))->model;
+        $this->site->update(['settings' => ['public_access' => ['models' => [['model_id' => $model->id, 'published_field' => $box]]]]]);
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'body' => 'World', 'live' => 1]);
+        $this->drain();
+
+        $batches = [];
+        foreach (['body' => ['text', 'text'], 'live' => ['online', 'checkbox']] as $key => [$to, $type]) {
+            $field = $model->fields()->where('key', $key)->firstOrFail();
+            $batches[] = $batch = (string) Str::uuid();
+            $rename = new RenameField($field->id, $field->stardust_field_id, $field->label, $key, $to);
+            SchemaChange::create(['batch' => $batch, 'model_id' => $model->id, 'op' => 'rename', 'field_id' => $field->id, 'payload' => $rename->payload(), 'status' => SchemaChange::FAILED]);
+            app(StarDustService::class)->renameField($model->stardust_model_id, $field->stardust_field_id, $to);
+            $this->drain();
+        }
+
+        // Somebody who may take entries out and back, but not publish them.
+        $writer = $this->member([Ability::ENTRIES_VIEW, Ability::ENTRIES_TRASH, Ability::ENTRIES_RESTORE]);
+        $address = ['model' => $model->id, 'entry' => $entryId];
+        $restore = fn () => $this->actingAs($writer)->post($this->url('admin.models.entries.restore', $address));
+
+        $this->actingAs($writer)->post($this->url('admin.models.entries.trash.store', $address))->assertRedirect();
+        $restore();
+
+        foreach ($batches as $batch) {
+            $this->assertSame(SaveResult::DONE, app(SchemaManager::class)->retry($batch)->status);
+        }
+
+        $entries = app(EntryManager::class);
+        $found = $entries->get($model->fresh(), $entryId);
+        $this->assertSame([true, 'World', 1], [$entries->isTrashed($found), $found->fields['text'], (int) $found->fields['online']]);
+
+        // Now the switch can be read again, so it comes back as a draft.
+        $restore();
+
+        $found = $entries->get($model->fresh(), $entryId);
+        $this->assertSame([false, 'World', 0], [$entries->isTrashed($found), $found->fields['text'], (int) $found->fields['online']]);
+    }
+
     public function test_an_outdated_form_never_clears_a_value_it_does_not_send()
     {
         $model = $this->create('articles', 'Articles');
@@ -475,11 +520,18 @@ class EntryControllerTest extends TestCase
             ->assertRedirect($this->url('admin.models.entries.trash', ['model' => $model->id]))
             ->assertInertiaFlash('toast.message', 'Restore this entry to edit it.');
 
+        // A save from a form opened before the entry was trashed comes back to
+        // that form, so what was typed isn't lost.
+        $edit = $this->url('admin.models.entries.edit', ['model' => $model->id, 'entry' => $trashed]);
         $this->actingAs($user)
+            ->from($edit)
             ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $trashed]), ['fields' => ['title' => 'Changed']])
-            ->assertRedirect($this->url('admin.models.entries.trash', ['model' => $model->id]));
+            ->assertRedirect($edit)
+            ->assertSessionHasErrors('form');
+        $this->get($edit)->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/entries/Edit'));
 
         $this->assertSame('Second', app(EntryManager::class)->get($model, $trashed)?->fields['title']);
+        $this->get($edit)->assertRedirect($this->url('admin.models.entries.trash', ['model' => $model->id]));
     }
 
     public function test_deleting_for_good_removes_a_trashed_entry()

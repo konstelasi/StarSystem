@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\TickRun;
 use App\StarDust\DailyJobs;
+use App\StarDust\QueuedWork;
 use App\StarDust\TickRunner;
 use App\Webhooks\WebhookSender;
 use Illuminate\Http\RedirectResponse;
@@ -27,21 +28,24 @@ class RunBackgroundWorkController extends Controller
      */
     private const SECONDS = 15;
 
-    public function __invoke(TickRunner $runner, DailyJobs $daily, WebhookSender $webhooks): RedirectResponse
+    public function __invoke(TickRunner $runner, QueuedWork $queued, DailyJobs $daily, WebhookSender $webhooks): RedirectResponse
     {
         abort_if(config('stardust.profile') === 'server', 409, 'This server keeps programs running for the background work.');
 
         // Finish the run even if the person leaves the page.
         ignore_user_abort(true);
 
-        $run = $runner->run('manual', min(self::SECONDS, (int) config('stardust.tick.url_budget')));
+        $budget = min(self::SECONDS, (int) config('stardust.tick.url_budget'));
+        $started = microtime(true);
+        $run = $runner->run('manual', $budget);
 
         if ($run->stop_reason !== TickStopReason::LOCK_CONTENDED->value) {
+            $queued->runInRequest((int) ($budget - (microtime(true) - $started)));
             $daily->runNext();
             $webhooks->sendDue(5);
         }
 
-        Inertia::flash('toast', $this->result($run));
+        Inertia::flash('toast', $this->result($run, $queued->waiting() > 0));
 
         return back();
     }
@@ -52,7 +56,7 @@ class RunBackgroundWorkController extends Controller
      *
      * @return array{type: string, message: string}
      */
-    private function result(TickRun $run): array
+    private function result(TickRun $run, bool $jobsWaiting): array
     {
         if ($run->error !== null) {
             $reason = is_a(Str::before($run->error, ': '), PDOException::class, true)
@@ -65,8 +69,16 @@ class RunBackgroundWorkController extends Controller
         return match ($run->stop_reason) {
             TickRunner::STOP_PAUSED => ['type' => 'warning', 'message' => 'Background work is paused while StarSystem updates itself. Try again when the update has finished.'],
             TickStopReason::LOCK_CONTENDED->value => ['type' => 'info', 'message' => 'Background work is already running, so nothing new was started.'],
-            TickStopReason::IDLE->value => ['type' => 'success', 'message' => 'Done. Nothing is left waiting.'],
-            default => ['type' => 'info', 'message' => 'There is still more to do. Press the button again to carry on.'],
+            TickStopReason::IDLE->value => $jobsWaiting ? $this->more() : ['type' => 'success', 'message' => 'Done. Nothing is left waiting.'],
+            default => $this->more(),
         };
+    }
+
+    /**
+     * @return array{type: string, message: string}
+     */
+    private function more(): array
+    {
+        return ['type' => 'info', 'message' => 'There is still more to do. Press the button again to carry on.'];
     }
 }

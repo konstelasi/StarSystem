@@ -22,6 +22,7 @@ final class PageHead
         private readonly MainAddress $address,
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
+        private readonly SiteLogo $logo,
     ) {}
 
     /**
@@ -157,7 +158,7 @@ final class PageHead
         ]);
 
         if ($match->kind === FrontendMatch::HOME) {
-            return $this->script([$site]);
+            return $this->script([$site, ...$this->organization()]);
         }
 
         $article = $this->isArticle($match, $entry);
@@ -179,6 +180,31 @@ final class PageHead
         ]);
 
         return $this->script([$site, $page, ...$this->trail($match, $title, $url)]);
+    }
+
+    /**
+     * Who runs the site, when the owner has said something about it. With an
+     * address it is a business people can go to.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function organization(): array
+    {
+        $business = $this->settings->business();
+        $logo = $this->logo->file($this->site->get()->name);
+        $facts = [...($logo === null ? [] : ['logo' => $this->address->of($logo->url)]), ...$business->facts()];
+
+        if ($facts === []) {
+            return [];
+        }
+
+        return [[
+            '@type' => $business->address === '' ? 'Organization' : 'LocalBusiness',
+            '@id' => $this->address->to().'#organization',
+            'name' => $this->site->get()->name,
+            'url' => $this->address->to(),
+            ...$facts,
+        ]];
     }
 
     /**
