@@ -127,6 +127,20 @@ class ApiErrorsTest extends TestCase
         $this->assertTrue($limits->take(null, '10.0.0.1')['allowed']);
     }
 
+    public function test_every_answer_tells_what_is_left_of_the_limit()
+    {
+        config(['starsystem.api.requests_without_key' => 2]);
+        $this->travelTo('2026-12-25 10:00:15');
+
+        $this->get('/api/v1/nothing')->assertNotFound()->assertHeader('X-RateLimit-Limit', '2')->assertHeader('X-RateLimit-Remaining', '1');
+
+        // A key that doesn't work counts against the address it comes from.
+        $this->get('/api/v1/nothing', ['Authorization' => 'Bearer ssk_wrong'])->assertUnauthorized()->assertJsonPath('code', 'key_invalid')->assertHeader('X-RateLimit-Remaining', '0');
+        $this->get('/api/v1/nothing')->assertStatus(429)
+            ->assertExactJson(['code' => 'rate_limited', 'message' => 'Too many requests. Try again in 45 seconds.', 'pointer' => null, 'details' => ['retry_after' => 45]])
+            ->assertHeader('Retry-After', '45');
+    }
+
     public function test_a_pointer_escapes_what_it_reserves()
     {
         $this->assertSame('/query/filter/a~1b~0c', Refusal::at('query', 'filter', 'a/b~c'));
