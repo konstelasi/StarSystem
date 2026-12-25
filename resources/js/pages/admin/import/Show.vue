@@ -14,6 +14,16 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -252,25 +262,13 @@ onBeforeUnmount(() => (left = true));
 watch(active, (on) => on && drive());
 
 const undoing = () => {
-    if (
-        window.confirm(
-            'Move every entry this import made to the trash? Models and media files stay.',
-        )
-    ) {
-        left = true;
-        router.post(undo.url(props.import.id), {}, { preserveState: false });
-    }
+    left = true;
+    router.post(undo.url(props.import.id), {}, { preserveState: false });
 };
 
 const forget = () => {
-    if (
-        window.confirm(
-            'Remove this import from the list? Its entries stay, and you can no longer undo it.',
-        )
-    ) {
-        left = true;
-        router.delete(destroy.url(props.import.id));
-    }
+    left = true;
+    router.delete(destroy.url(props.import.id));
 };
 </script>
 
@@ -287,23 +285,56 @@ const forget = () => {
             "
         >
             <template #actions>
-                <Button
+                <Dialog
                     v-if="
                         ['done', 'importing'].includes(props.import.status) &&
                         props.progress.done > 0
                     "
-                    variant="outline"
-                    @click="undoing"
                 >
-                    Undo this import
-                </Button>
-                <Button
-                    v-if="props.import.status !== 'undoing'"
-                    variant="ghost"
-                    @click="forget"
-                >
-                    Remove from list
-                </Button>
+                    <DialogTrigger as-child>
+                        <Button variant="outline">Undo this import</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Undo this import?</DialogTitle>
+                            <DialogDescription>
+                                Every entry this import made is moved to the
+                                trash. Models and files stay.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter class="gap-2">
+                            <DialogClose as-child>
+                                <Button variant="secondary">Cancel</Button>
+                            </DialogClose>
+                            <Button variant="destructive" @click="undoing">
+                                Undo the import
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+                <Dialog v-if="props.import.status !== 'undoing'">
+                    <DialogTrigger as-child>
+                        <Button variant="ghost">Remove from list</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>
+                                Remove this import from the list?
+                            </DialogTitle>
+                            <DialogDescription>
+                                Its entries stay, and you can no longer undo it.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter class="gap-2">
+                            <DialogClose as-child>
+                                <Button variant="secondary">Cancel</Button>
+                            </DialogClose>
+                            <Button variant="destructive" @click="forget">
+                                Remove
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </template>
         </PageHeader>
 
@@ -322,7 +353,7 @@ const forget = () => {
                 <p class="flex items-center gap-2 text-sm">
                     <Spinner />
                     <span v-if="props.import.status === 'scanning'">
-                        Reading the file. {{ read }} parts read so far.
+                        Reading the file. {{ read }} items read so far.
                     </span>
                     <span v-else-if="props.import.status === 'importing'">
                         Importing. {{ waiting }} of {{ total }} left.
@@ -354,7 +385,7 @@ const forget = () => {
                 The file holds {{ props.summary.categories }} categories,
                 {{ props.summary.tags }} tags,
                 {{ props.summary.authors.length }} authors and
-                {{ props.summary.media }} media files.
+                {{ props.summary.media }} attached files.
             </p>
 
             <fieldset
@@ -421,7 +452,7 @@ const forget = () => {
                             <label
                                 class="grid gap-1 text-xs text-muted-foreground"
                             >
-                                Slug
+                                Address name
                                 <Input v-model="choice.slug" />
                             </label>
                             <InputError
@@ -476,7 +507,7 @@ const forget = () => {
             >
                 <label class="flex items-center gap-2 text-sm font-medium">
                     <Checkbox v-model="media" />
-                    Copy the media files from the old site
+                    Copy the files from the old site
                 </label>
                 <div v-if="media" class="space-y-2 pl-6">
                     <p class="text-sm text-muted-foreground">
