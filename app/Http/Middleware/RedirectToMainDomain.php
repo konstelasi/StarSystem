@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Frontend\AddressConflicts;
+use App\Http\AddressConflicts;
 use App\Sites\CurrentSite;
 use Closure;
 use Illuminate\Http\RedirectResponse;

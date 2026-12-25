@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Frontend;
 
-use App\Frontend\HtmlCleaner;
+use App\Entries\HtmlCleaner;
 use App\Frontend\PresentedEntry;
 use App\Frontend\PresentedFile;
 use App\Frontend\PresentedLink;

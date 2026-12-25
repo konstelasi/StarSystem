@@ -2,6 +2,8 @@
 
 namespace App\Frontend;
 
+use App\Themes\ThemeManifest;
+
 /**
  * A theme folder that passed its checks: templates under views/, files
  * for the browser under assets/ and a theme.json that describes it.

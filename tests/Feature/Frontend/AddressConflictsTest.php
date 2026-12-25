@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Frontend;
 
-use App\Frontend\AddressConflicts;
+use App\Http\AddressConflicts;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 

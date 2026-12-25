@@ -2,6 +2,7 @@
 
 namespace App\Frontend;
 
+use App\Entries\HtmlCleaner;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\HtmlString;

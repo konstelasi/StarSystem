@@ -1,9 +1,9 @@
 <?php
 
-namespace Tests\Unit\Frontend;
+namespace Tests\Unit\Themes;
 
-use App\Frontend\InvalidThemeManifest;
-use App\Frontend\ThemeManifest;
+use App\Themes\InvalidThemeManifest;
+use App\Themes\ThemeManifest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

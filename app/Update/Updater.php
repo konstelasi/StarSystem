@@ -2,12 +2,12 @@
 
 namespace App\Update;
 
-use App\Frontend\InvalidThemeManifest;
-use App\Frontend\ThemeManifest;
 use App\Models\TickRun;
 use App\Modules\VersionConstraint;
 use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
+use App\Themes\InvalidThemeManifest;
+use App\Themes\ThemeManifest;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\Client\ConnectionException;

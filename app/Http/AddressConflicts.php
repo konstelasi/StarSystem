@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Frontend;
+namespace App\Http;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;

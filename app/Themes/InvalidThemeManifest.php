@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Frontend;
+namespace App\Themes;
 
 use RuntimeException;
 

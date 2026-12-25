@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Frontend;
+namespace App\Entries;
 
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;

@@ -2,12 +2,12 @@
 
 namespace App\Frontend\Http;
 
-use App\Frontend\AddressConflicts;
 use App\Frontend\EntryPresenter;
 use App\Frontend\FrontendMatch;
 use App\Frontend\FrontendRouter;
 use App\Frontend\Theme;
 use App\Frontend\ThemeManager;
+use App\Http\AddressConflicts;
 use App\Http\Controllers\Controller;
 use App\Models\Site;
 use App\Sites\CurrentSite;

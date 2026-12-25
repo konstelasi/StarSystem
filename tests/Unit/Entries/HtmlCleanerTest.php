@@ -1,8 +1,8 @@
 <?php
 
-namespace Tests\Unit\Frontend;
+namespace Tests\Unit\Entries;
 
-use App\Frontend\HtmlCleaner;
+use App\Entries\HtmlCleaner;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

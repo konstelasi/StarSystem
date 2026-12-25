@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Modules;
 
-use App\Frontend\ThemeManifest;
 use App\Modules\VersionConstraint;
+use App\Themes\ThemeManifest;
 use Tests\TestCase;
 
 class CoreVersionTest extends TestCase

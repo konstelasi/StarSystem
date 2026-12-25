@@ -3,6 +3,7 @@
 namespace App\Frontend;
 
 use App\Entries\EntryManager;
+use App\Entries\HtmlCleaner;
 use App\Files\File;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;

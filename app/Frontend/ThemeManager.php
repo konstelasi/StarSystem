@@ -4,6 +4,8 @@ namespace App\Frontend;
 
 use App\Models\Site;
 use App\Modules\VersionConstraint;
+use App\Themes\InvalidThemeManifest;
+use App\Themes\ThemeManifest;
 use LogicException;
 
 /**

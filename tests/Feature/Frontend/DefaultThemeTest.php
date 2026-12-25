@@ -2,14 +2,14 @@
 
 namespace Tests\Feature\Frontend;
 
-use App\Frontend\HtmlCleaner;
+use App\Entries\HtmlCleaner;
 use App\Frontend\PresentedEntry;
 use App\Frontend\PresentedFile;
 use App\Frontend\PresentedLink;
 use App\Frontend\Theme;
 use App\Frontend\ThemeManager;
-use App\Frontend\ThemeManifest;
 use App\Models\Site;
+use App\Themes\ThemeManifest;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\View;
 use Tests\TestCase;

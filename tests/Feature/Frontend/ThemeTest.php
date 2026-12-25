@@ -3,7 +3,7 @@
 namespace Tests\Feature\Frontend;
 
 use App\Frontend\Theme;
-use App\Frontend\ThemeManifest;
+use App\Themes\ThemeManifest;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Tests\TestCase;
