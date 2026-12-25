@@ -81,6 +81,8 @@ class EntryVersionController extends Controller
                 'latest' => $item['version'] === $this->entries->version($current),
             ])->values(),
             'next' => $rows->count() > self::PAGE_SIZE ? $list->last()['version'] : null,
+            // How many older versions this account may delete, all at once.
+            'deletable' => $this->mayForget($this->user($request), $model, $current) ? $this->versions->count($model, $entry) : 0,
             'limits' => ['days' => $this->limits->days(), 'count' => $this->limits->count()],
         ]);
     }
@@ -175,6 +177,30 @@ class EntryVersionController extends Controller
     }
 
     /**
+     * Removes every kept version of one entry, for when an old one holds
+     * something that must not be kept, such as someone's phone number.
+     * Whoever may delete the entry for good may do it.
+     */
+    public function destroy(Request $request, SchemaModel $model, int $entry, ActivityLog $activity): RedirectResponse
+    {
+        $current = $this->activeOr404($model, $entry);
+        abort_unless($this->mayForget($this->user($request), $model, $current), 403);
+
+        try {
+            $removed = $this->entries->forgetVersions($entry);
+        } catch (LockTimeoutException) {
+            return $this->back($model, $entry, 'error', 'Someone else is saving this entry. Try again in a moment.');
+        }
+
+        if ($removed > 0) {
+            // No value of the entry goes into the log.
+            $activity->record(ActivityAction::ENTRY_HISTORY_DELETED, $model, ['entry' => $entry, 'versions' => $removed]);
+        }
+
+        return $this->back($model, $entry, 'success', "This entry's history is deleted.");
+    }
+
+    /**
      * How long this site keeps old versions, for every entry on it.
      */
     public function limits(Request $request, ActivityLog $activity): RedirectResponse
@@ -204,6 +230,11 @@ class EntryVersionController extends Controller
     private function refusal(SchemaModel $model, Entry $current, User $user): ?string
     {
         return $this->publishing->problems($model, $current->fields, $current, $user)[''][0] ?? null;
+    }
+
+    private function mayForget(User $user, SchemaModel $model, Entry $current): bool
+    {
+        return $this->access->mayOnEntry($user, Ability::ENTRIES_DELETE, $this->entries->createdBy($current), $model->id);
     }
 
     private function back(SchemaModel $model, int $entry, string $type, string $message): RedirectResponse

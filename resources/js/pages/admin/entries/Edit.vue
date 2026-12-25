@@ -9,6 +9,7 @@ import EntryHistory from '@/components/entries/EntryHistory.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
@@ -35,6 +36,8 @@ const props = defineProps<{
         can_update: boolean;
         refused: string | null;
         published: boolean;
+        /** Null where the model has no drafts to tell apart. */
+        state: 'draft' | 'published' | null;
     };
     values: Record<string, unknown>;
     publishLocked: string | null;
@@ -143,6 +146,14 @@ const saveState = computed(() => {
     <PageBody>
         <PageHeader :title="`Edit ${model.label}`" :description="description">
             <template #actions>
+                <Badge
+                    v-if="entry.state"
+                    :variant="
+                        entry.state === 'published' ? 'secondary' : 'outline'
+                    "
+                >
+                    {{ entry.state === 'published' ? 'Published' : 'Draft' }}
+                </Badge>
                 <EntryHistory
                     :model-id="model.id"
                     :entry-id="entry.id"
