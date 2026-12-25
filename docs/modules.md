@@ -236,6 +236,75 @@ EntryWritten::listen(function (EntryWritten $event) {
 
 A listener that saves an entry is heard again. After 5 writes nested this way StarSystem stops announcing and logs it. Deleting a whole model doesn't announce its entries. Keep a listener quick and put slow work, such as sending mail, on the queue.
 
+### A model guard
+
+List `model_guard` under `points`. The guard is asked when the model builder shows what a save will do, when it saves, when a model is imported or copied, and before a model is deleted.
+
+```php
+use App\Models\SchemaModel;
+use App\Schema\ModelToCheck;
+use App\Schema\SchemaGuard;
+use App\Schema\SchemaGuards;
+
+class NotesGuard implements SchemaGuard
+{
+    public function errors(ModelToCheck $change): array
+    {
+        return [];
+    }
+
+    public function deleteProblem(SchemaModel $model): ?string
+    {
+        return $model->slug === 'notes' ? 'The Notes module uses this model. Switch the module off first.' : null;
+    }
+}
+
+// In your provider's boot():
+$this->app->make(SchemaGuards::class)->add('notes.kept', NotesGuard::class);
+```
+
+`errors()` answers a list of problems, each with `message` and with `field_uuid`, which is `null` for a problem with the whole model. `$change->current` is the model as saved, or `null` for a new one, and `$change->desired` is the model as it would become. Say in each sentence what depends on the model and where to undo that. If the guard throws, nothing is saved or deleted.
+
+### A part on an admin page
+
+List `view_slot` under `points` and set `assets` and `ui`. There are three places.
+
+| Class in `App\Slots` | Where the part shows | What the slot holds |
+| :-- | :-- | :-- |
+| `DashboardSlot` | On the dashboard | nothing |
+| `EntryListSlot` | Above a model's list of entries, not in its trash | `model` |
+| `EntryFormSlot` | Beside the form of an entry | `model` and `entryId`, which is `null` for a new entry |
+
+```php
+use App\Models\User;
+use App\Slots\DashboardSlot;
+use App\Slots\Slot;
+use App\Slots\SlotPart;
+
+class CountPart implements SlotPart
+{
+    public function script(): string
+    {
+        return 'notes.js';
+    }
+
+    public function component(): string
+    {
+        return 'NoteCount';
+    }
+
+    public function props(Slot $slot, User $user): ?array
+    {
+        return $user->can('notes.view') ? ['count' => 2] : null;
+    }
+}
+
+// In your provider's boot():
+DashboardSlot::add('notes.count', CountPart::class);
+```
+
+The script exports the component under the name `component()` gives, built like a page's script. Return `null` to show nothing. Anyone who can open the page sees the part, so check there what this person may see. A part that throws is left out, the page opens without it, and the Modules page shows why.
+
 ### A field type
 
 List the type under `field_types` in `module.json` and set `assets` and `ui`. No entry under `points` is needed. The type's key is your slug, a dot and the listed name.

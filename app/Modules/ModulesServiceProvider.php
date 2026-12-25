@@ -2,7 +2,6 @@
 
 namespace App\Modules;
 
-use App\Hooks\Hook;
 use App\Models\Module;
 use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
@@ -28,10 +27,6 @@ class ModulesServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(base_path('routes/modules.php'));
 
         $this->app->make(ModuleLoader::class)->bootLoaded();
-
-        // For modules that build on each other: fired once every provider,
-        // core and module, has booted.
-        $this->app->booted(fn () => Hook::doAction('core.modules:init'));
 
         Inertia::share('moduleNotices', fn (Request $request) => $this->notices($request));
         Inertia::share('modulePages', fn (Request $request) => $request->user() === null

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import HookSlot from '@/components/HookSlot.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PlaceholderPattern from '@/components/PlaceholderPattern.vue';
@@ -22,6 +23,8 @@ defineOptions({
 
     <PageBody>
         <PageHeader title="Dashboard" />
+
+        <HookSlot name="dashboard" />
 
         <div class="grid auto-rows-min gap-4 md:grid-cols-3">
             <div

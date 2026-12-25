@@ -25,6 +25,10 @@ use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use App\Settings\KeepingTimes;
+use App\Slots\EntryFormSlot;
+use App\Slots\EntryListSlot;
+use App\Slots\Slot;
+use App\Slots\SlotRenderer;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -291,6 +295,7 @@ class EntryController extends Controller
             ],
             'nextCursor' => $page->nextCursor?->opaque,
             'trashDays' => app(KeepingTimes::class)->entryTrashDays(),
+            'hookSlots' => fn () => ['entry_list' => $trashed ? [] : $this->parts(new EntryListSlot($model), $request)],
         ]);
     }
 
@@ -303,6 +308,7 @@ class EntryController extends Controller
             // Why nothing can be created here, on a model where all is public.
             'refused' => $this->publishing->problems($model, [], null, $this->user($request))[''][0] ?? null,
             'fieldComponents' => (object) $this->types->components(),
+            'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, null), $request)],
         ]);
     }
 
@@ -341,6 +347,7 @@ class EntryController extends Controller
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
             'fieldComponents' => (object) $this->types->components(),
+            'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, $found->id), $request)],
             'entry' => [
                 'id' => $found->id,
                 // Sent back with the save, so one made from an older version
@@ -483,6 +490,14 @@ class EntryController extends Controller
         return isset($names[$id])
             ? ['state' => 'known', 'name' => $names[$id]]
             : ['state' => 'former', 'name' => null];
+    }
+
+    /**
+     * @return list<array{component: string, props: array<string, mixed>, src: string}>
+     */
+    private function parts(Slot $slot, Request $request): array
+    {
+        return app(SlotRenderer::class)->render($slot, $this->user($request));
     }
 
     private function user(Request $request): User

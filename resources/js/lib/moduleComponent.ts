@@ -14,12 +14,22 @@ const NotLoaded = defineComponent({
         ),
 });
 
+const Nothing = defineComponent({
+    inheritAttrs: false,
+    setup: () => () => null,
+});
+
 /**
  * A component from a module's prebuilt script, by the name it is exported
- * under. A script that can't be loaded shows a sentence in its place.
+ * under. A script that can't be loaded shows a sentence in its place, or
+ * nothing when `quiet`.
  */
-export function moduleComponent(src: string, name: string): Component {
-    const key = `${name}@${src}`;
+export function moduleComponent(
+    src: string,
+    name: string,
+    quiet = false,
+): Component {
+    const key = `${quiet}:${name}@${src}`;
     let component = components.get(key);
 
     if (!component) {
@@ -40,7 +50,7 @@ export function moduleComponent(src: string, name: string): Component {
 
                 return found;
             },
-            errorComponent: NotLoaded,
+            errorComponent: quiet ? Nothing : NotLoaded,
         });
         components.set(key, component);
     }

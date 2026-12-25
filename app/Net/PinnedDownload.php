@@ -22,11 +22,12 @@ final class PinnedDownload
      * @param  int  $seconds  For the whole of it, redirects included.
      * @param  int  $redirects  How many to follow.
      * @param  list<string>|null  $hosts  The only hosts that may be asked, in lowercase. Any public one when null.
+     * @param  bool  $sameHost  Whether a redirect has to stay on the host first asked.
      * @return string The path of the file, which the caller removes.
      *
      * @throws FetchRefused
      */
-    public function toFile(string $url, int $mostBytes, int $seconds = 15, int $redirects = 3, bool $httpsOnly = true, ?array $hosts = null): string
+    public function toFile(string $url, int $mostBytes, int $seconds = 15, int $redirects = 3, bool $httpsOnly = true, ?array $hosts = null, bool $sameHost = false): string
     {
         // Without curl the request would go through PHP's own stream wrapper,
         // which looks the name up again and can't be held to an IP.
@@ -36,6 +37,7 @@ final class PinnedDownload
 
         $until = microtime(true) + $seconds;
         $target = $this->guard->check($url, $httpsOnly, $hosts);
+        $onward = $sameHost ? [$target['host']] : $hosts;
         $file = (string) tempnam(sys_get_temp_dir(), 'ss-fetch-');
         $kept = false;
 
@@ -67,7 +69,7 @@ final class PinnedDownload
                     ->get($target['url']);
 
                 if (in_array($response->status(), [301, 302, 303, 307, 308], true) && $response->header('Location') !== '') {
-                    $target = $this->guard->check($this->resolve($target, $response->header('Location')), $httpsOnly, $hosts);
+                    $target = $this->guard->check($this->resolve($target, $response->header('Location')), $httpsOnly, $onward);
 
                     continue;
                 }

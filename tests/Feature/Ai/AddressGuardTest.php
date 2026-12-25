@@ -4,6 +4,7 @@ namespace Tests\Feature\Ai;
 
 use App\Ai\AddressGuard;
 use App\Ai\AiException;
+use App\Net\UrlGuard;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -59,7 +60,7 @@ class AddressGuardTest extends TestCase
     #[DataProvider('privateAddresses')]
     public function test_a_private_address_is_refused_even_beside_a_public_one(string $ip)
     {
-        $this->assertFalse(AddressGuard::isPublic($ip));
+        $this->assertFalse(UrlGuard::isPublic($ip));
 
         $this->expectException(AiException::class);
         $this->guard(['93.184.215.14', $ip])->check('https://models.example.com/v1');
