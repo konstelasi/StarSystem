@@ -665,7 +665,7 @@ class EntryControllerTest extends TestCase
     {
         $authors = $this->create('authors', 'Authors');
         $posts = $this->create('posts', 'Posts');
-        $link = fn (string $key) => ['link' => ['model' => $authors->id, 'label_field' => $this->fieldId($authors, $key)], 'multiple' => false];
+        $link = fn (string $key) => ['target' => ['model' => $authors->id, 'label_field' => $this->fieldId($authors, $key)], 'multiple' => false];
 
         // Both link to Authors. The author is named by the title, the reviewer by the body.
         $schema = ModelSchema::fromModel($posts);
@@ -854,7 +854,7 @@ class EntryControllerTest extends TestCase
         $authors = $this->create('authors', 'Authors');
         $posts = $this->create('posts', 'Posts');
         $title = (string) $authors->fields()->where('key', 'title')->value('id');
-        $link = fn (bool $multiple) => ['link' => ['model' => $authors->id, 'label_field' => $title], 'multiple' => $multiple];
+        $link = fn (bool $multiple) => ['target' => ['model' => $authors->id, 'label_field' => $title], 'multiple' => $multiple];
 
         $schema = ModelSchema::fromModel($posts);
         $result = app(SchemaManager::class)->save($posts, $schema->withFields([

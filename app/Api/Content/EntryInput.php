@@ -90,7 +90,7 @@ final class EntryInput
         }
 
         $wrongKeys = array_diff(array_map(strval(...), array_keys($sent)), array_keys($given));
-        $view->prepare(array_values(array_filter($model->fields->where('type', 'relation')->map(fn (SchemaField $field) => RelationType::link($field->settings)['model'])->all())));
+        $view->prepare(array_values(array_filter($model->fields->where('type', 'relation')->map(fn (SchemaField $field) => RelationType::target($field->settings)['model'])->all())));
         $hidden = $this->hiddenLinks($view, $model);
 
         if ($stored === null) {
@@ -198,7 +198,7 @@ final class EntryInput
     private function hiddenLinks(CallerView $view, SchemaModel $model): array
     {
         return array_values($model->fields->where('type', 'relation')->filter(function (SchemaField $field) use ($view) {
-            $id = RelationType::link($field->settings)['model'];
+            $id = RelationType::target($field->settings)['model'];
 
             return $id === null || (! $view->caller->sees($id) && ! $view->caller->seesDrafts($id));
         })->pluck('key')->all());
@@ -220,7 +220,7 @@ final class EntryInput
 
         foreach ($model->fields->where('type', 'relation')->whereIn('key', array_keys($new)) as $field) {
             $ids = array_values(array_diff(RelationType::ids($new[$field->key]), RelationType::ids($kept[$field->key] ?? null)));
-            $target = RelationType::link($field->settings)['model'];
+            $target = RelationType::target($field->settings)['model'];
 
             if ($ids !== []) {
                 $fresh[] = [$field, $target, $ids];

@@ -17,7 +17,7 @@ import {
 import type { BuilderModel, ModelLink } from '@/types/schema';
 
 /**
- * Edits a relation field's `link` setting: which model it links to, and which
+ * Edits a relation field's `target` setting: which model it links to, and which
  * field of that model names its entries. The fields on offer follow the
  * chosen model. When that is this model they are the live ones, so a field
  * added a moment ago is already a choice.

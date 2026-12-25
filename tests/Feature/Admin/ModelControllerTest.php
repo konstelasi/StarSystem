@@ -340,7 +340,7 @@ class ModelControllerTest extends TestCase
 
         $result = $this->manager()->save($from, $schema->withFields([
             ...$schema->fields,
-            new FieldSpec((string) Str::uuid(), $key, Str::headline($key), 'relation', ['link' => ['model' => $to->id, 'label_field' => $title]]),
+            new FieldSpec((string) Str::uuid(), $key, Str::headline($key), 'relation', ['target' => ['model' => $to->id, 'label_field' => $title]]),
         ]));
 
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());

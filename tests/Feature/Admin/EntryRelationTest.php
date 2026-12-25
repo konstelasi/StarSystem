@@ -281,7 +281,7 @@ class EntryRelationTest extends TestCase
                 $key,
                 Str::headline($key),
                 'relation',
-                ['link' => ['model' => $this->authors->id, 'label_field' => $title], 'multiple' => $links[$key]['multiple'] ?? false],
+                ['target' => ['model' => $this->authors->id, 'label_field' => $title], 'multiple' => $links[$key]['multiple'] ?? false],
                 required: $links[$key]['required'] ?? false,
             ), array_keys($links)),
         ]));

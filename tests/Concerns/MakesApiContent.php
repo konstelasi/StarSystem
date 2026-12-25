@@ -64,8 +64,8 @@ trait MakesApiContent
                 ['value' => 'bread', 'label' => 'Bread'], ['value' => 'news', 'label' => 'News'],
             ])]),
             new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
-            new FieldSpec((string) Str::uuid(), 'author', 'Author', 'relation', ['link' => ['model' => $this->authors->id, 'label_field' => $this->fieldId($this->authors, 'name')]]),
-            new FieldSpec((string) Str::uuid(), 'order', 'Order', 'relation', ['link' => ['model' => $this->orders->id, 'label_field' => $this->fieldId($this->orders, 'buyer')]]),
+            new FieldSpec((string) Str::uuid(), 'author', 'Author', 'relation', ['target' => ['model' => $this->authors->id, 'label_field' => $this->fieldId($this->authors, 'name')]]),
+            new FieldSpec((string) Str::uuid(), 'order', 'Order', 'relation', ['target' => ['model' => $this->orders->id, 'label_field' => $this->fieldId($this->orders, 'buyer')]]),
             new FieldSpec((string) Str::uuid(), 'cover', 'Cover', 'file'),
         ]);
         $this->drain();

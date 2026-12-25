@@ -40,7 +40,7 @@ export type OptionsSource = {
     options: { value: string; label: string }[];
 };
 
-// A relation field's `link` setting: the model it links to, as ss_models.id,
+// A relation field's `target` setting: the model it links to, as ss_models.id,
 // and the field of that model (ss_fields.id) that names its entries
 export type ModelLink = { model: number | null; label_field: string | null };
 

@@ -272,7 +272,7 @@ class ModelTransferTest extends TestCase
      */
     private function linkTo(SchemaModel $target): array
     {
-        return ['link' => ['model' => $target->id, 'label_field' => (string) $target->fields()->where('key', 'title')->value('id')], 'multiple' => false];
+        return ['target' => ['model' => $target->id, 'label_field' => (string) $target->fields()->where('key', 'title')->value('id')], 'multiple' => false];
     }
 
     /**
