@@ -61,6 +61,14 @@ final class ActivityAction
 
     public const TWO_FACTOR_REQUIREMENT_CHANGED = 'role.two_factor_changed';
 
+    public const KEY_CREATED = 'api_key.created';
+
+    public const KEY_UPDATED = 'api_key.updated';
+
+    public const KEY_ROTATED = 'api_key.rotated';
+
+    public const KEY_REVOKED = 'api_key.revoked';
+
     public const SITE_UPDATED = 'site.updated';
 
     public const ACCOUNT_UPDATED = 'account.updated';
@@ -107,6 +115,12 @@ final class ActivityAction
                 self::ROLE_DELETED => 'Deleted a role',
                 self::ROLE_DUPLICATED => 'Copied a role',
                 self::TWO_FACTOR_REQUIREMENT_CHANGED => 'Changed which roles must use two-factor sign-in',
+            ],
+            'API keys' => [
+                self::KEY_CREATED => 'Created an API key',
+                self::KEY_UPDATED => 'Changed an API key',
+                self::KEY_ROTATED => 'Gave an API key a new secret',
+                self::KEY_REVOKED => 'Revoked an API key',
             ],
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s theme or addresses',

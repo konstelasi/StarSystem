@@ -1,5 +1,6 @@
 <?php
 
+use App\Api\Http\IdentifyApiCaller;
 use App\Api\Http\RefuseApiErrors;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
@@ -37,8 +38,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->convertEmptyStringsToNull(except: [$api]);
 
         $middleware->alias([
+            'api.caller' => IdentifyApiCaller::class,
             'site.member' => EnsureSiteMember::class,
             'verified' => EnsureEmailIsVerified::class,
+        ]);
+
+        // No session, cookies or CSRF here. Each request says who it is.
+        $middleware->api(prepend: [
+            ResolveSite::class,
+            IdentifyApiCaller::class,
         ]);
 
         $middleware->web(prepend: [

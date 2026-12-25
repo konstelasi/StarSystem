@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Models\ApiKey;
 use App\Models\Role;
 use App\Models\SiteInvite;
 use App\Models\SiteUser;
@@ -14,6 +15,9 @@ use App\Sites\CurrentSite;
  * The install owner may do anything on every site. Everyone else holds the
  * abilities of the role their membership of the current site gives them, and
  * none at all on a site they don't belong to.
+ *
+ * The account an API key acts as holds what its key may do, but is no member
+ * and never signs in.
  *
  * A role holds an ability for every model, or for particular models only.
  * Asked about one model, the account holds it if it holds it for every model
@@ -196,6 +200,10 @@ class SiteAccess
      */
     public function maySignIn(User $user): bool
     {
+        if ($user->is_api_key) {
+            return false;
+        }
+
         if ($this->isMember($user)) {
             return true;
         }
@@ -238,6 +246,12 @@ class SiteAccess
      */
     private function load(User $user): array
     {
+        if ($user->is_api_key) {
+            $key = ApiKey::query()->with('role')->where('user_id', $user->id)->first();
+
+            return [...$this->nothing(), 'grants' => $key?->grants() ?? new Grants];
+        }
+
         $membership = SiteUser::query()->with('role')->where('user_id', $user->id)->first();
 
         if ($membership === null) {

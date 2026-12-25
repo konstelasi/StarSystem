@@ -11,11 +11,9 @@ use App\Models\Role;
 use App\Models\SiteInvite;
 use App\Models\SiteUser;
 use App\Models\User;
-use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -35,7 +33,6 @@ class InviteController extends Controller
     public function __construct(
         private readonly Invitations $invitations,
         private readonly SiteAccess $access,
-        private readonly CurrentSite $site,
         private readonly ActivityLog $activity,
     ) {}
 
@@ -49,9 +46,7 @@ class InviteController extends Controller
 
         $request->validate([
             'email' => ['required', 'string', 'max:5000'],
-            'role_id' => ['required', 'integer', Rule::exists('ss_roles', 'id')->where(
-                fn ($query) => $query->whereNull('tenant_id')->orWhere('tenant_id', $this->site->tenantId()),
-            )],
+            'role_id' => ['required', 'integer', Role::existsHere()],
         ]);
 
         $emails = $this->addresses($request->string('email')->toString());
