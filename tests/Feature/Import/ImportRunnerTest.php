@@ -9,6 +9,7 @@ use App\Files\File;
 use App\Import\WordPress\ImportRunner;
 use App\Import\WordPress\ModelPlanner;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
@@ -17,9 +18,12 @@ use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
 use App\Net\UrlGuard;
+use App\Schema\Operations\RenameField;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Modules\Frontend\FrontendRoute;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\UsesStarDust;
@@ -171,6 +175,27 @@ class ImportRunnerTest extends TestCase
 
         $this->assertSame(['hello-world', 'hello-world-11'], $slugs());
         $this->assertSame($entryId, $link->refresh()->entry_id);
+    }
+
+    public function test_posts_wait_for_a_rename_that_was_only_half_recorded()
+    {
+        $posts = app(ModelPlanner::class)->create('posts', 'Posts', null)->model;
+        $this->assertNotNull($posts);
+        $this->drain();
+
+        $content = $posts->fields()->where('key', 'content')->firstOrFail();
+        $rename = new RenameField($content->id, $content->stardust_field_id, 'Content', 'content', 'text');
+        SchemaChange::create(['batch' => (string) Str::uuid(), 'model_id' => $posts->id, 'op' => 'rename', 'field_id' => $content->id, 'payload' => $rename->payload(), 'status' => SchemaChange::FAILED]);
+        app(StarDustService::class)->renameField($posts->stardust_model_id, $content->stardust_field_id, 'text');
+        $this->drain();
+
+        $import = $this->scanned();
+        $this->begin($import, ['post' => $posts]);
+
+        $failed = $import->rows()->where('state', WordPressImportRow::FAILED)->get();
+        $this->assertCount(2, $failed);
+        $this->assertStringContainsString('model builder', $failed[0]->notes[0]);
+        $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
     }
 
     public function test_someone_who_may_not_publish_brings_nothing_into_a_model_where_all_is_public()

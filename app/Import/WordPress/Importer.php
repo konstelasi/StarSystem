@@ -16,6 +16,7 @@ use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
 use App\PublicAccess\PublishRule;
+use App\Schema\SchemaManager;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use StarDust\Read\Entry;
@@ -50,6 +51,7 @@ final class Importer
         private readonly AbilityRegistry $abilities,
         private readonly SiteAccess $access,
         private readonly PublishRule $publishing,
+        private readonly SchemaManager $schema,
     ) {}
 
     /**
@@ -229,6 +231,13 @@ final class Importer
             // The entry or its model has been deleted for good since.
             $link->delete();
             $link = null;
+        }
+
+        // The content of a renamed field would be written under its old name.
+        if ($this->schema->outOfStep($model)) {
+            $this->finish($row, WordPressImportRow::FAILED, ["The last change to this model didn't finish. Finish it in the model builder, then import the file again."]);
+
+            return;
         }
 
         // Asked for each post, since the model may have been opened to everyone
