@@ -6,10 +6,12 @@ use App\Hooks\Hook;
 use App\Models\Module;
 use App\Models\User;
 use App\Modules\ModuleManager;
+use App\Modules\SafeMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\InteractsWithModules;
 use Tests\TestCase;
 
@@ -81,6 +83,24 @@ class SafeModeTest extends TestCase
         $this->actingAs($other)
             ->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->where('moduleNotices', null));
+    }
+
+    public function test_a_noted_error_is_shown_while_the_module_stays_on()
+    {
+        app(SafeMode::class)->note('example', 'Its entry check failed: broken.', new RuntimeException('broken'));
+
+        $owner = User::factory()->installOwner()->create();
+        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()]);
+
+        $this->assertTrue(Module::where('slug', 'example')->sole()->enabled);
+        $this->get(route('admin.modules.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('modules.0.enabled', true)
+            ->where('modules.0.lastError', 'Its entry check failed: broken.')
+        );
+
+        $this->post(route('admin.modules.dismiss', 'example'))->assertRedirect();
+
+        $this->assertNull(Module::where('slug', 'example')->sole()->last_error);
     }
 
     public function test_a_module_whose_files_are_gone_is_switched_off()

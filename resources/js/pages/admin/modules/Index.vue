@@ -181,9 +181,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         class="grid gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3"
                     >
                         <p class="font-medium text-destructive">
-                            Switched off after an error<template
-                                v-if="module.lastErrorAt"
-                            >
+                            {{
+                                module.enabled
+                                    ? 'Last error, and the module is still on'
+                                    : 'Switched off after an error'
+                            }}<template v-if="module.lastErrorAt">
                                 on
                                 {{ formatTime(module.lastErrorAt) }}</template
                             >
