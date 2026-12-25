@@ -15,9 +15,9 @@ use InvalidArgumentException;
 abstract class Slot
 {
     /**
-     * Lower numbers show first.
+     * Lower numbers show first. A name that is not a SlotPart is refused.
      *
-     * @param  SlotPart|class-string<SlotPart>  $part
+     * @param  SlotPart|string  $part  An object or the name of its class.
      *
      * @throws InvalidArgumentException
      */
@@ -31,9 +31,7 @@ abstract class Slot
         }
 
         if (! is_a($part, SlotPart::class, true)) {
-            $given = is_object($part) ? $part::class : $part;
-
-            throw new InvalidArgumentException("[{$key}] can't be added, because {$given} isn't a class that implements ".SlotPart::class.'.');
+            throw new InvalidArgumentException("[{$key}] can't be added, because {$part} isn't a class that implements ".SlotPart::class.'.');
         }
 
         $hooks->extend(static::class, $key, $part, $order);
