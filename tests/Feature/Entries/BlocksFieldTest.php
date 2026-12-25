@@ -107,6 +107,7 @@ class BlocksFieldTest extends TestCase
         $this->keepsWhatItsTypeStoppedListing();
         $this->restoresOneBlock();
         $this->restoresWhatIsNowRefused();
+        $this->hidesABlock();
         $this->editsAPageOverTheLimit();
     }
 
@@ -312,6 +313,31 @@ class BlocksFieldTest extends TestCase
     }
 
     /** A rich text field has no limit, so its page can be too long once it is blocks. */
+    /** Hiding alone is a save, and an older version brings the block back into view. */
+    private function hidesABlock(): void
+    {
+        $shown = [
+            ['id' => 'show0001', 'type' => 'text', 'data' => ['body' => '<p>Open.</p>']],
+            ['id' => 'away0001', 'type' => 'text', 'data' => ['body' => '<p>Holiday hours.</p>']],
+        ];
+        $this->save($shown)->assertSessionHasNoErrors();
+        $then = $this->version();
+
+        $this->save([$shown[0], [...$shown[1], 'hidden' => true]])->assertSessionHasNoErrors();
+        $this->assertVersion($then + 1);
+        $this->assertTrue($this->body()[1]['hidden']);
+        $this->assertArrayNotHasKey('hidden', $this->body()[0]);
+        $this->save($this->body())->assertSessionHasNoErrors();
+        $this->assertVersion($then + 1);
+
+        $this->save([$shown[0], [...$shown[1], 'hidden' => 'perhaps']])
+            ->assertSessionHasErrors(['fields.body.1' => 'Block 2 says neither yes nor no to being hidden. Send true or false.']);
+
+        $this->restore($then);
+        $this->assertVersion($then + 2);
+        $this->assertEquals($shown, $this->body());
+    }
+
     private function editsAPageOverTheLimit(): void
     {
         $long = fn (int $letters) => [['id' => 'long0001', 'type' => 'text', 'data' => ['body' => str_repeat('a', $letters)]]];

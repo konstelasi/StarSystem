@@ -110,5 +110,14 @@ class BlockTextsTest extends TestCase
         $this->assertStringContainsString('oven.jpg', $seen);
         $this->assertStringNotContainsString('strong>', $seen);
         $this->assertStringNotContainsString('hero0001', $seen);
+
+        // A hidden block is left out of the short text, and a search by a key
+        // that was given it finds its words.
+        $page = $this->page();
+        $page['content'][0]['hidden'] = true;
+
+        $this->assertSame('We bake sourdough.', $texts->inWords($this->model(), $page)['content']);
+        $this->assertStringContainsString('Open again', (string) json_encode($texts->searchable($this->model(), $page)));
+        $this->assertTrue($texts->written($page['content'])[0]['hidden']);
     }
 }

@@ -18,7 +18,12 @@ describe('copyValues', () => {
     it('gives the blocks new ids and says where each came from', () => {
         const body = [
             { id: 'hero0001', type: 'hero', data: { title: 'Bread' } },
-            { id: 'gone0001', type: 'shop.product', data: { sku: 'A1' } },
+            {
+                id: 'gone0001',
+                type: 'shop.product',
+                data: { sku: 'A1' },
+                hidden: true,
+            },
         ];
 
         const { values, blockIds } = copyValues([field('body', 'blocks')], {
@@ -33,6 +38,7 @@ describe('copyValues', () => {
         expect(copies.map((block) => block.data)).toEqual(
             body.map((block) => block.data),
         );
+        expect(copies.map((block) => 'hidden' in block)).toEqual([false, true]);
         expect(blockIds).toEqual({
             body: { [ids[0]]: 'hero0001', [ids[1]]: 'gone0001' },
         });

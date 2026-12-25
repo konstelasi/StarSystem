@@ -116,6 +116,18 @@ class ContactBlockTest extends TestCase
         $this->assertThemesDecideHowTheyShowIt();
         $this->assertTheWebsitePageKnowsTheFormShows();
 
+        // Hidden, the block holds the form no longer, so it stands where the
+        // theme puts it, and a theme that prints none shows none.
+        $entries->update($pages, $contact, [...$saved, 'content' => [$content[0], [...$content[1], 'hidden' => true], $content[2]]]);
+        $this->drain();
+        $this->visit('/contact')->assertOk()->assertSeeInOrder(['Below the form.', '<form '], false)->assertDontSee('Write to us')->assertDontSee('block-bbbbbbbb', false);
+        $this->visit('/contact.md')->assertOk()->assertDontSee('Write to us');
+        $this->useTheme(['entry' => '{!! $entry->html(\'content\') !!}'], function (): void {
+            $this->visit('/contact')->assertOk()->assertSee('Below the form.')->assertDontSee('<form', false);
+        });
+        $entries->update($pages, $contact, $saved);
+        $this->drain();
+
         // With no page chosen there is no form, and the block shows nothing.
         $this->choose('');
         $this->visit('/contact')->assertOk()->assertSee('Below the form.')->assertDontSee('Write to us')->assertDontSee('<form', false);

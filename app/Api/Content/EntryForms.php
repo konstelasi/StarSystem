@@ -2,6 +2,7 @@
 
 namespace App\Api\Content;
 
+use App\Blocks\BlockList;
 use App\Blocks\FieldFiles;
 use App\Entries\EntryManager;
 use App\Files\File;
@@ -34,10 +35,11 @@ final class EntryForms
         /** @var Collection<int, SchemaField> $fields */
         $fields = $only === null ? $model->fields : $model->fields->whereIn('key', $only)->values();
         $seen = array_values(array_filter($entries, fn (Entry $entry) => $view->sees($model, $entry)));
+        $drafts = $view->caller->seesDrafts($model->id);
         $labels = $this->labels($view, $fields, $seen);
-        $files = $this->files($fields, $seen);
+        $files = $this->files($fields, $seen, $drafts);
 
-        return array_map(function (Entry $entry) use ($view, $model, $fields, $labels, $files) {
+        return array_map(function (Entry $entry) use ($view, $model, $fields, $labels, $files, $drafts) {
             $form = $this->envelope($view, $model, $entry);
 
             // Written by a key that can't read it back.
@@ -48,11 +50,22 @@ final class EntryForms
             $values = [];
 
             foreach ($fields as $field) {
-                $values[$field->key] = $this->values->out($field, $entry->fields[$field->key] ?? null, $labels[$field->key] ?? [], $files);
+                $values[$field->key] = $this->values->out($field, $this->held($field, $entry, $drafts), $labels[$field->key] ?? [], $files);
             }
 
             return [...$form, 'fields' => (object) $values];
         }, $entries);
+    }
+
+    /**
+     * What the entry holds in a field, as far as the caller gets it. A hidden
+     * block is for those who see drafts.
+     */
+    private function held(SchemaField $field, Entry $entry, bool $drafts): mixed
+    {
+        $value = $entry->fields[$field->key] ?? null;
+
+        return $field->type === 'blocks' && ! $drafts ? BlockList::visible($value) : $value;
     }
 
     /**
@@ -143,13 +156,13 @@ final class EntryForms
      * @param  list<Entry>  $entries
      * @return array<string, array<string, mixed>> By lowercase uuid.
      */
-    private function files(Collection $fields, array $entries): array
+    private function files(Collection $fields, array $entries, bool $drafts): array
     {
         $ids = [];
 
         foreach ($fields as $field) {
             foreach ($entries as $entry) {
-                $ids = [...$ids, ...FieldFiles::ids($field, $entry->fields[$field->key] ?? null)];
+                $ids = [...$ids, ...FieldFiles::ids($field, $this->held($field, $entry, $drafts))];
             }
         }
 

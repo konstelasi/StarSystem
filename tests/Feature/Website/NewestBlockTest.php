@@ -67,6 +67,7 @@ class NewestBlockTest extends TestCase
 
         $entries->create($news, ['slug' => 'bread-5', 'title' => 'Bread 5', 'published' => 1, 'photo' => $photo->uuid, 'content' => [
             ['id' => 'ffffffff', 'type' => 'text', 'data' => ['body' => '<p>Still warm.</p>']],
+            ['id' => 'hhhhhhhh', 'type' => 'text', 'data' => ['body' => '<p>Marzipan week.</p>'], 'hidden' => true],
             $newest('gggggggg', ['list' => 'news']),
         ]]);
         $entries->create($news, ['slug' => 'unbaked', 'title' => 'Unbaked draft', 'published' => 0]);
@@ -112,6 +113,15 @@ class NewestBlockTest extends TestCase
 
         $this->assertStringContainsString('## One more look', $markdown);
         $this->assertStringContainsString('[Bread 5](http://'.$this->site->domains[0].'/news/bread-5.md)', $markdown);
+        // A block hidden in a listed entry stays away from the list that shows it.
+        $list = $this->get('http://'.$this->site->domains[0].'/news')->assertOk()->getContent();
+        $llms = $this->get('http://'.$this->site->domains[0].'/llms.txt')->assertOk()->getContent();
+
+        foreach ([$html, $markdown, $list, $llms] as $given) {
+            $this->assertStringNotContainsString('Marzipan', $given);
+        }
+
+        $this->assertStringContainsString('>Bread 5</a>', $list);
         $this->assertStringNotContainsString('Which list', $markdown);
         $this->assertStringNotContainsString('Nowhere', $markdown);
 

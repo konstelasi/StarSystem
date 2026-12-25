@@ -77,6 +77,9 @@ const hasContents = (
                             }}”</ins
                         ></template
                     ><template v-else>.</template>
+                    <template v-if="block.hidden">{{
+                        ' It is hidden.'
+                    }}</template>
                 </p>
                 <p v-else-if="block.kind === 'removed'" class="break-words">
                     {{ block.label }} was removed<template v-if="block.words"
@@ -96,6 +99,14 @@ const hasContents = (
                     >
                         from {{ block.from }} to {{ block.to }}</template
                     >.
+                </p>
+                <p v-if="block.kind === 'changed' && block.visibility">
+                    {{ block.label }}
+                    {{
+                        block.visibility === 'hidden'
+                            ? 'was hidden.'
+                            : 'is shown again.'
+                    }}
                 </p>
 
                 <div v-if="hasContents(block)" class="grid gap-2 border-l pl-3">

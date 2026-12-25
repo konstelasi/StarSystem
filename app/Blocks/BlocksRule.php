@@ -82,6 +82,10 @@ final class BlocksRule implements ValidationRule, ValidatorAwareRule
             return;
         }
 
+        if (array_key_exists('hidden', $block) && ! is_bool($block['hidden'])) {
+            $this->say($place, "Block {$number} says neither yes nor no to being hidden. Send true or false.");
+        }
+
         $id = is_string($block['id'] ?? null) ? $block['id'] : '';
         $before = $id === '' ? null : ($held[$id] ?? null);
         $before = ($before['type'] ?? null) === $block['type'] ? $before : null;

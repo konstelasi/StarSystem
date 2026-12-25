@@ -118,7 +118,7 @@
         {
             "name": "read_entry",
             "title": "Read an entry",
-            "description": "Returns one entry with its fields and its version, which every change to the entry needs. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\". A text inside a block is named by field, block id and value, such as \"content.k3f9a2c1.title\".",
+            "description": "Returns one entry with its fields and its version, which every change to the entry needs. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\". A text inside a block is named by field, block id and value, such as \"content.k3f9a2c1.title\". A block with hidden set to true is kept but not shown to visitors, so don't quote it as current.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -165,7 +165,7 @@
                     },
                     "fields": {
                         "type": "object",
-                        "description": "Values by field name. Required fields have to be present, except one with fill_from in its settings, which is made from that field when it is left out. A field of type blocks takes a list of blocks. describe_site says which types there are and which values each takes."
+                        "description": "Values by field name. Required fields have to be present, except one with fill_from in its settings, which is made from that field when it is left out. A field of type blocks takes a list of blocks. describe_site says which types there are and which values each takes. Leave hidden out to keep a block as it is, send true to hide it and false to show it."
                     }
                 },
                 "required": ["model", "fields"],
@@ -201,7 +201,7 @@
                     },
                     "fields": {
                         "type": "object",
-                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list. For a field of type blocks, read the entry first and send every block that should stay, with its id and all of its data. A block that is left out is removed, and a value left out of data is emptied. Send a block that was read with data null back as it is. To change words in one block, use \"replace\" instead."
+                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list. For a field of type blocks, read the entry first and send every block that should stay, with its id and all of its data. A block that is left out is removed, and a value left out of data is emptied. Send a block that was read with data null back as it is. To change words in one block, use \"replace\" instead. Leave hidden out to keep a block as it is, send true to hide it and false to show it."
                     },
                     "replace": {
                         "type": "array",
@@ -262,7 +262,7 @@
                     },
                     "fields": {
                         "type": "object",
-                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list. For a field of type blocks, read the entry first and send every block that should stay, with its id and all of its data. A block that is left out is removed, and a value left out of data is emptied. Send a block that was read with data null back as it is. To change words in one block, use \"replace\" instead."
+                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list. For a field of type blocks, read the entry first and send every block that should stay, with its id and all of its data. A block that is left out is removed, and a value left out of data is emptied. Send a block that was read with data null back as it is. To change words in one block, use \"replace\" instead. Leave hidden out to keep a block as it is, send true to hide it and false to show it."
                     },
                     "replace": {
                         "type": "array",

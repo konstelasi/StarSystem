@@ -12,6 +12,10 @@ use Illuminate\Support\Str;
  *
  * A block whose type nothing defines is kept as it is. Its values are only
  * known to the module or theme that brought the type.
+ *
+ * A hidden block is kept but shown to nobody who only reads what is
+ * published. Every such reader takes its list from visible(). The key is
+ * there only when it is true.
  */
 final class BlockList
 {
@@ -31,7 +35,7 @@ final class BlockList
     /**
      * The blocks of a stored value, however it was stored.
      *
-     * @return list<array{id: string, type: string, data: array<string, mixed>}>
+     * @return list<array{id: string, type: string, data: array<string, mixed>, hidden?: true}>
      */
     public static function read(mixed $stored): array
     {
@@ -51,10 +55,33 @@ final class BlockList
                 'id' => is_string($block['id'] ?? null) ? $block['id'] : '',
                 'type' => $block['type'],
                 'data' => is_array($block['data'] ?? null) ? $block['data'] : [],
+                ...(self::isHidden($block) ? ['hidden' => true] : []),
             ];
         }
 
         return $blocks;
+    }
+
+    /**
+     * Anything that means yes hides, so an odd stored value doesn't put a
+     * block online.
+     *
+     * @param  array<array-key, mixed>  $block
+     */
+    public static function isHidden(array $block): bool
+    {
+        return filter_var($block['hidden'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * A stored value without its hidden blocks. What isn't a list, such as the
+     * text of a field that was rich text before, is handed back as it is.
+     */
+    public static function visible(mixed $stored): mixed
+    {
+        return is_array($stored)
+            ? array_values(array_filter($stored, fn (mixed $block) => ! is_array($block) || ! self::isHidden($block)))
+            : $stored;
     }
 
     /**
@@ -63,7 +90,7 @@ final class BlockList
      * doesn't make the same page look changed. A value the type doesn't list
      * stays after them, since an update or a module can drop one by mistake.
      *
-     * @return list<array{id: string, type: string, data: array<string, mixed>}>|null
+     * @return list<array{id: string, type: string, data: array<string, mixed>, hidden?: true}>|null
      */
     public function normalize(mixed $value): ?array
     {
@@ -90,7 +117,7 @@ final class BlockList
             }
 
             $taken[$id] = true;
-            $blocks[] = ['id' => $id, 'type' => $block['type'], 'data' => $data];
+            $blocks[] = ['id' => $id, 'type' => $block['type'], 'data' => $data, ...(isset($block['hidden']) ? ['hidden' => true] : [])];
         }
 
         return $blocks === [] ? null : $blocks;
@@ -128,8 +155,8 @@ final class BlockList
      * type doesn't list and all of a block whose type is gone. They stay as the
      * entry holds them, and nobody can add one.
      *
-     * @param  list<array{id: string, type: string, data: array<string, mixed>}>|null  $blocks  Normalized.
-     * @return list<array{id: string, type: string, data: array<string, mixed>}>|null
+     * @param  list<array{id: string, type: string, data: array<string, mixed>, hidden?: true}>|null  $blocks  Normalized.
+     * @return list<array{id: string, type: string, data: array<string, mixed>, hidden?: true}>|null
      */
     public function carry(?array $blocks, mixed $stored): ?array
     {
@@ -206,7 +233,7 @@ final class BlockList
     }
 
     /**
-     * Every word of the blocks as plain text.
+     * Every word of the blocks a visitor gets, as plain text.
      */
     public function words(mixed $stored): string
     {
@@ -220,7 +247,7 @@ final class BlockList
             }
 
             return trim(preg_replace('/[\s\p{Z}]+/u', ' ', $text) ?? '');
-        }, $this->texts($stored));
+        }, $this->texts(self::visible($stored)));
 
         return implode(' ', array_filter($words, fn (string $text) => $text !== ''));
     }

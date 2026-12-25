@@ -144,6 +144,48 @@ class BlockListTest extends TestCase
         $this->assertSame('<b>Open</b> From Monday we bake & sell.', $this->blocks()->words($stored));
     }
 
+    public function test_a_block_is_hidden_by_anything_that_means_yes_and_the_key_is_there_only_then()
+    {
+        $block = fn (string $id, array $more = []) => ['id' => $id, 'type' => 'text', 'data' => ['body' => $id], ...$more];
+        $stored = [
+            $block('aaaaaaaa'),
+            $block('bbbbbbbb', ['hidden' => true]),
+            $block('cccccccc', ['hidden' => 1]),
+            $block('dddddddd', ['hidden' => 'yes']),
+            $block('eeeeeeee', ['hidden' => 'false']),
+            $block('ffffffff', ['hidden' => 0]),
+        ];
+        $hidden = [false, true, true, true, false, false];
+
+        foreach ([BlockList::read($stored), $this->blocks()->normalize($stored)] as $blocks) {
+            $this->assertSame($hidden, array_map(fn (array $block) => ($block['hidden'] ?? false) === true, $blocks));
+            $this->assertSame($hidden, array_map(fn (array $block) => array_key_exists('hidden', $block), $blocks));
+        }
+
+        $this->assertSame(['aaaaaaaa', 'eeeeeeee', 'ffffffff'], array_column(BlockList::visible($stored), 'id'));
+        $this->assertSame([0, 1, 2], array_keys(BlockList::visible($stored)));
+        $this->assertSame('<p>Old</p>', BlockList::visible('<p>Old</p>'));
+        $this->assertNull(BlockList::visible(null));
+        $this->assertSame('aaaaaaaa eeeeeeee ffffffff', $this->blocks()->words($stored));
+        // A list of entries still counts them.
+        $this->assertSame('1 block', $this->blocks()->summary([$block('aaaaaaaa', ['hidden' => true])]));
+    }
+
+    public function test_hiding_a_block_is_a_change_and_keeps_its_id_and_values()
+    {
+        $shown = [['type' => 'text', 'data' => ['body' => 'Hi', 'old_note' => 'Kept']]];
+        $hidden = [[...$shown[0], 'hidden' => true]];
+        $stored = $this->blocks()->normalize($shown);
+
+        $this->assertSame($stored[0]['id'], $this->blocks()->normalize($hidden)[0]['id']);
+        $this->assertNotSame(BlockList::comparable($stored), BlockList::comparable($this->blocks()->normalize($hidden)));
+        $this->assertTrue($this->blocks()->carry($this->blocks()->normalize($hidden), $stored)[0]['hidden']);
+
+        $gone = [['id' => 'gone0001', 'type' => 'shop.product', 'data' => ['note' => 'Sold out'], 'hidden' => true]];
+        $this->assertSame($gone, $this->blocks()->carry($gone, $gone));
+        $this->assertSame($gone, $this->blocks()->keep([[...$gone[0], 'data' => null]], $gone));
+    }
+
     private function blocks(): BlockList
     {
         return app(BlockList::class);

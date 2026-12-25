@@ -3,6 +3,7 @@
 namespace Tests\Feature\AiApps;
 
 use App\Access\Ability;
+use App\Access\KeyAbility;
 use App\AiApps\AiAppsSwitch;
 use App\AiApps\Tools\SaveLog;
 use App\Entries\EntryManager;
@@ -11,6 +12,8 @@ use App\Models\AiAppSave;
 use App\Models\User;
 use App\Net\PinnedDownload;
 use App\Net\UrlGuard;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -74,7 +77,7 @@ class WritingToolsTest extends TestCase
         $photo->delete();
         $token = $this->keyFor([$pages->id => self::DRAFTS]);
         $version = 1;
-        $change = function (array $with) use ($token, $id, &$version) {
+        $change = function (array $with) use (&$token, $id, &$version) {
             return $this->use($token, 'update_entry', ['model' => 'pages', 'id' => $id, 'version' => $version, ...$with]);
         };
         $passage = fn (string $field, string $find, string $with) => ['field' => $field, 'find' => $find, 'with' => $with];
@@ -114,8 +117,25 @@ class WritingToolsTest extends TestCase
         $whole = [$given[0], ['id' => 'long0001', 'type' => 'text', 'data' => ['body' => $held()[1]['data']['body']]]];
         $version = $change(['fields' => ['content' => [$whole[1], $whole[0]]]])['site_content']['version'];
         $this->assertSame(['long0001', 'text0001'], array_column($held(), 'id'));
-        $change(['fields' => ['content' => [$whole[0]]]]);
+        $version = $change(['fields' => ['content' => [$whole[0]]]])['site_content']['version'];
         $this->assertSame(['text0001'], array_column($held(), 'id'));
+
+        // An app hides a block and keeps it hidden by leaving the key out. A
+        // key that doesn't see drafts changes the rest and leaves it in place.
+        $away = ['id' => 'away0001', 'type' => 'text', 'data' => ['body' => '<p>Closed in May.</p>']];
+        $version = $change(['fields' => ['content' => [$whole[0], [...$away, 'hidden' => true]]]])['site_content']['version'];
+        $version = $change(['replace' => [$passage('content.away0001.body', 'May', 'June')]])['site_content']['version'];
+        $version = $change(['fields' => ['content' => [$whole[0], $away]]])['site_content']['version'];
+        $this->assertTrue($held()[1]['hidden']);
+
+        app(PublicAccess::class)->put(new PublicModel($pages->id, null));
+        $token = $this->keyFor([$pages->id => [KeyAbility::ENTRIES_VIEW_PUBLISHED, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]]);
+        $this->assertToolRefused($change(['replace' => [$passage('content.away0001.body', 'May', 'July')]]), 'request_malformed', '/arguments/replace/0/field');
+        $made = $change(['replace' => [$passage('content.text0001.body', '9', '10')]]);
+        $this->assertArrayHasKey('site_content', $made, (string) json_encode($made));
+        $this->assertSame(['text0001', 'away0001'], array_column($held(), 'id'));
+        $this->assertTrue($held()[1]['hidden']);
+        $this->assertStringContainsString('10', $held()[0]['data']['body']);
     }
 
     public function test_an_app_writes_drafts_and_a_person_decides()

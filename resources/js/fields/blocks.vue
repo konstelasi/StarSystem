@@ -6,6 +6,8 @@ import {
     ChevronRight,
     Copy,
     Ellipsis,
+    Eye,
+    EyeOff,
     GripVertical,
     Plus,
     Trash2,
@@ -45,6 +47,7 @@ import {
     needsPicture,
     newBlock,
     readBlocks,
+    setHidden,
     suggestedBlocks,
     summary,
 } from '@/lib/blocks';
@@ -378,6 +381,16 @@ function copy(index: number) {
     thenFocus(() => void focusRow(made.id, 'toggle'));
 }
 
+function toggleHidden(block: Block) {
+    const hide = !block.hidden;
+
+    change(setHidden(blocks.value, block.id, hide));
+    void announce(
+        `${labelOf(block)} is ${hide ? 'hidden now' : 'shown again'}.`,
+    );
+    thenFocus(() => void focusRow(block.id, 'toggle'));
+}
+
 const undo = useTemplateRef<HTMLElement[]>('undo');
 
 function remove(index: number) {
@@ -535,9 +548,11 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                     >
                         <div
                             class="rounded-md border bg-card"
-                            :class="
-                                problems[entry.block.id] && 'border-destructive'
-                            "
+                            :class="[
+                                entry.block.hidden && 'border-dashed',
+                                problems[entry.block.id] &&
+                                    'border-destructive',
+                            ]"
                         >
                             <!-- On a phone the buttons go under the head, which
                                  would have no room for its words beside them. -->
@@ -558,6 +573,10 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                     :is="head(entry.block).is"
                                     data-part="toggle"
                                     class="flex min-h-11 min-w-0 grow basis-[calc(100%-2.25rem)] items-center gap-2 rounded-sm px-1 text-left text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-8 sm:basis-0"
+                                    :class="
+                                        entry.block.hidden &&
+                                        'text-muted-foreground'
+                                    "
                                 >
                                     <ChevronRight
                                         v-if="typeOf(entry.block.type)"
@@ -576,6 +595,12 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                         class="max-w-[60%] shrink-0 truncate font-medium sm:max-w-none"
                                         >{{ labelOf(entry.block) }}</span
                                     >
+                                    <span
+                                        v-if="entry.block.hidden"
+                                        class="shrink-0 rounded-sm bg-muted px-1.5 text-xs font-medium text-foreground"
+                                    >
+                                        Hidden
+                                    </span>
                                     <span
                                         class="truncate text-muted-foreground"
                                     >
@@ -660,8 +685,28 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                                 >
                                                     <Copy /> Duplicate
                                                 </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
                                             </template>
+                                            <DropdownMenuItem
+                                                v-if="typeOf(entry.block.type)"
+                                                @select="
+                                                    toggleHidden(entry.block)
+                                                "
+                                            >
+                                                <template
+                                                    v-if="entry.block.hidden"
+                                                >
+                                                    <Eye /> Show again
+                                                </template>
+                                                <template v-else>
+                                                    <EyeOff /> Hide for now
+                                                </template>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator
+                                                v-if="
+                                                    mayCopy(entry.block) ||
+                                                    typeOf(entry.block.type)
+                                                "
+                                            />
                                             <DropdownMenuItem
                                                 variant="destructive"
                                                 @select="remove(entry.index)"
@@ -692,6 +737,12 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                 :id="`block-panel-${onPage(entry.block.id)}`"
                                 class="grid gap-4 border-t px-3 py-3"
                             >
+                                <p
+                                    v-if="entry.block.hidden"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    Visitors don't see this block.
+                                </p>
                                 <WritingHelpInBlock
                                     :field="field.uuid"
                                     :block="entry.block.type"

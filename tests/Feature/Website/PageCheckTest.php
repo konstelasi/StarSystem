@@ -128,6 +128,11 @@ class PageCheckTest extends TestCase
         ]);
         $fine = $entries->create($this->pages, [
             'slug' => 'fine', 'title' => 'Fine [2026]', 'published' => 1, 'body' => '<p>Nothing <a href="/wrong">wrong</a>.</p>', 'photo' => $shop->uuid,
+            // Visitors don't get a hidden block, so nothing in it can trip them.
+            'content' => [
+                ['type' => 'hero', 'data' => ['title' => '[Insert title]', 'picture' => $oven->uuid, 'button_text' => 'Call', 'button_link' => '/nowhere'], 'hidden' => true],
+                ['type' => 'text', 'data' => ['body' => '<p><a href="/gone">lorem ipsum</a></p>'], 'hidden' => true],
+            ],
         ]);
         $this->drain();
 

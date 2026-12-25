@@ -6,6 +6,8 @@ use App\Access\Ability;
 use App\Access\KeyAbility;
 use App\AiApps\AiAppsSwitch;
 use App\Entries\EntryManager;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -54,6 +56,7 @@ class ReadingToolsTest extends TestCase
             ['id' => 'hero0001', 'type' => 'hero', 'data' => ['title' => 'Open again']],
             ['id' => 'text0001', 'type' => 'text', 'data' => ['body' => $long]],
             ['id' => 'text0002', 'type' => 'text', 'data' => ['body' => '<p>We bake <strong>sour</strong>dough.</p>']],
+            ['id' => 'away0001', 'type' => 'text', 'data' => ['body' => '<p>Marzipan week.</p>'], 'hidden' => true],
         ]]);
         $key = $this->keyFor([$pages->id => [Ability::ENTRIES_VIEW]]);
         $read = fn (array $with = []) => $this->use($key, 'read_entry', ['model' => 'pages', 'id' => $id, ...$with]);
@@ -61,7 +64,8 @@ class ReadingToolsTest extends TestCase
         // Every block is there, and only the long text is cut.
         $whole = $read();
         $blocks = $whole['site_content']['fields']['content'];
-        $this->assertSame(['hero0001', 'text0001', 'text0002'], array_column($blocks, 'id'));
+        $this->assertSame(['hero0001', 'text0001', 'text0002', 'away0001'], array_column($blocks, 'id'));
+        $this->assertSame([3 => true], array_filter(array_map(fn (array $block) => $block['hidden'] ?? null, $blocks)));
         $this->assertSame(['content.text0001.body'], array_keys($whole['cut']));
         $this->assertSame('<p>We bake <strong>sour</strong>dough.</p>', $blocks[2]['data']['body']);
 
@@ -83,6 +87,17 @@ class ReadingToolsTest extends TestCase
         $this->assertSame(['content'], $list['cut']);
         $this->assertSame([$id], array_column($this->use($key, 'find_entries', ['model' => 'pages', 'text' => 'sourdough open'])['site_content'], 'id'));
         $this->assertSame([], $this->use($key, 'find_entries', ['model' => 'pages', 'text' => 'hero'])['site_content']);
+
+        // A hidden block is left out of the short text. Only a key that sees
+        // drafts finds it, by a search or by the name of its text.
+        $this->assertStringNotContainsString('Marzipan', $list['site_content'][0]['fields']['content']);
+        $this->assertSame([$id], array_column($this->use($key, 'find_entries', ['model' => 'pages', 'text' => 'marzipan'])['site_content'], 'id'));
+        app(PublicAccess::class)->put(new PublicModel($pages->id, null));
+        $published = $this->keyFor([$pages->id => [KeyAbility::ENTRIES_VIEW_PUBLISHED]]);
+        $seen = $this->use($published, 'read_entry', ['model' => 'pages', 'id' => $id]);
+        $this->assertSame(['hero0001', 'text0001', 'text0002'], array_column($seen['site_content']['fields']['content'], 'id'));
+        $this->assertSame([], $this->use($published, 'find_entries', ['model' => 'pages', 'text' => 'marzipan'])['site_content']);
+        $this->assertToolRefused($this->use($published, 'read_entry', ['model' => 'pages', 'id' => $id, 'field' => 'content.away0001.body']), 'request_malformed', '/arguments/field');
     }
 
     public function test_an_app_finds_its_way_and_reads()
