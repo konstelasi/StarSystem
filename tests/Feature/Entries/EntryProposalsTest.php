@@ -158,8 +158,11 @@ class EntryProposalsTest extends TestCase
         $this->actingAs($viewer)->post($page($online)."/proposals/{$first}/accept")->assertForbidden();
         $this->actingAs($ownOnly)->delete($page($online)."/proposals/{$first}")->assertForbidden();
         $this->actingAs($editor)->post($page($online)."/proposals/{$first}/accept")->assertRedirect($page($online));
-        $this->actingAs($editor)->post($page($draft)."/proposals/{$first}/accept")->assertNotFound();
+        $gone = 'This suggestion is no longer waiting. Somebody decided on it, or the app sent a newer one.';
+        // One of another entry gets the answer of one that is gone.
+        $this->actingAs($editor)->post($page($draft)."/proposals/{$first}/accept")->assertRedirect($page($draft))->assertInertiaFlash('toast.message', $gone);
         $this->assertSame('Contact', $entries->get($this->posts, $online)->fields['title']);
+        $this->assertSame('Draft', $entries->get($this->posts, $draft)->fields['title']);
 
         $this->actingAs($editor)->delete($page($draft)."/proposals/{$second}")->assertRedirect($page($draft));
         $this->assertSame(EntryProposal::DISMISSED, EntryProposal::query()->findOrFail($second)->status);
@@ -167,8 +170,27 @@ class EntryProposalsTest extends TestCase
 
         $this->actingAs($owner)->post($page($online)."/proposals/{$first}/accept")->assertRedirect($page($online));
         $this->assertSame('Find us', $entries->get($this->posts, $online)->fields['title']);
-        $this->actingAs($owner)->post($page($online)."/proposals/{$first}/accept")->assertNotFound();
+        $this->actingAs($owner)->post($page($online)."/proposals/{$first}/accept")->assertRedirect($page($online))->assertInertiaFlash('toast.message', $gone);
+        $this->assertSame(2, $entries->version($entries->get($this->posts, $online)));
         $dashboard($owner, 0);
+
+        // The app sent a better one while the first was on somebody's screen.
+        $replaced = $suggest($online, ['title' => 'Visit us']);
+        $newer = $suggest($online, ['title' => 'Come by']);
+        $this->actingAs($owner)->post($page($online)."/proposals/{$replaced}/accept")->assertRedirect($page($online))->assertInertiaFlash('toast.message', $gone);
+        $this->actingAs($owner)->delete($page($online)."/proposals/{$replaced}")->assertRedirect($page($online))->assertInertiaFlash('toast.message', $gone);
+        $this->assertSame('Find us', $entries->get($this->posts, $online)->fields['title']);
+        $this->assertSame([$newer], EntryProposal::query()->where('status', EntryProposal::WAITING)->pluck('id')->all());
+
+        // However many older ones are for other people, one's own is listed.
+        $row = EntryProposal::query()->findOrFail($newer);
+        foreach (range(1, 100) as $n) {
+            $row->replicate()->save();
+        }
+        $mine = $entries->create($this->posts, ['title' => 'Mine', 'published' => 0], $ownOnly->id);
+        $suggest($mine, ['title' => 'Still mine']);
+        $dashboard($ownOnly, 1)->assertInertia(fn (Assert $props) => $props->where('proposals.0.title', 'Mine'));
+        $dashboard($editor, 10);
 
         // Another site sees none of it.
         $third = $suggest($online, ['title' => 'Elsewhere']);
