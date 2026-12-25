@@ -3,17 +3,23 @@
 namespace Modules\Frontend;
 
 use App\Access\Ability;
+use App\Access\SiteAccess;
+use App\Entries\EntryManager;
 use App\Mail\MailSetup;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Modules\ModulePageProps;
 use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicEntries;
 use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Http\Request;
 use Modules\Frontend\Blocks\ThemeBlocks;
 use Modules\Frontend\Contact\ContactForm;
+use StarDust\Exception\FieldNotFilterableException;
+use StarDust\Exception\FieldNotIndexedException;
 
 /**
  * What the Website page shows: the themes, and the address table with what each
@@ -21,6 +27,9 @@ use Modules\Frontend\Contact\ContactForm;
  */
 final class SitePageProps implements ModulePageProps
 {
+    /** The most root pages a list offers to choose from. Beyond it the address is typed. */
+    private const MOST_PAGES = 100;
+
     public function __construct(
         private readonly ThemeManager $themes,
         private readonly FrontendSettings $settings,
@@ -31,6 +40,9 @@ final class SitePageProps implements ModulePageProps
         private readonly OldAddresses $oldAddresses,
         private readonly ContactForm $form,
         private readonly ThemeBlocks $themeBlocks,
+        private readonly EntryManager $entries,
+        private readonly PublicEntries $publicEntries,
+        private readonly SiteAccess $access,
     ) {}
 
     public function props(Request $request): array
@@ -68,6 +80,7 @@ final class SitePageProps implements ModulePageProps
             // Rows of models that are private for now too, or saving the page
             // would drop them.
             'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->rows()),
+            'pages' => $this->pages($request->user()),
             'oldAddresses' => $this->oldAddresses->list(),
             'models' => $this->models(),
             'editable' => $request->user()?->can('frontend.update') ?? false,
@@ -76,6 +89,69 @@ final class SitePageProps implements ModulePageProps
             'public_access_url' => $request->user()?->can(Ability::PUBLIC_ACCESS_VIEW)
                 ? route('admin.public-access.index', absolute: false)
                 : null,
+        ];
+    }
+
+    /**
+     * The pages at the root address, to choose the home page and the page with
+     * the contact form from. Null when there is no saved root row, or its
+     * model or fields are gone, or the account may see none of the pages.
+     * Someone who may not see the model's entries gets the public ones only.
+     *
+     * @return array{model_id: int, complete: bool, rows: list<array{address: string, title: string, published: bool}>}|null
+     */
+    private function pages(?User $user): ?array
+    {
+        $root = collect($this->settings->rows())->first(fn (FrontendRoute $row) => $row->isRoot());
+        $model = $root === null ? null : SchemaModel::query()->where('status', SchemaModel::ACTIVE)->find($root->modelId);
+        $address = $model?->fields->firstWhere('id', $root->slugField);
+        $title = $model?->fields->firstWhere('id', $root->titleField);
+
+        if ($user === null || $model === null || $address === null || $title === null) {
+            return null;
+        }
+
+        $public = $this->public->forModel($model);
+        $box = $public?->publishedField === null ? null : $model->fields->firstWhere('id', $public->publishedField);
+        $select = array_values(array_unique([$address->key, $title->key, ...($box === null ? [] : [$box->key])]));
+
+        if ($this->access->allows($user, Ability::ENTRIES_VIEW, $model->id)) {
+            $page = $this->entries->page($model, pageSize: self::MOST_PAGES + 1, select: $select);
+        } elseif ($public === null) {
+            return null;
+        } else {
+            try {
+                $page = $this->publicEntries->page($model, $public, null, self::MOST_PAGES + 1, select: $select);
+            } catch (FieldNotIndexedException|FieldNotFilterableException) {
+                return null;
+            }
+        }
+
+        $rows = [];
+
+        foreach (array_slice($page->rows, 0, self::MOST_PAGES) as $entry) {
+            $slug = $entry->fields[$address->key] ?? null;
+
+            // Only an address a visitor can open, and each one once.
+            if (! is_string($slug) || preg_match(FrontendSettings::ADDRESS_PATTERN, $slug) !== 1) {
+                continue;
+            }
+
+            $name = $entry->fields[$title->key] ?? null;
+            $published = $public !== null && $this->publicEntries->isVisible($entry, $model, $public);
+
+            if (! isset($rows[$slug]) || $published) {
+                $rows[$slug] = ['address' => $slug, 'title' => is_scalar($name) ? PlainText::oneLine((string) $name) : '', 'published' => $published];
+            }
+        }
+
+        $rows = array_values($rows);
+        usort($rows, fn (array $a, array $b) => strnatcasecmp($a['title'], $b['title']) ?: strcmp($a['address'], $b['address']));
+
+        return [
+            'model_id' => $model->id,
+            'complete' => $page->nextCursor === null && count($page->rows) <= self::MOST_PAGES,
+            'rows' => $rows,
         ];
     }
 

@@ -70,6 +70,8 @@ class SiteControllerTest extends TestCase
                 ->where('props.theme', null)
                 ->where('props.defaultTheme', 'default')
                 ->where('props.routes', [])
+                // No root address, so there are no pages to choose from.
+                ->where('props.pages', null)
                 ->where('props.models', [])
                 ->where('props.editable', true)
             );
