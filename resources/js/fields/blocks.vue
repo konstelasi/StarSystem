@@ -10,7 +10,6 @@ import {
     Plus,
     Trash2,
 } from '@lucide/vue';
-import { useEventListener } from '@vueuse/core';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import WritingHelpInBlock from '@/components/ai/WritingHelpInBlock.vue';
 import FieldTypeIcon from '@/components/builder/FieldTypeIcon.vue';
@@ -374,19 +373,30 @@ watch(
     { immediate: true },
 );
 
-// A click on a block in the page shown beside the form opens it here.
-useEventListener(window, 'starsystem:open-block', async (event: Event) => {
-    const { id } = (event as CustomEvent<{ id: string }>).detail;
-    const found = blocks.value.find((block) => block.id === id);
-    const first = found && typeOf(found.type)?.fields[0];
+// A block clicked in the page shown beside the form opens here.
+watch(
+    () => form?.wanted.value,
+    async (wanted) => {
+        if (!form || wanted?.field !== props.field.key) {
+            return;
+        }
 
-    if (first !== undefined) {
-        opened.value.add(id);
-        // The head first, for an input that can't take the focus.
-        await focusRow(id, 'toggle');
-        await focusInput(id, first.key);
-    }
-});
+        // Taken, so a tab that is opened again later doesn't take the focus.
+        form.wanted.value = null;
+
+        const id = wanted.block;
+        const found = blocks.value.find((block) => block.id === id);
+        const first = found && typeOf(found.type)?.fields[0];
+
+        if (first !== undefined) {
+            opened.value.add(id);
+            // The head first, for an input that can't take the focus.
+            await focusRow(id, 'toggle');
+            await focusInput(id, first.key);
+        }
+    },
+    { immediate: true },
+);
 
 /** 44 pixels high for a finger on a phone, smaller beside a mouse. */
 const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';

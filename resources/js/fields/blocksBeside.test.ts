@@ -1,8 +1,13 @@
 // @vitest-environment page
 import { expect, test, vi } from 'vite-plus/test';
 import { createApp, h, nextTick } from 'vue';
+import EntryForm from '@/components/entries/EntryForm.vue';
 import BlocksField from '@/fields/blocks.vue';
-import type { BlockTypeJson, FieldSpecJson } from '@/types/schema';
+import type {
+    BlockTypeJson,
+    FieldSpecJson,
+    ModelSchemaJson,
+} from '@/types/schema';
 
 const type: BlockTypeJson = {
     key: 'picture',
@@ -23,6 +28,7 @@ const type: BlockTypeJson = {
 };
 
 vi.mock('@inertiajs/vue3', () => ({
+    Link: {},
     usePage: () => ({ props: { blockTypes: [type] } }),
 }));
 
@@ -34,17 +40,40 @@ const field = {
     settings: {},
 } as unknown as FieldSpecJson;
 
-test('a block clicked in the page opens and its first input gets the focus', async () => {
+test('a block clicked in the page opens its tab and its first input', async () => {
     Element.prototype.scrollIntoView = () => {};
     const root = document.createElement('div');
     document.body.append(root);
+    const blocks = [{ id: 'k3f9a2c1', type: 'picture', data: { caption: '' } }];
+    const inTab = (key: string, slot: string, kind: string) => ({
+        ...field,
+        uuid: key,
+        key,
+        label: key,
+        type: kind,
+        layout_slot: slot,
+    });
+    const schema = {
+        layout: [
+            {
+                id: 'tabs',
+                kind: 'tabs',
+                slots: [{ id: 'first' }, { id: 'second' }],
+            },
+        ],
+        fields: [
+            inTab('title', 'first', 'text'),
+            inTab('content', 'second', 'blocks'),
+            // Holds the same id, and only the first of the two answers.
+            inTab('footer', 'second', 'blocks'),
+        ],
+    } as unknown as ModelSchemaJson;
     const app = createApp({
         render: () =>
-            h(BlocksField, {
-                field,
-                modelValue: [
-                    { id: 'k3f9a2c1', type: 'picture', data: { caption: '' } },
-                ],
+            h(EntryForm, {
+                schema,
+                values: { title: '', content: blocks, footer: blocks },
+                errors: {},
             }),
     });
     app.mount(root);
@@ -55,9 +84,12 @@ test('a block clicked in the page opens and its first input gets the focus', asy
                 detail: { id },
             }),
         );
+    const inputs = () =>
+        [...root.querySelectorAll('input')].map((input) => input.id);
 
     open('elsewhere');
-    expect(root.querySelector('input')).toBeNull();
+    await nextTick();
+    expect(inputs()).toEqual(['field-title']);
 
     open('k3f9a2c1');
     await vi.waitFor(() =>
@@ -65,6 +97,7 @@ test('a block clicked in the page opens and its first input gets the focus', asy
             'field-content-k3f9a2c1-caption',
         ),
     );
+    expect(inputs()).toEqual(['field-content-k3f9a2c1-caption']);
 
     app.unmount();
     root.remove();

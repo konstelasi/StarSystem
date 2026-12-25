@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { useEventListener } from '@vueuse/core';
 import { computed, nextTick, ref, watch } from 'vue';
 import { provideEntryForm } from '@/components/entries/entryFormContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { rendererFor } from '@/fields';
+import { readBlocks } from '@/lib/blocks';
 import { errorsPerSlot, firstError } from '@/lib/entryErrors';
 import { blockName, slotName } from '@/lib/modelSchema';
 import type { FieldSpecJson, LinkLabel, ModelSchemaJson } from '@/types/schema';
@@ -40,7 +42,7 @@ const props = withDefaults(
 
 // Tells fields they sit in a real form, what to call the entries and files
 // they point at, and a blocks field which block was refused.
-provideEntryForm({
+const wanted = provideEntryForm({
     links: computed(() => props.links),
     files: computed(() => props.files),
     errorsInside: computed(() => props.errorsInside),
@@ -76,6 +78,35 @@ const openTabs = ref<Record<string, string>>(
 );
 
 const errorCounts = computed(() => errorsPerSlot(props.schema, props.errors));
+
+// A click on a block in the page shown beside the form. One field answers,
+// the first that holds the id, and its tab is opened if it is on one.
+useEventListener(window, 'starsystem:open-block', (event: Event) => {
+    const { id } = (event as CustomEvent<{ id: string }>).detail;
+    const field = props.schema.fields.find(
+        (field) =>
+            field.type === 'blocks' &&
+            readBlocks(props.values[field.key]).some(
+                (block) => block.id === id,
+            ),
+    );
+
+    if (field === undefined) {
+        return;
+    }
+
+    const tabs = props.schema.layout.find(
+        (block) =>
+            block.kind === 'tabs' &&
+            block.slots.some((slot) => slot.id === field.layout_slot),
+    );
+
+    if (tabs !== undefined) {
+        openTabs.value[tabs.id] = field.layout_slot as string;
+    }
+
+    wanted.value = { field: field.key, block: id };
+});
 
 /**
  * After a failed save, open the tab holding the first error and focus that

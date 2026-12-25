@@ -1,5 +1,5 @@
-import { inject, provide, reactive } from 'vue';
-import type { InjectionKey, Ref } from 'vue';
+import { inject, provide, reactive, shallowRef } from 'vue';
+import type { InjectionKey, Ref, ShallowRef } from 'vue';
 import type { StoredFile } from '@/types/files';
 import type { LinkLabel } from '@/types/schema';
 
@@ -22,13 +22,23 @@ export type EntryFormContext = {
      * a field built again when its tab reopens can still name them.
      */
     picked: Map<string, StoredFile>;
+    /**
+     * A block the form was asked to show, by the key of the field that holds
+     * it. That field takes it, also when its tab is only now being opened.
+     */
+    wanted: ShallowRef<{ field: string; block: string } | null>;
 };
 
 export const entryFormKey: InjectionKey<EntryFormContext> =
     Symbol('entry-form');
 
-export function provideEntryForm(context: Omit<EntryFormContext, 'picked'>) {
-    provide(entryFormKey, { ...context, picked: reactive(new Map()) });
+export function provideEntryForm(
+    context: Omit<EntryFormContext, 'picked' | 'wanted'>,
+) {
+    const wanted: EntryFormContext['wanted'] = shallowRef(null);
+    provide(entryFormKey, { ...context, picked: reactive(new Map()), wanted });
+
+    return wanted;
 }
 
 /**
