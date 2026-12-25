@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Modules\Frontend\Blocks\ContactBlock;
+use Modules\Frontend\Blocks\NewestBlock;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\PageRenderer;
@@ -53,6 +55,9 @@ class BlockTypesTest extends TestCase
 
         $this->assertSame('shop', $types->module('shop.product'));
         $this->assertNull($types->module('hero'));
+        // What the website module's own blocks hold isn't for AI help to write.
+        $this->assertFalse($types->find(NewestBlock::KEY)?->suggested());
+        $this->assertFalse($types->find(ContactBlock::KEY)?->suggested());
         $this->assertContains('shop.product', array_keys($types->offered($this->site)));
         $form = array_column($types->forForm($this->site), null, 'key');
         $this->assertTrue($form['shop.product']['offered']);
