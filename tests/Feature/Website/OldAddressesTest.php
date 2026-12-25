@@ -1,0 +1,195 @@
+<?php
+
+namespace Tests\Feature\Website;
+
+use App\Entries\EntryManager;
+use App\Models\SchemaField;
+use App\Models\SchemaModel;
+use App\Schema\FieldSpec;
+use App\Schema\ModelSchema;
+use App\Schema\SaveResult;
+use App\Schema\SchemaManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Modules\Frontend\FrontendRoute;
+use Modules\Frontend\OldAddress;
+use Modules\Frontend\OldAddresses;
+use Tests\Concerns\CrossSite;
+use Tests\Concerns\UsesStarDust;
+use Tests\Concerns\WithWebsiteModule;
+use Tests\TestCase;
+
+/**
+ * What a visitor meets at an address that shows nothing any more. It is one
+ * scenario, because a StarDust test costs set-up and a drain however small.
+ */
+class OldAddressesTest extends TestCase
+{
+    use CrossSite, RefreshDatabase, UsesStarDust, WithWebsiteModule;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->loadWebsiteModule();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->drain();
+
+        parent::tearDown();
+    }
+
+    public function test_an_old_address_leads_to_where_its_page_is_now()
+    {
+        config(['starsystem.multisite' => true]);
+
+        $pages = $this->model('pages');
+        $posts = $this->model('posts');
+        $entries = app(EntryManager::class);
+        $create = fn (SchemaModel $model, string $slug, int $published = 1) => $entries->create($model, ['slug' => $slug, 'title' => Str::headline($slug), 'published' => $published]);
+
+        $create($pages, 'home');
+        $story = $create($pages, 'story');
+        $hello = $create($posts, 'hello');
+        $secret = $create($posts, 'secret', published: 0);
+        $create($pages, 'twin');
+        $create($posts, 'twin');
+        $this->drain();
+
+        $this->site->update(['settings' => [...($this->site->settings ?? []),
+            'frontend' => ['routes' => $rows = [
+                $this->row($pages, ['path' => '', 'home_slug' => 'home']),
+                $this->row($posts, ['path' => 'blog', 'list' => true]),
+            ]],
+            'public_access' => ['models' => $rows],
+        ]]);
+
+        // A save takes every value, so what stays the same is read first.
+        $save = fn (SchemaModel $model, int $id, array $changes) => $entries->update($model, $id, [
+            ...collect($entries->get($model, $id)->fields)->only(['slug', 'title', 'published'])->all(),
+            ...$changes,
+        ]);
+        $rename = fn (SchemaModel $model, int $id, string $slug, array $also = []) => $save($model, $id, ['slug' => $slug, ...$also]);
+
+        // Saving something else notes nothing.
+        $save($pages, $story, ['title' => 'Our story']);
+        $this->assertSame(0, OldAddress::query()->count());
+
+        $rename($pages, $story, 'about');
+        $moved = $this->leadsTo('/story', '/about');
+        $this->assertStringContainsString('max-age=0', (string) $moved->headers->get('Cache-Control'));
+        $this->assertStringContainsString('must-revalidate', (string) $moved->headers->get('Cache-Control'));
+        $this->assertSame([], $moved->headers->getCookies());
+        $this->leadsTo('/story.md', '/about');
+
+        // Renamed again, the first address goes straight to the last.
+        $rename($pages, $story, 'who');
+        $this->leadsTo('/story', '/who');
+        $this->leadsTo('/About/?ref=card', '/who?ref=card');
+
+        // Renamed back, the page is there and nothing leads in a circle.
+        $rename($pages, $story, 'story');
+        $this->visit('/story')->assertOk();
+        $this->leadsTo('/who', '/story');
+        $this->leadsTo('/about', '/story');
+
+        // An entry that takes an old address is shown there.
+        $create($pages, 'about');
+        $this->drain();
+        $this->visit('/about')->assertOk()->assertSee('About');
+
+        // A draft's address is not remembered, and nothing tells it exists.
+        $rename($posts, $secret, 'still-secret');
+        $this->assertSame(0, OldAddress::query()->where('path', 'blog/secret')->count());
+
+        foreach (['/blog/secret', '/blog/still-secret', '/still-secret.html'] as $path) {
+            $this->visit($path)->assertNotFound()->assertHeaderMissing('Location');
+        }
+
+        // Taken offline and renamed in one save, the old address waits for the entry to be public again.
+        $rename($posts, $hello, 'hullo', ['published' => 0]);
+        $this->visit('/blog/hello')->assertNotFound();
+        $save($posts, $hello, ['published' => 1]);
+        $this->leadsTo('/blog/hello', '/blog/hullo');
+        $rename($posts, $hello, 'hello');
+
+        // The last part of an address from another website is enough, when one entry has it.
+        foreach (['/2024/05/hello/', '/hello.html', '/news/Hello.php', '/blog/Hello'] as $path) {
+            $this->leadsTo($path, '/blog/hello');
+        }
+
+        $this->visit('/2024/twin')->assertNotFound();
+        $this->visit('//evil.test/nothing-here')->assertHeaderMissing('Location');
+
+        // What the owner wrote wins over a remembered address, and a page that exists wins over both.
+        app(OldAddresses::class)->replace("/who /blog/hello\n/shop https://shop.example.com/#open\n/blog/twin /story");
+        $this->leadsTo('/who', '/blog/hello');
+        $this->visit('/shop?a=1')->assertStatus(301)->assertHeader('Location', 'https://shop.example.com/?a=1#open');
+        $this->visit('/blog/twin')->assertOk();
+
+        // A page that is found asks nothing about old addresses.
+        $asked = [];
+        DB::listen(function ($query) use (&$asked) {
+            if (str_contains($query->sql, 'ss_old_addresses')) {
+                $asked[] = $query->sql;
+            }
+        });
+        $this->visit('/blog/hello')->assertOk();
+        $this->assertSame([], $asked);
+
+        // In the trash, neither the page nor its old addresses are found.
+        $entries->trash($pages, $entries->get($pages, $story));
+        $this->visit('/story')->assertNotFound();
+        $this->visit('/about-us/story')->assertNotFound();
+        $this->assertSame(1, OldAddress::query()->where('path', 'about')->count());
+
+        // Another site on this install has none of these.
+        $other = $this->makeSite(Str::lower(Str::random(12)).'.test', 'Other site');
+
+        foreach (['/who', '/shop', '/2024/05/hello'] as $path) {
+            $this->get('http://'.$other->domains[0].$path)->assertNotFound()->assertHeaderMissing('Location');
+        }
+    }
+
+    private function leadsTo(string $from, string $to): TestResponse
+    {
+        return $this->visit($from)->assertStatus(301)->assertHeader('Location', 'http://'.$this->site->domains[0].$to);
+    }
+
+    private function visit(string $path): TestResponse
+    {
+        return $this->get('http://'.$this->site->domains[0].$path);
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private function row(SchemaModel $model, array $changes): array
+    {
+        $field = fn (string $key) => SchemaField::query()->where('model_id', $model->id)->where('key', $key)->firstOrFail()->id;
+
+        return [
+            ...(new FrontendRoute($model->id, '', $field('slug'), $field('title'), false, null, $model->label))->toArray(),
+            'published_field' => $field('published'),
+            ...$changes,
+        ];
+    }
+
+    private function model(string $slug): SchemaModel
+    {
+        $result = app(SchemaManager::class)->createModel(new ModelSchema($slug, Str::headline($slug), fields: [
+            new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+        ]));
+
+        $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
+
+        return $result->model;
+    }
+}

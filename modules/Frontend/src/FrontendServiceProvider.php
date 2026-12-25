@@ -3,6 +3,7 @@
 namespace Modules\Frontend;
 
 use App\Entries\EntryChecks;
+use App\Entries\EntryWritten;
 use App\Modules\ModuleServiceProvider;
 use App\Schema\SchemaGuards;
 use App\Slots\DashboardSlot;
@@ -37,5 +38,6 @@ class FrontendServiceProvider extends ModuleServiceProvider
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);
         DashboardSlot::add('frontend.start', StartPart::class);
+        EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(OldAddresses::class)->note($event));
     }
 }
