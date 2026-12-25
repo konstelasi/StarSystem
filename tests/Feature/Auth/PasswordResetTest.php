@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Security\SignOutEverywhere;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -159,6 +160,32 @@ class PasswordResetTest extends TestCase
 
         $this->assertSame(0, DB::table('sessions')->where('user_id', $user->id)->count());
         $this->assertSame(1, DB::table('sessions')->where('user_id', $other->id)->count());
+    }
+
+    public function test_resetting_a_password_refuses_old_sessions_kept_outside_the_database()
+    {
+        Notification::fake();
+        config(['session.driver' => 'file']);
+        $user = User::factory()->create();
+        $before = (int) $user->fresh()->session_epoch;
+
+        $this->post(route('password.email'), ['email' => $user->email]);
+        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+            $this->post(route('password.update'), [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'password',
+                'password_confirmation' => 'password',
+            ])->assertSessionHasNoErrors();
+
+            return true;
+        });
+
+        $this->assertSame($before + 1, (int) $user->fresh()->session_epoch);
+        $this->actingAs($user->fresh())
+            ->withSession([SignOutEverywhere::SESSION_KEY => $before])
+            ->get(route('dashboard'))
+            ->assertRedirect(route('login'));
     }
 
     public function test_the_reset_link_ignores_the_host_the_request_claims(): void

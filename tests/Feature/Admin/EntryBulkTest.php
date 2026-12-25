@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\ManagesTestModels;
 use Tests\Concerns\UsesStarDust;
+use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 /**
@@ -29,7 +30,7 @@ use Tests\TestCase;
  */
 class EntryBulkTest extends TestCase
 {
-    use CrossSite, ManagesTestModels, RefreshDatabase, UsesStarDust;
+    use CrossSite, ManagesTestModels, RefreshDatabase, UsesStarDust, WithWebsiteModule;
 
     protected function setUp(): void
     {
@@ -83,6 +84,9 @@ class EntryBulkTest extends TestCase
 
     public function test_entries_are_not_waited_for_one_after_another_while_someone_else_saves()
     {
+        // A restore only waits its turn when something checks entries, as this module does.
+        $this->loadWebsiteModule();
+
         $model = $this->notes();
         $entries = app(EntryManager::class);
         $ids = [];

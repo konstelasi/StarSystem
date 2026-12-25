@@ -37,9 +37,15 @@ final class CheckedRestore
             // address being given to another entry.
             $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $current->fields), $current, $by);
 
-            return $problems !== []
-                ? array_values($problems)[0][0]
-                : $this->restorer->restore($model, $current, $by);
+            if ($problems !== []) {
+                return array_values($problems)[0][0];
+            }
+
+            try {
+                return $this->restorer->restore($model, $current, $by);
+            } catch (EntryChangedException) {
+                return 'Somebody else changed this entry just now. Try again.';
+            }
         });
     }
 }

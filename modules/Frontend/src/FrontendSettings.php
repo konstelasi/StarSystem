@@ -175,11 +175,11 @@ class FrontendSettings
             return $row;
         }, $routes);
 
-        $site = $this->site->get();
-        $settings = $site->settings ?? [];
-        $frontend = is_array($settings['frontend'] ?? null) ? $settings['frontend'] : [];
+        $this->site->changeSettings(function (array $settings) use ($stored) {
+            $frontend = is_array($settings['frontend'] ?? null) ? $settings['frontend'] : [];
 
-        $site->update(['settings' => [...$settings, 'frontend' => [...$frontend, 'routes' => $stored]]]);
+            return [...$settings, 'frontend' => [...$frontend, 'routes' => $stored]];
+        });
     }
 
     /**
