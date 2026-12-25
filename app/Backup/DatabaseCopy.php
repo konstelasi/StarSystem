@@ -7,6 +7,7 @@ use App\Update\Updater;
 use Closure;
 use PDO;
 use Pdo\Mysql;
+use PDOStatement;
 use RuntimeException;
 
 /**
@@ -50,7 +51,7 @@ class DatabaseCopy
         $creates = $columns = [];
 
         foreach (array_keys($tables) as $table) {
-            $creates[$table] = $pdo->query("SHOW CREATE TABLE `{$table}`")->fetchAll(PDO::FETCH_NUM)[0][1];
+            $creates[$table] = $this->query($pdo, "SHOW CREATE TABLE `{$table}`")->fetchAll(PDO::FETCH_NUM)[0][1];
             $columns[$table] = $this->columns($pdo, $table);
         }
 
@@ -102,6 +103,11 @@ class DatabaseCopy
         return $pdo;
     }
 
+    private function query(PDO $pdo, string $sql): PDOStatement
+    {
+        return $pdo->query($sql) ?: throw new RuntimeException('The database refused a query.');
+    }
+
     /**
      * The columns to copy, name to how its value is read and written. A
      * generated column is left out, because the database refuses a value
@@ -113,7 +119,7 @@ class DatabaseCopy
     {
         $columns = [];
 
-        foreach ($pdo->query("SHOW FULL COLUMNS FROM `{$table}`")->fetchAll(PDO::FETCH_ASSOC) as $column) {
+        foreach ($this->query($pdo, "SHOW FULL COLUMNS FROM `{$table}`")->fetchAll(PDO::FETCH_ASSOC) as $column) {
             // Not DEFAULT_GENERATED, which only says the default is computed.
             if (preg_match('/(VIRTUAL|STORED) GENERATED/i', $column['Extra'])) {
                 continue;
@@ -139,7 +145,7 @@ class DatabaseCopy
     {
         $head = "INSERT INTO `{$table}` (".implode(', ', array_keys($columns)).") VALUES\n";
         $binary = array_column($columns, 'binary');
-        $statement = $pdo->query('SELECT '.implode(', ', array_column($columns, 'select'))." FROM `{$table}`");
+        $statement = $this->query($pdo, 'SELECT '.implode(', ', array_column($columns, 'select'))." FROM `{$table}`");
         $piece = '';
 
         while (($row = $statement->fetch(PDO::FETCH_NUM)) !== false) {

@@ -93,9 +93,9 @@ class DatabaseCopyController extends Controller
             }
         }
 
-        $gzip = deflate_init(ZLIB_ENCODING_GZIP);
-
         try {
+            $gzip = deflate_init(ZLIB_ENCODING_GZIP) ?: throw new RuntimeException('Compressing is not available.');
+
             $this->copy->write(function (string $piece) use ($gzip): void {
                 echo deflate_add($gzip, $piece, ZLIB_SYNC_FLUSH);
                 flush();

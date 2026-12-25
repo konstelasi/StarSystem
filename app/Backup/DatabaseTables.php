@@ -4,6 +4,7 @@ namespace App\Backup;
 
 use Illuminate\Support\Str;
 use PDO;
+use RuntimeException;
 
 /**
  * Which tables of the database are StarSystem's. A shared host often puts
@@ -35,9 +36,11 @@ final class DatabaseTables
      */
     public function of(PDO $pdo): array
     {
+        $statement = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
+            ?: throw new RuntimeException('The database did not list its tables.');
         $tables = [];
 
-        foreach ($pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM) as [$name]) {
+        foreach ($statement->fetchAll(PDO::FETCH_NUM) as [$name]) {
             if (in_array($name, self::NAMES, true) || Str::startsWith($name, self::STARTS)) {
                 $tables[$name] = ! in_array($name, self::WITHOUT_ROWS, true);
             }
