@@ -4,17 +4,41 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import Updates from '@/pages/admin/Updates.vue';
 
-const server = vi.hoisted(() => ({ step: vi.fn(), reload: vi.fn() }));
+const server = vi.hoisted(() => ({
+    step: vi.fn(),
+    reload: vi.fn(),
+    post: vi.fn(),
+}));
 
 vi.mock('@inertiajs/vue3', async () => {
     const { reactive } = await import('vue');
+
+    // As much of a form as the page uses.
+    const useForm = (data: Record<string, unknown>) => {
+        let change = (sent: object) => sent;
+        const form: Record<string, unknown> = reactive({
+            ...data,
+            errors: {},
+            processing: false,
+            transform: (next: typeof change) => {
+                change = next;
+
+                return form;
+            },
+            post: (url: string) => {
+                const sent = Object.keys(data).map((key) => [key, form[key]]);
+                server.post(url, change(Object.fromEntries(sent)), form);
+            },
+        });
+
+        return form;
+    };
 
     return {
         Head: { render: () => null },
         Link: { render: () => null },
         router: { reload: server.reload },
-        useForm: (data: object) =>
-            reactive({ ...data, errors: {}, processing: false }),
+        useForm,
         useHttp: () => reactive({ processing: false, post: server.step }),
         usePage: () => ({ props: { errors: {} } }),
     };
@@ -40,15 +64,17 @@ const running = {
 let app: App;
 let root: HTMLElement;
 
+const release = (version: string) => ({
+    version,
+    published_at: null,
+    notes_url: null,
+});
+
 const open = () => {
     const props = reactive({
         current: '0.1.0',
         latest: {
-            release: {
-                version: '0.2.0',
-                published_at: null,
-                notes_url: null,
-            },
+            release: release('0.2.0') as ReturnType<typeof release> | null,
             error: null,
             warning: null,
             checkedAt: null,
@@ -70,9 +96,13 @@ const open = () => {
 // Lets the answers that are already waiting be read.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const press = (name: string) =>
+    root.querySelector<HTMLElement>(`[data-test="${name}"]`)!.click();
+
 beforeEach(() => {
     server.step.mockReset();
     server.reload.mockReset();
+    server.post.mockReset();
 });
 afterEach(() => app.unmount());
 
@@ -125,4 +155,30 @@ test('leaving the page stops the steps and reloads nothing', async () => {
     // For the tidying after each test.
     app = createApp({ render: () => null });
     app.mount(document.createElement('div'));
+});
+
+test('the version on offer is the one sent, also after checking again', async () => {
+    server.post.mockImplementation((url, sent, form) => {
+        form.errors = { version: 'No version was named.' };
+    });
+    const props = open();
+    props.latest.release = null;
+    props.available = false;
+    await nextTick();
+
+    // What "Check again" leaves on the same page.
+    props.latest.release = release('0.3.0');
+    props.available = true;
+    await nextTick();
+    press('database-exported');
+    await nextTick();
+    press('start-update');
+    await nextTick();
+
+    expect(server.post).toHaveBeenCalledWith(
+        expect.any(String),
+        { exported: true, version: '0.3.0' },
+        expect.anything(),
+    );
+    expect(root.textContent).toContain('No version was named.');
 });

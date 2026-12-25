@@ -93,11 +93,18 @@ const state = ref<UpdateState | null>(props.state);
 const lostContact = ref(false);
 const http = useHttp();
 const page = usePage();
-const startForm = useForm({
-    version: props.latest.release?.version ?? '',
-    exported: false,
-});
+const startForm = useForm({ exported: false });
 const checkForm = useForm({});
+
+// The version is read as the button is pressed, since "Check again" can have
+// found another one since the page opened.
+const startUpdate = () =>
+    startForm
+        .transform((data) => ({
+            ...data,
+            version: props.latest.release?.version ?? '',
+        }))
+        .post(start.url(), { preserveScroll: true });
 
 // Composer's modules share the libraries an update here would replace.
 const updatesWithComposer = computed(
@@ -562,7 +569,7 @@ const updateError = computed(
                         "
                         data-test="start-update"
                         :disabled="!startForm.exported || startForm.processing"
-                        @click="startForm.post(start.url())"
+                        @click="startUpdate"
                     >
                         <Spinner v-if="startForm.processing" />
                         Update to {{ latest.release.version }}
@@ -576,6 +583,11 @@ const updateError = computed(
                         Check again
                     </Button>
                 </div>
+                <InputError
+                    :message="
+                        (startForm.errors as Record<string, string>).version
+                    "
+                />
             </CardContent>
         </Card>
 
