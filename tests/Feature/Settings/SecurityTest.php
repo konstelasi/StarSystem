@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -143,6 +144,19 @@ class SecurityTest extends TestCase
         ]);
 
         $this->assertContains('phone', DB::table('sessions')->where('user_id', $user->id)->pluck('id')->all());
+    }
+
+    public function test_changing_the_password_drops_a_waiting_reset_link()
+    {
+        $user = User::factory()->create();
+        $token = Password::broker()->createToken($user);
+        $change = ['password' => 'new-password', 'password_confirmation' => 'new-password'];
+
+        $this->actingAs($user)->put(route('user-password.update'), ['current_password' => 'wrong-password', ...$change]);
+        $this->assertTrue(Password::broker()->tokenExists($user, $token));
+
+        $this->actingAs($user)->put(route('user-password.update'), ['current_password' => 'password', ...$change]);
+        $this->assertFalse(Password::broker()->tokenExists($user, $token));
     }
 
     public function test_a_refused_password_change_is_not_logged()

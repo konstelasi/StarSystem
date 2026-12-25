@@ -6,7 +6,9 @@ use App\Models\Site;
 use App\Schema\SchemaException;
 use App\Sites\CurrentSite;
 use App\StarDust\NotOwnedException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use StarDust\Exception\EntryNotFoundException;
 use Tests\Concerns\UsesStarDust;
@@ -102,6 +104,29 @@ class EntryOperationsTest extends TestCase
 
         $this->assertCount(2, $page->rows);
         $this->assertNull($page->nextCursor);
+    }
+
+    public function test_the_owner_of_a_model_is_looked_up_once_a_request()
+    {
+        $model = $this->registerModel('articles');
+        $lookups = 0;
+        DB::listen(function (QueryExecuted $query) use (&$lookups) {
+            $lookups += str_contains($query->sql, 'ss_models') ? 1 : 0;
+        });
+
+        $entryId = $this->stardust()->writeEntry($model->stardust_model_id, ['title' => 'Hello']);
+        $this->stardust()->ensureTrashField($model->stardust_model_id);
+        $this->stardust()->ensureTrashField($model->stardust_model_id);
+        $this->stardust()->getEntry($model->stardust_model_id, $entryId);
+
+        $this->assertSame(1, $lookups);
+        $this->assertTrue($this->stardust()->describeModel($model->stardust_model_id)?->field('_trashed')?->isFilterable);
+
+        // A yes for one site says nothing about another.
+        app(CurrentSite::class)->set(Site::create(['name' => 'Other', 'domains' => [Str::lower(Str::random(12)).'.test']]));
+
+        $this->expectException(NotOwnedException::class);
+        $this->stardust()->getEntry($model->stardust_model_id, $entryId);
     }
 
     public function test_another_sites_model_is_refused_for_every_entry_call()

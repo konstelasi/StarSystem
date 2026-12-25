@@ -176,7 +176,7 @@ class EntryManagerTest extends TestCase
         $this->drain();
     }
 
-    public function test_an_edit_with_no_user_leaves_both_as_they_were()
+    public function test_an_edit_with_no_user_keeps_who_made_it_and_was_saved_by_nobody()
     {
         $model = $this->registerModel('articles');
         $entryId = $this->manager()->create($model, ['title' => 'Hello'], 7);
@@ -186,7 +186,7 @@ class EntryManagerTest extends TestCase
 
         $entry = $this->manager()->get($model, $entryId);
         $this->assertSame(7, $this->manager()->createdBy($entry));
-        $this->assertSame(9, $this->manager()->updatedBy($entry));
+        $this->assertNull($this->manager()->updatedBy($entry));
 
         $this->drain();
     }

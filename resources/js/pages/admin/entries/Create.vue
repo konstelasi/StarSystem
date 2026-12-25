@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Save } from '@lucide/vue';
+import { AlertTriangle, Save } from '@lucide/vue';
 import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryForm from '@/components/entries/EntryForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useEntryForm } from '@/composables/useEntryForm';
@@ -27,9 +28,15 @@ setLayoutProps({
     ],
 });
 
-const { values, errors, processing, updateValue, submit } = useEntryForm(
-    props.schema,
-);
+const {
+    schema: openedSchema,
+    values,
+    errors,
+    formError,
+    processing,
+    updateValue,
+    submit,
+} = useEntryForm(props.schema);
 </script>
 
 <template>
@@ -38,8 +45,14 @@ const { values, errors, processing, updateValue, submit } = useEntryForm(
     <PageBody>
         <PageHeader :title="`New ${model.label}`" />
 
+        <Alert v-if="formError" variant="destructive" role="alert">
+            <AlertTriangle />
+            <AlertTitle>This entry wasn't saved</AlertTitle>
+            <AlertDescription>{{ formError }}</AlertDescription>
+        </Alert>
+
         <EntryForm
-            :schema="schema"
+            :schema="openedSchema"
             :values="values"
             :errors="errors"
             :disabled="processing"

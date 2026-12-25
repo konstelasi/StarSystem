@@ -4,7 +4,9 @@ namespace App\Security;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Where an account is signed in, and ending those sessions.
@@ -55,10 +57,17 @@ class Sessions
      * Ends every session of the account except $keepId. Pass an empty string
      * to end them all, as after a forgotten password is reset.
      *
+     * Every "Remember me" cookie of the account stops working too, the one of
+     * the browser that is kept included.
+     *
      * @return int how many were ended
      */
     public function endOthers(User $user, string $keepId = ''): int
     {
+        // A browser told to remember the account signs itself in again without
+        // a session, so its token has to go too.
+        Auth::getProvider()->updateRememberToken($user, Str::random(60));
+
         if (! $this->available()) {
             return 0;
         }

@@ -58,6 +58,7 @@ class WritingHelp
             'shorten' => 'Make "text" about half as long. Keep its language, its meaning and every fact that matters.',
             'improve' => 'Correct the spelling and grammar of "text" and make unclear sentences clear. Keep its language, meaning, tone and rough length.',
             'translate' => 'Translate "text" into the language named in "language". Make it read as if it was first written in that language. Leave names of people, places and products as they are.',
+            default => throw AiException::because('AI help can\'t do that with a text.'),
         };
 
         $max = is_numeric($field->settings['max_length'] ?? null) ? (int) $field->settings['max_length'] : null;

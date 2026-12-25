@@ -37,6 +37,15 @@ defineProps<{
             A new link is on its way to {{ email }}.
         </div>
 
+        <div
+            v-if="status === 'verification-link-failed'"
+            class="text-center text-sm font-medium text-destructive"
+            role="alert"
+        >
+            We could not send the email. Ask whoever runs this install to check
+            its mail settings.
+        </div>
+
         <Form v-bind="send.form()" v-slot="{ processing }">
             <Button
                 class="w-full"

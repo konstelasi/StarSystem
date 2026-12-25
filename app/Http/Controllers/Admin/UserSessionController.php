@@ -61,7 +61,7 @@ class UserSessionController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => match ($ended) {
-                0 => "{$member->user->name} was not signed in anywhere.",
+                0 => "{$member->user->name} had no open session. A device that was told to remember them will ask them to sign in again.",
                 1 => "{$member->user->name} was signed out of 1 device.",
                 default => "{$member->user->name} was signed out of {$ended} devices.",
             },
