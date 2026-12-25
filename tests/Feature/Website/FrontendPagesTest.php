@@ -209,6 +209,29 @@ class FrontendPagesTest extends TestCase
         $this->get('http://'.$other->domains[0].'/')->assertOk()->assertSee('Nothing has been published here yet.');
     }
 
+    public function test_the_sitemap_names_a_section_whose_oldest_entries_have_no_address()
+    {
+        config(['starsystem.multisite' => true]);
+
+        $posts = $this->model('posts');
+        $entries = app(EntryManager::class);
+
+        foreach (['First', 'Second'] as $title) {
+            $entries->create($posts, ['slug' => '', 'title' => $title, 'published' => 1, 'body' => '']);
+        }
+
+        $this->drain();
+        $this->store([$this->row($posts, ['path' => 'blog', 'published_field' => $this->field($posts, 'published')])]);
+
+        $this->assertSame(['/sitemap.main.xml'], $this->locations('/sitemap.xml'));
+
+        $entries->create($posts, ['slug' => 'hello', 'title' => 'Hello post', 'published' => 1, 'body' => '']);
+        $this->drain();
+
+        $this->assertSame(['/sitemap.main.xml', '/sitemap.blog.1.xml'], $this->locations('/sitemap.xml'));
+        $this->assertSame(['/blog/hello'], $this->locations('/sitemap.blog.1.xml'));
+    }
+
     /**
      * The addresses in a sitemap file, as paths on the site.
      *
