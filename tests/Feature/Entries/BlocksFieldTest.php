@@ -96,6 +96,7 @@ class BlocksFieldTest extends TestCase
         $this->keepsWhatItsTypeStoppedListing();
         $this->restoresOneBlock();
         $this->restoresWhatIsNowRefused();
+        $this->editsAPageOverTheLimit();
     }
 
     private function refusesWhatIsWrong(): void
@@ -219,6 +220,17 @@ class BlocksFieldTest extends TestCase
         $this->reshape('blocks', ['max' => 1]);
         $this->restore($then);
         $this->assertSame(['keep0001', 'gone0002'], array_column($this->body(), 'id'));
+    }
+
+    /** A rich text field has no limit, so its page can be too long once it is blocks. */
+    private function editsAPageOverTheLimit(): void
+    {
+        $long = fn (int $letters) => [['id' => 'long0001', 'type' => 'text', 'data' => ['body' => str_repeat('a', $letters)]]];
+        app(EntryManager::class)->update($this->pages, $this->entry, ['title' => 'Home', 'body' => $long(600_000)]);
+
+        $this->save($this->body(), 'Home at last')->assertSessionHasNoErrors();
+        $this->save($long(550_000))->assertSessionHasNoErrors();
+        $this->save($long(560_000))->assertSessionHasErrors('fields.body');
     }
 
     private function restore(int $then): void

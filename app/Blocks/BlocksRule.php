@@ -17,6 +17,7 @@ use Illuminate\Validation\Validator;
  *
  * What the entry already holds isn't refused for a limit that came later, so a
  * lower number of blocks or a type taken off the list doesn't stop other edits.
+ * Nor does a text from before the field was blocks, which had no size limit.
  */
 final class BlocksRule implements ValidationRule, ValidatorAwareRule
 {
@@ -54,7 +55,9 @@ final class BlocksRule implements ValidationRule, ValidatorAwareRule
             return;
         }
 
-        if (strlen((string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) > self::MOST_BYTES) {
+        $bytes = self::bytes($value);
+
+        if ($bytes > self::MOST_BYTES && $bytes > self::bytes($held)) {
             $fail('This page holds more than 500 KB of text. Move a part of it to another page.');
 
             return;
@@ -134,6 +137,14 @@ final class BlocksRule implements ValidationRule, ValidatorAwareRule
         foreach ($checked->errors()->messages() as $path => $messages) {
             $this->say("{$place}.{$path}", $messages[0]);
         }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $blocks
+     */
+    private static function bytes(array $blocks): int
+    {
+        return strlen((string) json_encode($blocks, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     private function say(string $place, string $message): void
