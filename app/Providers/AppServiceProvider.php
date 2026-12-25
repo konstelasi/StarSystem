@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Blocks\BlockTypeRegistry;
 use App\Mail\StoredMailSettings;
 use App\Models\User;
 use App\Security\SignOutEverywhere;
@@ -22,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentSite::class);
+        $this->app->singleton(BlockTypeRegistry::class, fn () => BlockTypeRegistry::withCoreTypes());
 
         // Settings saved on the Mail page go in before the first mailer is
         // built, whether a request or the scheduled run asks for it.

@@ -1,0 +1,102 @@
+<?php
+
+namespace Tests\Unit\Blocks;
+
+use App\Blocks\BlockField;
+use App\Blocks\BlockList;
+use App\Blocks\BlockTypeRegistry;
+use InvalidArgumentException;
+use Tests\TestCase;
+
+class BlockListTest extends TestCase
+{
+    public function test_the_core_brings_four_types()
+    {
+        $this->assertSame(['hero', 'text', 'picture', 'gallery'], array_keys(app(BlockTypeRegistry::class)->all()));
+        $this->assertSame('button_text', app(BlockTypeRegistry::class)->find('hero')?->value('button_link')?->linkText);
+    }
+
+    public function test_a_value_of_a_block_is_a_field_type_of_the_core()
+    {
+        foreach ([
+            ['key', 'relation', []],
+            ['Key', 'text', []],
+            ['key', 'select', ['multiple' => true]],
+        ] as [$key, $type, $settings]) {
+            try {
+                new BlockField($key, 'Label', $type, settings: $settings);
+                $this->fail("{$key} of {$type} should be refused.");
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_normalizing_orders_the_values_and_is_the_same_twice()
+    {
+        $once = $this->blocks()->normalize([
+            ['type' => 'hero', 'data' => ['extra' => 'x', 'button_link' => '', 'title' => 'Open again']],
+            ['id' => 'b81mz5qa', 'type' => 'gallery', 'data' => ['pictures' => 'abc', 'caption' => '']],
+        ]);
+
+        $this->assertSame(['title' => 'Open again', 'text' => null, 'picture' => null, 'button_text' => null, 'button_link' => null], $once[0]['data']);
+        $this->assertSame(['pictures' => ['abc'], 'caption' => null], $once[1]['data']);
+        $this->assertSame('b81mz5qa', $once[1]['id']);
+        $this->assertMatchesRegularExpression('/\A[a-z0-9]{8}\z/', $once[0]['id']);
+        $this->assertSame($once, $this->blocks()->normalize($once));
+        $this->assertSame($once[0]['id'], $this->blocks()->normalize([['type' => 'hero', 'data' => ['title' => 'Open again']]])[0]['id']);
+    }
+
+    public function test_an_id_that_is_taken_or_wrong_is_replaced()
+    {
+        $blocks = $this->blocks()->normalize(array_fill(0, 3, ['id' => 'k3f9a2c1', 'type' => 'text', 'data' => ['body' => 'Same']]));
+
+        $this->assertSame('k3f9a2c1', $blocks[0]['id']);
+        $this->assertCount(3, array_unique(array_column($blocks, 'id')));
+        $this->assertNotSame('AB', $this->blocks()->normalize([['id' => 'AB', 'type' => 'text', 'data' => []]])[0]['id']);
+    }
+
+    public function test_old_text_reads_as_one_text_block()
+    {
+        $this->assertSame([['id' => 'imported', 'type' => 'text', 'data' => ['body' => '<p>Hi</p>']]], BlockList::read('<p>Hi</p>'));
+        $this->assertSame('imported', $this->blocks()->normalize('<p>Hi</p>')[0]['id']);
+        $this->assertSame([], BlockList::read(''));
+        $this->assertSame([], BlockList::read(7));
+        $this->assertSame([], BlockList::read(['no block', ['type' => 3], ['data' => []]]));
+        $this->assertNull($this->blocks()->normalize([]));
+    }
+
+    public function test_an_unknown_type_is_kept_as_it_is()
+    {
+        $block = ['id' => 'p07xw4de', 'type' => 'shop.product', 'data' => ['z' => 1, 'a' => ['d' => '', 'b' => [2, 1]]]];
+        $stored = $this->blocks()->normalize([$block]);
+
+        $this->assertSame(['a' => ['b' => [2, 1], 'd' => ''], 'z' => 1], $stored[0]['data']);
+
+        $sent = [['id' => 'p07xw4de', 'type' => 'shop.product', 'data' => null]];
+
+        $this->assertSame($stored, $this->blocks()->keep($sent, $stored));
+        // Only the block the entry holds under that id and type comes back.
+        $other = [['id' => 'p07xw4de', 'type' => 'shop.other', 'data' => null], ['id' => 'aaaaaaaa', 'type' => 'shop.product', 'data' => null]];
+        $this->assertSame($other, $this->blocks()->keep($other, $stored));
+    }
+
+    public function test_the_words_and_files_of_the_blocks()
+    {
+        $stored = [
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => '<b>Open</b>', 'picture' => 'ABC', 'button_link' => '/contact']],
+            ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>From <strong>Mon</strong>day</p><p>we bake &amp; sell.</p>']],
+            ['id' => 'cccccccc', 'type' => 'gallery', 'data' => ['pictures' => ['def', 'abc'], 'caption' => ' ']],
+            ['id' => 'dddddddd', 'type' => 'shop.product', 'data' => ['picture' => 'zzz', 'title' => 'Unknown']],
+        ];
+
+        $this->assertSame(['abc', 'def'], $this->blocks()->fileIds($stored));
+        $this->assertSame([['aaaaaaaa', 'title'], ['bbbbbbbb', 'body']], array_map(fn (array $text) => [$text['id'], $text['key']], $this->blocks()->texts($stored)));
+        $this->assertSame('<b>Open</b> From Monday we bake & sell.', $this->blocks()->words($stored));
+    }
+
+    private function blocks(): BlockList
+    {
+        return app(BlockList::class);
+    }
+}

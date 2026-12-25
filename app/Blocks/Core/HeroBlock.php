@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Blocks\Core;
+
+use App\Blocks\BlockField;
+use App\Blocks\BlockType;
+
+final class HeroBlock extends BlockType
+{
+    public function key(): string
+    {
+        return 'hero';
+    }
+
+    public function label(): string
+    {
+        return 'Hero';
+    }
+
+    public function description(): string
+    {
+        return 'A large title with a picture and a button, for the top of a page.';
+    }
+
+    public function icon(): string
+    {
+        return 'panel-top';
+    }
+
+    public function fields(): array
+    {
+        return [
+            new BlockField('title', 'Title', 'text', required: true),
+            new BlockField('text', 'Text', 'textarea'),
+            new BlockField('picture', 'Picture', 'file', settings: ['accept' => ['image/*']]),
+            new BlockField('button_text', 'Words on the button', 'text'),
+            new BlockField('button_link', 'Where the button leads', 'url', settings: ['own_site' => true], linkText: 'button_text'),
+        ];
+    }
+}
