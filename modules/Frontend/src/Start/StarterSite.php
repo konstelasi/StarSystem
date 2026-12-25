@@ -130,6 +130,22 @@ final class StarterSite
         ];
     }
 
+    /**
+     * The model the starter made for pages, or null when it has gone.
+     */
+    public function pagesModel(): ?SchemaModel
+    {
+        return SchemaModel::query()->find($this->stored()['pages'] ?? null);
+    }
+
+    /**
+     * The id of the home, about or contact page the starter made.
+     */
+    public function entryId(string $name): ?int
+    {
+        return $this->stored()['entries'][$name] ?? null;
+    }
+
     private function round(User $user): void
     {
         $this->store([...$this->stored(), 'state' => 'working']);

@@ -1,0 +1,303 @@
+<?php
+
+namespace Tests\Feature\Website;
+
+use App\Access\SiteAccess;
+use App\Entries\EntryManager;
+use App\Models\Role;
+use App\Models\SchemaModel;
+use App\Models\SiteUser;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Modules\Frontend\FrontendRouter;
+use Modules\Frontend\PageCheck;
+use Tests\Concerns\CrossSite;
+use Tests\Concerns\FakesAiProvider;
+use Tests\Concerns\UsesStarDust;
+use Tests\Concerns\WithWebsiteModule;
+use Tests\TestCase;
+
+/**
+ * The pages AI help proposes and writes once the starter site is made, saved
+ * one at a time by the person.
+ */
+class StartPagesTest extends TestCase
+{
+    use CrossSite, FakesAiProvider, RefreshDatabase, UsesStarDust, WithWebsiteModule;
+
+    private const ABOUT = 'We are a bakery in Bandung, open from 8 to 5. We bake sourdough for families.';
+
+    private User $owner;
+
+    private int $roles = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->loadWebsiteModule();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->drain();
+
+        parent::tearDown();
+    }
+
+    public function test_a_description_becomes_a_list_of_pages_and_nothing_is_saved()
+    {
+        $this->starter();
+        $pages = $this->model();
+        $this->connectAi();
+        $this->answer(['pages' => [
+            $this->planned('home', 'Home'),
+            $this->planned('about', 'About us', "Who bakes,\n  and since 1998."),
+            $this->planned('contact', 'Contact'),
+            $this->planned('new', ''),
+            $this->planned('new', 'about US'),
+            'a page',
+            $this->planned('about', 'Our story'),
+            $this->planned('new', 'Bread'),
+            $this->planned('new', 'Cakes'),
+            $this->planned('new', str_repeat('a', 70)),
+            $this->planned('new', 'Seventh'),
+        ]], ['pages' => []]);
+
+        $listed = $this->plan()->assertOk()->json('pages');
+
+        $this->assertSame(['About us', 'Contact', 'Our story', 'Bread', 'Cakes', 'Home'], array_column($listed, 'title'));
+        $this->assertSame(['about', 'contact', 'new', 'new', 'new', 'home'], array_column($listed, 'kind'));
+        $this->assertSame([true, true, false, false, false, true], array_column($listed, 'fills'));
+        $this->assertSame('Who bakes, and since [Add a number].', $listed[0]['purpose']);
+        $this->assertCount(3, app(EntryManager::class)->page($pages, null)->rows);
+
+        $this->plan()->assertUnprocessable()
+            ->assertExactJson(['message' => 'The answer held no page to propose. Try again with a few more words.']);
+    }
+
+    public function test_it_needs_ai_help_and_the_right_to_set_up_the_site()
+    {
+        $this->starter();
+
+        // With no provider, only someone who could connect one hears of it.
+        $this->assertSame(['connect_url' => '/admin/ai'], $this->offer());
+        $this->actingAs($this->account(['frontend.update', 'models.create', 'public_access.update', 'entries.create', 'entries.publish', 'ai.use']));
+        $this->assertNull($this->offer());
+
+        $this->connectAi();
+        Http::fake();
+        $this->assertSame('/admin/pages/frontend/start/plan', $this->offer()['plan_url']);
+        $this->actingAs($this->owner);
+
+        $this->plan('')->assertJsonValidationErrors('about');
+        $this->plan(str_repeat('a', 1501))->assertJsonValidationErrors('about');
+
+        // Everything the starter takes, but no AI help, and then the other way round.
+        $this->actingAs($this->account(['frontend.update', 'models.create', 'public_access.update', 'entries.create', 'entries.publish']));
+        $this->assertNull($this->offer());
+        $this->plan()->assertForbidden();
+        $this->actingAs($this->account(['frontend.update', 'entries.create', 'ai.use']));
+        $this->plan()->assertForbidden();
+
+        Http::assertNothingSent();
+
+        // The part goes with the box.
+        $this->actingAs($this->owner)->delete($this->address('/admin/pages/frontend/start'))->assertRedirect();
+        $this->plan()->assertNotFound();
+    }
+
+    public function test_a_page_is_written_without_what_nobody_said_and_saved_nowhere()
+    {
+        $this->starter();
+        $pages = $this->model();
+        $this->connectAi();
+        $this->answer(['blocks' => [
+            $this->block('hero', ['title' => 'Bread from Bandung', 'text' => 'Open 08.00 to 5. Call 0812 3456 789.']),
+            $this->block('text', ['body' => '<p>Sourdough since 1998.</p><ul><li>Mail hello+orders@bakery.example.com</li><li>See www.bakery.example.com.</li></ul>']),
+            $this->block('quote', ['text' => 'Best bread in town.', 'name' => 'A happy customer']),
+            $this->block('question', ['question' => 'Do you deliver?']),
+            $this->block('picture', ['caption' => 'Our oven']),
+        ]]);
+
+        $written = $this->write('About us')->assertOk()->json();
+
+        $this->assertSame([
+            ['type' => 'hero', 'data' => ['title' => 'Bread from Bandung', 'text' => 'Open 08.00 to 5. Call [Add a number].']],
+            ['type' => 'text', 'data' => ['body' => '<p>Sourdough since [Add a number].</p><ul><li>Mail [Add your email address]</li><li>See [Add a web address].</li></ul>']],
+        ], $written['blocks']);
+        $this->assertSame(['Sourdough since [Add a number].', 'Mail [Add your email address]', 'See [Add a web address].'], $written['read'][1]['lines']);
+        $this->assertTrue($written['gaps']);
+        $this->assertCount(3, app(EntryManager::class)->page($pages, null)->rows);
+
+        $sent = json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true);
+        $this->assertStringContainsString(self::ABOUT, $sent['request']);
+        $this->assertStringContainsString('Write the page "About us"', $sent['request']);
+        $this->assertStringContainsString('[Add your phone number]', $sent['request']);
+        $this->assertLessThanOrEqual(2000, mb_strlen($sent['request']));
+        $types = array_column($sent['blocks'], 'type');
+        $this->assertNotContains('quote', $types);
+        $this->assertNotContains('picture', $types);
+    }
+
+    public function test_a_saved_page_is_a_draft_and_only_untouched_ones_are_filled()
+    {
+        $this->starter();
+        $pages = $this->model();
+        $entries = app(EntryManager::class);
+        $made = $this->site->refresh()->settings['frontend']['start']['entries'];
+        $text = fn (string $html) => [['type' => 'text', 'data' => ['body' => $html]]];
+
+        // The untouched About draft is filled in place, and its address stays.
+        $about = $this->save('about', 'Who we are', $text('<p onclick="x()">We bake.<script>alert(1)</script><img src="https://example.net/a.png"></p>'))
+            ->assertOk()->assertJsonPath('published', false)->json('url');
+        $this->assertStringEndsWith("/entries/{$made['about']}", $about);
+        $filled = $entries->get($pages, $made['about']);
+        $this->assertSame(['Who we are', 'about', 0], [$filled->fields['title'], $filled->fields['address'], (int) $filled->fields['published']]);
+        $this->assertSame('<p>We bake.</p>', $filled->fields['body'][0]['data']['body']);
+        $this->visit('/about')->assertNotFound();
+
+        // Saved again it is no longer untouched, so it becomes a second page.
+        $second = $this->save('about', 'About', $text('<p>Still us.</p>'))->assertOk()->json('url');
+        $this->assertNotSame($about, $second);
+        $this->save('new', 'About', $text('<p>Third.</p>'))->assertOk();
+        $this->save('new', 'Admin', $text('<p>Not ours.</p>'))->assertOk();
+        $this->save('new', '!!', $text('<p>No letters.</p>'))->assertOk();
+        $addresses = array_map(fn ($entry) => $entry->fields['address'], $entries->page($pages, null)->rows);
+        sort($addresses);
+        $this->assertSame(['about', 'about-2', 'about-3', 'admin-2', 'contact', 'home', 'page'], $addresses);
+
+        // The home page is online, and filled only as the starter left it.
+        $this->save('home', 'Home', [['type' => 'hero', 'data' => ['title' => 'Fresh bread [Add a number]', 'picture' => 'a-made-up-id', 'button_link' => 'https://other.example.net']]])
+            ->assertOk()->assertJsonPath('published', true);
+        $this->visit('/')->assertOk()->assertSee('Fresh bread')->assertDontSee('other.example.net');
+        $home = $entries->get($pages, $made['home']);
+        $this->assertArrayNotHasKey('button_link', array_filter($home->fields['body'][0]['data']));
+        $this->assertNotEmpty(app(PageCheck::class)->problems(app(FrontendRouter::class)->resolve('')));
+        $this->save('home', 'Home', $text('<p>Again.</p>'))->assertUnprocessable()
+            ->assertJsonPath('message', 'The home page has changed since the starter site made it, so it stays as it is. Open it to change it.');
+
+        // What is no block of this site is refused, and so is an empty page.
+        $this->save('new', 'Odd', [['type' => 'shop.product', 'data' => ['name' => 'Bread']]])->assertUnprocessable();
+        $this->save('new', 'Odd', [['type' => 'question', 'data' => ['question' => 'Why?']]])->assertUnprocessable();
+        $this->save('new', '', $text('<p>x</p>'))->assertJsonValidationErrors('title');
+        $this->save('new', 'Odd', [])->assertJsonValidationErrors('blocks');
+        $this->assertCount(7, $entries->page($pages, null)->rows);
+
+        // With the About and Home pages gone from untouched, a new list says so.
+        $this->connectAi();
+        $this->answer(['pages' => [$this->planned('home', 'Home'), $this->planned('about', 'About'), $this->planned('contact', 'Contact')]]);
+        $listed = $this->plan()->assertOk()->json('pages');
+        $this->assertSame(['new', 'contact'], array_column($listed, 'kind'));
+        $this->assertSame([false, true], array_column($listed, 'fills'));
+    }
+
+    /**
+     * A site with the starter's pages, and its owner signed in.
+     */
+    private function starter(): void
+    {
+        config(['starsystem.multisite' => true]);
+        $this->actingAs($this->owner = User::factory()->installOwner()->create());
+
+        for ($round = 0; $round < 8 && ($this->site->refresh()->settings['frontend']['start']['state'] ?? 'working') === 'working'; $round++) {
+            $this->post($this->address('/admin/pages/frontend/start'))->assertSessionHasNoErrors();
+            $this->drain();
+        }
+
+        $this->assertSame('done', $this->site->refresh()->settings['frontend']['start']['state']);
+    }
+
+    /**
+     * What the dashboard offers to write.
+     *
+     * @return array<string, string>|null
+     */
+    private function offer(): ?array
+    {
+        return $this->get($this->address('/dashboard'))->assertOk()->inertiaProps('hookSlots.dashboard')[0]['props']['write'] ?? null;
+    }
+
+    private function model(): SchemaModel
+    {
+        return SchemaModel::query()->where('slug', 'pages')->firstOrFail();
+    }
+
+    /**
+     * @param  list<string>  $abilities
+     */
+    private function account(array $abilities): User
+    {
+        $role = Role::create(['tenant_id' => $this->site->id, 'name' => 'Role '.++$this->roles]);
+        $role->syncAbilities($abilities);
+        $user = User::factory()->create();
+        SiteUser::query()->where('user_id', $user->id)->update(['role_id' => $role->id]);
+        app(SiteAccess::class)->forget();
+
+        return $user;
+    }
+
+    /**
+     * What the provider answers, in the order it is asked.
+     *
+     * @param  array<string, mixed>  ...$answers
+     */
+    private function answer(array ...$answers): void
+    {
+        $sequence = Http::sequence();
+
+        foreach ($answers as $answer) {
+            $sequence->pushResponse($this->anthropicAnswer($answer));
+        }
+
+        Http::fake(['*' => $sequence]);
+    }
+
+    /**
+     * @return array{kind: string, title: string, purpose: string}
+     */
+    private function planned(string $kind, string $title, string $purpose = 'Says something.'): array
+    {
+        return ['kind' => $kind, 'title' => $title, 'purpose' => $purpose];
+    }
+
+    private function plan(string $about = self::ABOUT): TestResponse
+    {
+        return $this->postJson($this->address('/admin/pages/frontend/start/plan'), ['about' => $about]);
+    }
+
+    /**
+     * @param  array<string, string>  $texts
+     * @return array<string, mixed>
+     */
+    private function block(string $type, array $texts): array
+    {
+        return ['type' => $type, 'texts' => array_map(fn (string $value, string $text) => ['value' => $value, 'text' => $text], array_keys($texts), $texts)];
+    }
+
+    private function write(string $title): TestResponse
+    {
+        return $this->postJson($this->address('/admin/pages/frontend/start/page'), ['about' => self::ABOUT, 'title' => $title, 'purpose' => 'Who bakes.']);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function save(string $kind, string $title, array $blocks): TestResponse
+    {
+        return $this->postJson($this->address('/admin/pages/frontend/start/save'), ['kind' => $kind, 'title' => $title, 'blocks' => $blocks]);
+    }
+
+    private function visit(string $path): TestResponse
+    {
+        return $this->get($this->address($path));
+    }
+
+    private function address(string $path): string
+    {
+        return 'http://'.$this->site->domains[0].($path === '/' ? '' : $path);
+    }
+}

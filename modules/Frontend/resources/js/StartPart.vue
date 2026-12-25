@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { Button, InputError, Spinner } from '@starsystem/ui';
 import { nextTick, onBeforeUnmount, ref } from 'vue';
+import StartPages from './StartPages.vue';
 
 /** The offer of a starter site on the dashboard of a site with no models. */
 const props = defineProps<{
@@ -11,7 +12,15 @@ const props = defineProps<{
     site_url?: string;
     contact_url?: string;
     news_url?: string;
+    /** A draft of more pages with AI help, or where to connect a provider. */
+    write?:
+        | { plan_url: string; page_url: string; save_url: string }
+        | { connect_url: string }
+        | null;
 }>();
+
+/** Whether a page AI help wrote is still waiting to be saved. */
+const unsaved = ref(false);
 
 /** Rounds two seconds apart, which gives the background work over a minute. */
 const MOST_ROUNDS = 45;
@@ -66,6 +75,14 @@ function make() {
 }
 
 function close() {
+    // Closing takes the written pages with it.
+    if (
+        unsaved.value &&
+        !window.confirm('Some pages are not saved yet. Close without them?')
+    ) {
+        return;
+    }
+
     form.delete(props.close_url, { preserveScroll: true });
 }
 
@@ -83,6 +100,7 @@ const box = {
 const row = { display: 'flex', flexWrap: 'wrap' as const, gap: '0.5rem' };
 const heading = { fontSize: '1rem', fontWeight: 600 };
 const text = { fontSize: '0.875rem' };
+const link = { textDecoration: 'underline' };
 </script>
 
 <template>
@@ -109,6 +127,16 @@ const text = { fontSize: '0.875rem' };
                     Close
                 </Button>
             </div>
+            <p v-if="write && 'connect_url' in write" :style="text">
+                Connect an AI provider and it can write a first draft of your
+                pages.
+                <a :href="write.connect_url" :style="link">Open AI help</a>
+            </p>
+            <StartPages
+                v-else-if="write"
+                v-bind="write"
+                @unsaved="unsaved = $event"
+            />
         </template>
 
         <template v-else>
