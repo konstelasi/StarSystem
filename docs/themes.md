@@ -141,7 +141,7 @@ A hero at the top of a page is told so by `leads`, and its title has to be the `
 
 `frontend.contact` is the website module's **Contact form** block. Its template is `views/blocks/frontend/contact.blade.php`, and it also gets `$form`, the form with its messages, to print with `{{ $form }}`. It shows only on the page chosen for the form, and only once. `$contact` is then empty, and on every other page the block is left out.
 
-The module also adds **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the newest published entries of that list, which you use as the ones on a list page. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
+The module also adds **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the newest published entries of that list, which you use as the ones on a list page. A Newest entries block inside one of those entries is left out of it, so two lists never draw each other without end. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
 
 ```blade
 @foreach ($entries as $item)

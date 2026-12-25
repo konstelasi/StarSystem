@@ -145,9 +145,13 @@ class EntryCopyTest extends TestCase
         $store = $this->url('admin.models.entries.store', ['model' => $pages->id]);
         $elsewhere = app(EntryManager::class)->create($authors, ['title' => 'Grace']);
 
+        // The errors of the save before this would count as a form coming back.
+        $this->flushSession();
         $this->actingAs($editor)->get($form($pages, $elsewhere))->assertNotFound();
-        $this->post($store, ['fields' => ['title' => 'No'], 'copy_of' => $elsewhere])->assertNotFound();
+        // An id that names no entry of this model is saved as any new one.
+        $this->post($store, ['fields' => ['title' => 'Fresh'], 'copy_of' => $elsewhere])->assertSessionHasNoErrors()->assertRedirect();
         $this->get($form($pages, 'abc'))->assertNotFound();
+        $this->post($store, ['fields' => ['title' => 'No'], 'copy_of' => 'abc'])->assertNotFound();
 
         foreach ([Ability::ENTRIES_VIEW, Ability::ENTRIES_CREATE] as $only) {
             $this->actingAs($this->memberWith([$only]))->get($form($pages, $original->id))->assertForbidden();
@@ -161,7 +165,19 @@ class EntryCopyTest extends TestCase
         $this->actingAs($editor)->get($form($pages, $original->id))->assertNotFound();
         $this->post($store, ['fields' => ['title' => 'No'], 'copy_of' => $original->id])
             ->assertSessionHasErrors('form');
-        $this->assertCount(1, app(EntryManager::class)->page($pages)->rows);
+        $this->assertCount(2, app(EntryManager::class)->page($pages)->rows);
+
+        // Deleted for good while its copy is being written. A refused save
+        // comes back to the same address, which has to keep the form up.
+        app(EntryManager::class)->delete($pages, app(EntryManager::class)->get($pages, $original->id));
+        $this->flushSession();
+        $this->actingAs($editor)->get($form($pages, $original->id))->assertNotFound();
+        $this->followingRedirects()->from($form($pages, $original->id))
+            ->post($store, ['fields' => ['title' => ''], 'copy_of' => $original->id])
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('admin/entries/Create')->where('copy', null));
+        $this->post($store, ['fields' => ['title' => 'Kept'], 'copy_of' => $original->id])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(['Kept', 'Fresh', 'Home (copy)'], array_map(fn (Entry $entry) => $entry->fields['title'], app(EntryManager::class)->page($pages)->rows));
 
         // Last, since a request to another site leaves that one current.
         $other = $this->makeSite(Str::lower(Str::random(12)).'.test');
