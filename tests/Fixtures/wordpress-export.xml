@@ -53,6 +53,7 @@ second line
 	</item>
 	<item>
 		<title>About</title>
+		<link>https://old.example.com/folder/?p=13</link>
 		<content:encoded><![CDATA[<!-- wp:paragraph --><p>About us</p><!-- /wp:paragraph -->]]></content:encoded>
 		<wp:post_id>13</wp:post_id>
 		<wp:status><![CDATA[draft]]></wp:status>
@@ -63,6 +64,30 @@ second line
 		<wp:post_id>14</wp:post_id>
 		<wp:status><![CDATA[publish]]></wp:status>
 		<wp:post_type><![CDATA[nav_menu_item]]></wp:post_type>
+	</item>
+	<item>
+		<title>Team</title>
+		<link>https://old.example.com/services/team/</link>
+		<wp:post_id>15</wp:post_id>
+		<wp:post_name><![CDATA[team]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[page]]></wp:post_type>
+	</item>
+	<item>
+		<title>About the team</title>
+		<link>https://old.example.com/about/team/</link>
+		<wp:post_id>16</wp:post_id>
+		<wp:post_name><![CDATA[team]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[page]]></wp:post_type>
+	</item>
+	<item>
+		<title>My post</title>
+		<link>https://old.example.com/2024/05/my_post/</link>
+		<wp:post_id>17</wp:post_id>
+		<wp:post_name><![CDATA[my_post]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[post]]></wp:post_type>
 	</item>
 	<item>
 		<title>photo</title>
