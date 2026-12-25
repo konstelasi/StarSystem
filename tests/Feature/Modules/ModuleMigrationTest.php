@@ -85,6 +85,45 @@ class ModuleMigrationTest extends TestCase
         $this->assertDirectoryDoesNotExist($path);
     }
 
+    public function test_a_migration_name_another_module_has_used_is_refused()
+    {
+        $name = '2026_01_01_000000_create_mod_example_notes_table.php';
+        $this->addFixtureModule('Example', withMigrations: true);
+        $folder = $this->addFixtureModule('Forms').'/database/migrations';
+        File::ensureDirectoryExists($folder);
+        // Nothing to run or roll back, under whichever name it gets.
+        $empty = '<?php
+            return new class extends Illuminate\\Database\\Migrations\\Migration {
+                public function up(): void {}
+            };';
+        File::put($folder.'/'.$name, $empty);
+        $modules = app(ModuleManager::class);
+
+        // Forms has run nothing yet, so it holds nobody back.
+        $modules->enable('example');
+
+        try {
+            $modules->enable('forms');
+            $this->fail('The module was switched on.');
+        } catch (ModuleException $e) {
+            $this->assertSame("Forms can't be switched on, because its migration {$name} has the same name as one of Example. Ask its author to rename it.", $e->getMessage());
+        }
+
+        $this->assertSame(['example'], Module::pluck('slug')->all());
+
+        File::delete($folder.'/'.$name);
+        $modules->enable('forms');
+
+        $this->assertTrue(Module::where('slug', 'forms')->sole()->enabled);
+
+        // StarSystem's own names are taken too.
+        $core = basename((glob(database_path('migrations/*_*.php')) ?: [])[0]);
+        File::put($folder.'/'.$core, $empty);
+        $this->expectExceptionMessage('has the same name as one of StarSystem.');
+
+        $modules->enable('forms');
+    }
+
     #[TestWith(["Schema::create('notes', fn (\$table) => \$table->id());", 'notes'])]
     #[TestWith(["DB::statement('CREATE TABLE IF NOT EXISTS `ss_notes` (id int)');", 'ss_notes'])]
     #[TestWith(["Schema::rename('nothing', 'mod_other_notes');", 'mod_other_notes'])]
