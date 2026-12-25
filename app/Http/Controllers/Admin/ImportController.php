@@ -95,7 +95,12 @@ class ImportController extends Controller
         $summary = $import->summary ?? [];
         $types = [];
 
-        foreach ($summary['types'] ?? [] as $type => $count) {
+        // The most common type first. MySQL stores the keys of a JSON column in an order of its own.
+        $found = $summary['types'] ?? [];
+        ksort($found);
+        arsort($found);
+
+        foreach ($found as $type => $count) {
             $label = Str::headline(Str::plural((string) $type));
             $slug = Str::slug((string) Str::plural((string) $type), '_') ?: 'imported';
             $slug = preg_match('/^[a-z]/', $slug) ? $slug : "wp_{$slug}";
