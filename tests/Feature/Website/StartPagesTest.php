@@ -37,6 +37,7 @@ class StartPagesTest extends TestCase
     {
         parent::setUp();
 
+        $this->withoutVite();
         $this->loadWebsiteModule();
     }
 
@@ -81,14 +82,23 @@ class StartPagesTest extends TestCase
     public function test_it_needs_ai_help_and_the_right_to_set_up_the_site()
     {
         $this->starter();
+
+        // With no provider, only someone who could connect one hears of it.
+        $this->assertSame(['connect_url' => '/admin/ai'], $this->offer());
+        $this->actingAs($this->account(['frontend.update', 'models.create', 'public_access.update', 'entries.create', 'entries.publish', 'ai.use']));
+        $this->assertNull($this->offer());
+
         $this->connectAi();
         Http::fake();
+        $this->assertSame('/admin/pages/frontend/start/plan', $this->offer()['plan_url']);
+        $this->actingAs($this->owner);
 
         $this->plan('')->assertJsonValidationErrors('about');
         $this->plan(str_repeat('a', 1501))->assertJsonValidationErrors('about');
 
         // Everything the starter takes, but no AI help, and then the other way round.
         $this->actingAs($this->account(['frontend.update', 'models.create', 'public_access.update', 'entries.create', 'entries.publish']));
+        $this->assertNull($this->offer());
         $this->plan()->assertForbidden();
         $this->actingAs($this->account(['frontend.update', 'entries.create', 'ai.use']));
         $this->plan()->assertForbidden();
@@ -199,6 +209,16 @@ class StartPagesTest extends TestCase
         }
 
         $this->assertSame('done', $this->site->refresh()->settings['frontend']['start']['state']);
+    }
+
+    /**
+     * What the dashboard offers to write.
+     *
+     * @return array<string, string>|null
+     */
+    private function offer(): ?array
+    {
+        return $this->get($this->address('/dashboard'))->assertOk()->inertiaProps('hookSlots.dashboard')[0]['props']['write'] ?? null;
     }
 
     private function model(): SchemaModel

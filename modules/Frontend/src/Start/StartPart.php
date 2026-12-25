@@ -12,7 +12,10 @@ use App\Slots\SlotPart;
  */
 final class StartPart implements SlotPart
 {
-    public function __construct(private readonly StarterSite $starter) {}
+    public function __construct(
+        private readonly StarterSite $starter,
+        private readonly StartWriting $writing,
+    ) {}
 
     public function script(): string
     {
@@ -41,6 +44,8 @@ final class StartPart implements SlotPart
             'start_url' => route('frontend.start', absolute: false),
             'close_url' => route('frontend.start.close', absolute: false),
             ...($state === 'done' ? $this->starter->links() : []),
+            // A draft of more pages, once there is a place for them.
+            'write' => $state === 'done' ? $this->writing->offer($user) : null,
         ];
     }
 }

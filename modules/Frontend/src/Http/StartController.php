@@ -2,6 +2,7 @@
 
 namespace Modules\Frontend\Http;
 
+use App\Ai\AiException;
 use App\Blocks\BlocksRule;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaModel;
@@ -48,6 +49,10 @@ class StartController extends Controller
             }
 
             $pages[] = [...$page, 'kind' => $fills ? $page['kind'] : 'new', 'fills' => $fills];
+        }
+
+        if ($pages === []) {
+            throw AiException::because('The answer held no page to propose. Try again with a few more words.');
         }
 
         return response()->json(['pages' => $pages]);

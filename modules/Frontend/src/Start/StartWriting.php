@@ -4,6 +4,7 @@ namespace Modules\Frontend\Start;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Ai\Assistant;
 use App\Ai\NewPictures;
 use App\Blocks\BlockList;
 use App\Blocks\BlockTypeRegistry;
@@ -43,6 +44,7 @@ final class StartWriting
         private readonly CheckedWrites $writes,
         private readonly BlockTypeRegistry $types,
         private readonly HtmlCleaner $cleaner,
+        private readonly Assistant $assistant,
     ) {}
 
     /**
@@ -76,6 +78,32 @@ final class StartWriting
     public function allows(User $user, SchemaModel $model): bool
     {
         return $this->starter->allows($user) && $this->access->allows($user, Ability::ENTRIES_CREATE, $model->id);
+    }
+
+    /**
+     * What the dashboard shows under the finished starter site: the addresses
+     * the drafts are written through, or for a site with no provider the way to
+     * connect one. Null for an account that may do neither.
+     *
+     * @return array{plan_url: string, page_url: string, save_url: string}|array{connect_url: string}|null
+     */
+    public function offer(User $user): ?array
+    {
+        $model = $this->model();
+
+        if ($model === null || ! $this->allows($user, $model)) {
+            return null;
+        }
+
+        if (! $this->assistant->connected()) {
+            return $this->access->allows($user, Ability::AI_MANAGE) ? ['connect_url' => route('admin.ai.show', absolute: false)] : null;
+        }
+
+        return $this->access->allows($user, Ability::AI_USE) ? [
+            'plan_url' => route('frontend.start.plan', absolute: false),
+            'page_url' => route('frontend.start.page', absolute: false),
+            'save_url' => route('frontend.start.save', absolute: false),
+        ] : null;
     }
 
     /**
