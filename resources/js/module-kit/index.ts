@@ -6,6 +6,7 @@
 export { Head, useForm } from '@inertiajs/vue3';
 export { default as FilePicker } from '@/components/files/FilePicker.vue';
 export { default as InputError } from '@/components/InputError.vue';
+export { default as LeaveGuard } from '@/components/LeaveGuard.vue';
 export { default as PageBody } from '@/components/PageBody.vue';
 export { default as PageHeader } from '@/components/PageHeader.vue';
 export { Button } from '@/components/ui/button';

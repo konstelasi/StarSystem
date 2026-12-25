@@ -371,6 +371,8 @@ public function boot(): void
 
 On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.errors` holds what validation refused. A module that changes something should declare a second permission for that and ask for it here.
 
+Put `LeaveGuard` from `window.StarSystem.ui` on the page with `dirty` set to `form.isDirty`. It draws nothing, and asks before someone leaves the page with changes that aren't saved.
+
 ## When something is wrong
 
 | What you see                                       | Where to look                                                                                                                                                                                                                                             |

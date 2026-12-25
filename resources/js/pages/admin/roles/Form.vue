@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Save } from '@lucide/vue';
+import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { index, store, update } from '@/routes/admin/roles';
 import type { ModelAbilityRow, ModelChoice, RoleAbility } from '@/types/roles';
 
@@ -42,6 +44,8 @@ const form = useForm({
     abilities: [...props.selected],
     models: { ...props.modelSelected } as Record<number, string[]>,
 });
+
+useLeaveGuard(computed(() => form.isDirty));
 
 function submit() {
     if (props.role) {

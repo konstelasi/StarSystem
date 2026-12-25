@@ -16,6 +16,7 @@ export const UI_NAMES = [
     'Input',
     'InputError',
     'Label',
+    'LeaveGuard',
     'PageBody',
     'PageHeader',
     'RadioGroup',
