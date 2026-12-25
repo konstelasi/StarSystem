@@ -20,11 +20,13 @@ return [
     | StarSystem version
     |--------------------------------------------------------------------------
     |
-    | What each module's `requires.starsystem` constraint is checked against.
+    | What each module's and theme's `requires.starsystem` constraint is
+    | checked against. It comes from the VERSION file, which every release
+    | sets, and a pre-release counts as the version it leads to.
     |
     */
 
-    'core_version' => '0.1.0',
+    'core_version' => preg_replace('/-.*$/', '', trim((string) @file_get_contents(base_path('VERSION')))) ?: '0.0.0',
 
     /*
     |--------------------------------------------------------------------------
