@@ -229,9 +229,13 @@ class ModuleManager
         return $manifest->bundled && (self::SHIPPED[$manifest->slug] ?? null) === $manifest->name;
     }
 
+    /**
+     * A shipped module was tested with the release it came in, so what it
+     * requires never switches it off after an update.
+     */
     public function isCompatible(Manifest $manifest): bool
     {
-        return VersionConstraint::satisfies($this->coreVersion(), $manifest->requires);
+        return $this->ships($manifest) || VersionConstraint::satisfies($this->coreVersion(), $manifest->requires);
     }
 
     public function incompatibility(Manifest $manifest): string

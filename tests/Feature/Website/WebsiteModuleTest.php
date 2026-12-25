@@ -3,6 +3,7 @@
 namespace Tests\Feature\Website;
 
 use App\Entries\EntryManager;
+use App\Hooks\HookRegistry;
 use App\Models\Module;
 use App\Models\Role;
 use App\Models\SchemaModel;
@@ -103,6 +104,26 @@ class WebsiteModuleTest extends TestCase
 
         // Stopping is not switching off.
         $this->assertSame(2, Module::query()->where('enabled', true)->count());
+    }
+
+    public function test_an_update_of_starsystem_never_switches_off_a_shipped_module()
+    {
+        $this->useTemporaryModulesFolder();
+        File::copyDirectory(base_path('modules/Frontend'), $this->modulesPath.'/Frontend');
+        $this->addFixtureModule('Bundled');
+        app(ModuleManager::class)->enable('frontend');
+        app(ModuleManager::class)->enable('bundled');
+
+        foreach (['0.2.0', '1.0.0'] as $version) {
+            config(['modules.core_version' => $version]);
+            // What one boot attached, or the next could not attach it again.
+            app(HookRegistry::class)->removeOwnedBy('frontend');
+
+            $this->assertSame(['frontend'], array_keys($this->bootModules()->loaded()), $version);
+        }
+
+        // The one that only claims to be shipped is held to what it requires.
+        $this->assertFalse(Module::query()->where('slug', 'bundled')->sole()->enabled);
     }
 
     public function test_each_role_keeps_what_it_could_do_on_the_site_page()
