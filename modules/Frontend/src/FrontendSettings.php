@@ -363,7 +363,7 @@ class FrontendSettings
         }
 
         if (isset($taken[$path])) {
-            $problems[] = $path === '' ? 'Only one model can be at the root address.' : 'Another row already uses this address.';
+            $problems[] = $path === '' ? 'Only one model can have no address.' : 'Another row already uses this address.';
         }
 
         $taken[$path] ??= $position;
@@ -440,7 +440,7 @@ class FrontendSettings
         }
 
         if (! $route->isRoot()) {
-            return ['Only pages at the root address can be put in the menu.'];
+            return ['Only pages of the model with no address can be put in the menu.'];
         }
 
         $field = $fields[$route->menuField] ?? null;
@@ -476,7 +476,7 @@ class FrontendSettings
         }
 
         if ($route->homeSlug !== null && $route->path !== '') {
-            $problems[] = 'Only the model at the root address has a home page.';
+            $problems[] = 'Only the model with no address has a home page.';
         } elseif ($route->homeSlug !== null && (strlen($route->homeSlug) > 120 || ! preg_match(self::ADDRESS_PATTERN, $route->homeSlug))) {
             $problems[] = 'The home page address is made of lowercase letters, digits and single hyphens.';
         }

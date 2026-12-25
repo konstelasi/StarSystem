@@ -57,10 +57,10 @@ const contact = defineModel<ContactFields>({ required: true });
                 :disabled="disabled || !hasRoot"
             />
             <p v-if="!hasRoot" class="frontend-note">
-                Give a model the root address first.
+                Under Addresses, leave one model's address empty first.
             </p>
             <p v-else class="frontend-note">
-                The address of a page at the root, such as
+                The address of a page right after your domain, such as
                 <code>contact</code>. The form shows once that page is
                 published. Leave it empty for no form.
             </p>
