@@ -4,11 +4,19 @@ namespace Tests\Feature\Entries;
 
 use App\Entries\EntryCheck;
 use App\Entries\EntryChecks;
+use App\Entries\EntryToCheck;
 use App\Hooks\HookRegistry;
 use App\Hooks\Owner;
+use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Modules\Manifest;
+use App\Modules\SafeMode;
+use Carbon\CarbonImmutable;
+use Closure;
 use InvalidArgumentException;
+use Mockery\MockInterface;
+use RuntimeException;
 use StarDust\Read\Entry;
 use stdClass;
 use Tests\TestCase;
@@ -30,29 +38,80 @@ class EntryChecksTest extends TestCase
 
     public function test_the_answers_of_every_check_are_put_together_by_field()
     {
-        $this->checks()->add('late', $this->check(['fields.slug' => ['Taken.'], 'fields.title' => ['Too long.']]), 20);
-        $this->checks()->add('early', $this->check(['fields.slug' => ['Bad shape.']]));
+        $this->checks()->add('late', $this->answering(['slug' => ['Taken.'], 'title' => ['Too long.']]), 20);
+        $this->checks()->add('early', $this->answering(['slug' => ['Bad shape.']]));
 
-        $this->assertSame(['fields.slug' => ['Bad shape.', 'Taken.'], 'fields.title' => ['Too long.']], $this->problems());
+        $this->assertSame(['slug' => ['Bad shape.', 'Taken.'], 'title' => ['Too long.']], $this->problems());
+    }
+
+    public function test_a_check_is_handed_the_values_of_the_models_own_fields()
+    {
+        $seen = [];
+        $this->checks()->add('look', $this->check(function (EntryToCheck $entry) use (&$seen) {
+            $seen[] = [$entry->fields, $entry->entryId, $entry->stored, $entry->by];
+
+            return [];
+        }));
+        $stored = new Entry(41, 1, 1, ['title' => 'Old', '_trashed' => 0, 'gone' => 'x'], CarbonImmutable::now(), null);
+        $user = new User;
+        $user->id = 7;
+
+        $this->checks()->problems($this->model(), ['title' => 'New', '_created_by' => 7], null);
+        $this->checks()->problems($this->model(), ['title' => 'New'], $stored, $user);
+
+        $this->assertSame([
+            [['title' => 'New'], null, null, null],
+            [['title' => 'New'], 41, ['title' => 'Old'], 7],
+        ], $seen);
+    }
+
+    public function test_a_sentence_about_no_field_lands_on_the_whole_entry()
+    {
+        $this->checks()->add('shop', $this->answering(['price' => ['Too low.'], '' => ['Closed today.']]));
+
+        $this->assertSame(['' => ['Too low.', 'Closed today.']], $this->problems());
+        $this->assertSame(['form' => ['Too low.'], 'fields.slug' => ['Taken.']], EntryChecks::formErrors(['' => ['Too low.'], 'slug' => ['Taken.']]));
+    }
+
+    public function test_a_module_check_that_fails_refuses_the_save_and_the_rest_still_speak()
+    {
+        $this->mock(SafeMode::class, fn (MockInterface $mock) => $mock->shouldReceive('note')->twice()->withArgs(fn (string $slug, string $why) => $slug === 'shop' && str_starts_with($why, 'Its entry check failed: ')));
+
+        $this->asShop(function () {
+            $this->checks()->add('shop.throws', $this->check(fn () => throw new RuntimeException('Broken.')));
+            $this->checks()->add('shop.shape', $this->check(fn () => ['slug' => 'Not a list.']));
+        });
+        $this->checks()->add('core', $this->answering(['slug' => ['Taken.']]));
+
+        $sentence = 'The module Shop could not check this, so nothing was saved.';
+        $this->assertSame(['' => [$sentence, $sentence], 'slug' => ['Taken.']], $this->problems());
+    }
+
+    public function test_what_starsystems_own_check_throws_is_let_through()
+    {
+        $this->checks()->add('core', $this->check(fn () => throw new RuntimeException('Broken.')));
+
+        $this->expectException(RuntimeException::class);
+
+        $this->problems();
     }
 
     public function test_a_check_can_be_added_by_its_class_and_is_built_when_it_is_needed()
     {
-        $class = $this->check(['fields.a' => ['Wrong.']])::class;
-        $this->app->bind($class, fn () => $this->check(['fields.a' => ['Built.']]));
+        $class = $this->answering(['title' => ['Wrong.']])::class;
+        $this->app->bind($class, fn () => $this->answering(['title' => ['Built.']]));
 
         $this->checks()->add('shop.stock', $class);
 
-        $this->assertSame(['fields.a' => ['Built.']], $this->problems());
+        $this->assertSame(['title' => ['Built.']], $this->problems());
     }
 
     public function test_a_module_that_fails_loses_its_checks()
     {
-        $hooks = app(HookRegistry::class);
-        $hooks->asOwner(new Owner('shop', 'Shop', Manifest::POINTS), fn () => $this->checks()->add('shop.stock', $this->check(['fields.a' => ['Wrong.']])));
+        $this->asShop(fn () => $this->checks()->add('shop.stock', $this->answering(['title' => ['Wrong.']])));
         $this->assertNotSame([], $this->problems());
 
-        $hooks->removeOwnedBy('shop');
+        app(HookRegistry::class)->removeOwnedBy('shop');
 
         $this->assertSame([], $this->problems());
     }
@@ -71,9 +130,22 @@ class EntryChecksTest extends TestCase
         $this->assertSame([], $this->problems());
     }
 
+    private function asShop(Closure $callback): void
+    {
+        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop', Manifest::POINTS), $callback);
+    }
+
     private function checks(): EntryChecks
     {
         return $this->app->make(EntryChecks::class);
+    }
+
+    private function model(): SchemaModel
+    {
+        return (new SchemaModel)->setRelation('fields', collect([
+            new SchemaField(['key' => 'title']),
+            new SchemaField(['key' => 'slug']),
+        ]));
     }
 
     /**
@@ -81,24 +153,26 @@ class EntryChecksTest extends TestCase
      */
     private function problems(): array
     {
-        return $this->checks()->problems(new SchemaModel, [], null);
+        return $this->checks()->problems($this->model(), [], null);
     }
 
     /**
      * @param  array<string, list<string>>  $answer
      */
-    private function check(array $answer): EntryCheck
+    private function answering(array $answer): EntryCheck
+    {
+        return $this->check(fn () => $answer);
+    }
+
+    private function check(Closure $answer): EntryCheck
     {
         return new class($answer) implements EntryCheck
         {
-            /**
-             * @param  array<string, list<string>>  $answer
-             */
-            public function __construct(private readonly array $answer = []) {}
+            public function __construct(private readonly ?Closure $answer = null) {}
 
-            public function problems(SchemaModel $model, array $fields, ?Entry $stored): array
+            public function problems(EntryToCheck $entry): array
             {
-                return $this->answer;
+                return ($this->answer)($entry);
             }
         };
     }

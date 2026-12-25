@@ -186,6 +186,39 @@ A module attaches code to an extension point while it loads, in its provider's `
 
 What you attach has a key that starts with your slug, such as `notes.check`, and a key can be taken only once. Lower numbers run first, and the number is 10 unless you give another.
 
+### An entry check
+
+List `entry_check` under `points`. The check is asked before an entry is created, updated or restored from the trash, whether a person or an import does it. It isn't asked before an entry is trashed or deleted.
+
+```php
+use App\Entries\EntryCheck;
+use App\Entries\EntryChecks;
+use App\Entries\EntryToCheck;
+
+class TitleCheck implements EntryCheck
+{
+    public function problems(EntryToCheck $entry): array
+    {
+        $title = $entry->fields['title'] ?? '';
+
+        return $title === 'Untitled' ? ['title' => ['Give it a real title.']] : [];
+    }
+}
+
+// In your provider's boot():
+$this->app->make(EntryChecks::class)->add('notes.title', TitleCheck::class);
+```
+
+| Property | What it holds |
+| :-- | :-- |
+| `model` | The entry's model, with `id`, `slug`, `label`, `tenant_id` (its site) and `fields`. |
+| `fields` | The values to be saved, by field key. |
+| `entryId` | The entry's id, or `null` for a new one. |
+| `stored` | The values as they stand, or `null` for a new entry. |
+| `by` | The id of the account saving it, or `null` when no account is. |
+
+Answer with a list of sentences under each field's key, and under `''` for the whole entry. An empty array lets the save through. If your check throws or answers in another shape, nothing is saved and the person reads that your module could not check it.
+
 ### A field type
 
 List the type under `field_types` in `module.json` and set `assets` and `ui`. No entry under `points` is needed. The type's key is your slug, a dot and the listed name.

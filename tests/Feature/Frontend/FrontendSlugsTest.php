@@ -3,6 +3,7 @@
 namespace Tests\Feature\Frontend;
 
 use App\Entries\EntryManager;
+use App\Entries\EntryToCheck;
 use App\Frontend\FrontendRoute;
 use App\Frontend\FrontendSlugs;
 use App\Models\SchemaField;
@@ -61,10 +62,10 @@ class FrontendSlugsTest extends TestCase
         ]);
 
         $slugs = app(FrontendSlugs::class);
-        $problems = fn (SchemaModel $model, string $slug, ?int $entry = null) => $slugs->problems($model, ['slug' => $slug], $entry === null ? null : $entries->get($model, $entry));
+        $problems = fn (SchemaModel $model, string $slug, ?int $entry = null) => $slugs->problems(new EntryToCheck($model, ['slug' => $slug], $entry, null, null));
 
         // The shape of an address.
-        $shape = ['fields.slug' => ['Use lowercase letters, digits and single hyphens.']];
+        $shape = ['slug' => ['Use lowercase letters, digits and single hyphens.']];
 
         foreach (['Hello World', 'HELLO', 'a--b', '-a', 'a-', 'a/b', "caf\u{e9}", str_repeat('a', 121)] as $slug) {
             $this->assertSame($shape, $problems($posts, $slug), "{$slug} should be refused");
@@ -74,7 +75,7 @@ class FrontendSlugsTest extends TestCase
         $this->assertSame([], $problems($posts, str_repeat('a', 120)));
 
         // One entry to an address, among those not in the trash.
-        $taken = ['fields.slug' => ['Another entry already uses this address.']];
+        $taken = ['slug' => ['Another entry already uses this address.']];
 
         $this->assertSame($taken, $problems($posts, 'hello'));
         $this->assertSame([], $problems($posts, 'hello', $hello), 'An entry may keep its own address.');
@@ -83,14 +84,14 @@ class FrontendSlugsTest extends TestCase
         $this->assertSame($taken, $problems($pages, 'about'));
 
         // The root address is shared with StarSystem's own pages and with the other models' addresses.
-        $this->assertSame(['fields.slug' => ['This address is used by StarSystem. Pick another.']], $problems($pages, 'login'));
-        $this->assertSame(['fields.slug' => ['This address is used by StarSystem. Pick another.']], $problems($pages, 'admin'));
-        $this->assertSame(['fields.slug' => ['This address is used by another model on the site. Pick another.']], $problems($pages, 'blog'));
+        $this->assertSame(['slug' => ['This address is used by StarSystem. Pick another.']], $problems($pages, 'login'));
+        $this->assertSame(['slug' => ['This address is used by StarSystem. Pick another.']], $problems($pages, 'admin'));
+        $this->assertSame(['slug' => ['This address is used by another model on the site. Pick another.']], $problems($pages, 'blog'));
         $this->assertSame([], $problems($posts, 'login'), 'Under an address of its own, a slug cannot clash with a page.');
 
         // A model that is not published has no rule.
         $this->assertSame([], $problems($notes, 'Any Thing Goes!'));
-        $this->assertSame([], $slugs->problems($posts, ['title' => 'No slug here'], null), 'An empty slug is for the required rule.');
+        $this->assertSame([], $slugs->problems(new EntryToCheck($posts, ['title' => 'No slug here'], null, null, null)), 'An empty slug is for the required rule.');
 
         // The same rules apply when an entry is saved in the admin.
         $user = User::factory()->create();

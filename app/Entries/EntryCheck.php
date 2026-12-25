@@ -2,9 +2,6 @@
 
 namespace App\Entries;
 
-use App\Models\SchemaModel;
-use StarDust\Read\Entry;
-
 /**
  * A rule about an entry's values that its field types can't know, asked
  * before the entry is saved or restored from the trash. Add one with
@@ -13,13 +10,11 @@ use StarDust\Read\Entry;
 interface EntryCheck
 {
     /**
-     * What is wrong with these values, in sentences for the admin, under the
-     * form key of the field each belongs to, such as "fields.slug". Empty
-     * when nothing is.
+     * What is wrong with these values, in sentences for the person saving,
+     * under the key of the field each belongs to, such as "slug", or under an
+     * empty key when it is about the whole entry. Empty when nothing is.
      *
-     * @param  array<string, mixed>  $fields  The values to be saved, keyed by field key.
-     * @param  Entry|null  $stored  The entry being saved, or null for a new one.
      * @return array<string, list<string>>
      */
-    public function problems(SchemaModel $model, array $fields, ?Entry $stored): array;
+    public function problems(EntryToCheck $entry): array;
 }

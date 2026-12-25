@@ -127,7 +127,7 @@ class EntryController extends Controller
         if ($this->entries->isTrashed($found)) {
             // Something may have changed while it was away, such as its address
             // being given to another entry.
-            $problems = $this->checks->problems($model, $found->fields, $found);
+            $problems = $this->checks->problems($model, $found->fields, $found, $this->user($request));
 
             if ($problems !== []) {
                 Inertia::flash('toast', ['type' => 'error', 'message' => "Can't restore it. ".array_values($problems)[0][0]]);
@@ -454,7 +454,8 @@ class EntryController extends Controller
             }
         }
 
-        $errors = array_merge_recursive($this->links->check($model, $fields, $stored), $this->checks->problems($model, $fields, $stored));
+        $problems = $this->checks->problems($model, $fields, $stored, $this->user($request));
+        $errors = array_merge_recursive($this->links->check($model, $fields, $stored), EntryChecks::formErrors($problems));
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);

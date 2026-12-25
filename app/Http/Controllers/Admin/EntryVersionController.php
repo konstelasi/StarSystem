@@ -136,6 +136,10 @@ class EntryVersionController extends Controller
         $row = $this->versions->find($model, $entry, $version) ?? abort(404);
         $plan = $this->restorer->plan($model, $current, $row, $this->user($request));
 
+        if ($plan['refusal'] !== null) {
+            return $this->back($model, $entry, 'error', "Can't restore it. {$plan['refusal']}");
+        }
+
         try {
             $latest = $this->entries->update($model, $entry, $plan['fields'], $this->user($request)->id, (int) $input['current']);
         } catch (EntryChangedException) {

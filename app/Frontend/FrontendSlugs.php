@@ -3,9 +3,8 @@
 namespace App\Frontend;
 
 use App\Entries\EntryCheck;
+use App\Entries\EntryToCheck;
 use App\Models\SchemaField;
-use App\Models\SchemaModel;
-use StarDust\Read\Entry;
 
 /**
  * Checks the address of an entry when it is saved. A model the site
@@ -30,8 +29,9 @@ class FrontendSlugs implements EntryCheck
     /**
      * What is wrong with the slug in these values.
      */
-    public function problems(SchemaModel $model, array $fields, ?Entry $stored): array
+    public function problems(EntryToCheck $entry): array
     {
+        $model = $entry->model;
         $routes = $this->settings->routes();
         $route = null;
 
@@ -45,14 +45,14 @@ class FrontendSlugs implements EntryCheck
 
         /** @var SchemaField|null $field */
         $field = $route === null ? null : $model->fields->firstWhere('id', $route->slugField);
-        $slug = $field === null ? null : ($fields[$field->key] ?? null);
+        $slug = $field === null ? null : ($entry->fields[$field->key] ?? null);
 
         // An empty slug is the required rule's to report.
         if ($route === null || $field === null || ! is_string($slug) || $slug === '') {
             return [];
         }
 
-        $key = 'fields.'.$field->key;
+        $key = $field->key;
 
         if (strlen($slug) > self::MOST || ! preg_match(FrontendSettings::ADDRESS_PATTERN, $slug)) {
             return [$key => ['Use lowercase letters, digits and single hyphens.']];
@@ -70,7 +70,7 @@ class FrontendSlugs implements EntryCheck
             }
         }
 
-        if ($this->addresses->taken($model, $route, $slug, $stored?->id)) {
+        if ($this->addresses->taken($model, $route, $slug, $entry->entryId)) {
             return [$key => ['Another entry already uses this address.']];
         }
 

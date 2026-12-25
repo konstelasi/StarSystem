@@ -4,12 +4,11 @@ namespace Tests\Feature\Hooks;
 
 use App\Entries\EntryCheck;
 use App\Entries\EntryChecks;
+use App\Entries\EntryToCheck;
 use App\Hooks\Added;
 use App\Hooks\HookRegistry;
 use App\Hooks\Owner;
-use App\Models\SchemaModel;
 use InvalidArgumentException;
-use StarDust\Read\Entry;
 use Tests\TestCase;
 
 class ExtensionPointTest extends TestCase
@@ -80,7 +79,7 @@ class ExtensionPointTest extends TestCase
     {
         $this->app->make(EntryChecks::class)->add($key, new class implements EntryCheck
         {
-            public function problems(SchemaModel $model, array $fields, ?Entry $stored): array
+            public function problems(EntryToCheck $entry): array
             {
                 return [];
             }

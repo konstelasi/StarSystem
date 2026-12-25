@@ -4,11 +4,11 @@ namespace App\Import\WordPress;
 
 use App\Access\AbilityRegistry;
 use App\Access\SiteAccess;
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
 use App\Files\File;
 use App\Files\FileRejected;
 use App\Files\FileStore;
-use App\Frontend\FrontendSlugs;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\Models\WordPressImport;
@@ -44,7 +44,7 @@ final class Importer
         private readonly FileStore $files,
         private readonly MediaDownloader $downloader,
         private readonly ContentConverter $converter,
-        private readonly FrontendSlugs $slugs,
+        private readonly EntryChecks $checks,
         private readonly AbilityRegistry $abilities,
         private readonly SiteAccess $access,
     ) {}
@@ -242,6 +242,15 @@ final class Importer
             }
         }
 
+        // The same rules as an entry saved by hand.
+        $problems = $this->checks->problems($model, $values, null, User::query()->find($import->created_by));
+
+        if ($problems !== []) {
+            $this->finish($row, WordPressImportRow::FAILED, [...$notes, ...array_merge(...array_values($problems))]);
+
+            return;
+        }
+
         $link ??= new WordPressImportLink;
         $link->fill([
             'import_id' => $import->id,
@@ -315,7 +324,8 @@ final class Importer
 
         $source = [
             'title' => (string) $post['title'],
-            'slug' => isset($mapping['slug']) ? $this->slug($model, $mapping['slug'], $row) : '',
+            // Made unique below, once the rest of the row is known.
+            'slug' => isset($mapping['slug']) ? $this->slug($row) : '',
             'content' => $converted['html'],
             'excerpt' => trim(html_entity_decode(strip_tags((string) $post['excerpt']), ENT_QUOTES | ENT_HTML5)),
             'date' => $post['date'],
@@ -358,6 +368,12 @@ final class Importer
             $input[$key] = $value === '' ? null : $value;
         }
 
+        $slugKey = $mapping['slug'] ?? null;
+
+        if ($slugKey !== null && isset($input[$slugKey])) {
+            $input[$slugKey] = $this->unique($model, $slugKey, $row, $input);
+        }
+
         if ($model->fields->contains(fn ($field) => $field->required && ($input[$field->key] ?? null) === null)) {
             $notes[] = 'Some required fields are empty. Fill them in when you next edit it.';
         }
@@ -366,21 +382,31 @@ final class Importer
     }
 
     /**
-     * The WordPress slug written the way a StarSystem address is, made
-     * unique within the model by adding the WordPress id.
+     * The WordPress slug written the way a StarSystem address is.
      */
-    private function slug(SchemaModel $model, string $key, WordPressImportRow $row): string
+    private function slug(WordPressImportRow $row): string
     {
         $text = rawurldecode((string) $row->payload['slug']) ?: (string) $row->payload['title'];
         $slug = Str::limit(Str::slug($text), 100, '');
-        $slug = trim($slug, '-') ?: "post-{$row->wp_id}";
+
+        return trim($slug, '-') ?: "post-{$row->wp_id}";
+    }
+
+    /**
+     * The address made unique within the model by adding the WordPress id.
+     *
+     * @param  array<string, mixed>  $input  The row's values by field key.
+     */
+    private function unique(SchemaModel $model, string $key, WordPressImportRow $row, array $input): string
+    {
+        $slug = (string) $input[$key];
 
         $taken = WordPressImportLink::query()
             ->where('model_id', $model->id)
             ->where('slug', $slug)
             ->where('wp_id', '!=', $row->wp_id)
             ->exists()
-            || $this->slugs->problems($model, [$key => $slug], null) !== [];
+            || isset($this->checks->problems($model, $input, null)[$key]);
 
         return $taken ? "{$slug}-{$row->wp_id}" : $slug;
     }
