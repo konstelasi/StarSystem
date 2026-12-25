@@ -40,6 +40,7 @@ final class PresentedEntry
      * @param  CarbonImmutable|null  $changedAt  When it was last saved, or null when that isn't known.
      * @param  string|null  $describedBy  The key of the field chosen to describe the entry.
      * @param  string|null  $picturedBy  The key of the file field chosen to hold its picture.
+     * @param  array<string, list<PresentedBlock>>  $blocks  The blocks each blocks field shows, by field key.
      */
     public function __construct(
         public readonly int $id,
@@ -56,6 +57,7 @@ final class PresentedEntry
         public readonly ?CarbonImmutable $changedAt = null,
         private readonly ?string $describedBy = null,
         private readonly ?string $picturedBy = null,
+        private readonly array $blocks = [],
     ) {}
 
     /**
@@ -71,7 +73,11 @@ final class PresentedEntry
         }
 
         foreach ($this->fields as $key => $field) {
-            $text = in_array($field['type'], ['textarea', 'rich_text'], true) ? $this->plain($key) : '';
+            $text = match ($field['type']) {
+                'textarea', 'rich_text' => $this->plain($key),
+                'blocks' => $this->firstWords($key),
+                default => '',
+            };
 
             if ($text !== '') {
                 return PlainText::cut($text, self::MOST_DESCRIPTION);
@@ -92,7 +98,7 @@ final class PresentedEntry
     /**
      * The picture that stands for the entry, such as in a shared link. It is
      * the one in the chosen field, else the first picture in any file field,
-     * else the first in the start of its rich text.
+     * else the first in a block, else the first in the start of its rich text.
      */
     public function picture(): ?PresentedFile
     {
@@ -100,6 +106,18 @@ final class PresentedEntry
             foreach ($key === null ? [] : $this->files((string) $key) as $file) {
                 if ($file->isImage) {
                     return $file;
+                }
+            }
+        }
+
+        foreach (array_keys($this->fields) as $key) {
+            foreach ($this->blocks((string) $key) as $block) {
+                foreach ($block->fields() as $field) {
+                    foreach ($field['type'] === 'file' ? $block->files($field['key']) : [] as $file) {
+                        if ($file->isImage) {
+                            return $file;
+                        }
+                    }
                 }
             }
         }
@@ -149,13 +167,18 @@ final class PresentedEntry
             return false;
         }
 
+        // Blocks that nothing can show leave the field with nothing to show.
+        if (($this->fields[$key]['type'] ?? '') === 'blocks') {
+            return $this->blocks($key) !== [];
+        }
+
         return ($this->fields[$key]['type'] ?? '') === 'checkbox' ? filter_var($value, FILTER_VALIDATE_BOOL) : true;
     }
 
     /**
      * The value as plain text, or an empty string. A choice shows its label,
-     * several values are joined with commas, and a file or a linked entry
-     * shows its name. Print it with {{ }}.
+     * several values are joined with commas, a file or a linked entry shows
+     * its name, and blocks show their words. Print it with {{ }}.
      */
     public function text(string $key): string
     {
@@ -171,6 +194,10 @@ final class PresentedEntry
 
         if ($field['type'] === 'file') {
             return implode(', ', array_map(fn (PresentedFile $file) => $file->name, $this->files($key)));
+        }
+
+        if ($field['type'] === 'blocks') {
+            return implode(' ', array_merge([], ...array_map(fn (PresentedBlock $block) => array_values($block->words()), $this->blocks($key))));
         }
 
         if ($field['type'] === 'relation') {
@@ -189,11 +216,24 @@ final class PresentedEntry
     }
 
     /**
-     * Rich text with scripts and other unsafe markup removed. For any other
-     * type it is the text, escaped.
+     * Rich text with scripts and other unsafe markup removed, or the finished
+     * blocks. For any other type it is the text, escaped.
+     *
+     * @param  bool  $leads  Pass leads() when the page prints no title of its own, so the first hero's is the main heading.
      */
-    public function html(string $key): HtmlString
+    public function html(string $key, bool $leads = false): HtmlString
     {
+        if (($this->fields[$key]['type'] ?? '') === 'blocks') {
+            $blocks = $this->blocks($key);
+
+            // Only the field that leads, so a page never has two main headings.
+            if ($leads && $key === $this->leadingKey()) {
+                $blocks[0] = $blocks[0]->leading();
+            }
+
+            return app(BlockRenderer::class)->html($blocks);
+        }
+
         if (($this->fields[$key]['type'] ?? '') === 'rich_text') {
             $value = $this->raw($key);
 
@@ -201,6 +241,26 @@ final class PresentedEntry
         }
 
         return new HtmlString(e($this->text($key)));
+    }
+
+    /**
+     * The blocks of a blocks field, in order. A block whose type nothing
+     * defines is left out.
+     *
+     * @return list<PresentedBlock>
+     */
+    public function blocks(string $key): array
+    {
+        return $this->blocks[$key] ?? [];
+    }
+
+    /**
+     * Whether the page starts with a hero, whose title is then its main
+     * heading, so a theme doesn't print the entry's title above it.
+     */
+    public function leads(): bool
+    {
+        return $this->leadingKey() !== null;
     }
 
     /**
@@ -302,6 +362,42 @@ final class PresentedEntry
         }
 
         return $list;
+    }
+
+    /**
+     * The blocks field the page starts with, when its first block is a hero
+     * with a title.
+     */
+    private function leadingKey(): ?string
+    {
+        foreach ($this->fields() as $field) {
+            if (! $this->has($field['key'])) {
+                continue;
+            }
+
+            $first = $field['type'] === 'blocks' ? $this->blocks($field['key'])[0] : null;
+
+            return $first?->type === 'hero' && $first->has('title') ? $field['key'] : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * The first text in the blocks that isn't a hero's large title, which says
+     * what the page is called and little about it.
+     */
+    private function firstWords(string $key): string
+    {
+        foreach ($this->blocks($key) as $block) {
+            foreach ($block->words() as $value => $words) {
+                if ($block->type !== 'hero' || $value !== 'title') {
+                    return $words;
+                }
+            }
+        }
+
+        return '';
     }
 
     private function plain(string $key): string

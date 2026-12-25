@@ -1,0 +1,153 @@
+<?php
+
+namespace Tests\Feature\Website;
+
+use App\Files\File;
+use App\Models\SchemaField;
+use App\Models\SchemaModel;
+use App\Models\Site;
+use App\Sites\CurrentSite;
+use Carbon\CarbonImmutable;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\Str;
+use Modules\Frontend\EntryPresenter;
+use Modules\Frontend\FrontendMatch;
+use Modules\Frontend\FrontendRoute;
+use Modules\Frontend\PageRenderer;
+use Modules\Frontend\ThemeManager;
+use StarDust\Read\Entry;
+use Tests\Concerns\WithWebsiteModule;
+use Tests\TestCase;
+
+/**
+ * A page made of blocks as a visitor gets it. The model and the entry are made
+ * by hand, so nothing is asked of StarDust.
+ */
+class BlocksPageTest extends TestCase
+{
+    use RefreshDatabase;
+    use WithWebsiteModule;
+
+    private SchemaModel $model;
+
+    private FrontendRoute $route;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->loadWebsiteModule();
+        app(CurrentSite::class)->set(Site::findOrFail(config('starsystem.default_site')));
+
+        $fields = collect([['slug', 'text'], ['title', 'text'], ['content', 'blocks']])->map(fn (array $field) => (new SchemaField)->forceFill([
+            'id' => (string) Str::uuid(), 'key' => $field[0], 'label' => ucfirst($field[0]), 'type' => $field[1], 'settings' => [],
+        ]));
+        $this->model = (new SchemaModel)->forceFill(['id' => 7, 'slug' => 'pages', 'label' => 'Pages'])->setRelation('fields', $fields->values());
+        $this->route = new FrontendRoute(7, '', $fields[0]->id, $fields[1]->id, false, null, 'Pages');
+    }
+
+    public function test_the_blocks_are_drawn_in_order_with_their_ids()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $html = $this->page([
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open <script>alert(1)</script>', 'text' => "First.\n\nSecond.", 'picture' => $photo->uuid, 'button_text' => 'Visit us', 'button_link' => '/contact']],
+            ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<h2>Hours</h2><p onclick="x()">From Monday.</p>']],
+            ['id' => 'cccccccc', 'type' => 'shop.product', 'data' => ['title' => 'Never shown']],
+            ['id' => 'dddddddd', 'type' => 'gallery', 'data' => ['pictures' => [$photo->uuid], 'caption' => 'The oven']],
+            ['id' => 'eeeeeeee', 'type' => 'picture', 'data' => ['picture' => (string) Str::uuid(), 'caption' => 'Gone']],
+        ]);
+
+        $this->assertSame(1, substr_count($html, '<h1>'));
+        $this->assertStringContainsString('<h1>Open &lt;script&gt;alert(1)&lt;/script&gt;</h1>', $html);
+        $this->assertStringNotContainsString('<script>alert', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+        $this->assertStringNotContainsString('Never shown', $html);
+        // A picture that is gone leaves no box behind.
+        $this->assertStringNotContainsString('block-eeeeeeee', $html);
+        $this->assertStringContainsString('<a class="block-button" href="/contact">Visit us</a>', $html);
+        $this->assertStringContainsString('<p class="multiline">Second.</p>', $html);
+        $this->assertStringContainsString('<figcaption>The oven</figcaption>', $html);
+        $this->assertStringContainsString('<meta name="description" content="First. Second.">', $html);
+        $this->assertStringContainsString('<meta property="og:image"', $html);
+
+        $positions = array_map(fn (string $id) => strpos($html, "id=\"block-{$id}\""), ['aaaaaaaa', 'bbbbbbbb', 'dddddddd']);
+        $this->assertSame($positions, collect($positions)->sort()->values()->all());
+        $this->assertStringContainsString('class="block block--hero"', $html);
+        // The picture at the top isn't put off.
+        $this->assertSame(1, substr_count($html, 'loading="lazy"'));
+    }
+
+    public function test_an_address_that_could_run_a_script_is_no_link_and_the_title_stays()
+    {
+        $html = $this->page([
+            ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>Hi</p>']],
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Later', 'button_text' => 'Press', 'button_link' => 'javascript:alert(1)']],
+        ]);
+
+        $this->assertStringNotContainsString('javascript:', $html);
+        // A hero further down has a heading of the second level under the entry's title.
+        $this->assertStringContainsString('<h1>Welcome</h1>', $html);
+        $this->assertStringContainsString('<h2>Later</h2>', $html);
+    }
+
+    public function test_a_theme_draws_a_type_its_own_way()
+    {
+        $root = sys_get_temp_dir().'/blocks-theme-'.uniqid();
+        $files = new Filesystem;
+        $files->copyDirectory(base_path('themes/default'), "{$root}/default");
+        $files->ensureDirectoryExists("{$root}/default/views/blocks");
+        $files->put("{$root}/default/views/blocks/text.blade.php", '<aside data-site="{{ $site[\'name\'] }}">{{ $block->label }}</aside>');
+        $this->app->instance(ThemeManager::class, new ThemeManager($root, 'default'));
+
+        try {
+            $html = $this->page([['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>Hi</p>']]]);
+
+            $this->assertStringContainsString('<aside data-site="'.e($this->app->make(CurrentSite::class)->get()->name).'">Text</aside>', $html);
+        } finally {
+            View::replaceNamespace('theme', [base_path('themes/default/views')]);
+            $files->deleteDirectory($root);
+        }
+    }
+
+    public function test_the_markdown_holds_every_block_with_full_addresses()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $markdown = app(PageRenderer::class)->markdown($this->match([
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open again', 'picture' => $photo->uuid, 'button_text' => 'Visit us', 'button_link' => '/contact']],
+            ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>From <strong>Monday</strong>.</p>']],
+        ]));
+
+        $this->assertStringContainsString("## Open again\n\n- ![](".url("files/{$photo->uuid}/oven.jpg").")\n\n[Visit us](".url('contact').")\n\nFrom **Monday**.", $markdown);
+        $this->assertStringNotContainsString('**Content**', $markdown);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function match(array $blocks): FrontendMatch
+    {
+        $entry = new Entry(1, $this->model->tenant_id ?? 1, 1, ['slug' => 'about', 'title' => 'Welcome', 'content' => $blocks], CarbonImmutable::parse('2026-10-22'), null);
+
+        return new FrontendMatch(FrontendMatch::ENTRY, $this->route, $this->model, $entry, routes: [$this->route]);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function page(array $blocks): string
+    {
+        $this->app->forgetInstance(EntryPresenter::class);
+
+        return app(PageRenderer::class)->html($this->match($blocks));
+    }
+
+    private function file(string $name, string $mime): File
+    {
+        return File::create([
+            'folder' => '', 'original_name' => $name, 'path' => 'tests/'.Str::random(8).'-'.$name, 'mime' => $mime,
+            'size' => 1, 'sha256' => hash('sha256', $name),
+        ]);
+    }
+}

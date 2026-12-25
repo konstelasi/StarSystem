@@ -2,6 +2,10 @@
 
 namespace Modules\Frontend;
 
+use App\Blocks\BlockList;
+use App\Blocks\BlockType;
+use App\Blocks\BlockTypeRegistry;
+use App\Blocks\FieldFiles;
 use App\Entries\EntryManager;
 use App\Entries\HtmlCleaner;
 use App\Files\File;
@@ -48,28 +52,29 @@ class EntryPresenter
         private readonly CurrentSite $site,
         private readonly FieldTypeRegistry $types,
         private readonly PictureSizes $sizes,
+        private readonly BlockTypeRegistry $blockTypes,
     ) {}
 
     public function present(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
     {
-        return $this->make($entry, $model, $route, $this->files($entry, $model), $this->links($entry, $model));
+        return $this->make($entry, $model, $route, $this->files($entry, $model), $this->links($entry, $model), true);
     }
 
     /**
-     * The entry without its files and links, which take queries of their own.
-     * Enough for its title, address and chosen description, so a long list of
+     * The entry without its files, links and blocks, which take work of their
+     * own. Enough for its title, address and chosen description, so a long list of
      * them stays quick.
      */
     public function outline(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
     {
-        return $this->make($entry, $model, $route, [], []);
+        return $this->make($entry, $model, $route, [], [], false);
     }
 
     /**
      * @param  array<string, PresentedFile>  $files
      * @param  array<string, list<PresentedLink>>  $links
      */
-    private function make(Entry $entry, SchemaModel $model, FrontendRoute $route, array $files, array $links): PresentedEntry
+    private function make(Entry $entry, SchemaModel $model, FrontendRoute $route, array $files, array $links, bool $withBlocks): PresentedEntry
     {
         $fields = [];
 
@@ -93,9 +98,11 @@ class EntryPresenter
         $publishedField = $this->publicModels()[$model->id]->publishedField ?? null;
         $publishedKey = $publishedField === null ? null : $this->key($model, $publishedField);
 
+        $url = $this->address($route, $slug);
+
         return new PresentedEntry(
             id: $entry->id,
-            url: $this->address($route, $slug),
+            url: $url,
             title: $title !== '' ? $title : ($slug !== '' ? $slug : 'Untitled'),
             createdAt: CarbonImmutable::instance($entry->createdAt),
             fields: $fields,
@@ -108,7 +115,72 @@ class EntryPresenter
             changedAt: $this->entries->savedAt($entry),
             describedBy: $route->descriptionField === null ? null : $this->key($model, $route->descriptionField),
             picturedBy: $route->imageField === null ? null : $this->key($model, $route->imageField),
+            blocks: $withBlocks ? $this->blocks($entry, $model, $url, $files) : [],
         );
+    }
+
+    /**
+     * The blocks of each blocks field that a page can show. One whose type
+     * nothing defines is left out, since nobody knows which of its values are
+     * meant to be seen.
+     *
+     * @param  array<string, PresentedFile>  $files
+     * @return array<string, list<PresentedBlock>>
+     */
+    private function blocks(Entry $entry, SchemaModel $model, string $url, array $files): array
+    {
+        $blocks = [];
+
+        foreach ($model->fields as $field) {
+            if ($field->type !== 'blocks') {
+                continue;
+            }
+
+            foreach (BlockList::read($entry->fields[$field->key] ?? null) as $block) {
+                $type = $this->blockTypes->find($block['type']);
+
+                if ($type !== null) {
+                    $blocks[$field->key][] = $this->block($block, $type, $entry, $url, $files);
+                }
+            }
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * @param  array{id: string, type: string, data: array<string, mixed>}  $block
+     * @param  array<string, PresentedFile>  $files
+     */
+    private function block(array $block, BlockType $type, Entry $entry, string $url, array $files): PresentedBlock
+    {
+        $values = [];
+        $wordKeys = [];
+
+        foreach ($type->fields() as $value) {
+            $values[$value->key] = [
+                'label' => $value->label,
+                'type' => $value->type,
+                'value' => $block['data'][$value->key] ?? null,
+                'labels' => $this->optionLabels($value->field()),
+            ];
+
+            if ($value->linkText !== null) {
+                $wordKeys[$value->key] = $value->linkText;
+            }
+        }
+
+        return new PresentedBlock($block['id'], $block['type'], $type->label(), new PresentedEntry(
+            id: $entry->id,
+            url: $url,
+            title: '',
+            createdAt: CarbonImmutable::instance($entry->createdAt),
+            fields: $values,
+            cleaner: $this->cleaner,
+            files: $files,
+            locale: $this->site->get()->locale ?: config()->string('app.locale'),
+            timezone: $this->site->get()->timezone,
+        ), $wordKeys);
     }
 
     /**
@@ -124,8 +196,8 @@ class EntryPresenter
     }
 
     /**
-     * The files the entry's file fields name, by lowercase uuid, in one
-     * query. File sees the current site only, so a uuid from another site
+     * The files the entry names, in its file fields and its blocks, by
+     * lowercase uuid, in one query. File sees the current site only, so a uuid from another site
      * or a file in the trash is simply not there.
      *
      * @return array<string, PresentedFile>
@@ -135,17 +207,7 @@ class EntryPresenter
         $uuids = [];
 
         foreach ($model->fields as $field) {
-            if ($field->type !== 'file') {
-                continue;
-            }
-
-            $value = $entry->fields[$field->key] ?? null;
-
-            foreach (is_array($value) ? $value : [$value] as $uuid) {
-                if (is_string($uuid) && $uuid !== '') {
-                    $uuids[] = strtolower($uuid);
-                }
-            }
+            array_push($uuids, ...FieldFiles::ids($field, $entry->fields[$field->key] ?? null));
         }
 
         if ($uuids === []) {

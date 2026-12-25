@@ -1,5 +1,8 @@
 <article class="entry">
-    <h1>{{ $entry->title }}</h1>
+    {{-- A page that starts with a hero has its main heading there. --}}
+    @if (! $entry->leads())
+        <h1>{{ $entry->title }}</h1>
+    @endif
 
     @foreach ($entry->fields() as $field)
         @continue(! $entry->has($field['key']))

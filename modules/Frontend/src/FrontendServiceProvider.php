@@ -17,6 +17,8 @@ class FrontendServiceProvider extends ModuleServiceProvider
 {
     public function register(): void
     {
+        // Holds the theme of the page being drawn.
+        $this->app->scoped(BlockRenderer::class);
         $this->app->singleton(ThemeManager::class, fn () => new ThemeManager(
             rtrim(config()->string('starsystem.themes.path'), '/\\'),
             config()->string('starsystem.themes.default'),
@@ -28,6 +30,9 @@ class FrontendServiceProvider extends ModuleServiceProvider
         // Loaded before routes/web.php, so a catch-all page route there can
         // never shadow /_themes.
         $this->loadRoutesFrom(__DIR__.'/../routes.php');
+
+        // The plain templates of blocks, which include a partial by name.
+        $this->loadViewsFrom(__DIR__.'/../views', 'frontend');
 
         // The fixed words of public pages, for a theme to ask for in the
         // site's language.

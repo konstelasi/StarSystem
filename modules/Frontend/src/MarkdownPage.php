@@ -110,16 +110,41 @@ final class MarkdownPage
             'datetime' => Markdown::inline($entry->date($key, $entry->dateOnly($key) ? 'j F Y' : 'j F Y, H:i T')),
             'checkbox' => Markdown::inline($this->word('Yes')),
             'url' => $this->link($entry->text($key)),
+            'blocks' => implode("\n\n", array_filter(array_map($this->block(...), $entry->blocks($key)), fn (string $block) => $block !== '')),
             default => Markdown::inline(PlainText::oneLine($entry->text($key))),
         };
 
         return match (true) {
             $value === '' => '',
-            // Rich text is the page itself, so it stands without its label, as in the theme.
-            $type === 'rich_text' => $value,
+            // Rich text and blocks are the page itself, so they stand without a label, as in the theme.
+            $type === 'rich_text', $type === 'blocks' => $value,
             in_array($type, ['textarea', 'code', 'file', 'relation'], true) => $label."\n\n".$value,
             default => $label.': '.$value,
         };
+    }
+
+    private function block(PresentedBlock $block): string
+    {
+        $parts = [];
+
+        foreach ($block->fields() as $field) {
+            $key = $field['key'];
+
+            if (! $block->has($key) || $block->isLinkText($key)) {
+                continue;
+            }
+
+            $parts[] = match (true) {
+                $field['type'] === 'url' && $block->href($key) !== '' => $this->link($block->href($key), $block->linkText($key)),
+                $field['type'] === 'text' && $key === 'title' => '## '.Markdown::inline(PlainText::oneLine($block->text($key))),
+                $field['type'] === 'rich_text' => $this->html->convert((string) $block->html($key)),
+                $field['type'] === 'textarea' => Markdown::paragraphs($block->text($key)),
+                $field['type'] === 'file' => implode("\n", array_map($this->file(...), $block->files($key))),
+                default => '**'.Markdown::inline(PlainText::oneLine($field['label'])).'**: '.Markdown::inline(PlainText::oneLine($block->text($key))),
+            };
+        }
+
+        return implode("\n\n", array_filter($parts, fn (string $part) => $part !== ''));
     }
 
     private function file(PresentedFile $file): string
@@ -142,9 +167,9 @@ final class MarkdownPage
      * Only a web address or a path on this site becomes a link, as in the
      * theme. A path is written as a full address.
      */
-    private function link(string $url): string
+    private function link(string $url, ?string $words = null): string
     {
-        $text = Markdown::inline(PlainText::oneLine($url));
+        $text = Markdown::inline(PlainText::oneLine($words ?? $url));
 
         return UrlType::isLink($url) ? Markdown::link($text, $this->address->of($url)) : $text;
     }

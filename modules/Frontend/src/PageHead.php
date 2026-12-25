@@ -208,7 +208,7 @@ final class PageHead
     }
 
     /**
-     * An entry with rich text in a model that lists its entries, newest
+     * An entry with rich text or blocks in a model that lists its entries, newest
      * first, as a blog does. A page such as "About us" isn't one.
      */
     private function isArticle(FrontendMatch $match, ?PresentedEntry $entry): bool
@@ -218,7 +218,7 @@ final class PageHead
         }
 
         foreach ($entry->fields() as $field) {
-            if ($field['type'] === 'rich_text' && $entry->has($field['key'])) {
+            if (in_array($field['type'], ['rich_text', 'blocks'], true) && $entry->has($field['key'])) {
                 return true;
             }
         }

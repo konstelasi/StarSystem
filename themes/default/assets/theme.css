@@ -228,6 +228,54 @@ td {
     border: 1px solid var(--line);
 }
 
+.block {
+    margin-bottom: 2.5rem;
+}
+
+.block > :last-child,
+.block figure:last-child {
+    margin-bottom: 0;
+}
+
+.block > :first-child {
+    margin-top: 0;
+}
+
+.block--hero h1 {
+    font-size: 2.5rem;
+}
+
+.block--hero img {
+    width: 100%;
+}
+
+.block-button {
+    display: inline-block;
+    padding: 0.7rem 1.2rem;
+    border-radius: 0.25rem;
+    background: var(--link);
+    color: var(--bg);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.gallery img {
+    width: 100%;
+    margin: 0;
+}
+
+figcaption {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
 .entry-list {
     padding: 0;
     list-style: none;

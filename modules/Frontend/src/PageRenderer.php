@@ -26,6 +26,7 @@ final class PageRenderer
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
         private readonly SiteLogo $logo,
+        private readonly BlockRenderer $blocks,
     ) {}
 
     /**
@@ -44,9 +45,7 @@ final class PageRenderer
 
         [$file, $data] = $this->variables($match, $theme);
 
-        // The template is rendered from its file. The layout and the partials
-        // it includes are found through the "theme" namespace above.
-        return view()->file($file, [
+        $shared = [
             'site' => [
                 'name' => $site->name,
                 'locale' => $this->locale($site),
@@ -55,8 +54,16 @@ final class PageRenderer
                 'color' => $this->settings->color(),
             ],
             'theme' => $theme,
-            'menu' => $this->menu->items($match, $this->locale($site)),
             'business' => $this->settings->business()->forTheme(),
+        ];
+
+        $this->blocks->with($theme, $shared);
+
+        // The template is rendered from its file. The layout and the partials
+        // it includes are found through the "theme" namespace above.
+        return view()->file($file, [
+            ...$shared,
+            'menu' => $this->menu->items($match, $this->locale($site)),
             ...$data,
         ])->render();
     }

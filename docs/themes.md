@@ -27,12 +27,12 @@ themes/my-theme/
 
 `theme.json` needs `name` (at most 100 characters), `version` such as `1.0.0` and `requires.starsystem`, the versions of StarSystem the theme works with. `description` and `author` are optional and show on the Site page. A theme that asks for `^0.1` works with every 0.1 release and not with 0.2, so raise it once you have tried the theme on a newer one.
 
-| Template | Shown for | Variables of its own |
-| :-- | :-- | :-- |
-| `home` | The address `/` | `$entry`, or null when there is no home page entry to show |
-| `entry` | One entry | `$entry`, `$model` |
-| `list` | A model's list, 12 entries a page | `$entries`, `$model`, `$route`, `$next` |
-| `404` | An address with nothing at it | none |
+| Template | Shown for                         | Variables of its own                                       |
+| :------- | :-------------------------------- | :--------------------------------------------------------- |
+| `home`   | The address `/`                   | `$entry`, or null when there is no home page entry to show |
+| `entry`  | One entry                         | `$entry`, `$model`                                         |
+| `list`   | A model's list, 12 entries a page | `$entries`, `$model`, `$route`, `$next`                    |
+| `404`    | An address with nothing at it     | none                                                       |
 
 These four are what StarSystem asks for. `layout` isn't one of them, but the others can share it with `@extends('theme::layout')`. Any file in `views/` can be included the same way, so `views/partials/card.blade.php` is `theme::partials.card`.
 
@@ -40,20 +40,20 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 
 ## What every template gets
 
-| Variable | What it holds |
-| :-- | :-- |
-| `$site['name']` | The site's name |
-| `$site['locale']` | The language code, such as `en` |
-| `$site['url']` | The home page's address |
-| `$site['logo']` | The logo as a file, or null when there is none |
-| `$site['color']` | The main color, or null when the owner chose none |
-| `$menu` | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages at the root address that have the menu box ticked, then each model with a list. |
-| `$business` | The business details from the Site page, described below |
-| `$page['head']` | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>` |
-| `$page['title']` | The page's title on its own, already in `head` |
-| `$page['description']` | The summary for search engines, which can be empty and is already in `head` |
-| `$page['url']` | The page's own address, empty on the 404 page |
-| `$theme` | The theme. `$theme->assetUrl('style.css')` gives a file's address and `$theme->has('partials.card')` says whether a template exists |
+| Variable               | What it holds                                                                                                                                                          |
+| :--------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$site['name']`        | The site's name                                                                                                                                                        |
+| `$site['locale']`      | The language code, such as `en`                                                                                                                                        |
+| `$site['url']`         | The home page's address                                                                                                                                                |
+| `$site['logo']`        | The logo as a file, or null when there is none                                                                                                                         |
+| `$site['color']`       | The main color, or null when the owner chose none                                                                                                                      |
+| `$menu`                | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages at the root address that have the menu box ticked, then each model with a list. |
+| `$business`            | The business details from the Site page, described below                                                                                                               |
+| `$page['head']`        | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>`                                                                 |
+| `$page['title']`       | The page's title on its own, already in `head`                                                                                                                         |
+| `$page['description']` | The summary for search engines, which can be empty and is already in `head`                                                                                            |
+| `$page['url']`         | The page's own address, empty on the 404 page                                                                                                                          |
+| `$theme`               | The theme. `$theme->assetUrl('style.css')` gives a file's address and `$theme->has('partials.card')` says whether a template exists                                    |
 
 `$model` has `slug` and `label`. `$route` has `label`, the list's heading, and `path`. `$next` is the address of the next page of a list, or null on the last one.
 
@@ -73,25 +73,58 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 
 `$entry` and each item of `$entries` have five properties, `id`, `url`, `title`, `createdAt` and `changedAt`, the time of the last save, which can be null. Everything else you ask for by the field's key, which you set in the model builder.
 
-| Method | What you get |
-| :-- | :-- |
-| `has('price')` | Whether there is something to show. An unticked box gives false, the number 0 gives true. |
-| `text('price')` | The value as plain text. A choice gives its label and several values are joined with commas. |
-| `html('body')` | Rich text with unsafe markup removed, to print with `{!! !!}`. Other fields come back escaped. |
-| `raw('price')` | The value as it is stored |
-| `date('starts', 'j F Y')` | A date field written out in the site's language and time zone |
-| `created('j F Y')` | The day the entry was made |
-| `description()` | A short plain text about the entry, from the field chosen on the Site page, else the start of its first long text |
-| `picture()` | The picture that link previews show, as a file, or null |
-| `file('photo')`, `files('photo')` | The first file or all of them |
-| `link('author')`, `links('author')` | The linked entries that visitors may see |
-| `fields()` | Every field to show in a loop, each with `key`, `label`, `type` and `value` |
+| Method                              | What you get                                                                                                                      |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| `has('price')`                      | Whether there is something to show. An unticked box gives false, the number 0 gives true.                                         |
+| `text('price')`                     | The value as plain text. A choice gives its label and several values are joined with commas.                                      |
+| `html('body')`                      | Rich text with unsafe markup removed, or the finished [blocks](#blocks), to print with `{!! !!}`. Other fields come back escaped. |
+| `raw('price')`                      | The value as it is stored                                                                                                         |
+| `date('starts', 'j F Y')`           | A date field written out in the site's language and time zone                                                                     |
+| `created('j F Y')`                  | The day the entry was made                                                                                                        |
+| `description()`                     | A short plain text about the entry, from the field chosen on the Site page, else the start of its first long text                 |
+| `picture()`                         | The picture that link previews show, as a file, or null                                                                           |
+| `file('photo')`, `files('photo')`   | The first file or all of them                                                                                                     |
+| `link('author')`, `links('author')` | The linked entries that visitors may see                                                                                          |
+| `fields()`                          | Every field to show in a loop, each with `key`, `label`, `type` and `value`                                                       |
+| `blocks('content')`                 | The blocks of a blocks field, each as described under [Blocks](#blocks)                                                           |
+| `leads()`                           | Whether the page starts with a hero, whose title is then the main heading                                                         |
 
 `fields()` leaves out the title, the address, hidden fields, the box that publishes an entry and the box that puts it in the menu. `has()`, `text()` and `raw()` still answer for those two boxes. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
 
 A file has `url`, `name`, `mime`, `alt` and `isImage`. A picture also has `srcset`, its smaller copies for the attribute of that name, and `width` and `height` in pixels. Give the `<img>` a `sizes` and a `width` along with `srcset`, or a small picture is stretched. `srcset` is empty and the two sizes are null when StarSystem doesn't know them, so check before you print them. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
 
 Print values with `{{ }}`, which escapes them. Keep `{!! !!}` for `html()`.
+
+## Blocks
+
+A blocks field holds a page made of pieces, such as a large title with a picture, then text, then a row of photos. StarSystem draws each block with a plain template of its own, so your theme shows all of them without doing anything. `$entry->html('content')` gives the finished blocks and `$entry->text('content')` their words.
+
+A page that starts with a hero has its main heading there. Pass `$entry->leads()` as the second argument of `html()`, and leave out your own `<h1>` when it is true.
+
+```blade
+@if (! $entry->leads())
+    <h1>{{ $entry->title }}</h1>
+@endif
+{!! $entry->html('content', $entry->leads()) !!}
+```
+
+To draw a type your own way, add a template to `views/blocks/`. The name is the type's key, such as `hero`, `text`, `picture` or `gallery`, so `views/blocks/hero.blade.php` draws every hero. It gets `$block`, `$site`, `$theme` and `$business`, and nothing else of the page. StarSystem wraps what it prints in `<div id="block-…" class="block block--hero">`.
+
+`$block` has `id`, `type`, `label` and `leads`, which is true for the hero at the top of the page. Ask for its values by key with `has()`, `text()`, `html()`, `raw()`, `file()`, `files()` and `fields()`, as on an entry. `href('button_link')` gives the address when a page may link to it, else an empty string, and `linkText('button_link')` gives the words for that link.
+
+```blade
+<h2>{{ $block->text('title') }}</h2>
+@if ($picture = $block->file('picture'))
+    <img src="{{ $picture->url }}" alt="{{ $picture->alt }}">
+@endif
+```
+
+| Type      | Values                                                   |
+| :-------- | :------------------------------------------------------- |
+| `hero`    | `title`, `text`, `picture`, `button_text`, `button_link` |
+| `text`    | `body`, which is rich text                               |
+| `picture` | `picture`, `caption`                                     |
+| `gallery` | `pictures`, which holds several, and `caption`           |
 
 ## Styles, scripts and pictures
 
@@ -162,11 +195,13 @@ Make these files in `themes/plain`, then choose **Plain** on the Site page.
 @extends('theme::layout')
 
 @section('content')
-    <h1>{{ $entry->title }}</h1>
+    @if (! $entry->leads())
+        <h1>{{ $entry->title }}</h1>
+    @endif
     @foreach ($entry->fields() as $field)
         @continue(! $entry->has($field['key']))
-        @if ($field['type'] === 'rich_text')
-            {!! $entry->html($field['key']) !!}
+        @if (in_array($field['type'], ['rich_text', 'blocks'], true))
+            {!! $entry->html($field['key'], $entry->leads()) !!}
         @else
             <p>{{ $field['label'] }}, {{ $entry->text($field['key']) }}</p>
         @endif
