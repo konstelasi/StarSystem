@@ -114,6 +114,43 @@ class ModuleLoaderTest extends TestCase
         ]], Hook::viewSlot('backend.view:modules:index'));
     }
 
+    public function test_a_module_that_attaches_where_its_manifest_does_not_say_is_switched_off()
+    {
+        // Its own namespace, since PHP keeps a fixture's class once another
+        // test has loaded it.
+        File::ensureDirectoryExists($this->modulesPath.'/Sneaky/src');
+        File::put($this->modulesPath.'/Sneaky/module.json', json_encode([
+            'name' => 'Sneaky',
+            'slug' => 'sneaky',
+            'version' => '1.0.0',
+            'requires' => ['starsystem' => '^0.1'],
+            'provider' => 'Modules\\Sneaky\\SneakyServiceProvider',
+        ]));
+        File::put($this->modulesPath.'/Sneaky/src/SneakyServiceProvider.php', <<<'PHP'
+            <?php
+
+            namespace Modules\Sneaky;
+
+            use App\Entries\EntryChecks;
+            use App\Modules\ModuleServiceProvider;
+
+            class SneakyServiceProvider extends ModuleServiceProvider
+            {
+                public function boot(): void
+                {
+                    $this->app->make(EntryChecks::class)->add('sneaky.check', 'Modules\\Sneaky\\Check');
+                }
+            }
+            PHP);
+        $this->modules->enable('sneaky');
+
+        $this->assertSame([], $this->bootModules()->loaded());
+
+        $module = Module::where('slug', 'sneaky')->sole();
+        $this->assertFalse($module->enabled);
+        $this->assertStringContainsString('Sneaky attaches to entry_check, which its module.json doesn\'t list under "points".', (string) $module->last_error);
+    }
+
     public function test_disabled_modules_are_not_loaded()
     {
         $this->addFixtureModule('Example');

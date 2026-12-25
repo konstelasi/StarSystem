@@ -5,7 +5,9 @@ namespace Tests\Feature\Entries;
 use App\Entries\EntryCheck;
 use App\Entries\EntryChecks;
 use App\Hooks\HookRegistry;
+use App\Hooks\Owner;
 use App\Models\SchemaModel;
+use App\Modules\Manifest;
 use InvalidArgumentException;
 use StarDust\Read\Entry;
 use stdClass;
@@ -47,7 +49,7 @@ class EntryChecksTest extends TestCase
     public function test_a_module_that_fails_loses_its_checks()
     {
         $hooks = app(HookRegistry::class);
-        $hooks->asOwner('shop', fn () => $this->checks()->add('shop.stock', $this->check(['fields.a' => ['Wrong.']])));
+        $hooks->asOwner(new Owner('shop', 'Shop', Manifest::POINTS), fn () => $this->checks()->add('shop.stock', $this->check(['fields.a' => ['Wrong.']])));
         $this->assertNotSame([], $this->problems());
 
         $hooks->removeOwnedBy('shop');

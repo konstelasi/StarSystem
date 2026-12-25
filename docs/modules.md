@@ -180,6 +180,12 @@ Administrators see the page at once. Any other role needs **See the notes**, whi
 
 A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as one with `pages` does. A key StarSystem doesn't know is ignored, and the Modules page names it, so check there if something you wrote has no effect.
 
+## Attach to StarSystem
+
+A module attaches code to an extension point while it loads, in its provider's `boot()` method. List the point under `points` in `module.json` first. A module that attaches to a point it doesn't list is switched off, and the Modules page says why.
+
+What you attach has a key that starts with your slug, such as `notes.check`, and a key can be taken only once. Lower numbers run first, and the number is 10 unless you give another.
+
 To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
 
 ## When something is wrong

@@ -17,6 +17,11 @@ final class SchemaGuards extends ExtensionPoint
         return SchemaGuard::class;
     }
 
+    protected function point(): string
+    {
+        return 'model_guard';
+    }
+
     /**
      * @return list<array{field_uuid: ?string, message: string}>
      */
@@ -24,8 +29,8 @@ final class SchemaGuards extends ExtensionPoint
     {
         $errors = [];
 
-        foreach ($this->added() as $guard) {
-            $errors = [...$errors, ...$guard->errors($current, $desired)];
+        foreach ($this->added() as $added) {
+            $errors = [...$errors, ...$this->build($added)->errors($current, $desired)];
         }
 
         return $errors;
@@ -36,8 +41,8 @@ final class SchemaGuards extends ExtensionPoint
      */
     public function deleteProblem(SchemaModel $model): ?string
     {
-        foreach ($this->added() as $guard) {
-            if (($problem = $guard->deleteProblem($model)) !== null) {
+        foreach ($this->added() as $added) {
+            if (($problem = $this->build($added)->deleteProblem($model)) !== null) {
                 return $problem;
             }
         }

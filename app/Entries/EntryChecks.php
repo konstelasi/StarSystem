@@ -19,6 +19,11 @@ final class EntryChecks extends ExtensionPoint
         return EntryCheck::class;
     }
 
+    protected function point(): string
+    {
+        return 'entry_check';
+    }
+
     /**
      * What every check has to say, with the messages for one field together.
      *
@@ -29,7 +34,8 @@ final class EntryChecks extends ExtensionPoint
     {
         $problems = [];
 
-        foreach ($this->added() as $check) {
+        foreach ($this->added() as $added) {
+            $check = $this->build($added);
             $problems = array_merge_recursive($problems, $check->problems($model, $fields, $stored));
         }
 
