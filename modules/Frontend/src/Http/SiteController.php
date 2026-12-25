@@ -15,13 +15,15 @@ use Modules\Frontend\BrandColor;
 use Modules\Frontend\Business;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\OldAddresses;
 use Modules\Frontend\PlainText;
 use Modules\Frontend\SiteLogo;
 use Modules\Frontend\ThemeManager;
 
 /**
  * Saves the Site page: the theme, the logo and color, what the site says about itself and the
- * business behind it, and the address table. Which models are public is chosen under Public access.
+ * business behind it, the address table and the old addresses. Which models are public is chosen under
+ * Public access.
  */
 class SiteController extends Controller
 {
@@ -30,6 +32,7 @@ class SiteController extends Controller
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
         private readonly ActivityLog $activity,
+        private readonly OldAddresses $oldAddresses,
     ) {}
 
     public function update(Request $request): RedirectResponse
@@ -49,6 +52,7 @@ class SiteController extends Controller
             'color' => ['nullable', 'string', 'regex:'.BrandColor::PATTERN],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
+            'old_addresses' => ['sometimes', 'nullable', 'string', 'max:200000'],
         ], messages: [
             'color.regex' => 'Write the color as # and six digits or letters from a to f, such as #0b5c6b.',
         ], attributes: [
@@ -57,6 +61,7 @@ class SiteController extends Controller
             'business.email' => 'email',
             'business.hours' => 'opening hours',
             'business.links' => 'links',
+            'old_addresses' => 'old addresses',
         ]);
 
         $site = $this->site->get();
@@ -91,6 +96,13 @@ class SiteController extends Controller
             $errors["routes.{$position}"] = implode(' ', array_unique($messages));
         }
 
+        $lines = $request->exists('old_addresses') ? $request->string('old_addresses')->toString() : null;
+        $lineProblem = $lines === null ? null : ($this->oldAddresses->problems($lines)[0] ?? null);
+
+        if ($lineProblem !== null) {
+            $errors['old_addresses'] = $lineProblem;
+        }
+
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -109,6 +121,11 @@ class SiteController extends Controller
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
         $this->settings->save($rows, $choices);
+        $linesBefore = $this->oldAddresses->list();
+
+        if ($lines !== null) {
+            $this->oldAddresses->replace($lines);
+        }
 
         $after = $this->addresses();
 
@@ -119,6 +136,7 @@ class SiteController extends Controller
             // The details themselves stay out of the log.
             ...($before['business'] === $this->settings->business()->toArray() ? [] : ['business' => true]),
             ...($before['addresses'] === $after ? [] : ['addresses' => array_map(fn (array $route) => '/'.$route['path'], $after)]),
+            ...($linesBefore === $this->oldAddresses->list() ? [] : ['old_addresses' => true]),
         ];
 
         if ($changes !== []) {

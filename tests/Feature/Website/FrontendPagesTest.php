@@ -120,8 +120,13 @@ class FrontendPagesTest extends TestCase
         $this->assertStringNotContainsString('rel="next"', $second->getContent());
 
         // Nothing that is trashed, unpublished or unknown is found, and each says so with a 404.
-        foreach (['/old', '/blog/gone', '/blog/draft', '/nothing', '/blog/nothing', '/hello', '/blog/Hello'] as $path) {
+        foreach (['/old', '/blog/gone', '/blog/draft', '/nothing', '/blog/nothing'] as $path) {
             $this->visit($path)->assertNotFound()->assertSee('Page not found')->assertDontSee('Old text')->assertDontSee('Draft text')->assertDontSee('Gone text');
+        }
+
+        // The name of a published entry at another address leads to it.
+        foreach (['/hello', '/blog/Hello'] as $path) {
+            $this->visit($path)->assertStatus(301)->assertHeader('Location', $this->address('/blog/hello'));
         }
 
         // Every page is there as Markdown too, and names the page as the original.
