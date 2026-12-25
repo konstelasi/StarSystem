@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\StarDust\DailyJobs;
 use App\StarDust\QueuedWork;
 use App\StarDust\TickRunner;
+use App\Webhooks\WebhookSender;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use StarDust\Daemon\TickStopReason;
@@ -19,7 +20,7 @@ use StarDust\Daemon\TickStopReason;
  */
 class TickController extends Controller
 {
-    public function __invoke(Request $request, TickRunner $runner, QueuedWork $queued, DailyJobs $daily): JsonResponse
+    public function __invoke(Request $request, TickRunner $runner, QueuedWork $queued, DailyJobs $daily, WebhookSender $webhooks): JsonResponse
     {
         $secret = (string) config('stardust.tick.secret');
         $given = $request->header('X-Tick-Key') ?? $request->query('key');
@@ -41,6 +42,7 @@ class TickController extends Controller
         }
 
         $daily->runNext();
+        $webhooks->sendDue(10);
 
         // A paused tick is a success: the fetch service did its job, and
         // alerting the owner about it would only cause worry mid-update.

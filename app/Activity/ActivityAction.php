@@ -77,6 +77,12 @@ final class ActivityAction
 
     public const AI_APP_RENEWED = 'ai_app.renewed';
 
+    public const WEBHOOK_ADDED = 'webhook.added';
+
+    public const WEBHOOK_SWITCHED = 'webhook.switched';
+
+    public const WEBHOOK_DELETED = 'webhook.deleted';
+
     public const SITE_UPDATED = 'site.updated';
 
     public const MODEL_CREATED = 'model.created';
@@ -143,6 +149,8 @@ final class ActivityAction
 
     public const INSTALL_KEEPING_CHANGED = 'install.keeping_changed';
 
+    public const INSTALL_DATABASE_COPIED = 'install.database_copied';
+
     /**
      * The install log's actions, with their labels. A site's Activity page
      * never lists them.
@@ -168,6 +176,7 @@ final class ActivityAction
             self::INSTALL_TWO_FACTOR_REMOVED => 'Turned off two-factor sign-in for an account',
             self::INSTALL_TICK_RENEWED => 'Renewed the secret address for background work',
             self::INSTALL_KEEPING_CHANGED => 'Changed how long records are kept',
+            self::INSTALL_DATABASE_COPIED => 'Downloaded a copy of the database',
         ];
     }
 
@@ -215,6 +224,11 @@ final class ActivityAction
                 self::KEY_UPDATED => 'Changed an API key',
                 self::KEY_ROTATED => 'Gave an API key a new secret',
                 self::KEY_REVOKED => 'Revoked an API key',
+            ],
+            'Webhooks' => [
+                self::WEBHOOK_ADDED => 'Added a webhook',
+                self::WEBHOOK_SWITCHED => 'Switched a webhook on or off',
+                self::WEBHOOK_DELETED => 'Deleted a webhook',
             ],
             'AI apps' => [
                 self::AI_APPS_SWITCHED_ON => 'Let AI apps connect to the site',

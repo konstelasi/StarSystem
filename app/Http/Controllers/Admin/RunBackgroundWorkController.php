@@ -7,6 +7,7 @@ use App\Models\TickRun;
 use App\StarDust\DailyJobs;
 use App\StarDust\QueuedWork;
 use App\StarDust\TickRunner;
+use App\Webhooks\WebhookSender;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -27,7 +28,7 @@ class RunBackgroundWorkController extends Controller
      */
     private const SECONDS = 15;
 
-    public function __invoke(TickRunner $runner, QueuedWork $queued, DailyJobs $daily): RedirectResponse
+    public function __invoke(TickRunner $runner, QueuedWork $queued, DailyJobs $daily, WebhookSender $webhooks): RedirectResponse
     {
         abort_if(config('stardust.profile') === 'server', 409, 'This server keeps programs running for the background work.');
 
@@ -41,6 +42,7 @@ class RunBackgroundWorkController extends Controller
         if ($run->stop_reason !== TickStopReason::LOCK_CONTENDED->value) {
             $queued->runInRequest((int) ($budget - (microtime(true) - $started)));
             $daily->runNext();
+            $webhooks->sendDue(5);
         }
 
         Inertia::flash('toast', $this->result($run, $queued->waiting() > 0));

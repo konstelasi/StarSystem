@@ -55,6 +55,22 @@ final class FileUses
     }
 
     /**
+     * The ids of the entries that hold a file, by model id, newest first.
+     *
+     * @return array<int, list<int>>
+     */
+    public function holding(File $file): array
+    {
+        $uses = [];
+
+        foreach (DB::table(self::TABLE)->where('file_id', $file->id)->orderByDesc('entry_id')->get() as $use) {
+            $uses[(int) $use->model_id][] = (int) $use->entry_id;
+        }
+
+        return $uses;
+    }
+
+    /**
      * The entries that use a file. All are counted, and those of a model
      * $viewer may see are named, up to 20.
      *

@@ -19,6 +19,7 @@ import {
     ShieldCheck,
     Sparkles,
     Users,
+    Webhook,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -56,6 +57,7 @@ import { index as publicAccess } from '@/routes/admin/public-access';
 import { index as roles } from '@/routes/admin/roles';
 import { edit as siteSettings } from '@/routes/admin/site-settings';
 import { index as users } from '@/routes/admin/users';
+import { index as webhooks } from '@/routes/admin/webhooks';
 import type { ModulePageNav, NavGroup, NavItem } from '@/types';
 
 type NavModel = { id: number; label: string; group: string | null };
@@ -188,6 +190,12 @@ const groups = computed<NavGroup[]>(() => {
                     title: 'AI apps',
                     href: aiApps(),
                     icon: Bot,
+                    ability: 'keys.view',
+                },
+                {
+                    title: 'Webhooks',
+                    href: webhooks(),
+                    icon: Webhook,
                     ability: 'keys.view',
                 },
                 {

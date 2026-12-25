@@ -17,6 +17,7 @@ use App\Providers\ImportServiceProvider;
 use App\PublicAccess\PublicAccessServiceProvider;
 use App\Schema\SchemaServiceProvider;
 use App\StarDust\StarDustServiceProvider;
+use App\Webhooks\WebhooksServiceProvider;
 
 return [
     AppServiceProvider::class,
@@ -36,4 +37,5 @@ return [
     AiServiceProvider::class,
     ApiServiceProvider::class,
     ImportServiceProvider::class,
+    WebhooksServiceProvider::class,
 ];
