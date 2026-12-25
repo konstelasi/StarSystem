@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Save } from '@lucide/vue';
+import { AlertTriangle, Save } from '@lucide/vue';
+import { computed } from 'vue';
+import { provideWritingHelp } from '@/components/ai/writingHelpContext';
+import EntryConflict from '@/components/entries/EntryConflict.vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
+import EntryHistory from '@/components/entries/EntryHistory.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { useEntryForm } from '@/composables/useEntryForm';
+import type { EntryNames } from '@/lib/entryDiff';
 import { builder, index as models } from '@/routes/admin/models';
 import { edit, index, update } from '@/routes/admin/models/entries';
 import type { LinkLabel, ModelSchemaJson } from '@/types/schema';
@@ -17,6 +23,8 @@ const props = defineProps<{
     schema: ModelSchemaJson;
     entry: {
         id: number;
+        /** Goes back with the save, which is refused if it is out of date. */
+        version: number;
         created_at: string;
         /** Who made it: a name, a former member, or unknown for an old entry. */
         author: { state: 'known' | 'former' | 'unknown'; name: string | null };
@@ -24,11 +32,18 @@ const props = defineProps<{
         saved_by: string | null;
         /** Whether this account may save changes to this entry. */
         can_update: boolean;
+        refused: string | null;
+        published: boolean;
     };
     values: Record<string, unknown>;
+    publishLocked: string | null;
+    /** The names of the files these values point at, by uuid. */
+    files: Record<string, string>;
     /** How the entries this one links to read, by field key, then entry id. */
     links: Record<string, Record<string, LinkLabel>>;
 }>();
+
+provideWritingHelp(props.model.id);
 
 setLayoutProps({
     breadcrumbs: [
@@ -45,10 +60,48 @@ const { can } = useAbilities();
 
 const canUpdate = props.entry.can_update;
 
-const { values, errors, processing, updateValue, submit } = useEntryForm(
-    props.schema,
-    props.values,
-);
+const {
+    schema: openedSchema,
+    values,
+    errors,
+    formError,
+    processing,
+    conflict,
+    changed,
+    dirty,
+    updateValue,
+    keepMine,
+    takeTheirs,
+    submit,
+} = useEntryForm(props.schema, props.values, props.entry.version);
+
+// The page's props are replaced when a refused save comes back, so what the
+// person opened is kept here to compare with.
+let opened = { values: props.values, files: props.files, links: props.links };
+
+const names = computed<EntryNames>(() => ({
+    files: { ...opened.files, ...props.files },
+    links: Object.fromEntries(
+        openedSchema.fields.map(({ key }) => [
+            key,
+            { ...opened.links[key], ...props.links[key] },
+        ]),
+    ),
+}));
+
+function save() {
+    submit(update({ model: props.model.id, entry: props.entry.id }).url, 'put');
+}
+
+function settle(how: typeof keepMine) {
+    how(props.values, props.entry.version);
+    opened = { values: props.values, files: props.files, links: props.links };
+}
+
+function keepAndSave() {
+    settle(keepMine);
+    save();
+}
 
 const created = new Date(props.entry.created_at).toLocaleString();
 
@@ -70,22 +123,57 @@ const description = (() => {
     <Head :title="`Edit ${model.label}`" />
 
     <PageBody>
-        <PageHeader :title="`Edit ${model.label}`" :description="description" />
+        <PageHeader :title="`Edit ${model.label}`" :description="description">
+            <template #actions>
+                <EntryHistory
+                    :model-id="model.id"
+                    :entry-id="entry.id"
+                    :schema="schema"
+                    :unsaved="dirty"
+                />
+            </template>
+        </PageHeader>
 
         <p
             v-if="!canUpdate"
             class="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
         >
-            You can look at this entry but not change it. Your role lets you
-            change only the entries you created.
+            <template v-if="entry.refused">{{ entry.refused }}</template>
+            <template v-else>
+                You can look at this entry but not change it. Your role lets you
+                change only the entries you created.
+            </template>
+        </p>
+        <p v-else-if="entry.published" class="text-sm text-muted-foreground">
+            This entry is published, so what you save is public at once.
         </p>
 
+        <EntryConflict
+            v-if="conflict"
+            :schema="openedSchema"
+            :opened="opened.values"
+            :latest="props.values"
+            :names="names"
+            :mine="changed"
+            :saved-by="entry.saved_by"
+            :processing="processing"
+            @keep="keepAndSave"
+            @load="settle(takeTheirs)"
+        />
+
+        <Alert v-if="formError" variant="destructive" role="alert">
+            <AlertTriangle />
+            <AlertTitle>This entry wasn't saved</AlertTitle>
+            <AlertDescription>{{ formError }}</AlertDescription>
+        </Alert>
+
         <EntryForm
-            :schema="schema"
+            :schema="openedSchema"
             :values="values"
             :errors="errors"
-            :links="links"
+            :links="names.links"
             :disabled="processing || !canUpdate"
+            :publish-locked="canUpdate ? publishLocked : null"
             :builder-href="
                 can('models.update', model.id)
                     ? builder(model.id).url
@@ -97,13 +185,8 @@ const description = (() => {
         <div class="flex gap-2">
             <Button
                 v-if="canUpdate"
-                :disabled="processing"
-                @click="
-                    submit(
-                        update({ model: model.id, entry: entry.id }).url,
-                        'put',
-                    )
-                "
+                :disabled="processing || conflict"
+                @click="save"
             >
                 <Spinner v-if="processing" />
                 <Save v-if="!processing" />

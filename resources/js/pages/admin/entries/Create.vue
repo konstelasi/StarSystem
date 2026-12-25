@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Save } from '@lucide/vue';
+import { AlertTriangle, Save } from '@lucide/vue';
+import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryForm from '@/components/entries/EntryForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useEntryForm } from '@/composables/useEntryForm';
@@ -14,7 +16,11 @@ import type { ModelSchemaJson } from '@/types/schema';
 const props = defineProps<{
     model: { id: number; label: string };
     schema: ModelSchemaJson;
+    publishLocked: string | null;
+    refused: string | null;
 }>();
+
+provideWritingHelp(props.model.id);
 
 setLayoutProps({
     breadcrumbs: [
@@ -24,9 +30,15 @@ setLayoutProps({
     ],
 });
 
-const { values, errors, processing, updateValue, submit } = useEntryForm(
-    props.schema,
-);
+const {
+    schema: openedSchema,
+    values,
+    errors,
+    formError,
+    processing,
+    updateValue,
+    submit,
+} = useEntryForm(props.schema, undefined, undefined, props.publishLocked);
 </script>
 
 <template>
@@ -35,18 +47,32 @@ const { values, errors, processing, updateValue, submit } = useEntryForm(
     <PageBody>
         <PageHeader :title="`New ${model.label}`" />
 
+        <p
+            v-if="refused"
+            class="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
+        >
+            {{ refused }}
+        </p>
+
+        <Alert v-if="formError" variant="destructive" role="alert">
+            <AlertTriangle />
+            <AlertTitle>This entry wasn't saved</AlertTitle>
+            <AlertDescription>{{ formError }}</AlertDescription>
+        </Alert>
+
         <EntryForm
-            :schema="schema"
+            :schema="openedSchema"
             :values="values"
             :errors="errors"
-            :disabled="processing"
+            :disabled="processing || refused !== null"
+            :publish-locked="publishLocked"
             :builder-href="builder(model.id).url"
             @update:values="updateValue"
         />
 
         <div class="flex gap-2">
             <Button
-                :disabled="processing"
+                :disabled="processing || refused !== null"
                 @click="submit(store(model.id).url, 'post')"
             >
                 <Spinner v-if="processing" />

@@ -37,6 +37,8 @@ final class Ability
 
     public const ENTRIES_DELETE_OWN = 'entries.delete_own';
 
+    public const ENTRIES_PUBLISH = 'entries.publish';
+
     public const MODELS_VIEW = 'models.view';
 
     public const MODELS_CREATE = 'models.create';
@@ -56,6 +58,10 @@ final class Ability
     public const MEDIA_UPDATE = 'media.update';
 
     public const MEDIA_DELETE = 'media.delete';
+
+    public const PUBLIC_ACCESS_VIEW = 'public_access.view';
+
+    public const PUBLIC_ACCESS_UPDATE = 'public_access.update';
 
     public const SITE_VIEW = 'site.view';
 
@@ -86,6 +92,22 @@ final class Ability
     public const HEALTH_VIEW = 'health.view';
 
     public const ACTIVITY_VIEW = 'activity.view';
+
+    public const KEYS_VIEW = 'keys.view';
+
+    public const KEYS_CREATE = 'keys.create';
+
+    public const KEYS_UPDATE = 'keys.update';
+
+    public const KEYS_REVOKE = 'keys.revoke';
+
+    public const HISTORY_UPDATE = 'history.update';
+
+    public const IMPORT_RUN = 'import.run';
+
+    public const AI_USE = 'ai.use';
+
+    public const AI_MANAGE = 'ai.manage';
 
     /**
      * The form of an ability that covers only the entries the account
@@ -119,6 +141,7 @@ final class Ability
                 self::ENTRIES_RESTORE_OWN => 'Restore entries they created',
                 self::ENTRIES_DELETE => 'Delete entries for good',
                 self::ENTRIES_DELETE_OWN => 'Delete entries they created for good',
+                self::ENTRIES_PUBLISH => 'Publish and unpublish the entries they may create or edit',
             ],
             'Models' => [
                 self::MODELS_VIEW => 'See the list of models',
@@ -133,6 +156,10 @@ final class Ability
                 self::MEDIA_UPLOAD => 'Upload files',
                 self::MEDIA_UPDATE => 'Rename and move files',
                 self::MEDIA_DELETE => 'Delete files',
+            ],
+            'Public access' => [
+                self::PUBLIC_ACCESS_VIEW => 'See which models are open to everyone',
+                self::PUBLIC_ACCESS_UPDATE => 'Open models to everyone or make them private',
             ],
             'Site' => [
                 self::SITE_VIEW => 'See the site\'s theme and addresses',
@@ -153,9 +180,21 @@ final class Ability
                 self::ROLES_UPDATE => 'Change what a role can do',
                 self::ROLES_DELETE => 'Delete roles',
             ],
+            'API keys' => [
+                self::KEYS_VIEW => 'See the API keys and what each may do',
+                self::KEYS_CREATE => 'Create API keys',
+                self::KEYS_UPDATE => 'Change API keys and give them a new secret',
+                self::KEYS_REVOKE => 'Revoke API keys',
+            ],
             'System' => [
                 self::HEALTH_VIEW => 'See the Health page',
                 self::ACTIVITY_VIEW => 'See the activity log',
+                self::HISTORY_UPDATE => 'Change how long old versions of entries are kept',
+                self::IMPORT_RUN => 'Import from WordPress',
+            ],
+            'AI help' => [
+                self::AI_USE => 'Use AI help, which sends text to the connected provider',
+                self::AI_MANAGE => 'Connect an AI provider and set its limit',
             ],
         ];
     }

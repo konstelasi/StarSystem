@@ -62,8 +62,10 @@ return [
     */
 
     'providers' => [
+        // The accounts API keys act as share the table, and the people driver
+        // never finds one, whether by password, session or reset link.
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'people',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

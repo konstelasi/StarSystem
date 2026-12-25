@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Activity\ActivityAction;
+use App\Activity\InstallLog;
 use App\Http\Controllers\Controller;
 use App\Update\ReleaseFeed;
 use App\Update\UpdateException;
@@ -27,6 +29,7 @@ class UpdateController extends Controller
     public function __construct(
         private readonly Updater $updater,
         private readonly ReleaseFeed $feed,
+        private readonly InstallLog $log,
     ) {}
 
     public function show(): Response
@@ -73,19 +76,46 @@ class UpdateController extends Controller
             return to_route('admin.updates')->withErrors(['update' => $e->getMessage()]);
         }
 
+        $this->log->record(ActivityAction::INSTALL_UPDATE_STARTED, null, ['from' => $this->updater->currentVersion(), 'to' => $release->version]);
+
         return to_route('admin.updates');
     }
 
     public function step(): JsonResponse
     {
+        $before = $this->updater->state()['status'] ?? null;
         $result = $this->updater->step();
+        $this->recordOutcome($before, $result['state']);
 
         return $this->json($result['state'], $result['busy']);
     }
 
     public function retry(): JsonResponse
     {
-        return $this->json($this->updater->retry(), false);
+        $before = $this->updater->state()['status'] ?? null;
+        $state = $this->updater->retry();
+        $this->recordOutcome($before, $state);
+
+        return $this->json($state, false);
+    }
+
+    /**
+     * Logs an update the moment it ends, whichever way it went.
+     *
+     * @param  array<string, mixed>|null  $state
+     */
+    private function recordOutcome(?string $before, ?array $state): void
+    {
+        $status = $state['status'] ?? null;
+        $action = match ($status) {
+            'done' => ActivityAction::INSTALL_UPDATE_FINISHED,
+            'rolled_back', 'failed' => ActivityAction::INSTALL_UPDATE_FAILED,
+            default => null,
+        };
+
+        if ($action !== null && $status !== $before) {
+            $this->log->record($action, null, ['from' => $state['from'] ?? null, 'to' => $state['to']['version'] ?? null]);
+        }
     }
 
     /**

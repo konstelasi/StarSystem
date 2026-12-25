@@ -4,6 +4,7 @@ import { ArrowLeft, KeyRound, LogOut, Pause, Play } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import KnownKeysNote from '@/components/keys/KnownKeysNote.vue';
 import RemoveUserDialog from '@/components/users/RemoveUserDialog.vue';
 import ResetLinkDialog from '@/components/users/ResetLinkDialog.vue';
 import type { ResetLink } from '@/components/users/ResetLinkDialog.vue';
@@ -28,6 +29,7 @@ import {
     update,
 } from '@/routes/admin/users';
 import { destroy as signOut } from '@/routes/admin/users/sessions';
+import type { KnownKeys } from '@/types/keys';
 
 type Member = {
     id: number;
@@ -42,6 +44,8 @@ type Member = {
     joinedAt: string | null;
     suspended: boolean;
     editable: boolean;
+    /** The working API keys they made or were shown, if any. */
+    keys: KnownKeys | null;
     invitedBy: string | null;
     /** Whether they belong to another site too. */
     elsewhere: boolean;
@@ -340,6 +344,11 @@ const sentence = (row: Row) =>
                                     : "They're signed out here on their next click and can't sign in until you resume them. Their role and account stay."
                             }}
                         </p>
+                        <KnownKeysNote
+                            v-if="member.keys"
+                            :keys="member.keys"
+                            :who="member.name"
+                        />
                     </div>
 
                     <div
@@ -349,7 +358,7 @@ const sentence = (row: Row) =>
                         <Button
                             variant="secondary"
                             :disabled="
-                                busy || devices === 0 || member.elsewhere
+                                busy || devices === null || member.elsewhere
                             "
                             @click="
                                 act((options) =>
@@ -378,9 +387,7 @@ const sentence = (row: Row) =>
                     >
                         <Button
                             variant="secondary"
-                            :disabled="
-                                busy || (member.elsewhere && !mailConfigured)
-                            "
+                            :disabled="busy || !mailConfigured"
                             @click="
                                 act((options) =>
                                     router.post(
@@ -398,9 +405,7 @@ const sentence = (row: Row) =>
                             {{
                                 mailConfigured
                                     ? 'We email them a link to choose a new password.'
-                                    : member.elsewhere
-                                      ? "Email isn't set up here, and they belong to another site too, so only they can reset their password. They can use Forgot password on the sign-in page."
-                                      : "Email isn't set up here, so you get a link to pass on yourself."
+                                    : "Email isn't set up here, so only the person who runs this installation can make a reset link, on the Accounts page."
                             }}
                         </p>
                     </div>
@@ -409,9 +414,7 @@ const sentence = (row: Row) =>
                         v-if="can('users.remove')"
                         class="grid gap-2 rounded-lg border border-destructive/40 p-4"
                     >
-                        <RemoveUserDialog
-                            :member="{ id: member.id, name: member.name }"
-                        />
+                        <RemoveUserDialog :member="member" />
                     </div>
                 </template>
 

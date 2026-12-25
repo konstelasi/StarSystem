@@ -1,23 +1,23 @@
 <?php
 
-namespace App\Schema;
+namespace App\Frontend;
 
-use App\Frontend\FrontendRoute;
-use App\Frontend\FrontendSettings;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Schema\ModelSchema;
+use App\Schema\SchemaGuard;
 
 /**
- * What the builder may not do to a model the site publishes, checked when a
- * model is saved or deleted. The address table names a model and three of
- * its fields by id, and the public pages rest on them: the address field
- * finds an entry, the title field names it, and the published switch keeps
- * drafts out. Break one and a page disappears, or worse, a draft appears.
+ * What the builder may not do to a model the site shows at an address,
+ * checked when a model is saved or deleted. The address table names a model
+ * and two of its fields by id, and the public pages rest on them: the
+ * address field finds an entry and the title field names it. The switch that
+ * keeps drafts out is PublicAccessGuard's to protect.
  *
- * Like RelationCheck this reads other tables, so SchemaManager adds its
- * errors to the pure diff's.
+ * It is one of the SchemaGuards, whose errors SchemaManager adds to the pure
+ * diff's.
  */
-final class FrontendCheck
+final class FrontendCheck implements SchemaGuard
 {
     public function __construct(private readonly FrontendSettings $settings) {}
 
@@ -100,9 +100,8 @@ final class FrontendCheck
         foreach ([
             [$route->slugField, 'the address of its entries', true, true],
             [$route->titleField, 'the title of its entries', false, false],
-            [$route->publishedField, 'the switch that publishes an entry', true, false],
         ] as [$uuid, $role, $filterable, $required]) {
-            if ($uuid !== null && $uuid !== '') {
+            if ($uuid !== '') {
                 $uses[$uuid] = [
                     'role' => $uses[$uuid]['role'] ?? $role,
                     'filterable' => ($uses[$uuid]['filterable'] ?? false) || $filterable,

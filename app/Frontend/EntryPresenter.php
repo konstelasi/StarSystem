@@ -6,6 +6,9 @@ use App\Entries\EntryManager;
 use App\Files\File;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicEntries;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\OptionsSource;
 use App\Sites\CurrentSite;
@@ -27,6 +30,9 @@ class EntryPresenter
     /** @var array<int, FrontendRoute>|null By model id. */
     private ?array $routes = null;
 
+    /** @var array<int, PublicModel>|null By model id. */
+    private ?array $publicModels = null;
+
     /** @var array<int, SchemaModel|null> By model id. */
     private array $models = [];
 
@@ -34,6 +40,7 @@ class EntryPresenter
         private readonly HtmlCleaner $cleaner,
         private readonly EntryManager $entries,
         private readonly FrontendSettings $settings,
+        private readonly PublicAccess $access,
         private readonly PublicEntries $public,
         private readonly CurrentSite $site,
     ) {}
@@ -121,9 +128,9 @@ class EntryPresenter
     }
 
     /**
-     * The linked entries a visitor may see, by relation field key. A trashed
-     * entry is left out, and so is one its model hides behind a published
-     * switch that is off. A model with no address still shows its entries,
+     * The linked entries a visitor may see, by relation field key. An entry
+     * of a private model is left out, and so is one that is in the trash or
+     * not published. A public model with no address still shows its entries,
      * as names without a link.
      *
      * @return array<string, list<PresentedLink>>
@@ -141,7 +148,9 @@ class EntryPresenter
             $link = RelationType::link($field->settings);
             $target = $link['model'] === null ? null : $this->model($link['model']);
 
-            if ($ids === [] || $target === null) {
+            $public = $target === null ? null : $this->publicModels()[$target->id] ?? null;
+
+            if ($ids === [] || $target === null || $public === null) {
                 continue;
             }
 
@@ -151,13 +160,7 @@ class EntryPresenter
             foreach ($ids as $id) {
                 $linked = $found[$id] ?? null;
 
-                if ($linked === null) {
-                    continue;
-                }
-
-                $visible = $route === null ? ! $this->entries->isTrashed($linked) : $this->public->isVisible($linked, $target, $route);
-
-                if (! $visible) {
+                if ($linked === null || ! $this->public->isVisible($linked, $target, $public)) {
                     continue;
                 }
 
@@ -229,6 +232,22 @@ class EntryPresenter
         }
 
         return $this->routes;
+    }
+
+    /**
+     * @return array<int, PublicModel>
+     */
+    private function publicModels(): array
+    {
+        if ($this->publicModels === null) {
+            $this->publicModels = [];
+
+            foreach ($this->access->models() as $public) {
+                $this->publicModels[$public->modelId] = $public;
+            }
+        }
+
+        return $this->publicModels;
     }
 
     private function model(int $id): ?SchemaModel

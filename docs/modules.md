@@ -1,0 +1,186 @@
+# Build your first module
+
+This guide starts from an empty folder and ends with a page in the admin. You need a running StarSystem, a text editor and the account that installed it. There is nothing to build, so you can do it all over FTP.
+
+A module is a folder in `modules/` with a `module.json` file in it, the manifest, which tells StarSystem what the module is and what it adds. The one made here is called Notes. It lists a few lines of text and lets you type more.
+
+```text
+modules/Notes/
+├── module.json
+├── src/
+│   ├── NotesServiceProvider.php
+│   └── NotesProps.php
+└── dist/
+    ├── notes.js
+    └── notes.css
+```
+
+## Write the manifest
+
+Create `modules/Notes/module.json`.
+
+```json
+{
+    "name": "Notes",
+    "slug": "notes",
+    "version": "1.0.0",
+    "description": "A page of short notes.",
+    "author": "You",
+    "requires": { "starsystem": "^0.1" },
+    "provider": "Modules\\Notes\\NotesServiceProvider",
+    "assets": "dist",
+    "abilities": { "view": "See the notes" },
+    "ui": 1,
+    "pages": [
+        {
+            "key": "list",
+            "title": "Notes",
+            "icon": "file-text",
+            "group": "Content",
+            "ability": "view",
+            "script": "notes.js",
+            "style": "notes.css",
+            "component": "NotesPage",
+            "props": "Modules\\Notes\\NotesProps"
+        }
+    ]
+}
+```
+
+`name` has to match the folder. `slug` is the module's name in addresses and abilities, so the ability `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) lists every key a page can have.
+
+## Write the PHP
+
+Classes in the `Modules\Notes` namespace are loaded from the module's `src/` folder, one class per file.
+
+The provider is the class StarSystem starts the module with. This module needs nothing from it yet, so `src/NotesServiceProvider.php` is nearly empty.
+
+```php
+<?php
+
+namespace Modules\Notes;
+
+use App\Modules\ModuleServiceProvider;
+
+class NotesServiceProvider extends ModuleServiceProvider {}
+```
+
+The second class gives the page its data. `src/NotesProps.php` implements `ModulePageProps`, and whatever `props()` returns reaches the page's component.
+
+```php
+<?php
+
+namespace Modules\Notes;
+
+use App\Modules\ModulePageProps;
+use Illuminate\Http\Request;
+
+class NotesProps implements ModulePageProps
+{
+    public function props(Request $request): array
+    {
+        return [
+            'writer' => $request->user()->name,
+            'notes' => ['Water the plants.', 'Send the invoice.'],
+        ];
+    }
+}
+```
+
+StarSystem checks the page's ability before it calls this class. The data is sent to the browser, so return only what that person may see.
+
+## Write the page
+
+`dist/notes.js` is a JavaScript module that the browser runs as it is. It can't `import` Vue or any component, because StarSystem already has them loaded and hands them over on `window.StarSystem`. The export name matches `component` in the manifest.
+
+```js
+const { h, ref } = window.StarSystem.Vue;
+const { Head } = window.StarSystem.inertia;
+const { Button, Input, PageBody, PageHeader } = window.StarSystem.ui;
+
+export const NotesPage = {
+    props: ['writer', 'notes'],
+
+    setup(props) {
+        const added = ref([]);
+        const text = ref('');
+
+        const add = (event) => {
+            event.preventDefault();
+
+            if (text.value.trim() !== '') {
+                added.value.push(text.value.trim());
+                text.value = '';
+            }
+        };
+
+        return () => [
+            h(Head, { title: 'Notes' }),
+            h(PageBody, null, () => [
+                h(PageHeader, {
+                    title: 'Notes',
+                    description: `Signed in as ${props.writer}.`,
+                }),
+                h(
+                    'ul',
+                    { class: 'notes-list' },
+                    [...props.notes, ...added.value].map((note) =>
+                        h('li', note),
+                    ),
+                ),
+                h('form', { class: 'notes-form', onSubmit: add }, [
+                    h(Input, {
+                        modelValue: text.value,
+                        'onUpdate:modelValue': (value) => (text.value = value),
+                        'aria-label': 'New note',
+                    }),
+                    h(Button, { type: 'submit' }, () => 'Add note'),
+                ]),
+            ]),
+        ];
+    },
+};
+```
+
+Notes typed here are lost when you leave the page. Keeping them takes a route and somewhere to store them, which this guide leaves out.
+
+A page can't use StarSystem's utility classes, so `dist/notes.css` holds its own. The colour variables follow the admin's light and dark themes.
+
+```css
+.notes-list {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.5rem 1rem;
+}
+
+.notes-form {
+    display: flex;
+    gap: 0.5rem;
+    max-width: 32rem;
+}
+```
+
+## Switch it on
+
+1. Sign in with the account that installed StarSystem and open **Modules**.
+2. Press **Enable** beside Notes and type your password if asked.
+3. Open **Notes** in the sidebar, under Content. Its address is `/admin/pages/notes/list`.
+
+Administrators see the page at once. Any other role needs **See the notes**, which the Roles page now lists under Notes.
+
+To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
+
+## When something is wrong
+
+| What you see | Where to look |
+| :-- | :-- |
+| The Modules page shows a problem beside Notes | The message names the key in `module.json` or the class that is wrong. |
+| The module switched itself off | Its provider threw an error. The Modules page shows it. |
+| The page says it could not load its data | `NotesProps` threw an error, which is in `storage/logs`. |
+| The page says it could not be loaded | The script failed. The browser's console shows why. |
+| A change to `notes.js` or `notes.css` doesn't show | Browsers keep these files for an hour. Raise `version` in `module.json`, then press **Apply update** on the Modules page. |
+| The whole admin fails | Create an empty file named `safe-mode` in `storage/`. No module loads until you delete it. |
+
+## Building with Vite
+
+For a page with Vue single-file components, `resources/js/module-kit/vite.ts` in the StarSystem source is a Vite plugin that lets your code `import` from `vue`, `@inertiajs/vue3` and `@starsystem/ui` as usual. Build an ES module into the `assets` folder and ship the built files, since the host never builds anything.

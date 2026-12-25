@@ -2,6 +2,7 @@
 import { Copy, ExternalLink, Trash2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import DescribePicture from '@/components/ai/DescribePicture.vue';
 import FileThumb from '@/components/files/FileThumb.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -214,6 +215,12 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
                     :disabled="!can('media.update')"
                     placeholder="Describe the image for people who can't see it"
                     class="w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                />
+                <DescribePicture
+                    v-if="can('media.update')"
+                    :file="file"
+                    :current="alt"
+                    @accept="alt = $event"
                 />
                 <p v-if="errors.alt" class="text-sm text-destructive">
                     {{ errors.alt }}

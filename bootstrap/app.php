@@ -1,5 +1,7 @@
 <?php
 
+use App\Api\Http\IdentifyApiCaller;
+use App\Http\Middleware\EndOutdatedSessions;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
 use App\Http\Middleware\HandleAppearance;
@@ -14,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -43,13 +46,21 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
+            'api.caller' => IdentifyApiCaller::class,
             'site.member' => EnsureSiteMember::class,
             'verified' => EnsureEmailIsVerified::class,
+        ]);
+
+        // No session, cookies or CSRF here. Each request says who it is.
+        $middleware->api(prepend: [
+            ResolveSite::class,
+            IdentifyApiCaller::class,
         ]);
 
         $middleware->web(prepend: [
             ResolveSite::class,
         ], append: [
+            EndOutdatedSessions::class,
             RequireTwoFactor::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -57,6 +68,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A form that fails validation keeps its input in the session, where a
+        // provider key would sit unencrypted.
+        $exceptions->dontFlash('api_key');
+
         // A signed-in account that follows a link its role doesn't allow gets a
         // page inside the admin, not the framework's bare error screen.
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
@@ -70,4 +85,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // The confirm page says the email could not be sent, not an error page.
+        $exceptions->render(fn (TransportExceptionInterface $e, Request $request) => $request->routeIs('verification.send')
+            ? back()->with('status', 'verification-link-failed')
+            : null);
     })->create();

@@ -8,6 +8,7 @@ use App\Models\SiteUser;
 use App\Models\User;
 use App\Security\TwoFactorRequirement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Tests\Concerns\CrossSite;
 use Tests\TestCase;
 
@@ -101,6 +102,23 @@ class TwoFactorRequirementTest extends TestCase
         $this->require([Role::EDITOR, Role::ADMINISTRATOR, Role::VIEWER]);
 
         $this->get(route('login'))->assertOk();
+    }
+
+    public function test_an_unconfirmed_account_can_confirm_or_correct_its_address_first()
+    {
+        config(['mail.default' => 'smtp']);
+        $this->require([Role::EDITOR]);
+        $editor = $this->memberAs(Role::EDITOR);
+        $editor->forceFill(['email_verified_at' => null])->save();
+
+        $this->actingAs($editor)->get(route('verification.notice'))->assertOk();
+        $this->actingAs($editor)->get(route('profile.edit'))->assertOk();
+
+        $link = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $editor->id, 'hash' => sha1($editor->email)]);
+        $this->actingAs($editor)->get($link);
+        $this->assertTrue($editor->refresh()->hasVerifiedEmail());
+
+        $this->actingAs($editor)->get(route('profile.edit'))->assertRedirect(route('security.edit'));
     }
 
     public function test_the_requirement_belongs_to_one_site()

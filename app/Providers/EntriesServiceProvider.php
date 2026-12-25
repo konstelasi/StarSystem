@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Entries\Console\PruneVersionsCommand;
 use App\Entries\Console\PurgeTrashCommand;
 use App\Entries\TrashPurger;
+use App\Entries\VersionPruner;
 use App\StarDust\DailyJobs;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -12,7 +14,7 @@ class EntriesServiceProvider extends ServiceProvider
 {
     /**
      * Load the entries admin's routes into the web group, and empty the
-     * trash daily.
+     * trash and remove old versions daily.
      */
     public function boot(): void
     {
@@ -21,8 +23,13 @@ class EntriesServiceProvider extends ServiceProvider
             fn () => app(TrashPurger::class)->purge(),
         ));
 
+        $this->callAfterResolving(DailyJobs::class, fn (DailyJobs $jobs) => $jobs->add(
+            'entries:prune-versions',
+            fn () => app(VersionPruner::class)->prune(),
+        ));
+
         if ($this->app->runningInConsole()) {
-            $this->commands([PurgeTrashCommand::class]);
+            $this->commands([PurgeTrashCommand::class, PruneVersionsCommand::class]);
         }
 
         if (! $this->app->routesAreCached()) {

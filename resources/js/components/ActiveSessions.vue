@@ -77,7 +77,7 @@ const onPhone = (session: Session) =>
             </li>
         </ul>
 
-        <Dialog v-if="others > 0" v-model:open="open">
+        <Dialog v-model:open="open">
             <DialogTrigger as-child>
                 <Button variant="outline" data-test="sign-out-others-button">
                     Sign out
@@ -98,7 +98,8 @@ const onPhone = (session: Session) =>
                         <DialogDescription>
                             Every other browser signed in to your account is
                             signed out and has to sign in again. This device
-                            stays signed in. Enter your password to confirm.
+                            stays signed in, but it won't remember you after
+                            that. Enter your password to confirm.
                         </DialogDescription>
                     </DialogHeader>
 

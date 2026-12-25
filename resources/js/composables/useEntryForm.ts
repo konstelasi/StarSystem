@@ -3,59 +3,109 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { formValue, initialValue } from '@/fields/values';
+import { sortErrors } from '@/lib/entryErrors';
 import type { ModelSchemaJson } from '@/types/schema';
+
+type Values = Record<string, unknown>;
 
 /**
  * The state behind the new and edit entry pages: the values keyed by
- * field key, the server's errors per field, and the submit. Leaving with
- * unsaved changes asks first.
+ * field key, the server's errors per field and for the form, and the submit.
+ * Leaving with unsaved changes asks first.
  *
  * `stored` is an existing entry's values as the server keeps them; without
- * it every field starts as a new entry's would.
+ * it every field starts as a new entry's would, except that a published box
+ * this person may not tick (`publishLocked`) starts unticked whatever its
+ * default. `version` is the version they belong to. The server refuses a save
+ * made from an older one, and `conflict` then stays true until keepMine() or
+ * takeTheirs() settles it.
  */
 export function useEntryForm(
     schema: ModelSchemaJson,
-    stored?: Record<string, unknown>,
+    stored?: Values,
+    version?: number,
+    publishLocked: string | null = null,
 ) {
-    const values = ref<Record<string, unknown>>(
+    const toForm = (from?: Values): Values =>
         Object.fromEntries(
             schema.fields.map((field) => [
                 field.key,
-                stored
-                    ? formValue(field, stored[field.key])
-                    : initialValue(field),
+                from
+                    ? formValue(field, from[field.key])
+                    : field.key === publishLocked
+                      ? false
+                      : initialValue(field),
             ]),
+        );
+
+    // What the form started from, to know what this person changed.
+    const start = ref<Values>(toForm(stored));
+    const basedOn = ref(version);
+
+    const values = ref<Values>(toForm(stored));
+    const errors = ref<Record<string, string>>({});
+    const formError = ref<string | null>(null);
+    const processing = ref(false);
+    const conflict = ref(false);
+
+    /** The keys of the fields this person changed. */
+    const changed = computed(() =>
+        Object.keys(values.value).filter(
+            (key) =>
+                JSON.stringify(values.value[key]) !==
+                JSON.stringify(start.value[key]),
         ),
     );
-    const errors = ref<Record<string, string>>({});
-    const processing = ref(false);
-
-    const initial = JSON.stringify(values.value);
-    useLeaveGuard(computed(() => JSON.stringify(values.value) !== initial));
+    const dirty = computed(() => changed.value.length > 0);
+    useLeaveGuard(dirty);
 
     function updateValue(key: string, value: unknown) {
         values.value[key] = value;
     }
 
+    /** From here on the form counts from the entry as it is now. */
+    function settle(mine: Values, latest: Values, latestVersion: number) {
+        start.value = toForm(latest);
+        values.value = { ...toForm(latest), ...mine };
+        basedOn.value = latestVersion;
+        errors.value = {};
+        conflict.value = false;
+    }
+
+    /** Keeps the fields this person changed and takes every other newer value. */
+    function keepMine(latest: Values, latestVersion: number) {
+        const mine = changed.value.map((key) => [key, values.value[key]]);
+
+        settle(Object.fromEntries(mine), latest, latestVersion);
+    }
+
+    function takeTheirs(latest: Values, latestVersion: number) {
+        settle({}, latest, latestVersion);
+    }
+
     function submit(url: string, method: 'post' | 'put') {
         processing.value = true;
+        errors.value = {};
+        formError.value = null;
 
         router.visit(url, {
             method,
             data: {
                 fields: values.value as Record<string, FormDataConvertible>,
+                ...(basedOn.value === undefined
+                    ? {}
+                    : { version: basedOn.value }),
             },
             preserveScroll: true,
-            onError: (serverErrors) => {
-                const mapped: Record<string, string> = {};
+            // A refused save must not rebuild the page from the stored
+            // values, which would drop what was typed.
+            preserveState: 'errors',
+            onError: ({ version: outdated, ...serverErrors }) => {
+                const sorted = sortErrors(schema, serverErrors);
 
-                for (const [key, message] of Object.entries(serverErrors)) {
-                    if (key.startsWith('fields.')) {
-                        mapped[key.slice('fields.'.length)] = message;
-                    }
-                }
-
-                errors.value = mapped;
+                errors.value = sorted.fields;
+                formError.value = sorted.form;
+                conflict.value = outdated !== undefined;
             },
             onFinish: () => {
                 processing.value = false;
@@ -63,5 +113,20 @@ export function useEntryForm(
         });
     }
 
-    return { values, errors, processing, updateValue, submit };
+    // The schema the form was opened with: after a refusal the page's props
+    // are sent again, and a renamed field would drop out with its text.
+    return {
+        schema,
+        values,
+        errors,
+        formError,
+        processing,
+        conflict,
+        changed,
+        dirty,
+        updateValue,
+        keepMine,
+        takeTheirs,
+        submit,
+    };
 }

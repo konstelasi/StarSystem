@@ -6,6 +6,8 @@ use App\Frontend\FrontendSettings;
 use App\Frontend\InvalidFrontendSettings;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
@@ -43,10 +45,14 @@ class FrontendSettingsTest extends TestCase
         $pages = $this->pages(drain: true);
         $this->site->update(['settings' => ['two_factor_roles' => [3, 4], 'frontend' => ['other' => true]]]);
 
-        $this->assertSame([], $this->settings()->problems([$this->row($pages, ['path' => 'blog', 'published_field' => $this->field($pages, 'published')])]));
+        $this->assertSame([], $this->settings()->problems([$this->row($pages, ['path' => 'blog'])]));
 
-        $this->settings()->save([$this->row($pages, ['path' => '/blog/', 'list' => true, 'published_field' => $this->field($pages, 'published'), 'label' => 'Journal'])]);
+        // Without public access an address shows nothing, so its row is not read.
+        $this->settings()->save([$this->row($pages, ['path' => '/blog/', 'list' => true, 'label' => 'Journal'])]);
 
+        $this->assertSame([], $this->settings()->routes());
+
+        app(PublicAccess::class)->put(new PublicModel($pages->id, $this->field($pages, 'published')));
         $routes = $this->settings()->routes();
 
         $this->assertCount(1, $routes);
@@ -54,7 +60,6 @@ class FrontendSettingsTest extends TestCase
         $this->assertSame('blog', $routes[0]->path);
         $this->assertSame($this->field($pages, 'slug'), $routes[0]->slugField);
         $this->assertSame($this->field($pages, 'title'), $routes[0]->titleField);
-        $this->assertSame($this->field($pages, 'published'), $routes[0]->publishedField);
         $this->assertTrue($routes[0]->list);
         $this->assertNull($routes[0]->homeSlug);
         $this->assertSame('Journal', $routes[0]->label);
@@ -155,18 +160,13 @@ class FrontendSettingsTest extends TestCase
         $this->assertProblem($this->row($pages), '"Slug" is still being indexed. Try again in a minute, once the background work has run.');
     }
 
-    public function test_the_title_field_must_name_an_entry_and_the_published_field_must_be_a_usable_checkbox()
+    public function test_the_title_field_must_name_an_entry()
     {
         $pages = $this->pages();
 
         $this->assertProblem($this->row($pages, ['title_field' => '']), 'Pick the field that names each entry.');
         $this->assertProblem($this->row($pages, ['title_field' => $this->field($pages, 'body')]), "\"Body\" can't name entries. Pick a text, text area, email or URL field.");
         $this->assertNotContains('Pick the field that names each entry.', $this->settings()->problems([$this->row($pages, ['title_field' => $this->field($pages, 'summary')])])[0]);
-
-        $this->assertProblem($this->row($pages, ['published_field' => (string) Str::uuid()]), "The field that marks an entry as published wasn't found. Pick another, or none.");
-        $this->assertProblem($this->row($pages, ['published_field' => $this->field($pages, 'slug')]), "\"Slug\" isn't a checkbox. Pick a checkbox field, or none.");
-        $this->assertProblem($this->row($pages, ['published_field' => $this->field($pages, 'draft')]), 'Make "Draft" filterable in the builder so unpublished entries can be left out.');
-        $this->assertProblem($this->row($pages, ['published_field' => $this->field($pages, 'published')]), '"Published" is still being indexed. Try again in a minute, once the background work has run.');
     }
 
     public function test_a_list_and_a_home_page_need_the_right_address()
@@ -188,17 +188,14 @@ class FrontendSettingsTest extends TestCase
         $this->store([
             $this->row($pages, ['path' => 'about']),
             $this->row($posts, ['path' => 'blog']),
-            $this->row($news, ['path' => 'news', 'published_field' => $this->field($news, 'published')]),
             $this->row($news, ['path' => 'notes', 'title_field' => $this->field($news, 'summary')]),
             $this->row($news, ['path' => 'all']),
         ]);
 
-        $this->assertCount(5, $this->settings()->routes());
+        $this->assertCount(4, $this->settings()->routes());
 
         $pages->delete();
         $posts->update(['status' => SchemaModel::DELETING]);
-        // Without its published field a row would show every draft, so it goes.
-        SchemaField::query()->where('id', $this->field($news, 'published'))->delete();
         SchemaField::query()->where('id', $this->field($news, 'summary'))->delete();
 
         $this->assertSame(['all'], array_map(fn ($route) => $route->path, $this->settings()->routes()));
@@ -224,14 +221,15 @@ class FrontendSettingsTest extends TestCase
 
     /**
      * Writes rows as they are, without the checks save() makes, so a test
-     * of reading doesn't wait for fields to be indexed.
+     * of reading doesn't wait for fields to be indexed. Their models become
+     * public too, or the rows would not be read.
      *
      * @param  list<array<string, mixed>>  $rows
      */
     private function store(array $rows): void
     {
         $site = app(CurrentSite::class)->get();
-        $site->update(['settings' => [...($site->settings ?? []), 'frontend' => ['routes' => $rows]]]);
+        $site->update(['settings' => [...($site->settings ?? []), 'frontend' => ['routes' => $rows], 'public_access' => ['models' => $rows]]]);
     }
 
     /**
@@ -256,7 +254,6 @@ class FrontendSettingsTest extends TestCase
             'path' => 'blog',
             'slug_field' => $model ? $this->field($model, 'slug') : (string) Str::uuid(),
             'title_field' => $model ? $this->field($model, 'title') : (string) Str::uuid(),
-            'published_field' => null,
             'list' => false,
             'home_slug' => null,
             'label' => 'Pages',
@@ -275,7 +272,7 @@ class FrontendSettingsTest extends TestCase
     /**
      * A model with slug (text, required, filterable), title, published
      * (checkbox, filterable), summary (text area), plain (text, required),
-     * loose (text, filterable), draft (checkbox) and body (rich text).
+     * loose (text, filterable) and body (rich text).
      *
      * Not drained unless asked, so its filterable fields are still being
      * indexed when it returns.
@@ -289,7 +286,6 @@ class FrontendSettingsTest extends TestCase
             new FieldSpec((string) Str::uuid(), 'summary', 'Summary', 'textarea'),
             new FieldSpec((string) Str::uuid(), 'plain', 'Plain', 'text', required: true),
             new FieldSpec((string) Str::uuid(), 'loose', 'Loose', 'text', filterable: true),
-            new FieldSpec((string) Str::uuid(), 'draft', 'Draft', 'checkbox'),
             new FieldSpec((string) Str::uuid(), 'body', 'Body', 'rich_text'),
         ]));
 

@@ -3,7 +3,9 @@
 namespace App\Activity;
 
 use App\Access\AbilityRegistry;
+use App\Access\KeyAbility;
 use App\Models\Activity;
+use Carbon\CarbonInterval;
 
 /**
  * Puts the details stored with a log row into short phrases for the
@@ -32,12 +34,23 @@ final class ActivityDescriber
             ActivityAction::ROLE_UPDATED => self::updated($with),
             ActivityAction::ROLE_DUPLICATED => self::copied($with),
             ActivityAction::TWO_FACTOR_REQUIREMENT_CHANGED => self::twoFactor($with),
+            ActivityAction::KEY_CREATED,
+            ActivityAction::KEY_UPDATED => self::key($with),
+            ActivityAction::KEY_ROTATED => self::rotated($with),
             ActivityAction::SITE_UPDATED => self::site($with),
+            ActivityAction::HISTORY_UPDATED => self::history($with),
+            ActivityAction::MODEL_MADE_PUBLIC,
+            ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
+            ActivityAction::AI_CONNECTED => self::ai($with),
             ActivityAction::SESSIONS_ENDED,
             ActivityAction::USER_SIGNED_OUT => self::devices($with),
             ActivityAction::USER_RESET_LINK => self::resetLink($with),
+            ActivityAction::INSTALL_RESET_LINK => [($with['emailed'] ?? false) === true ? 'emailed to them' : 'link shown to the owner'],
             ActivityAction::ACCOUNT_UPDATED,
             ActivityAction::ACCOUNT_EMAIL_REQUESTED => self::account($with),
+            ActivityAction::INSTALL_UPDATE_STARTED,
+            ActivityAction::INSTALL_UPDATE_FINISHED,
+            ActivityAction::INSTALL_UPDATE_FAILED => self::versions($with),
             default => [],
         };
     }
@@ -55,6 +68,41 @@ final class ActivityDescriber
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function history(array $with): array
+    {
+        $days = (int) ($with['days'] ?? 0);
+        $count = (int) ($with['count'] ?? 0);
+
+        return [$days === 0 ? 'for good' : 'for '.$days.($days === 1 ? ' day' : ' days'), "at most {$count} of each entry"];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function publishedBox(array $with): array
+    {
+        $box = self::string($with, 'published_box');
+
+        return [$box === null ? 'showing every entry' : "showing entries with {$box} ticked"];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function ai(array $with): array
+    {
+        $model = self::string($with, 'model');
+        $provider = self::string($with, 'provider');
+
+        return $model !== null && $provider !== null ? ["{$model} at {$provider}"] : [];
     }
 
     /**
@@ -136,6 +184,40 @@ final class ActivityDescriber
     }
 
     /**
+     * A new key lists its permissions as a change does, since there is no
+     * other place that keeps what it started with.
+     *
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function key(array $with): array
+    {
+        $lines = self::updated(['added' => $with['abilities'] ?? $with['added'] ?? [], ...$with]);
+        $expires = self::string($with, 'expires');
+
+        if ($expires !== null) {
+            $lines[] = $expires === 'never' ? 'no longer expires' : "expires {$expires}";
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function rotated(array $with): array
+    {
+        $minutes = $with['overlap_minutes'] ?? null;
+
+        if (! is_int($minutes)) {
+            return [];
+        }
+
+        return [$minutes === 0 ? 'the old secret stopped at once' : 'the old secret works for another '.CarbonInterval::minutes($minutes)->cascade()->locale('en')->forHumans()];
+    }
+
+    /**
      * @param  array<string, mixed>  $with
      * @return list<string>
      */
@@ -202,9 +284,21 @@ final class ActivityDescriber
         return $lines;
     }
 
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function versions(array $with): array
+    {
+        $from = self::string($with, 'from');
+        $to = self::string($with, 'to');
+
+        return $from !== null && $to !== null ? ["{$from} to {$to}"] : [];
+    }
+
     private static function abilityLabel(string $ability): string
     {
-        return app(AbilityRegistry::class)->label($ability);
+        return $ability === KeyAbility::ENTRIES_VIEW_PUBLISHED ? (string) KeyAbility::label($ability) : app(AbilityRegistry::class)->label($ability);
     }
 
     /**
