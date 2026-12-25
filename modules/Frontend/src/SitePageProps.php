@@ -12,6 +12,7 @@ use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Http\Request;
+use Modules\Frontend\Contact\ContactForm;
 
 /**
  * What the Site page shows: the themes, and the address table with what each
@@ -27,6 +28,7 @@ final class SitePageProps implements ModulePageProps
         private readonly StarDustService $stardust,
         private readonly SiteLogo $logo,
         private readonly OldAddresses $oldAddresses,
+        private readonly ContactForm $form,
     ) {}
 
     public function props(Request $request): array
@@ -51,6 +53,8 @@ final class SitePageProps implements ModulePageProps
             'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
             'business' => $this->business(),
             'contact' => $this->settings->contact(),
+            // Only meant for a chosen page, so true when there is none.
+            'contact_shown' => $this->settings->contact()['page'] === '' || $this->form->isShown(),
             'mail' => MailSetup::configured(),
             'may_choose_recipient' => $request->user()?->can('frontend.messages') ?? false,
             'logo' => $this->settings->logo(),

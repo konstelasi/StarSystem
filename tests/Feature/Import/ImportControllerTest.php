@@ -142,6 +142,24 @@ class ImportControllerTest extends TestCase
         $start([])->assertStatus(409);
     }
 
+    public function test_a_refused_name_is_said_plainly_and_on_its_own_box()
+    {
+        $this->actingAs($this->memberAs(Role::ADMINISTRATOR));
+        $this->post(route('admin.import.store'), ['file' => $this->export()]);
+        $import = WordPressImport::query()->sole();
+        $this->postJson(route('admin.import.step', $import));
+
+        $start = fn (string $slug, string $label) => $this->post(route('admin.import.start', $import), [
+            'types' => [['type' => 'post', 'slug' => $slug, 'label' => $label]], 'media' => false, 'hosts' => [],
+        ]);
+
+        $start('My Blog', str_repeat('a', 101))->assertSessionHasErrors([
+            'types.0.slug' => 'Use small letters, digits, dashes and underscores, starting with a letter.',
+            'types.0.label' => 'Use a name of at most 100 characters.',
+        ]);
+        $start(str_repeat('a', 65), 'Blog')->assertSessionHasErrors(['types.0.slug' => 'Use a slug of at most 64 characters.']);
+    }
+
     public function test_another_sites_import_is_not_found()
     {
         $other = $this->makeSite('other.test');

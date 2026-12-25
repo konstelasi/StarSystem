@@ -16,7 +16,7 @@ const labels = {
     <Badge
         variant="outline"
         :class="{
-            'border-amber-500/60 text-amber-700 dark:text-amber-400':
+            'border-warning-line bg-warning-wash text-warning':
                 status === 'soon',
             'text-destructive': status === 'expired',
             'text-muted-foreground': status === 'revoked',

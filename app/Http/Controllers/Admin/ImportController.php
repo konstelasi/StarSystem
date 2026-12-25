@@ -194,6 +194,10 @@ class ImportController extends Controller
             'media' => ['required', 'boolean'],
             'hosts' => ['present', 'array'],
             'hosts.*' => ['string'],
+        ], [
+            'types.*.slug.regex' => 'Use small letters, digits, dashes and underscores, starting with a letter.',
+            'types.*.slug.max' => 'Use a slug of at most :max characters.',
+            'types.*.label.max' => 'Use a name of at most :max characters.',
         ]);
 
         $targets = [];

@@ -29,6 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // A trusted proxy says who the visitor is and nothing more, so it
+        // can't pass on a forged host. config/trustedproxy.php names them.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR);
+
         // laravel_maintenance is the updater's maintenance bypass. It's
         // read before the web group decrypts anything, so it stays plain;
         // it carries its own signature.

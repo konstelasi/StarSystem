@@ -35,6 +35,8 @@ import type { FileChanges, FileUses, StoredFile } from '@/types/files';
 const props = defineProps<{
     file: StoredFile;
     folders: string[];
+    /** A sheet brings its own frame and close button. */
+    inSheet?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -108,6 +110,9 @@ const changes = computed<FileChanges>(() => {
 
 const dirty = computed(() => Object.keys(changes.value).length > 0);
 
+// The page asks before it swaps this file for another.
+defineExpose({ dirty });
+
 const inlinePreview = computed(
     () =>
         ['image', 'video', 'audio'].includes(props.file.kind) ||
@@ -167,10 +172,17 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
 </script>
 
 <template>
-    <aside class="grid content-start gap-4 rounded-xl border p-4">
-        <div class="flex items-start justify-between gap-2">
+    <aside
+        class="grid content-start gap-4 p-4"
+        :class="{ 'rounded-xl border': !inSheet }"
+    >
+        <div
+            class="flex items-start justify-between gap-2"
+            :class="{ 'pr-8': inSheet }"
+        >
             <h2 class="min-w-0 font-medium break-words">{{ file.name }}</h2>
             <Button
+                v-if="!inSheet"
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Close details"

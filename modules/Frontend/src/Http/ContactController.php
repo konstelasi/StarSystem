@@ -15,7 +15,6 @@ use Modules\Frontend\Contact\ContactForm;
 use Modules\Frontend\Contact\NewMessage;
 use Modules\Frontend\Contact\VisitorMessage;
 use Modules\Frontend\FrontendMatch;
-use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
 use Modules\Frontend\PageRenderer;
 use Throwable;
@@ -43,7 +42,6 @@ class ContactController extends Controller
 
     public function __construct(
         private readonly FrontendSettings $settings,
-        private readonly FrontendRouter $router,
         private readonly ContactForm $form,
         private readonly PageRenderer $renderer,
         private readonly CurrentSite $site,
@@ -56,7 +54,7 @@ class ContactController extends Controller
         abort_if($this->fromAnotherWebsite($request), 403, '', self::NOT_STORED);
 
         // A draft or a page since renamed shows no form, so it takes nothing.
-        $match = $this->match($page);
+        $match = $this->form->match();
         abort_unless($this->form->isOn($match), 404, '', self::NOT_STORED);
 
         $sent = redirect(($match->kind === FrontendMatch::HOME ? url('/').'/' : url($page)).'?sent=1#contact-form', 303, self::NOT_STORED);
@@ -122,16 +120,6 @@ class ContactController extends Controller
                 $message->update(['mail_failed' => true]);
             }
         });
-    }
-
-    /**
-     * The page of that name at the root address. The home page is at "/", not under its own name.
-     */
-    private function match(string $page): FrontendMatch
-    {
-        $match = $this->router->resolve($page);
-
-        return $match->route?->homeSlug === $page ? $this->router->resolve('') : $match;
     }
 
     /**

@@ -94,6 +94,44 @@ class DatabaseRestoreTest extends TestCase
         $this->assertNotEmpty($this->rows($source, 'sessions'));
     }
 
+    public function test_a_table_can_be_changed_once_the_copy_has_read_it(): void
+    {
+        $source = $this->connect();
+        [$version, $binaryLog] = $source->query('SELECT VERSION(), @@log_bin')->fetch(PDO::FETCH_NUM);
+
+        if (str_contains($version, 'MariaDB') && $binaryLog === '1') {
+            $this->markTestSkipped('MariaDB keeps these locks while its binary log is on.');
+        }
+
+        $webhook = DB::table('ss_webhooks')->insertGetId(['tenant_id' => $this->site->id, 'name' => 'Build', 'url' => 'kept', 'host' => 'example.com', 'secret' => 'kept']);
+        DB::table('ss_webhook_calls')->insert(['webhook_id' => $webhook, 'changed' => '[]', 'next_at' => now()]);
+
+        $names = array_keys(app(DatabaseTables::class)->of($source));
+        $next = $names[array_search('ss_activity', $names, true) + 1];
+
+        $other = $this->connect();
+        $other->exec('SET SESSION lock_wait_timeout = 1');
+
+        $sql = '';
+        $changed = false;
+        app(DatabaseCopy::class)->write(function (string $piece) use (&$sql, &$changed, $next, $other): void {
+            if (str_contains($piece, "DROP TABLE IF EXISTS `{$next}`")) {
+                $other->exec("ALTER TABLE ss_activity COMMENT = 'x'");
+                $changed = true;
+            }
+
+            $sql .= $piece;
+        });
+        $other->exec("ALTER TABLE ss_activity COMMENT = ''");
+
+        $this->assertTrue($changed);
+        $this->assertStringEndsWith("\n-- End of the copy\n", $sql);
+        // A call that waits would be sent again from an old copy.
+        $this->assertStringContainsString('CREATE TABLE `ss_webhook_calls`', $sql);
+        $this->assertStringNotContainsString('INSERT INTO `ss_webhook_calls`', $sql);
+        $this->assertStringContainsString('INSERT INTO `ss_webhooks`', $sql);
+    }
+
     public function test_every_table_of_a_fresh_install_is_listed(): void
     {
         $this->fillContent();

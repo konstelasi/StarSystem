@@ -5,6 +5,7 @@ namespace Tests\Feature\Website;
 use App\Entries\EntryManager;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
@@ -52,11 +53,7 @@ class ContactFormTest extends TestCase
     public function test_a_visitor_writes_from_the_chosen_page_and_only_a_message_is_kept()
     {
         $entries = app(EntryManager::class);
-        $pages = app(SchemaManager::class)->createModel(new ModelSchema('pages', 'Pages', fields: [
-            new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
-            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
-            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
-        ]))->model;
+        $pages = $this->pages();
         $entries->create($pages, ['slug' => 'home', 'title' => 'Home', 'published' => 1]);
         $entries->create($pages, ['slug' => 'about', 'title' => 'About', 'published' => 1]);
         $contact = $entries->create($pages, ['slug' => 'contact', 'title' => 'Contact', 'published' => 1]);
@@ -155,6 +152,84 @@ class ContactFormTest extends TestCase
         $this->send(['page' => ''])->assertNotFound();
     }
 
+    public function test_the_form_stays_with_its_page_and_the_owner_is_told_when_no_visitor_can_find_it()
+    {
+        $entries = app(EntryManager::class);
+        $pages = $this->pages();
+        $about = $entries->create($pages, ['slug' => 'about', 'title' => 'About', 'published' => 1]);
+        $contact = $entries->create($pages, ['slug' => 'contact', 'title' => 'Contact', 'published' => 1]);
+        $this->drain();
+        $this->publish($pages);
+        $this->choose('contact', 'Soon.');
+        $this->actingAs(User::factory()->installOwner()->create());
+
+        $save = function (int $id, string $slug, int $published) use ($entries, $pages): void {
+            $entries->update($pages, $id, ['slug' => $slug, 'title' => 'Page', 'published' => $published]);
+            $this->drain();
+        };
+        $chosen = fn (): string => $this->site->refresh()->settings['frontend']['contact']['page'];
+        // What the dashboard and the Site page say about a form nobody can find.
+        $told = function (): ?string {
+            $parts = $this->get($this->address('/dashboard'))->assertOk()->inertiaProps('hookSlots.dashboard');
+            $page = array_column(array_column($parts, 'props'), 'page')[0] ?? null;
+            $this->assertSame($page === null, $this->get($this->address('/admin/pages/frontend/site'))->inertiaProps('props.contact_shown'));
+
+            return $page;
+        };
+
+        $this->assertNull($told());
+
+        // A preview of a published page has the form as visitors do.
+        $preview = fn (int $id): string => $this->address(route('frontend.preview', ['model' => $pages, 'entry' => $id], absolute: false));
+        $this->get($preview($contact))->assertSee('<button type="submit">', false)->assertDontSee('works once the page is published');
+
+        // Renaming another page changes nothing, and renaming this one takes the form along.
+        $save($about, 'story', 1);
+        $this->assertSame('contact', $chosen());
+        $save($contact, 'reach-us', 1);
+        $this->assertSame('reach-us', $chosen());
+        $this->assertSame('Soon.', $this->site->settings['frontend']['contact']['note']);
+        $this->visit('/reach-us')->assertSee('<input type="hidden" name="page" value="reach-us">', false);
+
+        // A draft is followed too, and until it is published the owner is told.
+        $save($contact, 'reach-us', 0);
+        $this->assertSame('reach-us', $told());
+        $save($contact, 'write', 0);
+        $this->assertSame('write', $chosen());
+
+        // The preview of the draft shows the form with its button off.
+        $this->get($preview($contact))->assertOk()
+            ->assertSee('<button type="submit" disabled >', false)
+            ->assertSee('This form works once the page is published.');
+        $save($contact, 'write', 1);
+        $this->assertNull($told());
+
+        // The same for one in the trash, which can come back under another address.
+        $entries->trash($pages, $entries->get($pages, $contact));
+        $this->assertSame('write', $told());
+        $entries->restore($pages, $entries->get($pages, $contact), instead: ['slug' => 'write-to-us']);
+        $this->drain();
+        $this->assertSame('write-to-us', $chosen());
+
+        // Unless another page has taken its address meanwhile, and the form with it.
+        $entries->trash($pages, $entries->get($pages, $contact));
+        $entries->create($pages, ['slug' => 'write-to-us', 'title' => 'New', 'published' => 1]);
+        $this->drain();
+        $entries->restore($pages, $entries->get($pages, $contact), instead: ['slug' => 'old-write']);
+        $this->drain();
+        $this->assertSame('write-to-us', $chosen());
+        $this->assertNull($told());
+    }
+
+    private function pages(): SchemaModel
+    {
+        return app(SchemaManager::class)->createModel(new ModelSchema('pages', 'Pages', fields: [
+            new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+        ]))->model;
+    }
+
     /**
      * With no address set, or no mail on the install, nothing above sent any.
      */
@@ -239,7 +314,7 @@ class ContactFormTest extends TestCase
 
     private function choose(string $page, string $note = '', string $email = ''): void
     {
-        $settings = $this->site->settings ?? [];
+        $settings = $this->site->refresh()->settings ?? [];
         $settings['frontend']['contact'] = ['page' => $page, 'email' => $email, 'note' => $note];
         $this->site->update(['settings' => $settings]);
     }

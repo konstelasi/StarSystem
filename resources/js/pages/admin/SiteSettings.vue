@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { PlusCircle, Trash2 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import LanguageSelect from '@/components/LanguageSelect.vue';
 import type { Language } from '@/components/LanguageSelect.vue';
@@ -79,8 +79,10 @@ const risky = computed(
 
 const confirming = ref(false);
 
-function add() {
+async function add() {
     form.domains.push('');
+    await nextTick();
+    document.getElementById(`domain-${form.domains.length - 1}`)?.focus();
 }
 
 function remove(position: number) {
@@ -205,6 +207,7 @@ function submit() {
                     >
                         <div class="flex items-center gap-3">
                             <Input
+                                :id="`domain-${position}`"
                                 v-model="form.domains[position]"
                                 :aria-label="`Domain ${position + 1}`"
                                 :disabled="!editable"

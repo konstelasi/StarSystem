@@ -286,6 +286,11 @@ td {
     cursor: pointer;
 }
 
+.contact-form button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 .contact-form-problem {
     margin-top: -0.5rem;
     color: var(--problem);

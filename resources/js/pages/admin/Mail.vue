@@ -9,6 +9,15 @@ import PageHeader from '@/components/PageHeader.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -59,10 +68,12 @@ const test = useForm<{ test?: string }>({});
 const sendTest = () =>
     test.post(MailController.test().url, { preserveScroll: true });
 
+const removing = ref(false);
+
 function remove() {
-    if (confirm('Remove the mail settings saved on this page?')) {
-        router.delete(MailController.destroy().url);
-    }
+    // The boxes must not go on showing what was removed, or the next save
+    // would put it all back.
+    router.delete(MailController.destroy().url, { preserveState: false });
 }
 </script>
 
@@ -199,7 +210,7 @@ function remove() {
                     v-if="source === 'page'"
                     type="button"
                     variant="ghost"
-                    @click="remove"
+                    @click="removing = true"
                 >
                     Remove these settings
                 </Button>
@@ -221,5 +232,27 @@ function remove() {
             </div>
             <InputError :message="test.errors.test" />
         </section>
+
+        <Dialog v-model:open="removing">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Remove the mail settings?</DialogTitle>
+                    <DialogDescription>
+                        The server, the user name and the password saved on this
+                        page are deleted. Mail then follows the
+                        <code>.env</code> file on the server, and nothing is
+                        emailed if that sets up no mail server.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <DialogClose as-child>
+                        <Button variant="secondary">Cancel</Button>
+                    </DialogClose>
+                    <Button variant="destructive" @click="remove">
+                        Remove
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </PageBody>
 </template>

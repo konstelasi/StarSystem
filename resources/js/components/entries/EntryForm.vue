@@ -25,13 +25,18 @@ const props = withDefaults(
         builderHref?: string;
         /** How the entries this one links to read, by field key, then entry id. */
         links?: Record<string, Record<string, LinkLabel>>;
+        /** The names of the files this entry points at, by uuid. */
+        files?: Record<string, string>;
     }>(),
-    { links: () => ({}), publishLocked: null },
+    { links: () => ({}), files: () => ({}), publishLocked: null },
 );
 
-// Tells relation fields they sit in a real form, and what to call the
-// entries they link to.
-provideEntryForm(computed(() => props.links));
+// Tells fields they sit in a real form, and what to call the entries and
+// files they point at.
+provideEntryForm(
+    computed(() => props.links),
+    computed(() => props.files),
+);
 
 const emit = defineEmits<{ 'update:values': [key: string, value: unknown] }>();
 

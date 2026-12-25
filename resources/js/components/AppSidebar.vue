@@ -18,6 +18,7 @@ import {
     Settings,
     ShieldCheck,
     Sparkles,
+    UserCog,
     Users,
     Webhook,
 } from '@lucide/vue';
@@ -131,29 +132,6 @@ const groups = computed<NavGroup[]>(() => {
                     ability: 'public_access.view',
                 },
                 {
-                    title: 'Modules',
-                    href: modules(),
-                    icon: Puzzle,
-                    ownerOnly: true,
-                },
-            ],
-        },
-        {
-            label: 'System',
-            items: [
-                {
-                    title: 'Health',
-                    href: health(),
-                    icon: Activity,
-                    ability: 'health.view',
-                },
-                {
-                    title: 'Activity',
-                    href: activity(),
-                    icon: ScrollText,
-                    ability: 'activity.view',
-                },
-                {
                     title: 'Import',
                     href: imports(),
                     icon: FileInput,
@@ -161,16 +139,23 @@ const groups = computed<NavGroup[]>(() => {
                     matchPrefix: true,
                 },
                 {
-                    title: 'Site settings',
-                    href: siteSettings(),
-                    icon: Settings,
-                    ability: 'site.view',
+                    title: 'Modules',
+                    href: modules(),
+                    icon: Puzzle,
+                    ownerOnly: true,
+                    matchPrefix: true,
                 },
+            ],
+        },
+        {
+            label: 'People',
+            items: [
                 {
                     title: 'Users',
                     href: users(),
                     icon: Users,
                     ability: 'users.view',
+                    matchPrefix: true,
                 },
                 {
                     title: 'Roles',
@@ -179,6 +164,17 @@ const groups = computed<NavGroup[]>(() => {
                     ability: 'roles.view',
                     matchPrefix: true,
                 },
+                {
+                    title: 'Accounts',
+                    href: accounts(),
+                    icon: UserCog,
+                    ownerOnly: true,
+                },
+            ],
+        },
+        {
+            label: 'Connections',
+            items: [
                 {
                     title: 'API keys',
                     href: keys(),
@@ -204,6 +200,29 @@ const groups = computed<NavGroup[]>(() => {
                     icon: Sparkles,
                     ability: 'ai.manage',
                 },
+            ],
+        },
+        {
+            label: 'System',
+            items: [
+                {
+                    title: 'Site settings',
+                    href: siteSettings(),
+                    icon: Settings,
+                    ability: 'site.view',
+                },
+                {
+                    title: 'Mail',
+                    href: mail(),
+                    icon: Mail,
+                    ownerOnly: true,
+                },
+                {
+                    title: 'Activity',
+                    href: activity(),
+                    icon: ScrollText,
+                    ability: 'activity.view',
+                },
                 {
                     title: 'Install log',
                     href: installLog(),
@@ -211,16 +230,10 @@ const groups = computed<NavGroup[]>(() => {
                     ownerOnly: true,
                 },
                 {
-                    title: 'Accounts',
-                    href: accounts(),
-                    icon: KeyRound,
-                    ownerOnly: true,
-                },
-                {
-                    title: 'Mail',
-                    href: mail(),
-                    icon: Mail,
-                    ownerOnly: true,
+                    title: 'Health',
+                    href: health(),
+                    icon: Activity,
+                    ability: 'health.view',
                 },
                 {
                     title: 'Updates',

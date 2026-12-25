@@ -16,6 +16,8 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -108,12 +110,13 @@ class DatabaseCopyTest extends TestCase
         $this->assertMatchesRegularExpression('/^attachment; filename=localhost-\d{4}-\d\d-\d\d-\d{4}\.sql\.gz$/', $response->headers->get('Content-Disposition'));
         $this->assertSame("SELECT 1;\n", gzdecode($response->streamedContent()));
 
+        $this->assertLastCopy('finished');
         $this->assertSame(1, $this->copies());
         $this->assertSame($owner->id, Activity::query()->withoutGlobalScopes()->where('action', ActivityAction::INSTALL_DATABASE_COPIED)->value('actor_id'));
         $this->assertTrue(Cache::lock('database-copy', 1)->get(), 'The next copy would be refused.');
     }
 
-    public function test_a_copy_that_fails_halfway_cannot_be_unpacked(): void
+    public function test_a_copy_that_fails_halfway_is_not_taken_for_a_good_one(): void
     {
         $this->owner();
         Exceptions::fake();
@@ -125,10 +128,55 @@ class DatabaseCopyTest extends TestCase
 
         $sent = $this->get(route('admin.updates.copy'))->assertOk()->streamedContent();
 
-        $this->assertNotSame('', $sent);
+        // PHP's own reader, which an import tool may use, gives the text of an
+        // unfinished file without a word, so the text itself has to refuse.
+        $this->assertStringEndsWith("SELECT 1;\n\nTHIS_COPY_IS_NOT_COMPLETE;\n", $this->unpacked($sent));
         $this->assertFalse(@gzdecode($sent));
         Exceptions::assertReported(RuntimeException::class);
+        $this->assertSame(0, $this->copies());
+        $this->assertLastCopy('failed');
         $this->assertTrue(Cache::lock('database-copy', 1)->get());
+    }
+
+    public function test_a_copy_the_host_stopped_counts_as_failed_once_its_time_is_up(): void
+    {
+        $this->owner();
+        $this->fakeCopy();
+        $this->assertLastCopy(null);
+
+        // Asked for and never read, as when the host ends the request.
+        $this->get(route('admin.updates.copy'))->assertOk();
+        $this->assertLastCopy('running');
+
+        $this->travel(11)->minutes();
+        $this->withSession(['auth.password_confirmed_at' => time()]);
+        $this->assertLastCopy('failed');
+    }
+
+    private function unpacked(string $sent): string
+    {
+        $file = $this->work.'/sent.gz';
+        file_put_contents($file, $sent);
+        $gz = gzopen($file, 'rb');
+        $text = '';
+
+        while (($piece = gzread($gz, 8192)) !== false && $piece !== '') {
+            $text .= $piece;
+        }
+
+        gzclose($gz);
+        unlink($file);
+
+        return $text;
+    }
+
+    private function assertLastCopy(?string $state): void
+    {
+        Http::fake(['*' => Http::response([], 404)]);
+
+        $this->get(route('admin.updates'))->assertInertia(fn (Assert $page) => $state === null
+            ? $page->where('lastCopy', null)
+            : $page->where('lastCopy.state', $state)->has('lastCopy.at')->has('lastCopy.started'));
     }
 
     public function test_it_is_refused_during_an_update_and_while_another_is_made(): void

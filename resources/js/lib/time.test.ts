@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { inTimeZone, relativeTime } from '@/lib/time';
+import { filterDate, inTimeZone, relativeTime } from '@/lib/time';
 
 const now = Date.parse('2026-10-14T12:00:00Z');
 
@@ -20,4 +20,11 @@ test('a moment is written for another time zone only when it differs', () => {
     expect(at('Asia/Bangkok')).toBeNull();
     expect(at('Mars/Olympus')).toBeNull();
     expect(at('UTC', 'not a date')).toBeNull();
+});
+
+test('a date filter waits until its year has been typed', () => {
+    expect(filterDate('0002-12-25')).toBeUndefined();
+    expect(filterDate('0202-12-25')).toBeUndefined();
+    expect(filterDate('2026-12-25')).toBe('2026-12-25');
+    expect(filterDate('')).toBeNull();
 });

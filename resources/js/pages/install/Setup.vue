@@ -117,7 +117,7 @@ onMounted(() => {
             <AlertTitle>This step didn't finish</AlertTitle>
             <AlertDescription>
                 <p>
-                    Nothing is lost: trying again picks up where it stopped. If
+                    Nothing is lost. Trying again picks up where it stopped. If
                     it keeps failing, send this message to your host's support
                     desk:
                 </p>

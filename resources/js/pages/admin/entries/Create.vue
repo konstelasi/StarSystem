@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useAbilities } from '@/composables/useAbilities';
 import { useEntryForm } from '@/composables/useEntryForm';
 import { builder, index as models } from '@/routes/admin/models';
 import { create, index, store } from '@/routes/admin/models/entries';
@@ -22,9 +23,12 @@ const props = defineProps<{
 
 provideWritingHelp(props.model.id);
 
+const { can } = useAbilities();
+
 setLayoutProps({
     breadcrumbs: [
-        { title: 'Models', href: models() },
+        // The list of models is closed to roles that only write entries.
+        ...(can('models.view') ? [{ title: 'Models', href: models() }] : []),
         { title: props.model.label, href: index(props.model.id) },
         { title: 'New entry', href: create(props.model.id) },
     ],
@@ -66,7 +70,11 @@ const {
             :errors="errors"
             :disabled="processing || refused !== null"
             :publish-locked="publishLocked"
-            :builder-href="builder(model.id).url"
+            :builder-href="
+                can('models.update', model.id)
+                    ? builder(model.id).url
+                    : undefined
+            "
             @update:values="updateValue"
         />
 
