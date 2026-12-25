@@ -46,7 +46,7 @@ defineProps<Props>();
         <Link
             class="block w-full cursor-pointer"
             :href="logout()"
-            @click="handleLogout"
+            @start="handleLogout"
             as="button"
             data-test="logout-button"
         >
