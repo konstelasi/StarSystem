@@ -3,20 +3,52 @@
 namespace Modules\Frontend\Http;
 
 use App\Http\Controllers\Controller;
+use App\Models\SchemaModel;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Modules\Frontend\Start\SitePlanner;
 use Modules\Frontend\Start\StarterSite;
 use Modules\Frontend\Start\StarterSiteFailed;
+use Modules\Frontend\Start\StartWriting;
 use Throwable;
 
 /**
  * Makes the starter site, a round for each request, and puts its last message
- * away.
+ * away. With AI help it can then propose more pages and write them, one page
+ * for each request, and saves only what the person presses the button on.
  */
 class StartController extends Controller
 {
-    public function __construct(private readonly StarterSite $starter) {}
+    /** The longest description of a business, in characters. */
+    private const LONGEST_ABOUT = 1500;
+
+    public function __construct(
+        private readonly StarterSite $starter,
+        private readonly StartWriting $writing,
+    ) {}
+
+    public function plan(Request $request, SitePlanner $planner): JsonResponse
+    {
+        [$user, $model] = $this->writer($request);
+        $about = $request->validate(['about' => $this->aboutRules()], $this->aboutMessages())['about'];
+        $pages = [];
+
+        foreach ($planner->plan($about) as $page) {
+            $fills = $page['kind'] !== 'new' && $this->writing->untouched($model, $page['kind'], $user) !== null;
+
+            // A home page somebody changed stays as it is, and there is no second one.
+            if ($page['kind'] === 'home' && ! $fills) {
+                continue;
+            }
+
+            $pages[] = [...$page, 'kind' => $fills ? $page['kind'] : 'new', 'fills' => $fills];
+        }
+
+        return response()->json(['pages' => $pages]);
+    }
 
     public function store(Request $request): RedirectResponse
     {
@@ -44,5 +76,38 @@ class StartController extends Controller
         $this->starter->close();
 
         return to_route('dashboard');
+    }
+
+    /**
+     * Who is asking and the model their pages go into.
+     *
+     * @return array{User, SchemaModel}
+     */
+    private function writer(Request $request): array
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $this->starter->allows($user), 403);
+
+        $model = $this->writing->model();
+        abort_if($model === null, 404);
+        abort_unless($this->writing->allows($user, $model), 403);
+
+        return [$user, $model];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function aboutRules(): array
+    {
+        return ['required', 'string', 'max:'.self::LONGEST_ABOUT];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function aboutMessages(): array
+    {
+        return ['about.required' => 'Tell about the business first.'];
     }
 }

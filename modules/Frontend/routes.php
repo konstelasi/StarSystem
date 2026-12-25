@@ -62,6 +62,15 @@ Route::middleware(['module-admin', 'can:frontend.update'])->group(function () {
     Route::delete('admin/pages/frontend/start', [StartController::class, 'destroy'])->name('frontend.start.close');
 });
 
+// A first draft of more pages, once the starter site is made. One request to
+// the provider for each, since a whole site in one answer would take longer
+// than many hosts let a request run.
+Route::middleware(['module-admin', 'can:frontend.update'])->prefix('admin/pages/frontend/start')->group(function () {
+    Route::middleware(['can:'.Ability::AI_USE, 'throttle:20,1,ai-help'])->group(function () {
+        Route::post('plan', [StartController::class, 'plan'])->name('frontend.start.plan');
+    });
+});
+
 // What the Messages page does with what visitors sent.
 Route::middleware(['module-admin', 'can:frontend.messages'])->prefix('admin/pages/frontend/messages')->group(function () {
     Route::post('read', [MessageController::class, 'readAll'])->name('frontend.messages.read-all');
