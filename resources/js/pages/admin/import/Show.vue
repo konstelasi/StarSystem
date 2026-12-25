@@ -180,6 +180,27 @@ let left = false;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const STOPPED =
+    'The server stopped answering, so the import is paused here. The scheduled background run may carry on by itself.';
+
+// What a screen reader is told. It leaves out the counts, which change with
+// every step and would have it talking without a break.
+const announced = computed(() => {
+    if (!active.value) {
+        return '';
+    }
+
+    if (lostContact.value) {
+        return STOPPED;
+    }
+
+    return {
+        scanning: 'Reading the file.',
+        importing: 'Importing.',
+        undoing: 'Moving the entries to the trash.',
+    }[props.import.status];
+});
+
 // One slice of work per request, each well inside a shared host's time
 // limit. A request the host killed is simply asked again.
 const drive = async () => {
@@ -291,24 +312,28 @@ const forget = () => {
             <AlertDescription>{{ props.import.error }}</AlertDescription>
         </Alert>
 
-        <div v-if="active" class="space-y-2" aria-live="polite">
-            <p class="flex items-center gap-2 text-sm">
-                <Spinner />
-                <span v-if="props.import.status === 'scanning'">
-                    Reading the file. {{ read }} parts read so far.
-                </span>
-                <span v-else-if="props.import.status === 'importing'">
-                    Importing. {{ waiting }} of {{ total }} left.
-                </span>
-                <span v-else>Moving the entries to the trash.</span>
-            </p>
-            <p class="text-sm text-muted-foreground">
-                Keep this page open to finish sooner. If you leave, the
-                scheduled background run carries on slowly.
-            </p>
-            <Button v-if="lostContact" size="sm" @click="drive">
-                Try again
-            </Button>
+        <p class="sr-only" role="status">{{ announced }}</p>
+        <div v-if="active" class="space-y-2">
+            <template v-if="lostContact">
+                <p class="text-sm">{{ STOPPED }}</p>
+                <Button size="sm" @click="drive">Try again</Button>
+            </template>
+            <template v-else>
+                <p class="flex items-center gap-2 text-sm">
+                    <Spinner />
+                    <span v-if="props.import.status === 'scanning'">
+                        Reading the file. {{ read }} parts read so far.
+                    </span>
+                    <span v-else-if="props.import.status === 'importing'">
+                        Importing. {{ waiting }} of {{ total }} left.
+                    </span>
+                    <span v-else>Moving the entries to the trash.</span>
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    Keep this page open to finish sooner. If you leave, the
+                    scheduled background run carries on slowly.
+                </p>
+            </template>
         </div>
 
         <p v-if="props.import.status === 'done'" class="text-sm">
