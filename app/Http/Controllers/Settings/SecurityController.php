@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Security\Sessions;
+use App\Security\SignOutEverywhere;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rules\Password;
@@ -47,9 +48,15 @@ class SecurityController extends Controller
      */
     public function update(PasswordUpdateRequest $request, Sessions $sessions): RedirectResponse
     {
-        $request->user()->update([
+        $user = $request->user();
+        $user->update([
             'password' => $request->password,
         ]);
+
+        // Sessions that aren't in the database can't be deleted. A higher count
+        // refuses them, and this browser takes the new one along.
+        $user->forceFill(['session_epoch' => $user->session_epoch + 1])->save();
+        $request->session()->put(SignOutEverywhere::SESSION_KEY, $user->session_epoch);
 
         // Whoever else held the old password is signed out with it.
         $sessions->endOthers($request->user(), $request->session()->getId());
