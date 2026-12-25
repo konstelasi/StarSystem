@@ -30,7 +30,7 @@
                 <p class="contact-form-problem" id="contact-message-problem">{{ $problems['message'] }}</p>
             @endisset
             {{-- Out of a person's sight and reach. A program that fills in every field fills this one too. --}}
-            <div aria-hidden="true" style="position:absolute;left:-9999px">
+            <div aria-hidden="true" style="position:absolute;inset-inline-start:-9999px">
                 <label for="contact-website">Website</label>
                 <input id="contact-website" name="website" type="text" tabindex="-1" autocomplete="off">
             </div>
