@@ -36,6 +36,9 @@ class FrontendSettings
     /** Field types that can describe an entry. */
     public const DESCRIPTION_TYPES = ['text', 'textarea', 'rich_text'];
 
+    /** Field types a list can be put in order by. */
+    public const ORDER_TYPES = ['datetime', 'number', 'range', 'text'];
+
     /** The longest description of the site, in characters. */
     public const MOST_DESCRIPTION = 300;
 
@@ -186,8 +189,9 @@ class FrontendSettings
     }
 
     /**
-     * The rows without a description, picture or menu field that no longer
-     * fits. A page does without any of them, so they never take an address down.
+     * The rows without a description, picture, menu or order field that no
+     * longer fits. A page does without any of them, so they never take an
+     * address down.
      *
      * @param  list<FrontendRoute>  $rows
      * @param  array<int, array<string, SchemaField>>  $fields
@@ -199,11 +203,16 @@ class FrontendSettings
             $own = $fields[$row->modelId] ?? [];
 
             $box = $own[$row->menuField ?? ''] ?? null;
+            $order = $own[$row->orderField ?? ''] ?? null;
+            $ordered = $this->fits($order, self::ORDER_TYPES) && $order->filterable;
 
             return $row->withOptionalFields(
                 $this->fits($own[$row->descriptionField ?? ''] ?? null, self::DESCRIPTION_TYPES) ? $row->descriptionField : null,
                 $this->fits($own[$row->imageField ?? ''] ?? null, ['file']) ? $row->imageField : null,
                 $this->fits($box, ['checkbox']) && $box->filterable ? $row->menuField : null,
+                $ordered ? $row->orderField : null,
+                $ordered && $row->orderDown,
+                $ordered && $order->type === 'datetime' && $row->hidePast,
             );
         }, $rows);
     }
@@ -273,6 +282,7 @@ class FrontendSettings
                 ...$this->titleFieldProblems($route, $fields[$model->id] ?? []),
                 ...$this->optionalFieldProblems($route, $fields[$model->id] ?? []),
                 ...$this->menuFieldProblems($route, $fields[$model->id] ?? [], $description, $public[$model->id] ?? null),
+                ...$this->orderProblems($route, $fields[$model->id] ?? [], $description),
                 ...$this->pageProblems($route),
             ] as $message) {
                 $problems[$position][] = $message;
@@ -472,6 +482,28 @@ class FrontendSettings
         }
 
         return $this->indexed($field, $description) ? [] : [$this->stillIndexing($field)];
+    }
+
+    /**
+     * @param  array<string, SchemaField>  $fields
+     * @return list<string>
+     */
+    private function orderProblems(FrontendRoute $route, array $fields, ?ModelDescription $description): array
+    {
+        $field = $fields[$route->orderField ?? ''] ?? null;
+        $problem = match (true) {
+            $route->orderField === null => null,
+            $field === null => 'Pick a field for the order of the list, or leave it on newest first.',
+            ! $this->fits($field, self::ORDER_TYPES) => "\"{$field->label}\" can't put a list in order. Pick a date, number or text field.",
+            ! $field->filterable => "Make \"{$field->label}\" filterable in the builder so the list can be put in order by it.",
+            ! $this->indexed($field, $description) => $this->stillIndexing($field),
+            default => null,
+        };
+
+        return array_values(array_filter([
+            $problem,
+            $route->hidePast && $field?->type !== 'datetime' ? 'Choose a date to leave out what is over.' : null,
+        ]));
     }
 
     /**

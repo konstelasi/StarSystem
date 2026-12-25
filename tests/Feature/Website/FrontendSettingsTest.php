@@ -214,6 +214,39 @@ class FrontendSettingsTest extends TestCase
         $this->assertProblem($root($this->field($pages, 'in_menu')), '"In the menu" is still being indexed. Try again in a minute, once the background work has run.');
     }
 
+    public function test_the_order_of_a_list_needs_a_filterable_date_number_or_text_field()
+    {
+        $pages = $this->pages();
+        $by = fn (string $field, array $more = []) => $this->row($pages, ['list' => true, 'order_field' => $field, ...$more]);
+        [$date, $price, $due, $body] = array_map(fn (string $key) => $this->field($pages, $key), ['starts', 'price', 'due', 'body']);
+        $this->store([$this->row($pages)]);
+
+        $this->assertProblem($by((string) Str::uuid()), 'Pick a field for the order of the list, or leave it on newest first.');
+        $this->assertProblem($by($body), "\"Body\" can't put a list in order. Pick a date, number or text field.");
+        $this->assertProblem($by($due), 'Make "Due" filterable in the builder so the list can be put in order by it.');
+        $this->assertProblem($by($date), '"Event date" is still being indexed. Try again in a minute, once the background work has run.');
+        $this->assertProblem($this->row($pages, ['list' => true, 'hide_past' => true]), 'Choose a date to leave out what is over.');
+        $this->assertProblem($by($price, ['hide_past' => true]), 'Choose a date to leave out what is over.');
+
+        $read = function (array $row) {
+            $this->store([$row]);
+            $route = $this->settings()->routes()[0];
+
+            return [$route->orderField, $route->orderDown, $route->hidePast];
+        };
+        $choices = ['order_down' => true, 'hide_past' => true];
+
+        $this->assertSame([$date, true, true], $read($by($date, $choices)));
+        // Only a date can be over.
+        $this->assertSame([$price, true, false], $read($by($price, $choices)));
+        // A field that no longer fits leaves the list newest first, and its address working.
+        $this->assertSame([null, false, false], $read($by($due, $choices)));
+        $this->assertSame([null, false, false], $read($by($body, $choices)));
+
+        SchemaField::query()->where('id', $date)->delete();
+        $this->assertSame([null, false, false], $read($by($date, $choices)));
+    }
+
     public function test_a_row_whose_model_or_field_has_gone_is_left_out_when_read()
     {
         $pages = $this->pages();
@@ -307,7 +340,8 @@ class FrontendSettingsTest extends TestCase
     /**
      * A model with slug (text, required, filterable), title, published and
      * in_menu (checkboxes, filterable), flag (checkbox), summary (text area),
-     * plain (text, required), loose (text, filterable) and body (rich text).
+     * plain (text, required), loose (text, filterable), body (rich text),
+     * starts (date, filterable), price (number, filterable) and due (date).
      *
      * Not drained unless asked, so its filterable fields are still being
      * indexed when it returns.
@@ -324,6 +358,9 @@ class FrontendSettingsTest extends TestCase
             new FieldSpec((string) Str::uuid(), 'plain', 'Plain', 'text', required: true),
             new FieldSpec((string) Str::uuid(), 'loose', 'Loose', 'text', filterable: true),
             new FieldSpec((string) Str::uuid(), 'body', 'Body', 'rich_text'),
+            new FieldSpec((string) Str::uuid(), 'starts', 'Event date', 'datetime', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'price', 'Price', 'number', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'due', 'Due', 'datetime'),
         ]));
 
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
