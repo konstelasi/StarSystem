@@ -8,7 +8,11 @@ use App\Entries\EntryManager;
 use App\Models\AiAppSave;
 use App\Models\ApiKey;
 use App\Models\EntryProposal;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
+use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\Concerns\MakesApiContent;
 use Tests\Concerns\SpeaksMcp;
 use Tests\Concerns\UsesStarDust;
@@ -72,5 +76,35 @@ class ProposeChangeTest extends TestCase
         $this->assertSame('rate_limited', $full['code']);
         $this->assertStringContainsString('50 suggestions of this connection are waiting', $full['message']);
         $this->assertArrayNotHasKey('code', $propose(['fields' => ['title' => 'Still allowed']]), 'The one for this entry is replaced, not added.');
+    }
+
+    public function test_a_suggestion_changes_one_block_of_a_page_that_is_online()
+    {
+        config(['starsystem.multisite' => true]);
+        $pages = $this->contentModel('pages', [
+            new FieldSpec((string) Str::uuid(), 'content', 'Content', 'blocks'),
+        ]);
+        $this->drain();
+        app(PublicAccess::class)->put(new PublicModel($pages->id, null));
+        app(AiAppsSwitch::class)->set(true);
+        $root = "https://{$this->site->domains[0]}";
+        $token = $this->keyFor([$pages->id => self::DRAFTS]);
+        $id = $this->add($pages, ['content' => [
+            ['id' => 'text0001', 'type' => 'text', 'data' => ['body' => '<p>Open until 9.</p>']],
+            ['id' => 'text0002', 'type' => 'text', 'data' => ['body' => '<p>Bring a bag.</p>']],
+        ]]);
+        $held = fn () => app(EntryManager::class)->get($pages, $id)->fields['content'];
+        $before = $held();
+        $sent = ['model' => 'pages', 'id' => $id, 'version' => 1, 'replace' => [['field' => 'content.text0001.body', 'find' => '9', 'with' => '8']]];
+
+        $refused = $this->tool($token, 'update_entry', $sent, $root);
+        $this->assertToolRefused($refused, 'permission_denied', '/arguments/id');
+        $this->assertStringContainsString('Use propose_change', $refused['message']);
+
+        $made = $this->tool($token, 'propose_change', [...$sent, 'reason' => 'We close at 8 now.'], $root);
+        $this->assertStringContainsString('Nothing has changed yet', $made['message']);
+        $this->assertEquals($before, $held());
+        [$after] = array_column(EntryProposal::query()->firstOrFail()->changes, 'after');
+        $this->assertEquals([[...$before[0], 'data' => ['body' => '<p>Open until 8.</p>']], $before[1]], $after);
     }
 }
