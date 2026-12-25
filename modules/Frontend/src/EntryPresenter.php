@@ -100,7 +100,7 @@ class EntryPresenter
             createdAt: CarbonImmutable::instance($entry->createdAt),
             fields: $fields,
             cleaner: $this->cleaner,
-            leave: array_values(array_filter([$slugKey, $titleKey, $publishedKey])),
+            leave: array_values(array_filter([$slugKey, $titleKey, $publishedKey, $route->menuField === null ? null : $this->key($model, $route->menuField)])),
             files: $files,
             links: $links,
             locale: $this->site->get()->locale ?: config()->string('app.locale'),

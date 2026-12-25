@@ -68,7 +68,7 @@ final class SitePageProps implements ModulePageProps
     {
         $models = SchemaModel::query()->where('status', SchemaModel::ACTIVE)->orderBy('label')->get();
         $fields = SchemaField::query()->whereIn('model_id', $models->pluck('id'))->orderBy('position')->get()->groupBy('model_id');
-        $public = array_map(fn (PublicModel $model) => $model->modelId, $this->public->models());
+        $public = array_column(array_map(fn (PublicModel $model) => $model->toArray(), $this->public->models()), 'published_field', 'model_id');
 
         return $models->map(function (SchemaModel $model) use ($fields, $public) {
             $described = $this->stardust->describeModel($model->stardust_model_id);
@@ -77,7 +77,8 @@ final class SitePageProps implements ModulePageProps
                 'id' => $model->id,
                 'label' => $model->label,
                 'slug' => $model->slug,
-                'public' => in_array($model->id, $public, true),
+                'public' => array_key_exists($model->id, $public),
+                'published_field' => $public[$model->id] ?? null,
                 'fields' => ($fields[$model->id] ?? collect())->map(fn (SchemaField $field) => [
                     'uuid' => $field->id,
                     'label' => $field->label,

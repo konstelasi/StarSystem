@@ -66,7 +66,7 @@ class SiteTableTest extends TestCase
 
         $slug = $this->field($posts, 'slug');
         $title = $this->field($posts, 'title');
-        $row = ['model_id' => $posts->id, 'path' => 'blog', 'slug_field' => $slug, 'title_field' => $title, 'list' => true, 'home_slug' => null, 'label' => 'Journal', 'description_field' => null, 'image_field' => null];
+        $row = ['model_id' => $posts->id, 'path' => 'blog', 'slug_field' => $slug, 'title_field' => $title, 'list' => true, 'home_slug' => null, 'label' => 'Journal', 'description_field' => null, 'image_field' => null, 'menu_field' => null];
 
         $admin = User::factory()->installOwner()->create();
         $this->actingAs($admin);

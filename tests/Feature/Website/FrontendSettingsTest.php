@@ -86,6 +86,16 @@ class FrontendSettingsTest extends TestCase
         $this->assertTrue($route->isRoot());
         $this->assertSame('home', $route->homeSlug);
         $this->assertSame('Pages', $route->label);
+        // A row from before there was a menu box reads as having none.
+        $this->assertNull($route->menuField);
+
+        $this->settings()->save([$this->row($pages, ['path' => '', 'menu_field' => $this->field($pages, 'in_menu')])]);
+        $this->assertSame($this->field($pages, 'in_menu'), $this->settings()->routes()[0]->menuField);
+
+        // A box that has gone leaves the page where it was.
+        $this->store([$this->row($pages, ['path' => '', 'published_field' => null, 'menu_field' => (string) Str::uuid()])]);
+        $this->assertNull($this->settings()->routes()[0]->menuField);
+        $this->assertNull($this->settings()->rows()[0]->menuField);
 
         $this->settings()->save([]);
         $this->assertSame([], $this->settings()->routes());
@@ -190,6 +200,20 @@ class FrontendSettingsTest extends TestCase
         $this->assertProblem($this->row($pages, ['label' => str_repeat('a', 101)]), 'The menu label can be up to 100 characters.');
     }
 
+    public function test_the_menu_box_must_be_another_filterable_tick_box_of_a_page_at_the_root()
+    {
+        $pages = $this->pages();
+        $root = fn (string $field) => $this->row($pages, ['path' => '', 'menu_field' => $field]);
+        $this->store([$this->row($pages, ['published_field' => $this->field($pages, 'published')])]);
+
+        $this->assertProblem($this->row($pages, ['menu_field' => $this->field($pages, 'in_menu')]), 'Only pages at the root address can be put in the menu.');
+        $this->assertProblem($root((string) Str::uuid()), 'Pick a tick box for the menu, or choose none.');
+        $this->assertProblem($root($this->field($pages, 'title')), "\"Title\" can't be used for the menu. Pick a tick box.");
+        $this->assertProblem($root($this->field($pages, 'flag')), 'Make "Flag" filterable in the builder so the menu can be read by it.');
+        $this->assertProblem($root($this->field($pages, 'published')), 'Pick another box than the one that publishes the entry.');
+        $this->assertProblem($root($this->field($pages, 'in_menu')), '"In the menu" is still being indexed. Try again in a minute, once the background work has run.');
+    }
+
     public function test_a_row_whose_model_or_field_has_gone_is_left_out_when_read()
     {
         $pages = $this->pages();
@@ -281,9 +305,9 @@ class FrontendSettingsTest extends TestCase
     }
 
     /**
-     * A model with slug (text, required, filterable), title, published
-     * (checkbox, filterable), summary (text area), plain (text, required),
-     * loose (text, filterable) and body (rich text).
+     * A model with slug (text, required, filterable), title, published and
+     * in_menu (checkboxes, filterable), flag (checkbox), summary (text area),
+     * plain (text, required), loose (text, filterable) and body (rich text).
      *
      * Not drained unless asked, so its filterable fields are still being
      * indexed when it returns.
@@ -294,6 +318,8 @@ class FrontendSettingsTest extends TestCase
             new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
             new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
             new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'in_menu', 'In the menu', 'checkbox', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'flag', 'Flag', 'checkbox'),
             new FieldSpec((string) Str::uuid(), 'summary', 'Summary', 'textarea'),
             new FieldSpec((string) Str::uuid(), 'plain', 'Plain', 'text', required: true),
             new FieldSpec((string) Str::uuid(), 'loose', 'Loose', 'text', filterable: true),
