@@ -256,7 +256,29 @@ The class extends `App\Schema\FieldTypes\FieldType`. It answers `key()`, `label(
 
 The component receives `field`, `modelValue`, `error` and `disabled`, and emits `update:modelValue`. A new entry starts it at the field's `default` setting or `null`. A type that throws, or names no script or component, is left out, and the Modules page shows why.
 
-To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
+## Keep records of your own
+
+Content belongs in entries. For anything else a module can make tables with Laravel migrations in `database/migrations/`. They run when the module is switched on and when an update is applied.
+
+A table's name starts with `mod_`, your slug and an underscore, such as `mod_notes_drafts`, with hyphens in the slug written as underscores. A migration that makes any other table is stopped before the table exists, and the module stays off. Name the migration files after your module as well, because all migrations share one list. In a table whose rows belong to a site, keep that site's id in a column and filter by it.
+
+## Give it to someone else
+
+Zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page. To update it, raise `version` and send a new zip. The zip can hold up to 5,000 files, 100 MB unpacked, and no links. Hidden files, `web.config` and `php.ini` are left out.
+
+If your module uses libraries, run `composer install --no-dev` in its folder before you zip it, so the zip carries `vendor/`. StarSystem loads them after its own, so where both have a library, StarSystem's copy is used. Two modules that carry the same library also share one copy. Give your libraries a namespace of their own with a tool such as PHP-Scoper to avoid that.
+
+For people who run Composer, publish the same folder as a package with this in its `composer.json`.
+
+```json
+{
+    "name": "you/starsystem-notes",
+    "type": "starsystem-module",
+    "autoload": { "psr-4": { "Modules\\Notes\\": "src/" } }
+}
+```
+
+After `composer require you/starsystem-notes` the module is on the Modules page, switched off like any new one. Composer updates and removes it from then on. An install with such modules is also updated with Composer, and the Updates page refuses to do it.
 
 ## When something is wrong
 
