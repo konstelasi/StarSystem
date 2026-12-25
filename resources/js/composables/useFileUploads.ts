@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue';
 import type { Ref } from 'vue';
 import { FileApiError, formatSize, uploadFile } from '@/lib/files';
-import { readyToSend } from '@/lib/shrinkPhoto';
+import { HeicError, readyToSend } from '@/lib/shrinkPhoto';
 import type { StoredFile, UploadLimits } from '@/types/files';
 
 export type UploadItem = {
@@ -123,7 +123,7 @@ export function useFileUploads(
             } catch (error) {
                 item.status = 'error';
                 item.error =
-                    error instanceof FileApiError
+                    error instanceof FileApiError || error instanceof HeicError
                         ? error.message
                         : 'The upload failed.';
             } finally {

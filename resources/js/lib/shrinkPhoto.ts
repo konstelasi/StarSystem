@@ -1,13 +1,28 @@
 /**
- * Makes a large photo smaller before it is sent. The browser does the work,
- * since a shared host has little memory to shrink a picture with and may
- * refuse a large upload outright.
+ * Makes a phone's photo ready for the library before it is sent. The browser
+ * does the work, since a shared host often can't open an iPhone's HEIC, has
+ * little memory to shrink a picture with and may refuse a large upload.
  */
 
 /** Wider than most screens a visitor has. */
 const LONGEST_SIDE = 2560;
 
 const JPEG_QUALITY = 0.85;
+
+/** Its message is written for the person who chose the photo. */
+export class HeicError extends Error {
+    constructor() {
+        super(
+            "This browser can't open this iPhone photo (HEIC). Open this page in Safari on the iPhone, or send the photo as JPEG. On the iPhone, Settings, Camera, Formats, Most Compatible takes new photos as JPEG.",
+        );
+        this.name = 'HeicError';
+    }
+}
+
+/** Some browsers give a HEIC no type at all, so the ending counts too. */
+export function isHeic(file: { name: string; type: string }): boolean {
+    return /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+}
 
 export type ReadyFile = {
     file: File;
@@ -16,9 +31,9 @@ export type ReadyFile = {
 };
 
 /**
- * A JPEG that is wider than a screen needs or larger than the host takes is
- * drawn again, and so is a PNG the host would refuse. Anything else is sent
- * as it is.
+ * A HEIC becomes a JPEG. A JPEG that is wider than a screen needs or larger
+ * than the host takes is drawn again, and so is a PNG the host would refuse.
+ * Anything else is sent as it is.
  */
 export async function readyToSend(
     file: File,
@@ -26,32 +41,44 @@ export async function readyToSend(
 ): Promise<ReadyFile> {
     const asIs = { file, from: null };
     const tooLarge = file.size > maxBytes;
+    const heic = isHeic(file);
 
     if (
+        !heic &&
         file.type !== 'image/jpeg' &&
         !(file.type === 'image/png' && tooLarge)
     ) {
         return asIs;
     }
 
-    const blob = await redraw(file, file.type, tooLarge);
+    const type = !heic && file.type === 'image/png' ? file.type : 'image/jpeg';
+    const blob = await redraw(file, type, heic || tooLarge);
 
-    if (!blob || blob.size >= file.size) {
+    if (!blob) {
+        if (heic) {
+            throw new HeicError();
+        }
+
+        return asIs;
+    }
+
+    // The server refuses a HEIC, so its JPEG goes even when it is larger.
+    if (!heic && blob.size >= file.size) {
         return asIs;
     }
 
     // The server wants the ending to match the contents.
     const name =
-        file.type === 'image/jpeg' && !/\.jpe?g$/i.test(file.name)
+        type === 'image/jpeg' && !/\.jpe?g$/i.test(file.name)
             ? `${file.name.replace(/\.[^.]*$/, '')}.jpg`
             : file.name;
 
     return {
         file: new File([blob], name, {
-            type: file.type,
+            type,
             lastModified: file.lastModified,
         }),
-        from: file.size,
+        from: blob.size < file.size ? file.size : null,
     };
 }
 

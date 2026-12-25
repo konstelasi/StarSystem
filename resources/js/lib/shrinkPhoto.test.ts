@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
-import { readyToSend } from '@/lib/shrinkPhoto';
+import { HeicError, isHeic, readyToSend } from '@/lib/shrinkPhoto';
 
 const MB = 1024 * 1024;
 
@@ -138,4 +138,49 @@ test('other kinds of file pass through', async () => {
     }
 
     expect(open).not.toHaveBeenCalled();
+});
+
+test('an iPhone photo becomes a JPEG, whatever type the browser gives', async () => {
+    bitmap.width = 2000;
+    bitmap.height = 1500;
+
+    for (const [name, type] of [
+        ['IMG_2041.HEIC', ''],
+        ['IMG_2041.heif', 'image/heif'],
+    ]) {
+        const ready = await readyToSend(photo(name, type, 3 * MB), {
+            maxBytes: 64 * MB,
+        });
+
+        expect(ready.file.name).toBe('IMG_2041.jpg');
+        expect(ready.file.type).toBe('image/jpeg');
+        expect(ready.from).toBe(3 * MB);
+    }
+
+    expect(drawn[0]).toMatchObject({ width: 2000, type: 'image/jpeg' });
+});
+
+test('a JPEG larger than its HEIC is sent, and is not called smaller', async () => {
+    output = 2 * MB;
+    const ready = await readyToSend(photo('a.heic', 'image/heic', MB), {
+        maxBytes: 64 * MB,
+    });
+
+    expect(ready.file.name).toBe('a.jpg');
+    expect(ready.file.size).toBe(2 * MB);
+    expect(ready.from).toBeNull();
+});
+
+test('a HEIC this browser cannot open says what to do', async () => {
+    open.mockRejectedValueOnce(new Error('unsupported'));
+
+    await expect(
+        readyToSend(photo('a.heic', '', MB), { maxBytes: 64 * MB }),
+    ).rejects.toThrow(HeicError);
+});
+
+test('a HEIC is known by its type or its ending', () => {
+    expect(isHeic({ name: 'a.bin', type: 'image/heic-sequence' })).toBe(true);
+    expect(isHeic({ name: 'a.Heic', type: '' })).toBe(true);
+    expect(isHeic({ name: 'a.heic.pdf', type: 'application/pdf' })).toBe(false);
 });
