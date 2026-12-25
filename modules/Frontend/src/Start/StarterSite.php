@@ -268,10 +268,13 @@ final class StarterSite
      */
     private function write(SchemaModel $pages, User $user): void
     {
+        $blocks = $pages->fields->firstWhere('key', 'body')?->type === 'blocks';
+        $welcome = $this->word('Welcome to :name', ['name' => $this->site->get()->name]);
+
         foreach ([
-            'home' => ['address' => 'home', 'title' => 'Welcome', 'body' => 'Welcome to :name.', 'published' => true, 'in_menu' => false],
-            'about' => ['address' => $this->address('About'), 'title' => 'About', 'body' => 'Say who you are and what you do.', 'published' => false, 'in_menu' => true],
-            'contact' => ['address' => $this->address('Contact'), 'title' => 'Contact', 'body' => 'Say how people can reach you.', 'published' => false, 'in_menu' => true],
+            'home' => ['address' => 'home', 'title' => 'Welcome', 'body' => $blocks ? [['type' => 'hero', 'data' => ['title' => $welcome]]] : '<p>'.e($welcome).'.</p>', 'published' => true, 'in_menu' => false],
+            'about' => ['address' => $this->address('About'), 'title' => 'About', 'body' => $this->text('Say who you are and what you do.', $blocks), 'published' => false, 'in_menu' => true],
+            'contact' => ['address' => $this->address('Contact'), 'title' => 'Contact', 'body' => $this->text('Say how people can reach you.', $blocks), 'published' => false, 'in_menu' => true],
         ] as $name => $row) {
             $stored = $this->stored();
 
@@ -279,11 +282,7 @@ final class StarterSite
                 continue;
             }
 
-            $row = [
-                ...$row,
-                'title' => $this->word($row['title']),
-                'body' => '<p>'.e($this->word($row['body'], ['name' => $this->site->get()->name])).'</p>',
-            ];
+            $row['title'] = $this->word($row['title']);
             Validator::make($row, $this->entries->rulesFor($pages))->validate();
             $fields = $this->entries->normalizeFields($pages, $row);
 
@@ -313,6 +312,19 @@ final class StarterSite
     }
 
     /**
+     * A page of one sentence. A run that began before pages were made of
+     * blocks has a field for rich text.
+     *
+     * @return string|list<array{type: string, data: array<string, string>}>
+     */
+    private function text(string $sentence, bool $blocks): string|array
+    {
+        $html = '<p>'.e($this->word($sentence)).'</p>';
+
+        return $blocks ? [['type' => 'text', 'data' => ['body' => $html]]] : $html;
+    }
+
+    /**
      * The part of an address that a page's title gives.
      */
     private function address(string $title): string
@@ -327,7 +339,7 @@ final class StarterSite
         return new ModelSchema('pages', 'Pages', group: 'Website', fields: [
             $title,
             $address,
-            $this->spec('body', 'Body', 'rich_text'),
+            $this->spec('body', 'Content', 'blocks'),
             $this->published(),
             $this->spec('in_menu', 'In the menu', 'checkbox', filterable: true),
         ]);

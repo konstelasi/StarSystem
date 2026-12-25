@@ -97,7 +97,7 @@ class StarterSiteTest extends TestCase
         $pages = SchemaModel::query()->where('slug', 'pages')->firstOrFail();
         $entries = app(EntryManager::class);
 
-        $this->visit('/')->assertOk()->assertSee('Welcome to Toko &lt;Roti&gt;.', false)->assertDontSee('<Roti>', false)->assertDontSee('In the menu');
+        $this->visit('/')->assertOk()->assertSee('<h1>Welcome to Toko &lt;Roti&gt;</h1>', false)->assertDontSee('<h1>Welcome</h1>', false)->assertDontSee('<Roti>', false)->assertDontSee('In the menu');
         $this->visit('/news')->assertOk();
         $this->visit('/about')->assertNotFound();
 
@@ -133,7 +133,7 @@ class StarterSiteTest extends TestCase
         }
 
         $this->assertSame('done', $this->state());
-        $this->visit('/')->assertOk()->assertSee('<h1>Selamat datang</h1>', false)->assertSee('Selamat datang di Toko &lt;Roti&gt;.', false);
+        $this->visit('/')->assertOk()->assertSee('<h1>Selamat datang di Toko &lt;Roti&gt;</h1>', false);
 
         $pages = SchemaModel::query()->where('slug', 'pages')->firstOrFail();
         $entries = app(EntryManager::class);
@@ -184,6 +184,28 @@ class StarterSiteTest extends TestCase
         $this->assertArrayNotHasKey('making', $this->site->refresh()->settings['frontend']['start']);
         $this->visit('/')->assertOk()->assertSee('Welcome to ', false);
         $this->visit('/news')->assertOk();
+    }
+
+    public function test_a_run_that_began_with_rich_text_pages_is_finished_with_them()
+    {
+        config(['starsystem.multisite' => true]);
+        $this->actingAs(User::factory()->installOwner()->create());
+        $pages = app(SchemaManager::class)->createModel(new ModelSchema('pages', 'Pages', group: 'Website', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'address', 'Address', 'text', required: true, filterable: true),
+            new FieldSpec((string) Str::uuid(), 'body', 'Body', 'rich_text'),
+            new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'in_menu', 'In the menu', 'checkbox', filterable: true),
+        ]))->model;
+        $this->site->update(['name' => 'Tom & Ann', 'settings' => [...($this->site->settings ?? []), 'frontend' => ['start' => ['state' => 'working', 'pages' => $pages->id]]]]);
+
+        for ($round = 0; $round < 8 && $this->state() === 'working'; $round++) {
+            $this->start()->assertSessionHasNoErrors();
+            $this->drain();
+        }
+
+        $this->assertSame('done', $this->state());
+        $this->visit('/')->assertOk()->assertSee('<h1>Welcome</h1>', false)->assertSee('<p>Welcome to Tom &amp; Ann.</p>', false);
     }
 
     private function start(): TestResponse
