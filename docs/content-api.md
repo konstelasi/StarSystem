@@ -150,7 +150,7 @@ An answer without a key may be kept for 60 seconds by a browser or a cache, so a
 
 ## Hear about changes
 
-A website that is built ahead of time can't see that an editor corrected a price. Add the address of your build hook or automation under System, Webhooks, and StarSystem calls it when public content changes. The address has to be `https` on the usual port and reachable from the internet. Most build hooks, such as those of static site hosts, take the call as it is.
+A website that is built ahead of time can't see that an editor corrected a price. Add the address of your build hook or automation under Connections, Webhooks, and StarSystem calls it when public content changes. The address has to be `https` on the usual port and reachable from the internet. Most build hooks, such as those of static site hosts, take the call as it is.
 
 ```json
 {
@@ -166,7 +166,7 @@ A website that is built ahead of time can't see that an editor corrected a price
 
 `change` is `created`, `updated`, `trashed`, `restored`, `public_access` or `test`, and `public` says whether anyone can read it now. `public_access` means a whole model was opened, closed or deleted, or that another checkbox publishes its entries, so `entry` is `null`. `updated` with a `null` entry means a public model was renamed, or its fields were renamed, added, removed or changed, and the call comes once that has finished, with the model's name as it is now. Renaming a file, changing its alt text, throwing it away or bringing it back shows as `updated` for each published entry that holds it. A test has `null` for the model too. One call names at most 100 changes, and `more` is `true` when there were others, in which case read your lists again. The call holds no field values, so read those from this API. Later additions only add names, which you can ignore.
 
-Changes to drafts are not told. Answer with any status from 200 to 299 within 5 seconds. A redirect counts as a failure. A failed call is tried again after 1, 5, 30, 120 and 720 minutes, and what changes in the meantime joins it. After the sixth try it is dropped. Trying again needs the host's scheduled run, so without one a failed call waits for your next change.
+Changes to drafts are not told. Answer with any status from 200 to 299 within 5 seconds. A redirect counts as a failure. A failed call is tried again after 1, 5, 30, 120 and 720 minutes, and is dropped after the sixth try. What changes in the meantime joins the waiting call, which is then tried within 5 minutes and has at least three tries left. A test call that gets through sends the waiting call at once. Trying again needs the host's scheduled run, so without one a failed call waits for your next change.
 
 ### Checking that a call is genuine
 

@@ -66,7 +66,7 @@ class WebhookSender
 
     /**
      * One call with a made-up change, so someone can see whether the address
-     * answers. It leaves the waiting calls alone.
+     * answers. When it does, the calls still waiting for it are sent at once.
      *
      * @return array{status: int|null, error: string|null}
      */
@@ -75,6 +75,11 @@ class WebhookSender
         $result = $this->post($webhook, [['model' => null, 'entry' => null, 'change' => 'test', 'public' => false]], false, self::SECONDS);
 
         $webhook->update($this->outcome($result) + ['given_up' => false]);
+
+        if ($result['error'] === null) {
+            WebhookCall::query()->idle()->where('webhook_id', $webhook->id)->update(['next_at' => now()]);
+            $this->sendDue(self::SECONDS);
+        }
 
         return $result;
     }

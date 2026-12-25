@@ -207,7 +207,7 @@ class UpdateControllerTest extends TestCase
         $this->assertNull(app(Updater::class)->state());
     }
 
-    public function test_starting_needs_the_owner_to_say_the_database_was_exported(): void
+    public function test_starting_needs_the_owner_to_say_they_have_a_copy_of_the_database(): void
     {
         Http::fake(['https://feed.example/release.json' => Http::response($this->signedFeed([
             'version' => '1.1.0',
@@ -219,7 +219,7 @@ class UpdateControllerTest extends TestCase
         foreach ([[], ['exported' => false]] as $sent) {
             $this->asConfirmedUser()
                 ->post(route('admin.updates.start'), ['version' => '1.1.0', ...$sent])
-                ->assertSessionHasErrors(['exported' => 'Tick the box to say you exported the database before updating.']);
+                ->assertSessionHasErrors(['exported' => 'Tick the box to say you have a copy of the database before updating.']);
         }
 
         $this->assertNull(app(Updater::class)->state());

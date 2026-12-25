@@ -37,6 +37,21 @@ describe('mergeModulePages', () => {
         ]);
     });
 
+    it('keeps only the last owner items below a page', () => {
+        const system: NavGroup = {
+            label: 'System',
+            items: [
+                { title: 'Mail', href: '/admin/mail', ownerOnly: true },
+                { title: 'Health', href: '/admin/health' },
+                { title: 'Updates', href: '/admin/updates', ownerOnly: true },
+            ],
+        };
+
+        expect(
+            titles(mergeModulePages([system], [page({ group: 'System' })])),
+        ).toEqual([['Mail', 'Health', 'Notes', 'Updates']]);
+    });
+
     it('makes a group that is missing', () => {
         const merged = mergeModulePages(groups(), [page({ group: 'System' })]);
 

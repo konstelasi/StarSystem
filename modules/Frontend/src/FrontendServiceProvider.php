@@ -11,6 +11,7 @@ use App\Slots\EntryFormSlot;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Support\Facades\Event;
+use Modules\Frontend\Contact\UnreadPart;
 use Modules\Frontend\Start\StartPart;
 
 class FrontendServiceProvider extends ModuleServiceProvider
@@ -42,6 +43,7 @@ class FrontendServiceProvider extends ModuleServiceProvider
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);
+        DashboardSlot::add('frontend.messages', UnreadPart::class);
         DashboardSlot::add('frontend.start', StartPart::class);
         EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(OldAddresses::class)->note($event));
     }

@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite-plus';
 import { starsystemModule } from '../../resources/js/module-kit/vite';
 
-// Builds the Site page and the link beside an entry into dist, which the module
+// Builds the module's admin pages and parts into dist, which the module
 // serves as it is. Hosts never build anything, so a release carries these files.
 export default defineConfig({
     plugins: [starsystemModule(), vue()],
@@ -18,6 +18,9 @@ export default defineConfig({
                 ),
                 link: fileURLToPath(
                     new URL('./resources/js/link.ts', import.meta.url),
+                ),
+                messages: fileURLToPath(
+                    new URL('./resources/js/messages.ts', import.meta.url),
                 ),
             },
             formats: ['es'],

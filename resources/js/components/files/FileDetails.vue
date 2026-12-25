@@ -314,8 +314,13 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
             <h3 class="text-muted-foreground">Used by</h3>
             <p v-if="usesFailed">The entries could not be looked up.</p>
             <p v-else-if="!uses" class="text-muted-foreground">Looking…</p>
-            <p v-else-if="uses.total === 0">No entry uses this file.</p>
-            <ul v-else class="grid gap-1">
+            <p v-if="uses?.settings">
+                The site's settings use this file, for example as its logo.
+            </p>
+            <p v-if="uses && uses.total === 0 && !uses.settings">
+                No entry uses this file.
+            </p>
+            <ul v-if="uses && uses.total > 0" class="grid gap-1">
                 <li v-for="entry in uses.entries" :key="entry.url">
                     <Link :href="entry.url" class="underline">{{
                         entry.title
@@ -366,6 +371,9 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
                         good.
                     </DialogDescription>
                 </DialogHeader>
+                <p v-if="uses?.settings" class="text-sm font-medium">
+                    The site's settings use this file, for example as its logo.
+                </p>
                 <div v-if="uses && uses.total > 0" class="text-sm">
                     <p class="font-medium">
                         {{

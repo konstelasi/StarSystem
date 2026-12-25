@@ -68,11 +68,18 @@ class DatabaseCopy
             ."-- Importing this file replaces the tables named in it.\n\n"
             .implode(";\n", [...self::SESSION, 'SET FOREIGN_KEY_CHECKS = 0']).";\n");
 
+        // Reading a table locks its shape until the transaction ends, and a
+        // change that waits for that holds up every page behind it. Rolling
+        // back to here after each table gives the lock up and keeps the view
+        // of the rows. MariaDB with its binary log on keeps the lock anyway.
+        $pdo->exec('SAVEPOINT before_table');
+
         foreach ($tables as $table => $withRows) {
             $out("\nDROP TABLE IF EXISTS `{$table}`;\n{$creates[$table]};\n");
 
             if ($withRows) {
                 $this->rows($pdo, $table, $columns[$table], $out);
+                $pdo->exec('ROLLBACK TO SAVEPOINT before_table');
             }
         }
 

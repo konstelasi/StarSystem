@@ -13,6 +13,14 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { agoText } from '@/lib/agoText';
 
 const props = defineProps<{
@@ -78,13 +86,11 @@ async function copy(text: string) {
     }
 }
 
+const confirming = ref(false);
+
 function renew() {
-    if (
-        !props.schedule?.tickUrl ||
-        confirm('The old address stops working at once. Make a new one?')
-    ) {
-        router.post(TickSecretController().url, {}, { preserveScroll: true });
-    }
+    confirming.value = false;
+    router.post(TickSecretController().url, {}, { preserveScroll: true });
 }
 </script>
 
@@ -266,7 +272,13 @@ function renew() {
                         >
                             Copy
                         </Button>
-                        <Button size="sm" variant="ghost" @click="renew">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            @click="
+                                schedule.tickUrl ? (confirming = true) : renew()
+                            "
+                        >
                             {{
                                 schedule.tickUrl
                                     ? 'Renew the secret'
@@ -278,4 +290,22 @@ function renew() {
             </component>
         </CardContent>
     </Card>
+
+    <Dialog v-model:open="confirming">
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Renew the secret address?</DialogTitle>
+                <DialogDescription>
+                    The old address stops working at once, so the job at your
+                    host has to be changed to the new one.
+                </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+                <Button variant="outline" @click="confirming = false">
+                    Cancel
+                </Button>
+                <Button @click="renew">Renew it</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </template>
