@@ -250,8 +250,8 @@ function onOpenChange(isOpen: boolean) {
                 v-else-if="searchable === false"
                 class="text-sm text-muted-foreground"
             >
-                Make the field that names these entries filterable to search
-                them.
+                Search works once the field that names these entries is a text
+                field and filterable.
             </p>
 
             <div class="min-h-48 flex-1 overflow-y-auto">
