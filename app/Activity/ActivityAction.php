@@ -97,6 +97,8 @@ final class ActivityAction
 
     public const INSTALL_TWO_FACTOR_REMOVED = 'install.two_factor_removed';
 
+    public const INSTALL_TICK_RENEWED = 'install.tick_renewed';
+
     /**
      * The install log's actions, with their labels. A site's Activity page
      * never lists them.
@@ -120,6 +122,7 @@ final class ActivityAction
             self::INSTALL_RECOVERY_USED => 'Used the owner recovery file',
             self::INSTALL_RESET_LINK => 'Made a password reset link for an account',
             self::INSTALL_TWO_FACTOR_REMOVED => 'Turned off two-factor sign-in for an account',
+            self::INSTALL_TICK_RENEWED => 'Renewed the secret address for background work',
         ];
     }
 

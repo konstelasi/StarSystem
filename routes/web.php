@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
+use App\Http\Controllers\Admin\TickSecretController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserBulkController;
@@ -44,6 +45,8 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
+
+    Route::post('admin/health/tick-secret', TickSecretController::class)->middleware(['can:manage-install', RequirePassword::class, 'throttle:6,1'])->name('admin.health.tick-secret');
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
 
