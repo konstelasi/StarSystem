@@ -126,6 +126,30 @@ class InviteControllerTest extends TestCase
         });
     }
 
+    public function test_each_role_says_what_it_may_do()
+    {
+        $custom = Role::create(['tenant_id' => $this->defaultSite()->id, 'name' => 'Proofreader']);
+        $lines = array_map(
+            fn (string $name) => Role::builtIn($name)->description(),
+            [Role::ADMINISTRATOR, Role::EDITOR, Role::VIEWER],
+        );
+
+        $this->actingAs($this->memberAs(Role::ADMINISTRATOR))
+            ->get(route('admin.users.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('roles.0.description', $lines[0])
+                ->where('roles.1.description', $lines[1])
+                ->where('roles.2.description', $lines[2])
+                ->where('roles.3.description', $custom->description()));
+
+        // The lines for Editor and Viewer promise these stay closed.
+        foreach ([Role::EDITOR, Role::VIEWER] as $name) {
+            $this->assertEmpty(preg_grep('/^(models|users|roles|site)\./', Role::builtIn($name)->abilities()));
+        }
+
+        $this->assertEmpty(preg_grep('/\.view$/', Role::builtIn(Role::VIEWER)->abilities(), PREG_GREP_INVERT));
+    }
+
     public function test_without_working_mail_the_link_is_still_made_and_nothing_is_sent()
     {
         Mail::fake();
