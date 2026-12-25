@@ -230,6 +230,24 @@ class SchemaManagerTest extends TestCase
         $this->assertSame(['title', 'body', 'count', 'summary', 'rating'], $this->stardustNames($model), 'The rename drains on the tick; the adds are there.');
     }
 
+    public function test_a_save_raises_the_revision_once_for_what_it_applied()
+    {
+        $model = $this->create();
+        $flaky = $this->swapStarDust(failOn: 2);
+        $rev = $model->schema_rev;
+
+        $desired = $this->withField($this->change($model, []), new FieldSpec(self::EXTRA, 'summary', 'Summary', 'textarea'));
+        $desired = $this->withField($desired, new FieldSpec(self::MORE, 'rating', 'Rating', 'number'));
+        $result = $this->manager()->save($model, $desired);
+
+        $this->assertSame($rev + 1, $model->refresh()->schema_rev);
+
+        $flaky->failOn = null;
+        $this->manager()->retry((string) $result->batch);
+
+        $this->assertSame($rev + 2, $model->refresh()->schema_rev);
+    }
+
     public function test_the_retry_command_finishes_unfinished_batches()
     {
         $model = $this->create();

@@ -94,7 +94,10 @@ class SchemaApplier
         $applied = false;
 
         foreach ($changes as $i => $change) {
+            // Saved before the work, so a request the server kills has
+            // still counted the attempt.
             $change->attempts++;
+            $change->save();
 
             try {
                 $this->applyOne($model, Operation::restore($change->op, $change->payload ?? []));
@@ -113,11 +116,13 @@ class SchemaApplier
             }
 
             $change->fill(['status' => SchemaChange::DONE, 'error' => null, 'applied_at' => now()])->save();
-            $applied = true;
-        }
 
-        if ($applied) {
-            $model->increment('schema_rev');
+            // Raised with the first change, so an older tab can't undo it
+            // even when the rest of the run is cut off.
+            if (! $applied) {
+                $model->increment('schema_rev');
+                $applied = true;
+            }
         }
     }
 

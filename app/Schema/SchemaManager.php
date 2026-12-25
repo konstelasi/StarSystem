@@ -82,9 +82,13 @@ class SchemaManager
             return new SaveResult(SaveResult::DONE, $model, $plan->toPreview());
         }
 
-        $batch = $this->applier->apply($model, $plan->operations);
+        // Under the lock, so the new model's builder doesn't take this run
+        // for one the server cut off.
+        return $this->locked($model, function () use ($model, $plan) {
+            $batch = $this->applier->apply($model, $plan->operations);
 
-        return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
+            return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
+        });
     }
 
     /**
@@ -158,20 +162,37 @@ class SchemaManager
      * retry, and the error that stopped it. Saving the model is refused
      * until it finishes (see plan()).
      *
+     * A request the server killed leaves no failed operation, only ones
+     * still pending or blocked. Those count once no save holds the lock.
+     *
      * @return array{batch: string, error: string}|null
      */
     public function unfinished(SchemaModel $model): ?array
     {
-        $failed = SchemaChange::query()
-            ->where('model_id', $model->id)
-            ->where('status', SchemaChange::FAILED)
-            ->latest('id')
-            ->first();
+        $rows = fn () => SchemaChange::query()->where('model_id', $model->id);
+        $failed = $rows()->where('status', SchemaChange::FAILED)->latest('id')->first();
 
-        return $failed === null ? null : [
-            'batch' => (string) $failed->batch,
-            'error' => (string) $failed->error,
-        ];
+        if ($failed !== null) {
+            return ['batch' => (string) $failed->batch, 'error' => (string) $failed->error];
+        }
+
+        $stranded = $rows()->whereIn('status', SchemaChange::UNFINISHED)->oldest('id')->first();
+
+        if ($stranded === null) {
+            return null;
+        }
+
+        // Taking the lock is the test. With the database cache store
+        // isLocked() is also true for the expired lock of a killed request.
+        $lock = Cache::lock(self::SAVE_LOCK.$model->id, 120);
+
+        if (! $lock->get()) {
+            return null;
+        }
+
+        $lock->release();
+
+        return ['batch' => (string) $stranded->batch, 'error' => SchemaException::text('The server stopped before the save finished.')];
     }
 
     /**
@@ -374,7 +395,8 @@ class SchemaManager
 
         $unfinished = SchemaChange::query()
             ->where('model_id', $model->id)
-            ->whereIn('status', [SchemaChange::FAILED, SchemaChange::BLOCKED])
+            // save() holds the lock here, so a pending row is a leftover.
+            ->whereIn('status', SchemaChange::UNFINISHED)
             ->exists();
 
         if ($unfinished) {

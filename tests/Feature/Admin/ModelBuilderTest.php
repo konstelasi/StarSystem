@@ -5,16 +5,19 @@ namespace Tests\Feature\Admin;
 use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\Operations\AddField;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CrossSite;
@@ -341,6 +344,33 @@ class ModelBuilderTest extends TestCase
                 ->where('unfinished', null)
                 ->has('schema.fields', 5)
             );
+    }
+
+    public function test_a_save_the_server_cut_off_can_be_finished_from_the_builder()
+    {
+        $user = User::factory()->create();
+        $model = $this->seedModel();
+
+        foreach ([SchemaChange::PENDING, SchemaChange::BLOCKED] as $i => $status) {
+            $uuid = (string) Str::uuid();
+            $column = ['key' => "extra_{$i}", 'label' => "Extra {$i}", 'type' => 'text', 'settings' => [], 'helper' => null, 'required' => false, 'filterable' => false, 'shown_in_list' => false, 'layout_slot' => null, 'position' => 3 + $i];
+            SchemaChange::create(['batch' => (string) Str::uuid(), 'model_id' => $model->id, 'op' => 'add', 'field_id' => $uuid, 'payload' => (new AddField($uuid, $column, 'string'))->payload(), 'status' => $status]);
+
+            $lock = Cache::lock(SchemaManager::SAVE_LOCK.$model->id, 120);
+            $this->assertTrue($lock->get());
+            $this->assertNull(app(SchemaManager::class)->unfinished($model));
+            $lock->release();
+
+            $this->actingAs($user)
+                ->get($this->url('admin.models.builder', ['model' => $model->id]))
+                ->assertInertia(fn (Assert $page) => $page->where('unfinished.error', 'The server stopped before the save finished.'));
+            $this->assertStringContainsString('did not finish', (string) app(SchemaManager::class)->save($model, ModelSchema::fromModel($model))->error());
+
+            $this->actingAs($user)
+                ->post($this->url('admin.models.builder.retry', ['model' => $model->id]))
+                ->assertInertiaFlash('toast.message', 'The last save finished.');
+            $this->assertTrue($model->fields()->where('key', "extra_{$i}")->exists());
+        }
     }
 
     public function test_a_save_returns_the_field_badges_it_set_working()
