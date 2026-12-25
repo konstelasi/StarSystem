@@ -100,7 +100,7 @@ Print values with `{{ }}`, which escapes them. Keep `{!! !!}` for `html()`.
 
 ## Blocks
 
-A blocks field holds a page made of pieces, such as a large title with a picture, then text, then a row of photos. StarSystem draws each block with a plain template of its own, so your theme shows all of them without doing anything. `$entry->html('content')` gives the finished blocks and `$entry->text('content')` their words.
+A blocks field holds a page made of pieces, such as a large title with a picture, then text, then a row of photos. StarSystem draws each block with a plain template of its own, so your theme shows all of them without doing anything. `$entry->html('content')` gives the finished blocks and `$entry->text('content')` their words. A hidden block never reaches a template.
 
 A page that starts with a hero has its main heading there. Pass `$entry->leads()` as the second argument of `html()`, and leave out your own `<h1>` when it is true.
 
