@@ -188,6 +188,47 @@ class StartPagesTest extends TestCase
         $this->assertSame('Call [Add a number].', $facts->keep('Call 0812-3456-7891.', 'call 081234567890'));
     }
 
+    public function test_no_gap_is_left_cut_in_half()
+    {
+        $this->starter();
+        $this->connectAi();
+        // Its title takes 255 characters, and the gap is longer than the figure.
+        $long = $this->block('hero', ['title' => str_repeat('a', 244).' for 1998']);
+        $text = $this->block('text', ['body' => '<p>We bake.</p>']);
+        $this->answer(['blocks' => [$long]], ['blocks' => [$long, $text]]);
+
+        $written = $this->write('About us')->assertOk()->json();
+
+        $this->assertSame(str_repeat('a', 244).' for', $written['blocks'][0]['data']['title']);
+        $this->assertFalse($written['gaps']);
+
+        // On the home page the value still goes, since its sentence lost a word.
+        $this->assertSame(['text'], array_column($this->write('Home', home: true)->assertOk()->json('blocks'), 'type'));
+    }
+
+    public function test_no_proposed_title_holds_a_gap()
+    {
+        $this->starter();
+        $this->connectAi();
+        $pages = ['pages' => [
+            $this->planned('home', 'Home since 1998'),
+            $this->planned('about', 'Our 25 bakers'),
+            $this->planned('contact', 'Contact'),
+            $this->planned('new', '7 reasons to choose us'),
+            $this->planned('new', str_repeat('a', 56).' 199'),
+            $this->planned('new', 'Bread', str_repeat('a', 190).' since 1998'),
+        ]];
+        $this->answer($pages, $pages);
+
+        $listed = $this->plan()->assertOk()->json('pages');
+
+        $this->assertSame(['About', 'Contact', 'Bread', 'Home'], array_column($listed, 'title'));
+        $this->assertSame(str_repeat('a', 190).' since', $listed[2]['purpose']);
+
+        $this->site->update(['locale' => 'id']);
+        $this->assertSame(['Tentang kami', 'Contact', 'Bread', 'Beranda'], array_column($this->plan()->assertOk()->json('pages'), 'title'));
+    }
+
     public function test_a_saved_page_is_a_draft_and_only_untouched_ones_are_filled()
     {
         $this->starter();

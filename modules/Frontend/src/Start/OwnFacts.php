@@ -85,6 +85,15 @@ final class OwnFacts
         return implode('', $parts);
     }
 
+    /**
+     * A cut can leave a gap without its closing bracket, which the visitor
+     * check can't find.
+     */
+    public function dropCutGap(string $text): string
+    {
+        return trim((string) preg_replace('~\[[^\[\]]*\z~u', '', $text));
+    }
+
     public function hasGap(string $text): bool
     {
         return preg_match(self::GAP, $text) === 1;

@@ -69,14 +69,17 @@ final class PageWriter
             foreach ($type->fields() as $value) {
                 $text = $this->own($value, $block['data'][$value->key] ?? '', $said);
 
-                if ($text === '') {
-                    continue;
-                }
-
                 // Visitors read this page as soon as it is saved, so no gap may stand in it.
+                // Asked before the cut, which could take the gap and leave half a sentence.
                 if ($live && $this->facts->hasGap($text)) {
                     $dropped = true;
 
+                    continue;
+                }
+
+                $text = $this->fit($value, $text);
+
+                if ($text === '') {
                     continue;
                 }
 
@@ -144,24 +147,30 @@ final class PageWriter
     }
 
     /**
-     * A suggested text without the figures and addresses nobody gave, still no
-     * longer than its value takes.
+     * A suggested text without the figures and addresses nobody gave.
      */
     private function own(BlockField $value, string $text, string $said): string
     {
-        if ($text === '' || $value->type === 'rich_text') {
-            return $text === '' ? '' : $this->facts->keepInHtml($text, $said);
+        if ($text === '') {
+            return '';
         }
 
-        $kept = $this->facts->keep($text, $said);
+        return $value->type === 'rich_text' ? $this->facts->keepInHtml($text, $said) : $this->facts->keep($text, $said);
+    }
 
-        if ($kept === $text) {
+    /**
+     * No longer than its value takes, which a gap in place of a figure can
+     * make it.
+     */
+    private function fit(BlockField $value, string $text): string
+    {
+        if ($value->type === 'rich_text') {
             return $text;
         }
 
         $max = $value->settings['max_length'] ?? null;
 
-        return trim(mb_substr($kept, 0, is_numeric($max) ? (int) $max : ($value->type === 'text' ? 255 : null)));
+        return $this->facts->dropCutGap(mb_substr($text, 0, is_numeric($max) ? (int) $max : ($value->type === 'text' ? 255 : null)));
     }
 
     /**
