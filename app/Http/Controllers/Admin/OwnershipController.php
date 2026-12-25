@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
+use App\Activity\InstallLog;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\Site;
@@ -29,6 +30,7 @@ class OwnershipController extends Controller
     public function __construct(
         private readonly SiteAccess $access,
         private readonly ActivityLog $activity,
+        private readonly InstallLog $log,
     ) {}
 
     public function __invoke(Request $request): RedirectResponse
@@ -72,6 +74,7 @@ class OwnershipController extends Controller
 
         $this->access->forget();
         $this->activity->record(ActivityAction::OWNERSHIP_TRANSFERRED, $target);
+        $this->log->record(ActivityAction::INSTALL_OWNERSHIP, $target->user->email, actor: $actor);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$target->user->name} now owns this installation."]);
 
