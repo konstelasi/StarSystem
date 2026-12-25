@@ -469,6 +469,33 @@ class SchemaManagerTest extends TestCase
         $this->assertSame(1, SchemaModel::query()->count());
     }
 
+    public function test_a_field_id_another_model_holds_is_refused_before_stardust_is_called()
+    {
+        $model = $this->create();
+        $other = Site::create(['name' => 'Other', 'domains' => [Str::lower(Str::random(12)).'.test']]);
+        $foreign = (string) Str::uuid();
+        $this->asSite($other);
+        $theirs = SchemaModel::create(['stardust_model_id' => 999999, 'slug' => 'theirs', 'label' => 'Theirs', 'layout' => []]);
+        SchemaField::create(['id' => $foreign, 'model_id' => $theirs->id, 'key' => 'x', 'label' => 'X', 'type' => 'text', 'position' => 0, 'stardust_field_id' => 999999]);
+        $this->asSite($this->site);
+        $result = $this->manager()->createModel(new ModelSchema('notes', 'Notes'));
+        $notes = $result->model;
+        $flaky = $this->swapStarDust();
+
+        foreach ([self::TITLE, $foreign] as $uuid) {
+            $refused = $this->manager()->save($notes, $this->withField($this->change($notes, []), new FieldSpec($uuid, 'summary', 'Summary', 'textarea')));
+
+            $this->assertSame(SaveResult::INVALID, $refused->status);
+            $this->assertStringContainsString('has the id of a field in another model', (string) $refused->error());
+        }
+
+        $this->assertSame(0, SchemaChange::query()->where('model_id', $notes->id)->count());
+        $this->assertSame(0, $flaky->calls);
+
+        $saved = $this->manager()->save($notes, $this->withField($this->change($notes, []), new FieldSpec(self::EXTRA, 'summary', 'Summary', 'textarea')));
+        $this->assertSame(SaveResult::DONE, $saved->status, (string) $saved->error());
+    }
+
     public function test_a_save_is_refused_while_another_save_of_the_model_runs()
     {
         $model = $this->create();

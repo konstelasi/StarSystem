@@ -55,7 +55,9 @@ class SchemaManager
             $plan = $plan->withError(null, $taken);
         }
 
-        foreach ([...$this->relations->errors(null, $schema, $by), ...$this->guards->errors(null, $schema)] as $error) {
+        $errors = [...$this->takenIds(null, $schema), ...$this->relations->errors(null, $schema, $by), ...$this->guards->errors(null, $schema)];
+
+        foreach ($errors as $error) {
             $plan = $plan->withError($error['field_uuid'], $error['message']);
         }
 
@@ -405,11 +407,38 @@ class SchemaManager
             $plan = $plan->withError(null, $taken);
         }
 
-        foreach ([...$this->relations->errors($model, $desired, $by), ...$this->guards->errors($model, $desired)] as $error) {
+        $errors = [...$this->takenIds($model, $desired), ...$this->relations->errors($model, $desired, $by), ...$this->guards->errors($model, $desired)];
+
+        foreach ($errors as $error) {
             $plan = $plan->withError($error['field_uuid'], $error['message']);
         }
 
         return $plan;
+    }
+
+    /**
+     * The fields whose id another model already holds, on this site or
+     * another. A field id is unique across the install, so saving one
+     * would fail after StarDust had taken the field.
+     *
+     * @return list<array{field_uuid: string, message: string}>
+     */
+    private function takenIds(?SchemaModel $model, ModelSchema $desired): array
+    {
+        $taken = SchemaField::withoutGlobalScopes()
+            ->whereIn('id', array_map(fn (FieldSpec $field) => $field->uuid, $desired->fields))
+            ->when($model !== null, fn ($query) => $query->where('model_id', '!=', $model->id))
+            ->pluck('id')
+            ->flip();
+
+        $errors = [];
+        foreach ($desired->fields as $field) {
+            if ($taken->has($field->uuid)) {
+                $errors[] = ['field_uuid' => $field->uuid, 'message' => SchemaException::text('":label" has the id of a field in another model. Remove its uuid line in the JSON tab to add it as a new field.', ['label' => $field->label])];
+            }
+        }
+
+        return $errors;
     }
 
     public function slugProblem(string $slug): ?string
