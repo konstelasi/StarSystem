@@ -22,6 +22,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Modules\Frontend\AddressLookup;
+use Modules\Frontend\FrontendSettings;
 use StarDust\Read\Entry;
 
 /**
@@ -46,6 +48,8 @@ final class StartWriting
         private readonly HtmlCleaner $cleaner,
         private readonly Assistant $assistant,
         private readonly OwnFacts $facts,
+        private readonly FrontendSettings $settings,
+        private readonly AddressLookup $addresses,
     ) {}
 
     /**
@@ -126,6 +130,39 @@ final class StartWriting
     }
 
     /**
+     * Whether the site already has the page that is proposed: the starter's own
+     * About or Contact, or one at the address the title would give.
+     *
+     * @param  'home'|'about'|'contact'|'new'  $kind
+     */
+    public function exists(SchemaModel $model, string $kind, string $title, User $user): bool
+    {
+        // Someone who may not see the entries isn't told which there are.
+        if (! $this->access->allows($user, Ability::ENTRIES_VIEW, $model->id)) {
+            return false;
+        }
+
+        $id = $kind === 'new' ? null : $this->starter->entryId($kind);
+        $entry = $id === null ? null : $this->entries->get($model, $id);
+
+        if ($entry !== null && ! $this->entries->isTrashed($entry)) {
+            return true;
+        }
+
+        // Asked of the pages alone, since the entry checks also refuse addresses
+        // no page has, such as "admin".
+        $slug = $this->slug($title);
+
+        foreach ($slug === '' ? [] : $this->settings->routes() as $route) {
+            if ($route->modelId === $model->id) {
+                return $this->addresses->taken($model, $route, $slug, null);
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Saves a page the person has read. The home, about and contact pages the
      * starter made are filled in while untouched. Otherwise about and contact
      * become a new draft, and the home page is left alone.
@@ -188,7 +225,7 @@ final class StartWriting
      */
     private function add(SchemaModel $model, array $written, User $user): array
     {
-        $slug = trim(mb_substr(Str::slug($written['title']), 0, 100), '-') ?: 'page';
+        $slug = $this->slug($written['title']) ?: 'page';
         $row = [...$written, 'address' => $slug, 'published' => false, 'in_menu' => true];
         Validator::make($row, $this->entries->rulesFor($model))->validate();
         $fields = $this->entries->normalizeFields($model, $row);
@@ -208,6 +245,14 @@ final class StartWriting
         $this->check($problems);
 
         return ['id' => $this->entries->create($model, $fields, $user->id), 'published' => false];
+    }
+
+    /**
+     * The address a title gives, empty for one with no letter or digit.
+     */
+    private function slug(string $title): string
+    {
+        return trim(mb_substr(Str::slug($title), 0, 100), '-');
     }
 
     /**

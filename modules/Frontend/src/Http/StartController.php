@@ -48,7 +48,9 @@ class StartController extends Controller
                 continue;
             }
 
-            $pages[] = [...$page, 'kind' => $fills ? $page['kind'] : 'new', 'fills' => $fills];
+            // Said before saving, since writing it anyway makes a second page.
+            $exists = ! $fills && $this->writing->exists($model, $page['kind'], $page['title'], $user);
+            $pages[] = [...$page, 'kind' => $fills ? $page['kind'] : 'new', 'fills' => $fills, 'exists' => $exists];
         }
 
         if ($pages === []) {

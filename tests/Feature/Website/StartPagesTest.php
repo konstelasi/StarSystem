@@ -302,10 +302,21 @@ class StartPagesTest extends TestCase
 
         // With the About and Home pages gone from untouched, a new list says so.
         $this->connectAi();
-        $this->answer(['pages' => [$this->planned('home', 'Home'), $this->planned('about', 'About'), $this->planned('contact', 'Contact')]]);
-        $listed = $this->plan()->assertOk()->json('pages');
-        $this->assertSame(['new', 'contact'], array_column($listed, 'kind'));
-        $this->assertSame([false, true], array_column($listed, 'fills'));
+        $proposed = ['pages' => [
+            $this->planned('home', 'Home'), $this->planned('about', 'About'), $this->planned('contact', 'Contact'),
+            $this->planned('new', 'Third'), $this->planned('new', 'About 2'), $this->planned('new', 'Admin'),
+        ]];
+        $this->answer($proposed, $proposed);
+        $about = self::ABOUT.' We have 2 ovens.';
+        $listed = $this->plan($about)->assertOk()->json('pages');
+        $this->assertSame(['new', 'contact', 'new', 'new', 'new'], array_column($listed, 'kind'));
+        $this->assertSame([false, true, false, false, false], array_column($listed, 'fills'));
+        // The starter's About is there, and so is a page at "about-2". None is at "admin".
+        $this->assertSame([true, false, false, true, false], array_column($listed, 'exists'));
+
+        // Someone who may not see the pages isn't told which there are.
+        $this->actingAs($this->account(['frontend.update', 'models.create', 'public_access.update', 'entries.create', 'entries.publish', 'ai.use']));
+        $this->assertSame([false, false, false, false, false], array_column($this->plan($about)->assertOk()->json('pages'), 'exists'));
     }
 
     /**

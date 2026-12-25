@@ -41,6 +41,7 @@ type Page = {
     title: string;
     purpose: string;
     fills: boolean;
+    exists: boolean;
     take: boolean;
     state:
         | 'waiting'
@@ -114,15 +115,19 @@ async function propose() {
 
     try {
         const answer = await ask<{
-            pages: Pick<Page, 'kind' | 'title' | 'purpose' | 'fills'>[];
+            pages: Pick<
+                Page,
+                'kind' | 'title' | 'purpose' | 'fills' | 'exists'
+            >[];
         }>(props.plan_url, { about: about.value });
 
         told.value = about.value;
         pages.value = answer.pages.map((page, id) => ({
             ...page,
             id,
-            // The home page is online already, so it is for the person to tick.
-            take: page.kind !== 'home',
+            // The home page is online already and a second page is rarely
+            // wanted, so those are for the person to tick.
+            take: page.kind !== 'home' && !page.exists,
             state: 'waiting',
             error: '',
             written: null,
@@ -303,6 +308,10 @@ const link = { textDecoration: 'underline' };
                         </p>
                         <p v-else-if="page.fills" :style="quiet">
                             Fills the draft you already have.
+                        </p>
+                        <p v-else-if="page.exists" :style="quiet">
+                            You already have this page. Writing it makes a
+                            second one.
                         </p>
                     </div>
                 </li>
