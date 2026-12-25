@@ -514,6 +514,38 @@ class ModelBuilderTest extends TestCase
         $this->assertSame('Stories', $posts->refresh()->label);
     }
 
+    public function test_naming_linked_entries_by_another_field_needs_view_access()
+    {
+        $authors = $this->create('authors', 'Authors');
+        $posts = $this->create('posts', 'Posts');
+        $schema = app(SchemaManager::class)->export($posts);
+        $schema['fields'][] = $this->relationField($authors);
+        $this->actingAs(User::factory()->create())
+            ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
+            ->assertInertia(fn (Assert $page) => $page->where('saved', true));
+        $posts->refresh();
+
+        $builder = $this->member([], ['posts' => [Ability::MODELS_UPDATE]]);
+        $schema = app(SchemaManager::class)->export($posts);
+        $stored = $schema['fields'][2]['settings']['link']['label_field'];
+        $schema['fields'][2]['settings']['link']['label_field'] = $authors->fields()->where('key', 'body')->value('id');
+
+        $this->actingAs($builder)
+            ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('saved', false)
+                ->where('preview.errors.0.message', '"Author": your role can\'t view Authors entries, so it can\'t link to them.')
+            );
+        $this->assertSame($stored, $posts->fields()->where('key', 'author')->firstOrFail()->settings['link']['label_field']);
+
+        $schema['fields'][2]['settings']['link']['label_field'] = $stored;
+        $schema['fields'][0]['label'] = 'Headline';
+
+        $this->actingAs($builder)
+            ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
+            ->assertInertia(fn (Assert $page) => $page->where('saved', true));
+    }
+
     public function test_the_builder_lists_models_the_person_can_view()
     {
         $posts = $this->create('posts', 'Posts');
