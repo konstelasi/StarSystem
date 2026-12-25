@@ -219,6 +219,23 @@ $this->app->make(EntryChecks::class)->add('notes.title', TitleCheck::class);
 
 Answer with a list of sentences under each field's key, and under `''` for the whole entry. An empty array lets the save through. If your check throws or answers in another shape, nothing is saved and the person reads that your module could not check it.
 
+### A listener for saved entries
+
+List `entry_written` under `points`. Your code is called after an entry is stored, in the same request. It can't stop or change the write.
+
+```php
+use App\Entries\EntryWritten;
+
+// In your provider's boot():
+EntryWritten::listen(function (EntryWritten $event) {
+    // $event->model, $event->entryId, $event->change, $event->by
+});
+```
+
+`change` is an `App\Entries\EntryChange`, one of `created`, `updated`, `trashed`, `restored` and `deleted`. A later version may add one, so ignore what you don't know. `by` is `null` when no account did it, such as the daily emptying of the trash. The values aren't included. Read them with `App\Entries\EntryManager::get()` when you need them, and the site is `$event->model->tenant_id`.
+
+A listener that saves an entry is heard again. After 5 writes nested this way StarSystem stops announcing and logs it. Deleting a whole model doesn't announce its entries. Keep a listener quick and put slow work, such as sending mail, on the queue.
+
 ### A field type
 
 List the type under `field_types` in `module.json` and set `assets` and `ui`. No entry under `points` is needed. The type's key is your slug, a dot and the listed name.

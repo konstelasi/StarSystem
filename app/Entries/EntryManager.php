@@ -2,14 +2,16 @@
 
 namespace App\Entries;
 
-use App\Hooks\Hook;
+use App\Hooks\HookRegistry;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Modules\SafeMode;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\StarDust\StarDustService;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use StarDust\Exception\EntryNotFoundException;
 use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
@@ -73,6 +75,12 @@ class EntryManager
     private const LOCK_SECONDS = 10;
 
     public const PAGE_SIZE = 50;
+
+    /** How many announced writes may sit inside one another's listeners. */
+    private const MOST_NESTED = 5;
+
+    /** How many listeners' writes the current one is inside. */
+    private static int $nesting = 0;
 
     public function __construct(
         private readonly StarDustService $stardust,
@@ -309,15 +317,37 @@ class EntryManager
     }
 
     /**
-     * The entry is stored by now, so a listener that throws is reported and
-     * doesn't turn a good save into an error.
+     * The entry is stored by now, so a listener that throws is noted and
+     * doesn't turn a good save into an error. A listener may save entries
+     * itself, so announcing stops at a depth, or two modules could keep each
+     * other busy forever.
      */
     private function announce(EntryWritten $event): void
     {
+        if (self::$nesting > self::MOST_NESTED) {
+            Log::warning('An entry write was not announced, because '.self::MOST_NESTED.' others were nested around it.', ['model' => $event->model->id, 'entry' => $event->entryId]);
+
+            return;
+        }
+
+        self::$nesting++;
+
         try {
-            Hook::doAction(EntryWritten::class, $event);
-        } catch (Throwable $e) {
-            report($e);
+            foreach (app(HookRegistry::class)->extensions(EntryWritten::class) as $added) {
+                try {
+                    /** @var Closure(EntryWritten): mixed $listener */
+                    $listener = $added->extension;
+                    $listener($event);
+                } catch (Throwable $e) {
+                    if ($added->owner === null) {
+                        report($e);
+                    } else {
+                        app(SafeMode::class)->note($added->owner->slug, 'Its listener for saved entries failed: '.SafeMode::describe($e), $e);
+                    }
+                }
+            }
+        } finally {
+            self::$nesting--;
         }
     }
 
