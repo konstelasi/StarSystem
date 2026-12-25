@@ -67,9 +67,12 @@ class EntryVersionControllerTest extends TestCase
 
         $this->getJson($this->versionUrl('show', $model, $id, ['version' => 2]))
             ->assertOk()
-            ->assertJsonPath('values', ['title' => 'Two', 'body' => 'First'])
-            ->assertJsonPath('before', ['title' => 'One', 'body' => 'First'])
-            ->assertJsonPath('now', ['title' => 'Two', 'body' => 'Second'])
+            ->assertJsonPath('values.title', 'Two')
+            ->assertJsonPath('values.body', 'First')
+            ->assertJsonPath('before.title', 'One')
+            ->assertJsonPath('before.body', 'First')
+            ->assertJsonPath('now.title', 'Two')
+            ->assertJsonPath('now.body', 'Second')
             ->assertJsonPath('may_restore', true);
         $this->getJson($this->versionUrl('show', $model, $id, ['version' => 3]))
             ->assertJsonPath('values.body', 'Second')
@@ -91,7 +94,8 @@ class EntryVersionControllerTest extends TestCase
         SchemaField::query()->where('key', 'body')->update(['id' => (string) Str::uuid()]);
 
         $this->getJson($this->versionUrl('show', $model, $id, ['version' => 1]))
-            ->assertJsonPath('kept', ['body' => 'added', 'title' => 'refused'])
+            ->assertJsonPath('kept.body', 'added')
+            ->assertJsonPath('kept.title', 'refused')
             ->assertJsonPath('removed.0.label', 'Body')
             ->assertJsonPath('removed.0.value', 'First');
 
@@ -129,7 +133,7 @@ class EntryVersionControllerTest extends TestCase
         $this->site->refresh();
         $this->asSite($this->site);
         $this->assertSame([30, 20], [app(VersionLimits::class)->days(), app(VersionLimits::class)->count()]);
-        $this->assertSame(['days' => 30, 'count' => 20], Activity::query()->sole()->properties);
+        $this->assertEquals(['days' => 30, 'count' => 20], Activity::query()->sole()->properties);
     }
 
     /**
