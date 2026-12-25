@@ -1,6 +1,7 @@
 <?php
 
 use App\Access\Ability;
+use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InviteController;
@@ -100,6 +101,18 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
             Route::put('/', 'update')->name('.update');
             Route::delete('/', 'destroy')->name('.destroy');
             Route::post('test', 'test')->middleware('throttle:6,1')->name('.test');
+        });
+
+    // Help for someone who can't get in. It reaches the account on every
+    // site, so it is the install owner's alone.
+    Route::controller(AccountController::class)
+        ->prefix('admin/accounts')
+        ->name('admin.accounts')
+        ->middleware(['can:manage-install', RequirePassword::class])
+        ->group(function () {
+            Route::get('/', 'index');
+            Route::post('{account}/reset-link', 'resetLink')->middleware('throttle:6,1')->name('.reset-link')->whereNumber('account');
+            Route::delete('{account}/two-factor', 'removeTwoFactor')->middleware('throttle:6,1')->name('.two-factor')->whereNumber('account');
         });
 
     // Updating replaces the program's files for every site, so it belongs to

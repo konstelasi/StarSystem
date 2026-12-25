@@ -93,6 +93,10 @@ final class ActivityAction
 
     public const INSTALL_RECOVERY_USED = 'install.recovery_used';
 
+    public const INSTALL_RESET_LINK = 'install.reset_link';
+
+    public const INSTALL_TWO_FACTOR_REMOVED = 'install.two_factor_removed';
+
     /**
      * The install log's actions, with their labels. A site's Activity page
      * never lists them.
@@ -114,6 +118,8 @@ final class ActivityAction
             self::INSTALL_MAIL_REMOVED => 'Removed the saved mail settings',
             self::INSTALL_OWNERSHIP => 'Handed over ownership of the installation',
             self::INSTALL_RECOVERY_USED => 'Used the owner recovery file',
+            self::INSTALL_RESET_LINK => 'Made a password reset link for an account',
+            self::INSTALL_TWO_FACTOR_REMOVED => 'Turned off two-factor sign-in for an account',
         ];
     }
 

@@ -36,6 +36,7 @@ final class ActivityDescriber
             ActivityAction::SESSIONS_ENDED,
             ActivityAction::USER_SIGNED_OUT => self::devices($with),
             ActivityAction::USER_RESET_LINK => self::resetLink($with),
+            ActivityAction::INSTALL_RESET_LINK => [($with['emailed'] ?? false) === true ? 'emailed to them' : 'link shown to the owner'],
             ActivityAction::ACCOUNT_UPDATED,
             ActivityAction::ACCOUNT_EMAIL_REQUESTED => self::account($with),
             ActivityAction::INSTALL_UPDATE_STARTED,
