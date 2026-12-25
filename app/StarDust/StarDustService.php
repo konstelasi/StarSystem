@@ -45,6 +45,9 @@ class StarDustService
         'stardust_export_jobs',
     ];
 
+    /** @var array<string, true> The models already found to be a site's own, as "site:model". */
+    private array $registered = [];
+
     public function __construct(
         private readonly Container $container,
         private readonly CurrentSite $site,
@@ -431,6 +434,12 @@ class StarDustService
         // isn't reported as a filterability conflict. The type is still
         // checked.
         $existing = collect($this->owned($modelId)->fields)->firstWhere('name', $name);
+
+        // Nothing to do on every write after a model's first.
+        if ($existing?->declaredType === 'int' && $existing->isFilterable) {
+            return;
+        }
+
         $described = $this->defineField($modelId, $name, 'int', $existing->isFilterable ?? false);
 
         if (! $described->isFilterable) {
@@ -462,13 +471,25 @@ class StarDustService
     }
 
     /**
+     * Only a yes is remembered. A StarDust model never moves to another site
+     * and its id is never used again, so a yes stays true until the model is
+     * gone, and describeModel() finds that out.
+     *
      * @throws NotOwnedException
      */
     private function assertRegistered(int $modelId): void
     {
+        $key = $this->site->tenantId().':'.$modelId;
+
+        if (isset($this->registered[$key])) {
+            return;
+        }
+
         if (! SchemaModel::query()->where('stardust_model_id', $modelId)->exists()) {
             throw NotOwnedException::model($modelId);
         }
+
+        $this->registered[$key] = true;
     }
 
     private function findField(ModelDescription $model, int $fieldId): ?FieldDescription

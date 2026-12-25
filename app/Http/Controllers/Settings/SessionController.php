@@ -38,7 +38,7 @@ class SessionController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => match ($ended) {
-                0 => 'You were not signed in anywhere else.',
+                0 => 'No other session was open. A device that was told to remember you will ask you to sign in again.',
                 1 => 'Signed out of 1 other device.',
                 default => "Signed out of {$ended} other devices.",
             },

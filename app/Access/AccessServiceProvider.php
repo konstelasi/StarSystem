@@ -32,6 +32,10 @@ class AccessServiceProvider extends ServiceProvider
         Gate::define('manage-modules', fn (User $user) => $user->is_install_owner);
         Gate::define('manage-updates', fn (User $user) => $user->is_install_owner);
 
+        // What belongs to the whole install and to no site, such as its mail
+        // server.
+        Gate::define('manage-install', fn (User $user) => $user->is_install_owner);
+
         // Handing the ownership over is the owner's to do, since it moves
         // those two powers to someone else.
         Gate::define('transfer-ownership', fn (User $user) => $user->is_install_owner);

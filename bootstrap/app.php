@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EndOutdatedSessions;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
 use App\Http\Middleware\HandleAppearance;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -38,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [
             ResolveSite::class,
         ], append: [
+            EndOutdatedSessions::class,
             RequireTwoFactor::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -62,4 +65,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // The confirm page says the email could not be sent, not an error page.
+        $exceptions->render(fn (TransportExceptionInterface $e, Request $request) => $request->routeIs('verification.send')
+            ? back()->with('status', 'verification-link-failed')
+            : null);
     })->create();

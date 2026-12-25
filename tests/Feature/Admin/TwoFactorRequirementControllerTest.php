@@ -138,6 +138,37 @@ class TwoFactorRequirementControllerTest extends TestCase
         $this->actingConfirmed($this->memberAs($custom))->put(route('admin.roles.two-factor'), ['roles' => []])->assertForbidden();
     }
 
+    public function test_a_role_is_listed_or_lifted_only_by_someone_who_could_give_it()
+    {
+        $manager = Role::create(['tenant_id' => 1, 'name' => 'Role manager']);
+        $manager->syncAbilities([Ability::ROLES_VIEW, Ability::ROLES_UPDATE]);
+        $weaker = Role::create(['tenant_id' => 1, 'name' => 'Looker']);
+        $weaker->syncAbilities([Ability::ROLES_VIEW]);
+        $user = $this->memberAs($manager, twoFactor: true);
+        $administrator = $this->id(Role::ADMINISTRATOR);
+
+        $this->actingConfirmed($user)
+            ->put(route('admin.roles.two-factor'), ['roles' => [$administrator]])
+            ->assertForbidden();
+        $this->assertSame([], $this->saved());
+
+        app(TwoFactorRequirement::class)->setRoleIds([$administrator]);
+        $this->actingConfirmed($user)->put(route('admin.roles.two-factor'), ['roles' => []])->assertForbidden();
+        $this->assertSame([$administrator], $this->saved());
+
+        $this->actingConfirmed($user)
+            ->put(route('admin.roles.two-factor'), ['roles' => [$administrator, $weaker->id]])
+            ->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing([$administrator, $weaker->id], $this->saved());
+
+        $this->actingConfirmed($user)
+            ->get(route('admin.roles.index'))
+            ->assertInertia(fn (Assert $page) => $page->where(
+                'twoFactor.changeable',
+                fn ($ids) => $ids->contains($weaker->id) && ! $ids->contains($administrator),
+            ));
+    }
+
     public function test_the_password_is_asked_for_first()
     {
         $this->actingAs($this->memberAs(Role::ADMINISTRATOR))
@@ -179,6 +210,24 @@ class TwoFactorRequirementControllerTest extends TestCase
         $this->assertSame(ActivityAction::TWO_FACTOR_REQUIREMENT_CHANGED, $row->action);
         $this->assertSame($admin->id, $row->actor_id);
         $this->assertSame(['roles' => ['Administrator', 'Editor']], $row->properties);
+    }
+
+    public function test_a_deleted_role_drops_out_of_the_list_and_the_rest_can_still_be_saved()
+    {
+        $custom = Role::create(['tenant_id' => 1, 'name' => 'Proofreader']);
+        app(TwoFactorRequirement::class)->setRoleIds([$custom->id, $this->id(Role::EDITOR)]);
+        $admin = $this->memberAs(Role::ADMINISTRATOR, twoFactor: true);
+
+        $this->actingConfirmed($admin)->delete(route('admin.roles.destroy', $custom->id))->assertRedirect();
+
+        $this->actingConfirmed($admin)
+            ->get(route('admin.roles.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('twoFactor.roles', [$this->id(Role::EDITOR)]));
+
+        $this->actingConfirmed($admin)
+            ->put(route('admin.roles.two-factor'), ['roles' => [$this->id(Role::EDITOR)]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([$this->id(Role::EDITOR)], $this->saved());
     }
 
     public function test_the_roles_page_carries_the_list_and_what_this_account_may_do()

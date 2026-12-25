@@ -81,19 +81,21 @@ class OwnershipTransferTest extends TestCase
         }
     }
 
-    public function test_an_old_owner_who_already_has_a_membership_keeps_that_role()
+    public function test_an_old_owner_with_a_lesser_or_paused_membership_becomes_an_administrator()
     {
         $owner = $this->owner();
         $ada = $this->memberAs(Role::ADMINISTRATOR);
         $other = $this->makeSite('other.example.com');
         $this->asSite($other);
         SiteUser::create(['user_id' => $owner->id, 'role_id' => Role::builtIn(Role::EDITOR)->id]);
+        SiteUser::query()->where('user_id', $owner->id)->update(['suspended_at' => now()]);
         $this->asSite($this->defaultSite());
 
         $this->actingConfirmed($owner)->post(route('admin.users.ownership'), $this->payload($ada));
 
         $this->asSite($other);
-        $this->assertSame(Role::EDITOR, $this->membership($owner)->role->name);
+        $this->assertTrue($this->membership($owner)->role->isAdministrator());
+        $this->assertNull($this->membership($owner)->suspended_at);
         $this->assertSame(1, SiteUser::query()->where('user_id', $owner->id)->count());
     }
 
@@ -182,6 +184,17 @@ class OwnershipTransferTest extends TestCase
         $this->actingConfirmed($owner)->post(route('admin.users.ownership'), $this->payload($owner))->assertForbidden();
 
         $this->assertTrue($owner->fresh()->is_install_owner);
+    }
+
+    public function test_a_paused_administrator_cannot_be_picked()
+    {
+        $owner = $this->owner();
+        $ada = $this->memberAs(Role::ADMINISTRATOR);
+        SiteUser::query()->where('user_id', $ada->id)->update(['suspended_at' => now()]);
+
+        $this->actingConfirmed($owner)->post(route('admin.users.ownership'), $this->payload($ada))->assertForbidden();
+
+        $this->assertFalse($ada->fresh()->is_install_owner);
     }
 
     public function test_a_member_of_another_site_cannot_be_picked()

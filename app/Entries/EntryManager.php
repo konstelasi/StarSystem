@@ -8,6 +8,9 @@ use App\Models\SchemaModel;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\StarDust\StarDustService;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Support\Facades\Cache;
+use StarDust\Exception\EntryNotFoundException;
 use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
@@ -23,7 +26,8 @@ use Throwable;
 /**
  * Entry reads and writes for a model, on top of the thin StarDustService
  * wrapper. Owns the conventions StarDust itself knows nothing about: the
- * reserved trash flag every entry carries. Every write that succeeds is
+ * reserved trash flag and the version number every entry carries. A save
+ * keeps what it replaces (EntryVersions), and every write that succeeds is
  * announced as an EntryWritten.
  */
 class EntryManager
@@ -48,18 +52,40 @@ class EntryManager
 
     public const UPDATED_BY_FIELD = '_updated_by';
 
+    /**
+     * The API key that saved the entry last, when a key did and not a person.
+     */
+    public const UPDATED_BY_KEY_FIELD = '_updated_by_key';
+
+    /**
+     * How often the entry has been saved with a change, starting at 1, and
+     * the Unix time of the last such save. An entry written before these
+     * existed counts as version 1, saved at an unknown time.
+     */
+    public const VERSION_FIELD = '_version';
+
+    public const SAVED_AT_FIELD = '_saved_at';
+
+    /**
+     * Seconds a save may hold its entry before another one goes ahead. A
+     * waiting save waits as long, so one that died never makes it fail.
+     */
+    private const LOCK_SECONDS = 10;
+
     public const PAGE_SIZE = 50;
 
     public function __construct(
         private readonly StarDustService $stardust,
         private readonly FieldTypeRegistry $types,
+        private readonly EntryVersions $versions,
     ) {}
 
     /**
      * @param  array<string, mixed>  $fields
      * @param  int|null  $userId  Who is creating it. Without one the entry has no author.
+     * @param  int|null  $keyId  The API key creating it, when a program does.
      */
-    public function create(SchemaModel $model, array $fields, ?int $userId = null): int
+    public function create(SchemaModel $model, array $fields, ?int $userId = null, ?int $keyId = null): int
     {
         // Written before the field is promoted to filterable, the same
         // order the builder itself uses for a brand-new field: an
@@ -69,7 +95,9 @@ class EntryManager
         $entryId = $this->stardust->writeEntry($model->stardust_model_id, [
             ...$fields,
             self::TRASH_FIELD => 0,
-            ...($userId === null ? [] : [self::CREATED_BY_FIELD => $userId, self::UPDATED_BY_FIELD => $userId]),
+            self::VERSION_FIELD => 1,
+            ...($userId === null ? [] : [self::CREATED_BY_FIELD => $userId]),
+            ...$this->savedNow($userId, $keyId),
         ]);
 
         $this->stardust->ensureTrashField($model->stardust_model_id);
@@ -112,24 +140,124 @@ class EntryManager
     /**
      * A full replace, but never of the reserved fields: the trash flag and
      * who made the entry carry forward, since a plain update would otherwise
-     * clear them. Who saved it last becomes $userId, or stays as it was.
+     * clear them. What the entry held is kept as a version first. Who saved it
+     * last becomes $userId or $keyId, or nobody when both are null, which is
+     * StarSystem doing it by itself.
+     *
+     * Values that change nothing are not written, make no version and are not
+     * announced.
      *
      * @param  array<string, mixed>  $fields
+     * @param  int|null  $basedOn  The version these values were made from. Null saves whatever happened since.
+     * @return int The entry's version after the save.
+     *
+     * @throws EntryChangedException when the entry has moved on from $basedOn
      */
-    public function update(SchemaModel $model, int $entryId, array $fields, ?int $userId = null): void
+    public function update(SchemaModel $model, int $entryId, array $fields, ?int $userId = null, ?int $basedOn = null, ?int $keyId = null): int
     {
-        $existing = $this->get($model, $entryId);
-        $createdBy = $existing === null ? null : $this->createdBy($existing);
-        $updatedBy = $userId ?? ($existing === null ? null : $this->updatedBy($existing));
+        [$version, $saved] = $this->alone($entryId, fn () => $this->replace($model, $entryId, $fields, $userId, $basedOn, $keyId));
+
+        if ($saved) {
+            $this->announce(new EntryWritten($model, $entryId, EntryChange::Updated, $userId));
+        }
+
+        return $version;
+    }
+
+    /**
+     * The old values are kept before the new ones are written, so a save cut
+     * off in between leaves a spare copy and never loses a version.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{int, bool} The version after it, and whether anything was written.
+     */
+    private function replace(SchemaModel $model, int $entryId, array $fields, ?int $userId, ?int $basedOn, ?int $keyId): array
+    {
+        $existing = $this->get($model, $entryId) ?? throw new EntryNotFoundException("Entry {$entryId} was not found.");
+        $version = $this->version($existing);
+
+        if ($basedOn !== null && $basedOn !== $version) {
+            throw new EntryChangedException($existing, $basedOn, $version);
+        }
+
+        $before = [...$existing->fields, ...$this->normalizeFields($model, $existing->fields)];
+        $changed = $this->changedKeys($model, $before, $fields);
+
+        if ($changed === []) {
+            // A field that takes several since its value was stored as one
+            // still gets its list, which is no change worth a version.
+            foreach ($fields as $key => $value) {
+                if (is_array($value) && $value !== [] && ! is_array($existing->fields[$key] ?? null)) {
+                    $this->stardust->updateEntry($model->stardust_model_id, $entryId, [...$existing->fields, ...$fields]);
+
+                    break;
+                }
+            }
+
+            return [$version, false];
+        }
+
+        $this->versions->keep($model, $entryId, $version, $before, $changed, $this->updatedBy($existing), $this->updatedByKey($existing), $this->savedAt($existing)?->getTimestamp());
+
+        $createdBy = $this->createdBy($existing);
 
         $this->stardust->updateEntry($model->stardust_model_id, $entryId, [
             ...$fields,
-            self::TRASH_FIELD => $existing?->fields[self::TRASH_FIELD] ?? 0,
+            self::TRASH_FIELD => $existing->fields[self::TRASH_FIELD] ?? 0,
+            self::VERSION_FIELD => $version + 1,
             ...($createdBy === null ? [] : [self::CREATED_BY_FIELD => $createdBy]),
-            ...($updatedBy === null ? [] : [self::UPDATED_BY_FIELD => $updatedBy]),
+            ...$this->savedNow($userId, $keyId),
         ]);
 
-        $this->announce(new EntryWritten($model, $entryId, EntryChange::Updated, $userId));
+        return [$version + 1, true];
+    }
+
+    /**
+     * The keys whose values differ, asked only of the model's own fields and
+     * of what is being saved. An empty value is the same as none.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     * @return list<string>
+     */
+    private function changedKeys(SchemaModel $model, array $before, array $after): array
+    {
+        $value = fn (mixed $value) => match (true) {
+            $value === '', $value === [] => null,
+            // A number can come back from StarDust as text.
+            is_int($value), is_float($value) => (string) $value,
+            default => $value,
+        };
+
+        $keys = array_unique([...$model->fields->pluck('key')->all(), ...array_keys($after)]);
+
+        return array_values(array_filter($keys, fn (string $key) => $value($before[$key] ?? null) !== $value($after[$key] ?? null)));
+    }
+
+    /**
+     * Runs $work while no other request writes this entry, so two saves can't
+     * both read the same version and then both replace it.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    private function alone(int $entryId, Closure $work): mixed
+    {
+        return Cache::lock("entry-write:{$entryId}", self::LOCK_SECONDS)->block(self::LOCK_SECONDS, $work);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function savedNow(?int $userId, ?int $keyId): array
+    {
+        return [
+            self::SAVED_AT_FIELD => CarbonImmutable::now()->getTimestamp(),
+            ...($userId === null ? [] : [self::UPDATED_BY_FIELD => $userId]),
+            ...($keyId === null ? [] : [self::UPDATED_BY_KEY_FIELD => $keyId]),
+        ];
     }
 
     /**
@@ -139,10 +267,7 @@ class EntryManager
      */
     public function trash(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
-        $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
-            ...$entry->fields,
-            self::TRASH_FIELD => CarbonImmutable::now()->getTimestamp(),
-        ]);
+        $this->setTrashed($model, $entry, CarbonImmutable::now()->getTimestamp());
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Trashed, $by));
     }
@@ -152,23 +277,35 @@ class EntryManager
      */
     public function restore(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
-        $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
-            ...$entry->fields,
-            self::TRASH_FIELD => 0,
-        ]);
+        $this->setTrashed($model, $entry, 0);
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Restored, $by));
     }
 
     /**
      * Deletes an entry for good: StarDust's delete has no restore. Callers
-     * only offer it for entries already in the trash.
+     * only offer it for entries already in the trash. Its versions go too.
      */
     public function delete(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
-        $this->stardust->deleteEntry($model->stardust_model_id, $entry->id);
+        $this->alone($entry->id, function () use ($model, $entry) {
+            $this->stardust->deleteEntry($model->stardust_model_id, $entry->id);
+            $this->versions->forget($entry->id);
+        });
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Deleted, $by));
+    }
+
+    /**
+     * Read again before it is written back, so a save that landed after the
+     * caller read the entry isn't undone.
+     */
+    private function setTrashed(SchemaModel $model, Entry $entry, int $trashedAt): void
+    {
+        $this->alone($entry->id, fn () => $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
+            ...($this->get($model, $entry->id) ?? $entry)->fields,
+            self::TRASH_FIELD => $trashedAt,
+        ]));
     }
 
     /**
@@ -190,7 +327,7 @@ class EntryManager
      */
     public function createdBy(Entry $entry): ?int
     {
-        return $this->userId($entry->fields[self::CREATED_BY_FIELD] ?? null);
+        return $this->wholeNumber($entry->fields[self::CREATED_BY_FIELD] ?? null);
     }
 
     /**
@@ -198,10 +335,39 @@ class EntryManager
      */
     public function updatedBy(Entry $entry): ?int
     {
-        return $this->userId($entry->fields[self::UPDATED_BY_FIELD] ?? null);
+        return $this->wholeNumber($entry->fields[self::UPDATED_BY_FIELD] ?? null);
     }
 
-    private function userId(mixed $value): ?int
+    /**
+     * The id of the API key that saved the entry last, or null when a person
+     * or StarSystem itself did.
+     */
+    public function updatedByKey(Entry $entry): ?int
+    {
+        return $this->wholeNumber($entry->fields[self::UPDATED_BY_KEY_FIELD] ?? null);
+    }
+
+    /**
+     * The number of the entry's latest version, to be sent back as $basedOn
+     * with the values made from it.
+     */
+    public function version(Entry $entry): int
+    {
+        return max(1, (int) ($entry->fields[self::VERSION_FIELD] ?? 1));
+    }
+
+    /**
+     * When the entry was last saved with a change, or null for one saved
+     * before that was kept.
+     */
+    public function savedAt(Entry $entry): ?CarbonImmutable
+    {
+        $time = (int) ($entry->fields[self::SAVED_AT_FIELD] ?? 0);
+
+        return $time > 0 ? CarbonImmutable::createFromTimestamp($time) : null;
+    }
+
+    private function wholeNumber(mixed $value): ?int
     {
         return is_int($value) || (is_string($value) && ctype_digit($value)) ? (int) $value : null;
     }

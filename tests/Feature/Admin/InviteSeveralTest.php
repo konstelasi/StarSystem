@@ -132,6 +132,21 @@ class InviteSeveralTest extends TestCase
         $this->assertSame('Invited 1 person. 2 already had access.', $flash['toast']['message']);
     }
 
+    public function test_an_address_held_by_a_stronger_invitation_is_skipped_and_named_in_the_count()
+    {
+        $custom = Role::create(['tenant_id' => 1, 'name' => 'Inviter']);
+        $custom->syncAbilities([Ability::USERS_VIEW, Ability::USERS_INVITE, ...Role::builtIn(Role::VIEWER)->abilities()]);
+        SiteInvite::create(['email' => 'ana@example.com', 'role_id' => Role::builtIn(Role::ADMINISTRATOR)->id, 'token_hash' => hash('sha256', 'a-token'), 'expires_at' => now()->addDays(7)]);
+
+        $response = $this->actingConfirmed($this->memberAs($custom))
+            ->from(route('admin.users.index'))
+            ->followingRedirects()
+            ->post(route('admin.users.invites.store'), ['email' => 'ana@example.com ben@example.com', 'role_id' => Role::builtIn(Role::VIEWER)->id]);
+
+        $this->assertSame("Invited 1 person. 1 has an invitation to a role you can't give.", $response->viewData('page')['flash']['toast']['message']);
+        $this->assertSame(hash('sha256', 'a-token'), SiteInvite::query()->where('email', 'ana@example.com')->value('token_hash'));
+    }
+
     public function test_a_list_of_only_people_with_access_is_refused()
     {
         $ben = $this->memberAs(Role::EDITOR);
