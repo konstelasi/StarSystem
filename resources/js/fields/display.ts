@@ -6,7 +6,7 @@ import {
     staticOptions,
 } from '@/fields/support';
 import { formValue } from '@/fields/values';
-import { readBlocks } from '@/lib/blocks';
+import { blockField, readBlocks } from '@/lib/blocks';
 import type {
     Block,
     BlockTypeJson,
@@ -187,28 +187,33 @@ function blockLine(block: Block, names: CellNames): string {
     const words =
         type === undefined
             ? plainParts(block.data)
-            : type.fields
-                  .filter((field) => !isEmpty(block.data[field.key]))
-                  .map((field) => {
-                      const value = block.data[field.key];
-
-                      if (field.type === 'file') {
-                          return asStringList(value)
-                              .map(
-                                  (uuid) =>
-                                      names.files?.[uuid.toLowerCase()] ??
-                                      'Missing file',
-                              )
-                              .join(', ');
-                      }
-
-                      return field.type === 'rich_text'
-                          ? plainText(String(value))
-                          : String(value).replace(/\s+/g, ' ').trim();
-                  });
+            : blockWords(block, type, names);
     const label = type?.label ?? block.type;
 
     return words.length > 0 ? `${label}: ${words.join(', ')}` : label;
+}
+
+/**
+ * What a block of a known type holds, one piece of plain text for each value
+ * that is filled in. A checkbox that is ticked shows as its label.
+ */
+export function blockWords(
+    block: Block,
+    type: BlockTypeJson,
+    names: CellNames = {},
+): string[] {
+    return type.fields
+        .map((inside) => {
+            const field = blockField(block.id, inside);
+            const value = block.data[inside.key];
+
+            if (inside.type === 'checkbox') {
+                return formValue(field, value) === true ? inside.label : '';
+            }
+
+            return valueText(field, value, names);
+        })
+        .filter((words) => words !== '');
 }
 
 /** The texts and numbers in a value of any shape, in order. */
