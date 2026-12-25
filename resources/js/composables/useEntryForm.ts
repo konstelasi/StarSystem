@@ -6,37 +6,74 @@ import { formValue, initialValue } from '@/fields/values';
 import { sortErrors } from '@/lib/entryErrors';
 import type { ModelSchemaJson } from '@/types/schema';
 
+type Values = Record<string, unknown>;
+
 /**
  * The state behind the new and edit entry pages: the values keyed by
- * field key, the server's errors per field and for the form, and the submit. Leaving with
- * unsaved changes asks first.
+ * field key, the server's errors per field and for the form, and the submit.
+ * Leaving with unsaved changes asks first.
  *
  * `stored` is an existing entry's values as the server keeps them; without
- * it every field starts as a new entry's would.
+ * it every field starts as a new entry's would. `version` is the version
+ * they belong to. The server refuses a save made from an older one, and
+ * `conflict` then stays true until keepMine() or takeTheirs() settles it.
  */
 export function useEntryForm(
     schema: ModelSchemaJson,
-    stored?: Record<string, unknown>,
+    stored?: Values,
+    version?: number,
 ) {
-    const values = ref<Record<string, unknown>>(
+    const toForm = (from?: Values): Values =>
         Object.fromEntries(
             schema.fields.map((field) => [
                 field.key,
-                stored
-                    ? formValue(field, stored[field.key])
-                    : initialValue(field),
+                from ? formValue(field, from[field.key]) : initialValue(field),
             ]),
-        ),
-    );
+        );
+
+    // What the form started from, to know what this person changed.
+    const start = ref<Values>(toForm(stored));
+    const basedOn = ref(version);
+
+    const values = ref<Values>(toForm(stored));
     const errors = ref<Record<string, string>>({});
     const formError = ref<string | null>(null);
     const processing = ref(false);
+    const conflict = ref(false);
 
-    const initial = JSON.stringify(values.value);
-    useLeaveGuard(computed(() => JSON.stringify(values.value) !== initial));
+    /** The keys of the fields this person changed. */
+    const changed = computed(() =>
+        Object.keys(values.value).filter(
+            (key) =>
+                JSON.stringify(values.value[key]) !==
+                JSON.stringify(start.value[key]),
+        ),
+    );
+    const dirty = computed(() => changed.value.length > 0);
+    useLeaveGuard(dirty);
 
     function updateValue(key: string, value: unknown) {
         values.value[key] = value;
+    }
+
+    /** From here on the form counts from the entry as it is now. */
+    function settle(mine: Values, latest: Values, latestVersion: number) {
+        start.value = toForm(latest);
+        values.value = { ...toForm(latest), ...mine };
+        basedOn.value = latestVersion;
+        errors.value = {};
+        conflict.value = false;
+    }
+
+    /** Keeps the fields this person changed and takes every other newer value. */
+    function keepMine(latest: Values, latestVersion: number) {
+        const mine = changed.value.map((key) => [key, values.value[key]]);
+
+        settle(Object.fromEntries(mine), latest, latestVersion);
+    }
+
+    function takeTheirs(latest: Values, latestVersion: number) {
+        settle({}, latest, latestVersion);
     }
 
     function submit(url: string, method: 'post' | 'put') {
@@ -48,16 +85,20 @@ export function useEntryForm(
             method,
             data: {
                 fields: values.value as Record<string, FormDataConvertible>,
+                ...(basedOn.value === undefined
+                    ? {}
+                    : { version: basedOn.value }),
             },
             preserveScroll: true,
             // A refused save must not rebuild the page from the stored
             // values, which would drop what was typed.
             preserveState: 'errors',
-            onError: (serverErrors) => {
+            onError: ({ version: outdated, ...serverErrors }) => {
                 const sorted = sortErrors(schema, serverErrors);
 
                 errors.value = sorted.fields;
                 formError.value = sorted.form;
+                conflict.value = outdated !== undefined;
             },
             onFinish: () => {
                 processing.value = false;
@@ -73,7 +114,12 @@ export function useEntryForm(
         errors,
         formError,
         processing,
+        conflict,
+        changed,
+        dirty,
         updateValue,
+        keepMine,
+        takeTheirs,
         submit,
     };
 }

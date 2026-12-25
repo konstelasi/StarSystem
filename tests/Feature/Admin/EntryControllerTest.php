@@ -672,6 +672,35 @@ class EntryControllerTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_a_save_from_an_older_page_is_refused_and_can_be_sent_again()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entries = app(EntryManager::class);
+        $rina = User::factory()->create();
+        $sam = User::factory()->create();
+        $id = $entries->create($model, ['title' => 'One'], $rina->id);
+
+        $edit = $this->url('admin.models.entries.edit', ['model' => $model->id, 'entry' => $id]);
+        $update = $this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $id]);
+
+        $this->actingAs($rina)->get($edit)->assertInertia(fn (Assert $page) => $page->where('entry.version', 1));
+        $this->put($update, ['fields' => ['title' => 'By Rina'], 'version' => 1])->assertSessionHasNoErrors();
+
+        $this->actingAs($sam)->from($edit)->put($update, ['fields' => ['title' => 'By Sam'], 'version' => 1])
+            ->assertRedirect($edit)
+            ->assertSessionHasErrors('version');
+        $this->assertSame('By Rina', $entries->get($model, $id)->fields['title']);
+
+        $this->get($edit)->assertInertia(fn (Assert $page) => $page
+            ->where('entry.version', 2)
+            ->where('entry.saved_by', $rina->name)
+            ->where('values.title', 'By Rina')
+        );
+
+        $this->put($update, ['fields' => ['title' => 'By Sam'], 'version' => 2])->assertSessionHasNoErrors();
+        $this->assertSame('By Sam', $entries->get($model, $id)->fields['title']);
+    }
+
     /**
      * Authors and Posts, both with a title and a body. A post links to one
      * author (the list shows it) and to several tags, which are authors too.
