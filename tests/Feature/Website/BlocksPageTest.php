@@ -140,6 +140,26 @@ class BlocksPageTest extends TestCase
         $this->assertStringContainsString('<h2>Later</h2>', $html);
     }
 
+    public function test_a_link_that_calls_or_writes_works_on_the_page_and_in_the_markdown()
+    {
+        $website = (new SchemaField)->forceFill(['id' => (string) Str::uuid(), 'key' => 'website', 'label' => 'Website', 'type' => 'url', 'settings' => ['own_site' => true]]);
+        $this->model->setRelation('fields', $this->model->fields->push($website));
+        $match = $this->match(
+            [['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Order', 'button_text' => 'Call us', 'button_link' => 'tel:+62274123456']]],
+            ['website' => 'mailto:hello@example.com'],
+        );
+
+        $html = app(PageRenderer::class)->html($match);
+
+        $this->assertStringContainsString('<a class="block-button" href="tel:+62274123456">Call us</a>', $html);
+        $this->assertStringContainsString('<a href="mailto:hello@example.com" rel="noopener">', $html);
+
+        $markdown = app(PageRenderer::class)->markdown($match);
+
+        $this->assertStringContainsString('[Call us](tel:+62274123456)', $markdown);
+        $this->assertStringContainsString('(mailto:hello@example.com)', $markdown);
+    }
+
     public function test_a_theme_draws_a_type_its_own_way()
     {
         $root = sys_get_temp_dir().'/blocks-theme-'.uniqid();

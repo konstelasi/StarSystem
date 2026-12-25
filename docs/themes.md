@@ -80,6 +80,7 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 | `text('price')`                     | The value as plain text. A choice gives its label and several values are joined with commas.                                      |
 | `html('body')`                      | Rich text with unsafe markup removed, or the finished [blocks](#blocks), to print with `{!! !!}`. Other fields come back escaped. |
 | `raw('price')`                      | The value as it is stored                                                                                                         |
+| `href('website')`                   | The address of a URL field when a page may link to it, else an empty string                                                       |
 | `date('starts', 'j F Y')`           | A date field written out in the site's language and time zone                                                                     |
 | `created('j F Y')`                  | The day the entry was made                                                                                                        |
 | `description()`                     | A short plain text about the entry, from the field chosen on the Website page, else the start of its first long text              |
@@ -112,7 +113,7 @@ A page that starts with a hero has its main heading there. Pass `$entry->leads()
 
 To draw a type your own way, add a template to `views/blocks/`. The name is the type's key, such as `hero`, `text`, `picture` or `gallery`, so `views/blocks/hero.blade.php` draws every hero. It gets `$block`, `$site`, `$theme` and `$business`, and nothing else of the page. StarSystem wraps what it prints in `<div id="block-…" class="block block--hero">`.
 
-`$block` has `id`, `type`, `label` and `leads`, which is true for the hero at the top of the page. Ask for its values by key with `has()`, `text()`, `html()`, `raw()`, `file()`, `files()` and `fields()`, as on an entry. `href('button_link')` gives the address when a page may link to it, else an empty string, and `linkText('button_link')` gives the words for that link.
+`$block` has `id`, `type`, `label` and `leads`, which is true for the hero at the top of the page. Ask for its values by key with `has()`, `text()`, `html()`, `raw()`, `file()`, `files()` and `fields()`, as on an entry. `href('button_link')` gives the address when a page may link to it, else an empty string. That is a full web address, a path on this site such as `/contact`, or a `tel:` or `mailto:` address that calls or writes. `tel:` takes the number without spaces, such as `tel:+62274123456`, and `mailto:` takes one email address with nothing after it. A field accepts `/contact`, `tel:` and `mailto:` only when "Allow an address on this site" is ticked, as it is for the hero's button. `linkText('button_link')` gives the words for that link.
 
 A hero at the top of a page is told so by `leads`, and its title has to be the `<h1>` then, since the page prints no other.
 

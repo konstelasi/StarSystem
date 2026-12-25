@@ -3,6 +3,7 @@
 namespace Modules\Frontend;
 
 use App\Entries\HtmlCleaner;
+use App\Schema\FieldTypes\Core\UrlType;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\HtmlString;
@@ -186,6 +187,17 @@ final class PresentedEntry
         }
 
         return ($this->fields[$key]['type'] ?? '') === 'checkbox' ? filter_var($value, FILTER_VALIDATE_BOOL) : true;
+    }
+
+    /**
+     * The address the field holds when a page may link to it, else an empty
+     * string.
+     */
+    public function href(string $key): string
+    {
+        $address = $this->raw($key);
+
+        return is_string($address) && UrlType::isLink($address) ? $address : '';
     }
 
     /**
