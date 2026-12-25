@@ -4,7 +4,10 @@ namespace Tests\Feature\Import;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\EntryCheck;
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
+use App\Entries\EntryToCheck;
 use App\Files\File;
 use App\Import\WordPress\ImportRunner;
 use App\Import\WordPress\ModelPlanner;
@@ -21,8 +24,10 @@ use App\Net\UrlGuard;
 use App\Schema\Operations\RenameField;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Modules\Frontend\FrontendRoute;
 use Tests\Concerns\FakeUploads;
@@ -196,6 +201,38 @@ class ImportRunnerTest extends TestCase
         $this->assertCount(2, $failed);
         $this->assertStringContainsString('model builder', $failed[0]->notes[0]);
         $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
+    }
+
+    public function test_a_post_waits_while_another_save_of_its_model_is_checked()
+    {
+        $posts = app(ModelPlanner::class)->create('posts', 'Posts', null)->model;
+        $this->assertNotNull($posts);
+        app(EntryChecks::class)->add('nothing', new class implements EntryCheck
+        {
+            public function problems(EntryToCheck $entry): array
+            {
+                return [];
+            }
+        });
+        $lock = Cache::lock("entry-checks:{$posts->id}", 60);
+        $this->assertTrue($lock->get());
+        Sleep::fake(syncWithCarbon: true);
+
+        $import = $this->scanned();
+        $import->rows()->where('kind', WordPressImportRow::MEDIA)->update(['state' => WordPressImportRow::IGNORED]);
+        $import->update(['status' => WordPressImport::IMPORTING, 'options' => [
+            'types' => ['post' => ['model_id' => $posts->id, 'mapping' => ModelPlanner::ownMapping()]], 'hosts' => [],
+        ]]);
+        app(ImportRunner::class)->step($import, 0);
+
+        $row = $import->rows()->where('wp_id', 10)->sole();
+        $this->assertSame([WordPressImportRow::WAITING, 0], [$row->state, $row->attempts]);
+        $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
+
+        $lock->release();
+        $this->run_($import);
+
+        $this->assertCount(2, app(EntryManager::class)->page($posts)->rows);
     }
 
     public function test_someone_who_may_not_publish_brings_nothing_into_a_model_where_all_is_public()

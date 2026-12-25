@@ -5,6 +5,7 @@ namespace App\Import\WordPress;
 use App\Access\AbilityRegistry;
 use App\Access\SiteAccess;
 use App\Entries\AddressFill;
+use App\Entries\CheckedWrites;
 use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
 use App\Files\File;
@@ -17,6 +18,7 @@ use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
 use App\PublicAccess\PublishRule;
 use App\Schema\SchemaManager;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use StarDust\Read\Entry;
@@ -52,6 +54,7 @@ final class Importer
         private readonly SiteAccess $access,
         private readonly PublishRule $publishing,
         private readonly SchemaManager $schema,
+        private readonly CheckedWrites $writes,
     ) {}
 
     /**
@@ -94,6 +97,10 @@ final class Importer
             $row->kind === WordPressImportRow::MEDIA ? $this->media($import, $row) : $this->post($import, $row);
         } catch (MediaRefused|FileRejected $e) {
             $this->finish($row, WordPressImportRow::FAILED, [$e->getMessage()]);
+        } catch (LockTimeoutException) {
+            // Somebody else is saving in this model, so the row waits and this try doesn't count.
+            $row->attempts--;
+            $row->save();
         } catch (Throwable $e) {
             report($e);
             $this->finish($row, WordPressImportRow::FAILED, ['It could not be saved. The error log has details.']);
@@ -251,10 +258,22 @@ final class Importer
             return;
         }
 
+        $this->writes->run($model, fn () => $this->write($import, $row, $model, $target['mapping'], $link, $by));
+    }
+
+    /**
+     * Writes a post's entry, or finds the one already written. It runs while
+     * no other save of the model can pass the entry checks, so the address it
+     * picks is still free when written.
+     *
+     * @param  array<string, string>  $mapping  Source => field key.
+     */
+    private function write(WordPressImport $import, WordPressImportRow $row, SchemaModel $model, array $mapping, ?WordPressImportLink $link, ?User $by): void
+    {
         // An entry left by a request that died holds the address chosen then,
         // which now counts as taken, so it is looked for under that one.
         if ($link !== null) {
-            [$values, $notes] = $this->values($import, $row, $model, $target['mapping'], $link->slug);
+            [$values, $notes] = $this->values($import, $row, $model, $mapping, $link->slug);
             $written = $this->written($model, $values);
 
             if ($written !== null) {
@@ -265,8 +284,8 @@ final class Importer
             }
         }
 
-        [$values, $notes] = $this->values($import, $row, $model, $target['mapping']);
-        $slugKey = $target['mapping']['slug'] ?? null;
+        [$values, $notes] = $this->values($import, $row, $model, $mapping);
+        $slugKey = $mapping['slug'] ?? null;
 
         // The same rules as an entry saved by hand.
         $problems = $this->checks->problems($model, $values, null, $by);
