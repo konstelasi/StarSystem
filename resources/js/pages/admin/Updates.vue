@@ -2,6 +2,7 @@
 import { Head, router, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, Circle, RotateCcw } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
+import DatabaseCopyCard from '@/components/DatabaseCopyCard.vue';
 import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -503,11 +504,12 @@ const updateError = computed(
                 </Alert>
                 <template v-if="available && !updatesWithComposer">
                     <p class="text-sm text-muted-foreground">
-                        Export your database from your host's control panel
-                        before updating. If a step fails, StarSystem puts the
-                        current version's files back by itself. An update never
-                        undoes database changes, so that export is the way back
-                        if the data itself is wrong.
+                        Download a copy of your database below, or export it
+                        from your host's control panel, before updating. If a
+                        step fails, StarSystem puts the current version's files
+                        back by itself. An update never undoes database changes,
+                        so that copy is the way back if the data itself is
+                        wrong.
                     </p>
                     <div class="grid gap-2">
                         <Label class="flex items-center gap-2 font-normal">
@@ -543,5 +545,7 @@ const updateError = computed(
                 </div>
             </CardContent>
         </Card>
+
+        <DatabaseCopyCard v-if="!active" />
     </PageBody>
 </template>

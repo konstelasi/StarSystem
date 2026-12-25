@@ -147,3 +147,48 @@ Let your code decide by `code`, which stays the same within this version. `messa
 A caller without a key gets 120 requests a minute and a key gets 300. Above that the answer is 429, and `Retry-After` says how many seconds to wait. Whoever runs the install can change both numbers with `STARSYSTEM_API_REQUESTS_WITHOUT_KEY` and `STARSYSTEM_API_REQUESTS_WITH_KEY`.
 
 An answer without a key may be kept for 60 seconds by a browser or a cache, so a change can take that long to show. `STARSYSTEM_API_CACHE_SECONDS` sets another time.
+
+## Hear about changes
+
+A website that is built ahead of time can't see that an editor corrected a price. Add the address of your build hook or automation under System, Webhooks, and StarSystem calls it when public content changes. The address has to be `https` on the usual port and reachable from the internet. Most build hooks, such as those of static site hosts, take the call as it is.
+
+```json
+{
+  "event": "content.changed",
+  "site": "https://bakery.example",
+  "sent_at": "2026-12-25T10:00:00Z",
+  "changes": [
+    { "model": "posts", "entry": 42, "change": "updated", "public": true }
+  ],
+  "more": false
+}
+```
+
+`change` is `created`, `updated`, `trashed`, `restored`, `public_access` or `test`, and `public` says whether anyone can read it now. `public_access` means a whole model was opened, closed or deleted, or that another checkbox publishes its entries, so `entry` is `null`. A test has `null` for the model too. One call names at most 100 changes, and `more` is `true` when there were others, in which case read your lists again. The call holds no field values, so read those from this API. Later additions only add names, which you can ignore.
+
+Changes to drafts are not told. Answer with any status from 200 to 299 within 5 seconds. A redirect counts as a failure. A failed call is tried again after 1, 5, 30, 120 and 720 minutes, and what changes in the meantime joins it. After the sixth try it is dropped. Trying again needs the host's scheduled run, so without one a failed call waits for your next change.
+
+### Checking that a call is genuine
+
+Adding a webhook shows its signing secret once. Each call carries the header `X-StarSystem-Signature`, which reads `t=1798192800,v1=` followed by a code. The code is the HMAC with SHA-256 of the time, a dot and the body exactly as it arrived, with your secret as the key. Refuse a call whose code differs or whose time is more than a few minutes away, so that a copied call can't be sent again later.
+
+```php
+$body = file_get_contents('php://input');
+preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $_SERVER['HTTP_X_STARSYSTEM_SIGNATURE'] ?? '', $parts);
+
+$genuine = $parts !== []
+    && abs(time() - (int) $parts[1]) <= 300
+    && hash_equals(hash_hmac('sha256', "{$parts[1]}.{$body}", $secret), $parts[2]);
+```
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+// body is the raw text of the request, before any parsing.
+function genuine(body, header, secret) {
+    const [, time, code] = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? '') ?? [];
+    if (!code || Math.abs(Date.now() / 1000 - Number(time)) > 300) return false;
+    const expected = createHmac('sha256', secret).update(`${time}.${body}`).digest();
+    return timingSafeEqual(expected, Buffer.from(code, 'hex'));
+}
+```
