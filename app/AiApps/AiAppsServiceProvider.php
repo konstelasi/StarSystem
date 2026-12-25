@@ -3,7 +3,9 @@
 namespace App\AiApps;
 
 use App\AiApps\Protocol\McpServer;
+use App\AiApps\SignIn\ConnectCodes;
 use App\Update\Updater;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 
 class AiAppsServiceProvider extends ServiceProvider
@@ -18,5 +20,15 @@ class AiAppsServiceProvider extends ServiceProvider
         // Registered before routes/web.php, so a catch-all page route there
         // can never shadow these addresses.
         $this->loadRoutesFrom(base_path('routes/ai-apps.php'));
+
+        if ($this->app->runningInConsole()) {
+            // A code's age is checked when it is used, so an install without a
+            // schedule only keeps more rows.
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+                $schedule->call(fn (ConnectCodes $codes) => $codes->prune())
+                    ->name('ai-apps:prune-codes')
+                    ->dailyAt('03:47');
+            });
+        }
     }
 }

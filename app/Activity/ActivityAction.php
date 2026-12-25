@@ -69,6 +69,14 @@ final class ActivityAction
 
     public const KEY_REVOKED = 'api_key.revoked';
 
+    public const AI_APPS_SWITCHED_ON = 'ai_apps.switched_on';
+
+    public const AI_APPS_SWITCHED_OFF = 'ai_apps.switched_off';
+
+    public const AI_APP_CONNECTED = 'ai_app.connected';
+
+    public const AI_APP_RENEWED = 'ai_app.renewed';
+
     public const SITE_UPDATED = 'site.updated';
 
     public const ACCOUNT_UPDATED = 'account.updated';
@@ -121,6 +129,12 @@ final class ActivityAction
                 self::KEY_UPDATED => 'Changed an API key',
                 self::KEY_ROTATED => 'Gave an API key a new secret',
                 self::KEY_REVOKED => 'Revoked an API key',
+            ],
+            'AI apps' => [
+                self::AI_APPS_SWITCHED_ON => 'Let AI apps connect to the site',
+                self::AI_APPS_SWITCHED_OFF => 'Stopped AI apps from connecting',
+                self::AI_APP_CONNECTED => 'Connected an AI app',
+                self::AI_APP_RENEWED => 'Renewed the connection of an AI app',
             ],
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
