@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DatabaseCopyController;
 use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InstallLogController;
@@ -167,6 +168,7 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
         Route::middleware(RequirePassword::class)->group(function () {
             Route::get('/', 'show');
             Route::post('start', 'start')->name('.start');
+            Route::get('database-copy', DatabaseCopyController::class)->name('.copy');
         });
 
         Route::post('check', 'check')->name('.check');
