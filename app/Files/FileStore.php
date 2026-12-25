@@ -188,7 +188,10 @@ class FileStore
      */
     public function purge(File $file): void
     {
-        $this->disk()->delete($file->path);
+        // One call each, the original last, so a failure leaves the row to retry.
+        foreach ([...PictureSizes::keptPaths($file), $file->path] as $path) {
+            $this->disk()->delete($path);
+        }
         $file->forceDelete();
     }
 

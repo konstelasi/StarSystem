@@ -26,6 +26,7 @@ class FilesServiceProvider extends ServiceProvider
 
         // Scoped like CurrentSite, which it reads.
         $this->app->scoped(FileStore::class);
+        $this->app->scoped(PictureSizes::class);
         $this->app->singleton(FileTypePolicy::class);
         $this->app->singleton(UploadLimits::class);
     }

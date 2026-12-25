@@ -14,6 +14,8 @@ export type StoredFile = {
     alt: string | null;
     sha256: string;
     url: string;
+    /** A small copy of a picture, null for other files. */
+    thumbnail: string | null;
     uploadedBy: string | null;
     createdAt: string;
     updatedAt: string;

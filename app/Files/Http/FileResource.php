@@ -3,6 +3,8 @@
 namespace App\Files\Http;
 
 use App\Files\File;
+use App\Files\FileKind;
+use App\Files\PictureSizes;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -35,6 +37,8 @@ class FileResource extends JsonResource
             'alt' => $file->alt,
             'sha256' => $file->sha256,
             'url' => $file->url(),
+            // What the library shows in place of the whole picture.
+            'thumbnail' => $file->kind() !== FileKind::IMAGE ? null : ($file->width > PictureSizes::WIDTHS[0] ? app(PictureSizes::class)->url($file, PictureSizes::WIDTHS[0]) : $file->url()),
             'uploadedBy' => $file->uploader?->name,
             'createdAt' => $file->created_at->toIso8601String(),
             'updatedAt' => $file->updated_at->toIso8601String(),
