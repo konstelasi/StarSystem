@@ -2,17 +2,21 @@
 
 namespace App\Webhooks;
 
+use App\Models\SchemaChange;
+use App\Models\SchemaModel;
 use App\Models\Webhook;
 use App\Models\WebhookCall;
 use App\Net\FetchRefused;
 use App\Net\PinnedPost;
 use App\Sites\CurrentSite;
 use App\Sites\SiteLinks;
+use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Calls the addresses that are waiting to hear. A call that fails is tried
@@ -85,6 +89,13 @@ class WebhookSender
         }
 
         try {
+            // Not a try, so the look again costs none.
+            if ($call->waits_for !== null && ! $this->finished($call)) {
+                WebhookCall::query()->whereKey($call->id)->update(['next_at' => now()->addMinute()]);
+
+                return;
+            }
+
             $claimed = $this->claim($call->id);
 
             if ($claimed === null) {
@@ -106,6 +117,41 @@ class WebhookSender
             $this->settle($call->id, $webhook->id, $result);
         } finally {
             $lock->release();
+        }
+    }
+
+    /**
+     * Whether the model a call waits for is done changing: no unfinished save,
+     * and no field still being renamed or retyped in the background.
+     */
+    private function finished(WebhookCall $call): bool
+    {
+        $webhook = Webhook::query()->withoutGlobalScope('site')->find($call->webhook_id);
+
+        if ($webhook === null) {
+            return true;
+        }
+
+        $current = app(CurrentSite::class);
+        $before = $current->has() ? $current->get() : null;
+        $current->set($webhook->site()->firstOrFail());
+
+        try {
+            $model = SchemaModel::query()->find($call->waits_for);
+
+            if ($model === null || $model->isDeleting()) {
+                return true;
+            }
+
+            return ! SchemaChange::query()->where('model_id', $model->id)->whereIn('status', SchemaChange::UNFINISHED)->exists()
+                && ! collect(app(StarDustService::class)->fieldStates($model->stardust_model_id))
+                    ->contains(fn (array $field) => in_array($field['state'], ['renaming', 'retyping'], true));
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        } finally {
+            $before === null ? $current->forget() : $current->set($before);
         }
     }
 
@@ -138,6 +184,7 @@ class WebhookSender
                 'attempts' => $call->attempts + 1,
                 'next_at' => now()->addMinutes(self::WAITS[$call->attempts] ?? 0),
                 'sending_until' => now()->addMinute(),
+                'waits_for' => null,
             ]);
 
             return [$call, $webhook, $due];
@@ -169,7 +216,7 @@ class WebhookSender
 
             // What changed in the meantime waits with it, so an address that is
             // down never has more than one call waiting.
-            foreach (WebhookCall::query()->idle()->where('webhook_id', $webhookId)->whereKeyNot($id)->orderBy('id')->get() as $newer) {
+            foreach (WebhookCall::query()->idle()->where('webhook_id', $webhookId)->whereNull('waits_for')->whereKeyNot($id)->orderBy('id')->get() as $newer) {
                 $call->absorb($newer->changed, $newer->more);
                 $newer->delete();
             }

@@ -3,6 +3,7 @@
 namespace App\Webhooks;
 
 use App\Entries\EntryWritten;
+use App\Files\File;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Event;
@@ -24,6 +25,8 @@ class WebhooksServiceProvider extends ServiceProvider
     {
         // Late, after whatever a module's listener changes about the entry.
         EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(ChangeLog::class)->note($event), 100);
+
+        $this->listenToFiles();
 
         // A queue worker runs for long, so what a job changed is stored when
         // the job ends and goes out with the next send. A job run at once
@@ -48,5 +51,27 @@ class WebhooksServiceProvider extends ServiceProvider
                     ->withoutOverlapping(5);
             });
         }
+    }
+
+    /**
+     * What a published entry shows of a file is its name and alt text, and
+     * whether it is there at all. Telling never fails the change itself.
+     */
+    private function listenToFiles(): void
+    {
+        $tell = fn (File $file) => rescue(fn () => $this->app->make(ChangeLog::class)->file($file));
+
+        File::updated(function (File $file) use ($tell) {
+            if ($file->wasChanged(['original_name', 'alt', 'mime', 'size', 'width', 'height'])) {
+                $tell($file);
+            }
+        });
+        File::restored($tell);
+        // Removing one from the trash for good changes nothing anyone sees.
+        File::deleted(function (File $file) use ($tell) {
+            if (! $file->isForceDeleting()) {
+                $tell($file);
+            }
+        });
     }
 }

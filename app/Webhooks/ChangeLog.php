@@ -6,6 +6,8 @@ use App\Entries\EntryChange;
 use App\Entries\EntryManager;
 use App\Entries\EntryVersions;
 use App\Entries\EntryWritten;
+use App\Files\File;
+use App\Files\FileUses;
 use App\Models\SchemaModel;
 use App\Models\Webhook;
 use App\Models\WebhookCall;
@@ -35,6 +37,14 @@ class ChangeLog
 
     /** @var array<int, true> The sites with more changes than one call names. */
     private array $more = [];
+
+    /**
+     * Changes of a model's fields, by site and model. Each waits until the
+     * fields are rewritten.
+     *
+     * @var array<int, array<int, array{model: string, entry: null, change: string, public: bool}>>
+     */
+    private array $held = [];
 
     /** @var array<int, bool> Whether a site has a webhook to tell. */
     private array $listening = [];
@@ -92,6 +102,53 @@ class ChangeLog
     }
 
     /**
+     * A public model was renamed, or its fields changed. The call waits until
+     * that is finished.
+     */
+    public function schema(SchemaModel $model): void
+    {
+        if ($this->listening($model->tenant_id)) {
+            $this->held[$model->tenant_id][$model->id] = ['model' => $model->slug, 'entry' => null, 'change' => 'updated', 'public' => true];
+            $this->sendAtTheEnd();
+        }
+    }
+
+    /**
+     * A file was renamed, described, thrown away or brought back, which shows
+     * in every published entry that holds it.
+     */
+    public function file(File $file): void
+    {
+        $site = $file->tenant_id;
+
+        if (! $this->listening($site)) {
+            return;
+        }
+
+        $uses = $this->app->make(FileUses::class)->holding($file);
+        $models = SchemaModel::query()->with('fields')->where('status', SchemaModel::ACTIVE)->whereIn('id', array_keys($uses))->get();
+
+        foreach ($models as $model) {
+            if ($this->app->make(PublicAccess::class)->forModel($model) === null) {
+                continue;
+            }
+
+            foreach (array_chunk($uses[$model->id], WebhookCall::MOST_CHANGES) as $ids) {
+                foreach ($this->app->make(EntryManager::class)->getMany($model, $ids) as $entry) {
+                    if ($this->app->make(PublishRule::class)->isPublished($model, $entry)) {
+                        $this->add($model, $entry->id, EntryChange::Updated->value, true);
+                    }
+                }
+
+                // Enough to say there are more.
+                if (isset($this->more[$site])) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
      * Leaves what was gathered with each webhook of its site. Changes join a
      * call that is still waiting.
      *
@@ -99,33 +156,53 @@ class ChangeLog
      */
     public function flush(): bool
     {
-        [$changes, $more] = [$this->changes, $this->more];
-        $this->changes = $this->more = $this->listening = [];
+        [$changes, $more, $held] = [$this->changes, $this->more, $this->held];
+        $this->changes = $this->more = $this->held = $this->listening = [];
 
         foreach ($changes as $site => $list) {
-            $webhooks = Webhook::query()->withoutGlobalScope('site')->where('tenant_id', $site)->where('active', true)->pluck('id');
-
-            foreach ($webhooks as $id) {
-                $this->queue((int) $id, array_values($list), isset($more[$site]));
+            foreach ($this->webhooks($site) as $id) {
+                $this->queue($id, array_values($list), isset($more[$site]));
             }
         }
 
-        return $changes !== [];
+        foreach ($held as $site => $models) {
+            foreach ($this->webhooks($site) as $id) {
+                foreach ($models as $model => $change) {
+                    $this->queue($id, [$change], false, $model);
+                }
+            }
+        }
+
+        return $changes !== [] || $held !== [];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function webhooks(int $site): array
+    {
+        return array_values(Webhook::query()->withoutGlobalScope('site')->where('tenant_id', $site)->where('active', true)->get(['id'])->map(fn (Webhook $webhook) => $webhook->id)->all());
     }
 
     /**
      * @param  list<array{model: string, entry: int|null, change: string, public: bool}>  $changes
+     * @param  int|null  $waitsFor  A model that has to finish changing first. Its call is kept apart, so nothing else waits.
      */
-    private function queue(int $webhookId, array $changes, bool $more): void
+    private function queue(int $webhookId, array $changes, bool $more, ?int $waitsFor = null): void
     {
-        DB::transaction(function () use ($webhookId, $changes, $more) {
+        DB::transaction(function () use ($webhookId, $changes, $more, $waitsFor) {
             // Held, so two requests ending together don't make two calls.
             if (Webhook::query()->withoutGlobalScope('site')->lockForUpdate()->find($webhookId) === null) {
                 return;
             }
 
-            $call = WebhookCall::query()->idle()->where('webhook_id', $webhookId)->orderBy('id')->first()
-                ?? new WebhookCall(['webhook_id' => $webhookId, 'next_at' => now()]);
+            $call = WebhookCall::query()->idle()->where('webhook_id', $webhookId)->where('waits_for', $waitsFor)->orderBy('id')->first()
+                ?? new WebhookCall(['webhook_id' => $webhookId, 'next_at' => now(), 'waits_for' => $waitsFor]);
+
+            // The newest name of a held model is the one to tell.
+            if ($waitsFor !== null) {
+                $call->changed = [];
+            }
 
             $call->absorb($changes, $more);
             $call->save();
@@ -165,7 +242,7 @@ class ChangeLog
      */
     private function tell(): void
     {
-        if ($this->changes === []) {
+        if ($this->changes === [] && $this->held === []) {
             $this->listening = [];
 
             return;

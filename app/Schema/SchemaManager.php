@@ -130,7 +130,7 @@ class SchemaManager
      */
     public function save(SchemaModel $model, ModelSchema $desired, ?int $expectedRev = null, ?User $by = null): SaveResult
     {
-        return $this->locked($model, function () use ($model, $desired, $expectedRev, $by) {
+        return $this->telling($model, fn () => $this->locked($model, function () use ($model, $desired, $expectedRev, $by) {
             // A save that finished between loading $model and taking the
             // lock has moved schema_rev on.
             $model->refresh();
@@ -149,7 +149,7 @@ class SchemaManager
             $this->log(ActivityAction::MODEL_UPDATED, $model, $plan);
 
             return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
-        });
+        }));
     }
 
     /**
@@ -163,14 +163,14 @@ class SchemaManager
         $first = $this->applier->changes($batch)->first() ?? throw (new ModelNotFoundException)->setModel(SchemaChange::class, [$batch]);
         $model = SchemaModel::query()->findOrFail($first->model_id);
 
-        return $this->locked($model, function () use ($model, $batch) {
+        return $this->telling($model, fn () => $this->locked($model, function () use ($model, $batch) {
             $this->applier->retry($model, $batch);
 
             $changes = $this->applier->changes($batch);
             $operations = array_values($changes->map(fn (SchemaChange $change) => Operation::restore($change->op, $change->payload ?? []))->all());
 
             return SaveResult::fromBatch($model, new DiffResult($operations, []), $batch, $changes);
-        });
+        }));
     }
 
     /**
@@ -185,11 +185,11 @@ class SchemaManager
             return new SaveResult(SaveResult::UNCHANGED, $model, (new DiffResult([], []))->toPreview());
         }
 
-        return $this->locked($model, function () use ($model, $unfinished) {
+        return $this->telling($model, fn () => $this->locked($model, function () use ($model, $unfinished) {
             $this->applier->abandon($model, $unfinished['batch']);
 
             return new SaveResult(SaveResult::DONE, $model, (new DiffResult([], []))->toPreview());
-        });
+        }));
     }
 
     /**
@@ -262,6 +262,43 @@ class SchemaManager
                 default => false,
             };
         });
+    }
+
+    /**
+     * Runs $work, and tells the webhooks when it changed what anyone reads of
+     * a public model: its names, or its fields.
+     *
+     * @param  Closure(): SaveResult  $work
+     */
+    private function telling(SchemaModel $model, Closure $work): SaveResult
+    {
+        if (app(PublicAccess::class)->forModel($model) === null) {
+            return $work();
+        }
+
+        $before = $this->publicShape($model->refresh());
+
+        try {
+            return $work();
+        } finally {
+            if ($this->publicShape($model->refresh()) !== $before) {
+                app(ChangeLog::class)->schema($model);
+            }
+        }
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private function publicShape(SchemaModel $model): array
+    {
+        return [
+            $model->slug,
+            $model->label,
+            $model->fields()->orderBy('id')->get()
+                ->map(fn (SchemaField $field) => [$field->id, $field->key, $field->label, $field->type, $field->settings])
+                ->all(),
+        ];
     }
 
     /**
