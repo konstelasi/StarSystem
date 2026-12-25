@@ -180,16 +180,21 @@ final class PageWriter
     }
 
     /**
-     * The purpose comes last, since it is what a long request can lose.
+     * The person's words come last and whole. The purpose is a model's guess,
+     * so it is named as one, and it is what a long request can lose.
      */
     private function request(string $about, string $title, string $purpose, bool $live): string
     {
-        $request = "Write the page \"{$title}\" of this business's website. State no phone number, address, email, price, opening hour, name or figure that isn't in the words below. "
+        $start = "Write the page \"{$title}\" of this business's website. ";
+        $rules = 'State no fact, phone number, address, email, price, opening hour, name or figure that isn\'t in the words at the end. '
             .($live
                 ? 'Leave out what is missing, because this page goes online as soon as it is saved.'
-                : 'Where the page needs one, leave a gap such as [Add your phone number], starting with Add, or with Isi in Indonesian.')
-            ."\n\nThe words:\n{$about}\n\nWhat the page is for: {$purpose}";
+                : 'Where the page needs one, leave a gap such as [Add your phone number], starting with Add, or with Isi in Indonesian.');
+        $before = "\n\nWhat the page is for, as a guess that is no source of facts: ";
+        $words = "\n\nThe words of the person, the only source of facts:\n{$about}";
+        $room = max(0, self::LONGEST_REQUEST - mb_strlen($start.$rules.$before.$words));
+        $guess = $purpose === '' || $room === 0 ? '' : $before.mb_substr($purpose, 0, $room);
 
-        return mb_substr($request, 0, self::LONGEST_REQUEST);
+        return mb_substr($start.$rules.$guess.$words, 0, self::LONGEST_REQUEST);
     }
 }

@@ -101,6 +101,7 @@ final class SitePlanner
         return 'You propose the pages of a small new website for a business. "request" says in the person\'s own words what the business does. '
             .'Propose 3 to '.self::MOST_PAGES.' pages. Exactly one has the kind "home", one the kind "about" and one the kind "contact", and every other has the kind "new". '
             .'Give each a short title of at most '.self::LONGEST_TITLE.' characters, and as its purpose one sentence of at most '.self::LONGEST_PURPOSE.' characters that says what the page is for. '
+            .'A purpose says which questions the page answers and claims nothing about the business. '
             .'Write titles and purposes in the language of the request. Invent no fact, price, name, review or figure, and propose no page that would be empty without ones the request doesn\'t give.';
     }
 

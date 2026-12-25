@@ -72,6 +72,7 @@ class StartPagesTest extends TestCase
         $this->assertSame([true, true, false, false, false, true], array_column($listed, 'fills'));
         $this->assertSame('Who bakes, and since [Add a number].', $listed[0]['purpose']);
         $this->assertCount(3, app(EntryManager::class)->page($pages, null)->rows);
+        $this->assertStringContainsString('claims nothing about the business', (string) json_encode(Http::recorded()[0][0]->data()));
 
         $this->plan()->assertUnprocessable()
             ->assertExactJson(['message' => 'The answer held no page to propose. Try again with a few more words.']);
@@ -139,6 +140,23 @@ class StartPagesTest extends TestCase
         $types = array_column($sent['blocks'], 'type');
         $this->assertNotContains('quote', $types);
         $this->assertNotContains('picture', $types);
+    }
+
+    public function test_the_purpose_of_a_page_is_passed_on_as_a_guess_and_is_what_gets_cut()
+    {
+        $this->starter();
+        $this->connectAi();
+        $this->answer(['blocks' => [$this->block('text', ['body' => '<p>We bake.</p>'])]]);
+        $about = str_repeat('bread ', 249).'bakery';
+        $purpose = str_repeat('deliver ', 24).'for free';
+
+        $this->write(str_repeat('a', 60), about: $about, purpose: $purpose)->assertOk();
+
+        $request = json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true)['request'];
+        $this->assertStringContainsString($about, $request);
+        $this->assertLessThanOrEqual(2000, mb_strlen($request));
+        $this->assertStringContainsString('a guess that is no source of facts: deliver', $request);
+        $this->assertLessThan(strpos($request, 'The words of the person'), strpos($request, 'deliver'));
     }
 
     public function test_the_home_page_is_written_with_no_gap_since_it_is_online_at_once()
@@ -301,9 +319,9 @@ class StartPagesTest extends TestCase
         return ['type' => $type, 'texts' => array_map(fn (string $value, string $text) => ['value' => $value, 'text' => $text], array_keys($texts), $texts)];
     }
 
-    private function write(string $title, bool $home = false): TestResponse
+    private function write(string $title, bool $home = false, string $about = self::ABOUT, string $purpose = 'Who bakes.'): TestResponse
     {
-        return $this->postJson($this->address('/admin/pages/frontend/start/page'), ['about' => self::ABOUT, 'title' => $title, 'purpose' => 'Who bakes.', 'home' => $home]);
+        return $this->postJson($this->address('/admin/pages/frontend/start/page'), compact('about', 'title', 'purpose', 'home'));
     }
 
     /**
