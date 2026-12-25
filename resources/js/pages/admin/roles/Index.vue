@@ -25,7 +25,12 @@ type RoleRow = {
 
 defineProps<{
     roles: RoleRow[];
-    twoFactor: { roles: number[]; editable: boolean; yours: boolean };
+    twoFactor: {
+        roles: number[];
+        editable: boolean;
+        changeable: number[];
+        yours: boolean;
+    };
 }>();
 
 defineOptions({
@@ -137,6 +142,7 @@ const { can } = useAbilities();
             :roles="roles"
             :selected="twoFactor.roles"
             :editable="twoFactor.editable"
+            :changeable="twoFactor.changeable"
             :yours="twoFactor.yours"
         />
     </PageBody>

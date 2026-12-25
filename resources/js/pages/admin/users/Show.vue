@@ -358,7 +358,7 @@ const sentence = (row: Row) =>
                         <Button
                             variant="secondary"
                             :disabled="
-                                busy || devices === 0 || member.elsewhere
+                                busy || devices === null || member.elsewhere
                             "
                             @click="
                                 act((options) =>
