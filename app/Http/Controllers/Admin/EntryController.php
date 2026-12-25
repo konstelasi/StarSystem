@@ -19,12 +19,14 @@ use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
+use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -134,26 +136,53 @@ class EntryController extends Controller
         $this->authorize($request, $model, Ability::ENTRIES_RESTORE, $found);
 
         if ($this->entries->isTrashed($found)) {
-            // Something may have changed while it was away, such as its address
-            // being given to another entry.
-            $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $found->fields), $found);
+            try {
+                $outcome = $this->checked($model, function () use ($request, $model, $entry) {
+                    $current = $this->entryOr404($model, $entry);
 
-            if ($problems !== []) {
-                Inertia::flash('toast', ['type' => 'error', 'message' => "Can't restore it. ".array_values($problems)[0][0]]);
+                    // Something may have changed while it was away, such as its
+                    // address being given to another entry.
+                    $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $current->fields), $current);
+
+                    return $problems !== []
+                        ? array_values($problems)[0][0]
+                        : $this->entries->restore($model, $current, $request->user()?->id);
+                });
+            } catch (LockTimeoutException) {
+                return $this->busy();
+            }
+
+            if (is_string($outcome)) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => "Can't restore it. {$outcome}"]);
 
                 return back(fallback: route('admin.models.entries.trash', $model));
             }
 
-            try {
-                $left = $this->entries->restore($model, $found, $request->user()?->id);
-            } catch (LockTimeoutException) {
-                return $this->busy();
-            }
+            $left = $outcome;
         }
 
         Inertia::flash('toast', $this->restoredToast($left ?? []));
 
         return back(fallback: route('admin.models.entries.trash', $model));
+    }
+
+    /**
+     * Runs $work while no other request of this model is between its entry
+     * checks and its write, so two can't both take what only one may have,
+     * such as an address. A model without checks isn't slowed.
+     *
+     * It is taken before the lock of a single entry, never inside it.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    private function checked(SchemaModel $model, Closure $work): mixed
+    {
+        return $this->checks->isEmpty()
+            ? $work()
+            : Cache::lock("entry-checks:{$model->id}", 30)->block(10, $work);
     }
 
     private function busy(): RedirectResponse
@@ -276,9 +305,11 @@ class EntryController extends Controller
 
     public function store(Request $request, SchemaModel $model): RedirectResponse
     {
-        $fields = $this->validated($request, $model);
-
-        $this->entries->create($model, $fields, $request->user()?->id);
+        try {
+            $this->checked($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['form' => 'Someone else is saving entries of this model. Try again in a moment.']);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry created.']);
 
@@ -337,7 +368,12 @@ class EntryController extends Controller
         $basedOn = $request->validate(['version' => ['nullable', 'integer', 'min:1']])['version'] ?? null;
 
         try {
-            $this->entries->update($model, $entry, $this->validated($request, $model, $found), $request->user()?->id, $basedOn === null ? null : (int) $basedOn);
+            $this->checked($model, function () use ($request, $model, $entry, $basedOn) {
+                // Read again, so the checks see what the last holder wrote.
+                $current = $this->entryOr404($model, $entry);
+
+                $this->entries->update($model, $entry, $this->validated($request, $model, $current), $request->user()?->id, $basedOn === null ? null : (int) $basedOn);
+            });
         } catch (LockTimeoutException) {
             throw ValidationException::withMessages(['form' => self::BUSY]);
         } catch (EntryChangedException) {

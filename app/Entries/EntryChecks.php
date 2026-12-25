@@ -19,6 +19,11 @@ final class EntryChecks extends ExtensionPoint
         return EntryCheck::class;
     }
 
+    public function isEmpty(): bool
+    {
+        return $this->added() === [];
+    }
+
     /**
      * What every check has to say, with the messages for one field together.
      *

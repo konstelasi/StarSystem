@@ -4,6 +4,8 @@ namespace Tests\Feature\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\EntryCheck;
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
 use App\Files\FileStore;
 use App\Models\Role;
@@ -19,9 +21,12 @@ use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use StarDust\Read\Entry;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\ManagesTestModels;
@@ -287,6 +292,32 @@ class EntryControllerTest extends TestCase
             ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => ['title' => 'Changed', 'cover' => $file->uuid]])
             ->assertSessionHasNoErrors();
         $this->assertSame('Changed', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
+    }
+
+    public function test_one_save_of_a_model_at_a_time_passes_the_entry_checks()
+    {
+        $model = $this->create('articles', 'Articles');
+        app(EntryChecks::class)->add('nothing', new class implements EntryCheck
+        {
+            public function problems(SchemaModel $model, array $fields, ?Entry $stored): array
+            {
+                return [];
+            }
+        });
+        $lock = Cache::lock("entry-checks:{$model->id}", 60);
+        $this->assertTrue($lock->get());
+        Sleep::fake(syncWithCarbon: true);
+        $user = User::factory()->create();
+        $store = fn () => $this->actingAs($user)
+            ->post($this->url('admin.models.entries.store', ['model' => $model->id]), ['fields' => ['title' => 'Hello']]);
+
+        $store()->assertSessionHasErrors('form');
+        $this->assertSame([], app(EntryManager::class)->page($model)->rows);
+
+        $lock->release();
+
+        $store()->assertSessionHasNoErrors();
+        $this->assertCount(1, app(EntryManager::class)->page($model)->rows);
     }
 
     public function test_an_entry_of_another_model_or_site_is_not_found()
