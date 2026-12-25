@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Response;
 use Modules\Frontend\FrontendSettings;
 use Modules\Frontend\LlmsText;
+use Modules\Frontend\MainAddress;
+use Modules\Frontend\Sitemap;
 
 /**
  * The files that programs look for at a fixed address, to learn what a site
@@ -26,9 +28,28 @@ class CrawlerController extends Controller
      * Everything may be read, on a site kept out of search too. A search
      * engine has to read a page to learn that it shouldn't list it.
      */
-    public function robots(): Response
+    public function robots(MainAddress $address): Response
     {
-        return $this->file("User-agent: *\nDisallow:\n", 'text/plain');
+        $sitemap = $this->settings->inSearch() ? "\nSitemap: {$address->to('sitemap.xml')}\n" : '';
+
+        return $this->file("User-agent: *\nDisallow:\n".$sitemap, 'text/plain');
+    }
+
+    public function sitemap(Sitemap $sitemap): Response
+    {
+        abort_unless($this->settings->inSearch(), 404);
+
+        // Most hosts send the answer before this starts.
+        defer(fn () => $sitemap->divide());
+
+        return $this->file($sitemap->index(), 'application/xml');
+    }
+
+    public function sitemapFile(Sitemap $sitemap, string $name): Response
+    {
+        $file = $this->settings->inSearch() ? $sitemap->file($name) : null;
+
+        return $this->file($file ?? abort(404), 'application/xml');
     }
 
     private function file(string $body, string $type): Response

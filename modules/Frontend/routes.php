@@ -27,6 +27,8 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
     Route::get('/llms.txt', [CrawlerController::class, 'llms'])->name('frontend.llms');
     // A file of that name in public/ wins, since the web server sends it.
     Route::get('/robots.txt', [CrawlerController::class, 'robots'])->name('frontend.robots');
+    Route::get('/sitemap.xml', [CrawlerController::class, 'sitemap'])->name('frontend.sitemap');
+    Route::get('/sitemap.{name}.xml', [CrawlerController::class, 'sitemapFile'])->where('name', '[a-z0-9.-]+')->name('frontend.sitemap.file');
     Route::fallback([FrontendController::class, 'show'])->name('frontend.page');
 });
 

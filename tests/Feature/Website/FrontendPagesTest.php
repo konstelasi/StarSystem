@@ -10,10 +10,12 @@ use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Modules\Frontend\FrontendRoute;
+use Modules\Frontend\Sitemap;
 use Modules\Frontend\ThemeManager;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
@@ -146,8 +148,47 @@ class FrontendPagesTest extends TestCase
         $this->assertStringNotContainsString('Gone', $llms);
         $this->assertStringNotContainsString('Old', $llms);
 
-        // Switched off, all of it is gone and the pages stay.
+        // The sitemap names a file for each address, and those hold public entries alone.
+        $this->assertStringEndsWith("\nSitemap: {$this->address('/sitemap.xml')}\n", $this->visit('/robots.txt')->getContent());
+        $this->assertSame(['/sitemap.main.xml', '/sitemap.1.xml', '/sitemap.blog.1.xml'], $this->locations('/sitemap.xml'));
+        $this->assertSame(['/', '/blog'], $this->locations('/sitemap.main.xml'));
+        $this->assertSame(['/about'], $this->locations('/sitemap.1.xml'));
+        $listed = $this->locations('/sitemap.blog.1.xml');
+        $this->assertSame(['/blog/hello', '/blog/post-01', '/blog/post-12', 13], [$listed[0], $listed[1], $listed[12], count($listed)]);
+
+        foreach (['/sitemap.2.xml', '/sitemap.blog.2.xml', '/sitemap.blog.0.xml', '/sitemap.blog.xml', '/sitemap.posts.1.xml'] as $path) {
+            $this->visit($path)->assertNotFound();
+        }
+
+        // A large address is divided over files, and together they hold the same entries.
+        Cache::forget("frontend:sitemap:{$this->site->id}:divided");
+        app(Sitemap::class)->divide(5);
+        $this->assertSame(['/sitemap.main.xml', '/sitemap.1.xml', '/sitemap.blog.1.xml', '/sitemap.blog.2.xml', '/sitemap.blog.3.xml'], $this->locations('/sitemap.xml'));
+        $files = array_map(fn (int $n) => $this->locations("/sitemap.blog.{$n}.xml"), [1, 2, 3]);
+        $this->assertSame([5, 5, 3], array_map(count(...), $files));
+        $this->assertSame($listed, array_merge(...$files));
+
+        // A mark that StarDust refuses costs one answer, and the next is whole again.
+        Cache::put("frontend:sitemap:{$this->site->id}:{$posts->id}", [['cursor' => 'nonsense', 'last' => PHP_INT_MAX]]);
+        $this->visit('/sitemap.blog.2.xml')->assertNotFound();
+        $this->assertSame($listed, $this->locations('/sitemap.blog.1.xml'));
+
+        // Kept out of search, the site has no sitemap at all.
         $settings = $this->site->settings;
+        $this->site->update(['settings' => [...$settings, 'frontend' => [...$settings['frontend'], 'search' => false]]]);
+        $this->visit('/sitemap.xml')->assertNotFound();
+        $this->visit('/sitemap.blog.1.xml')->assertNotFound();
+        $this->visit('/robots.txt')->assertOk()->assertDontSee('Sitemap');
+        $this->site->update(['settings' => $settings]);
+
+        // A model that stops being public leaves the sitemap at once.
+        $this->site->update(['settings' => [...$settings, 'public_access' => ['models' => [$settings['public_access']['models'][0]]]]]);
+        $this->assertSame(['/sitemap.main.xml', '/sitemap.1.xml'], $this->locations('/sitemap.xml'));
+        $this->assertSame(['/'], $this->locations('/sitemap.main.xml'));
+        $this->visit('/sitemap.blog.1.xml')->assertNotFound();
+        $this->site->update(['settings' => $settings]);
+
+        // Without the assistants, all that is Markdown is gone and the pages stay.
         $this->site->update(['settings' => [...$settings, 'frontend' => [...$settings['frontend'], 'assistants' => false]]]);
         $this->visit('/llms.txt')->assertNotFound();
         $this->visit('/about.md')->assertNotFound();
@@ -157,7 +198,7 @@ class FrontendPagesTest extends TestCase
         // Another site on this install sees none of it.
         $other = $this->makeSite(Str::lower(Str::random(12)).'.test', 'Other site');
 
-        foreach (['/', '/about', '/blog', '/blog/hello', '/about.md', '/index.md', '/llms.txt'] as $path) {
+        foreach (['/', '/about', '/blog', '/blog/hello', '/about.md', '/index.md', '/llms.txt', '/sitemap.xml', '/sitemap.main.xml', '/sitemap.blog.1.xml'] as $path) {
             $response = $this->get('http://'.$other->domains[0].$path);
 
             $this->assertNotContains($response->getStatusCode(), [500]);
@@ -166,6 +207,26 @@ class FrontendPagesTest extends TestCase
 
         $this->get('http://'.$other->domains[0].'/about')->assertNotFound()->assertSee('Page not found');
         $this->get('http://'.$other->domains[0].'/')->assertOk()->assertSee('Nothing has been published here yet.');
+    }
+
+    /**
+     * The addresses in a sitemap file, as paths on the site.
+     *
+     * @return list<string>
+     */
+    private function locations(string $path): array
+    {
+        $response = $this->visit($path)->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+        $xml = simplexml_load_string($response->getContent());
+        $this->assertNotFalse($xml);
+        $paths = [];
+
+        foreach ($xml->children() as $item) {
+            $this->assertStringStartsWith($this->address('/'), (string) $item->loc);
+            $paths[] = substr((string) $item->loc, strlen($this->address('/')));
+        }
+
+        return $paths;
     }
 
     private function visit(string $path): TestResponse
