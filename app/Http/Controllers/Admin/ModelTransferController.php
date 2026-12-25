@@ -14,6 +14,7 @@ use App\Schema\SchemaException;
 use App\Schema\SchemaManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -44,9 +45,9 @@ class ModelTransferController extends Controller
         $data = $request->validated();
 
         // A file wins over pasted text. Errors go to whichever was used.
-        $file = $request->file('file');
-        $source = $file === null ? 'text' : 'file';
-        $json = $file === null ? PastedSchema::clean((string) ($data['text'] ?? '')) : (string) $file->get();
+        $file = $data['file'] ?? null;
+        $source = $file instanceof UploadedFile ? 'file' : 'text';
+        $json = $file instanceof UploadedFile ? (string) $file->get() : PastedSchema::clean((string) ($data['text'] ?? ''));
 
         try {
             $result = $this->schema->import($json, $data['slug'] ?? null, $data['label'] ?? null, $request->user());
