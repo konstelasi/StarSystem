@@ -33,6 +33,7 @@ type UpdateState = {
     rollback_error: string | null;
     started_at: string;
     finished_at: string | null;
+    database_changed?: boolean;
 };
 
 const props = defineProps<{
@@ -64,7 +65,6 @@ const labels: Record<string, string> = {
     bootstrap: 'Update the content engine',
     caches: 'Clear caches',
     finish: 'Bring the site back',
-    unmigrate: 'Undo the database changes',
     restore: 'Put the previous files back',
 };
 
@@ -197,9 +197,15 @@ const updateError = computed(
             <AlertTitle>The update to {{ state.to }} was undone</AlertTitle>
             <AlertDescription>
                 <p>
-                    A step failed, so StarSystem put version
-                    {{ state.from }} back and your site is running as before.
+                    A step failed, so StarSystem put the files of version
+                    {{ state.from }} back and your site is running again.
                 </p>
+                <p v-if="state.database_changed">
+                    The database keeps what the new version added to it. Version
+                    {{ state.from }} doesn't use those additions, and the next
+                    update carries on from them.
+                </p>
+                <p v-else>The database was not changed.</p>
                 <p class="font-mono text-xs break-all">{{ state.error }}</p>
             </AlertDescription>
         </Alert>
@@ -379,8 +385,9 @@ const updateError = computed(
                 </Alert>
                 <p v-if="available" class="text-sm text-muted-foreground">
                     Back up your database before updating. If a step fails,
-                    StarSystem puts the current version back by itself, but a
-                    backup covers what it can't.
+                    StarSystem puts the current version's files back by itself.
+                    It doesn't undo changes to the database, so your backup is
+                    the way back if the data itself is wrong.
                 </p>
                 <div class="flex flex-wrap gap-2">
                     <Button

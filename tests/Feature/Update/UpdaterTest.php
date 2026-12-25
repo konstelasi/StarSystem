@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Update;
 
+use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
 use App\Update\Release;
 use App\Update\UpdateException;
@@ -11,8 +12,11 @@ use Illuminate\Foundation\Events\MaintenanceModeEnabled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -73,6 +77,12 @@ class UpdaterTest extends TestCase
         }
 
         $this->removeDir($this->base);
+
+        // Making a table ends the test's transaction, so these two would
+        // outlast it.
+        DB::prohibitDestructiveCommands(false);
+        Schema::dropIfExists('ss_update_probe');
+        DB::table('migrations')->where('migration', '2026_12_31_000000_create_ss_update_probe_table')->delete();
 
         parent::tearDown();
     }
@@ -208,6 +218,50 @@ class UpdaterTest extends TestCase
 
         $this->assertFalse($saved['was_down']);
         $this->assertSame(40, strlen((string) $saved['secret']));
+    }
+
+    public function test_an_update_that_fails_after_migrating_is_undone_in_production(): void
+    {
+        DB::prohibitDestructiveCommands(true);
+
+        $migrations = "{$this->base}/migrations";
+        $this->write($migrations, '2026_12_31_000000_create_ss_update_probe_table.php', <<<'PHP'
+            <?php
+
+            use Illuminate\Database\Migrations\Migration;
+            use Illuminate\Support\Facades\Schema;
+
+            return new class extends Migration
+            {
+                public function up(): void
+                {
+                    Schema::create('ss_update_probe', fn ($table) => $table->id());
+                }
+
+                public function down(): void
+                {
+                    Schema::dropIfExists('ss_update_probe');
+                }
+            };
+            PHP);
+        app('migrator')->path($migrations);
+
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'bootstrap');
+
+        $this->mock(StarDustService::class)->shouldReceive('bootstrap')->andThrow(new RuntimeException('No room left.'));
+        $this->drive($updater);
+
+        $final = $updater->state();
+        $this->assertSame('rolled_back', $final['status']);
+        $this->assertTrue($final['database_changed']);
+        $this->assertSame('<?php // old', file_get_contents("{$this->root}/app/App.php"));
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertFalse(app(TickPause::class)->active());
+        $this->assertTrue(Schema::hasTable('ss_update_probe'));
     }
 
     public function test_starting_an_older_or_equal_version_is_refused(): void

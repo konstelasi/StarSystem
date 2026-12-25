@@ -17,8 +17,9 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
 
 /**
- * Updates StarSystem in place, one short step per request, and puts the
- * previous version back if a step fails once the site has been touched.
+ * Updates StarSystem in place, one short step per request. If a step fails
+ * once the site has been touched, the previous version's files go back and
+ * the database keeps what was added, so a migration may only ever add.
  *
  * All progress lives in a state file, never the database, because the
  * database is being migrated. Every step is safe to run again, so a
@@ -35,7 +36,7 @@ class Updater
 
     public const STEPS = ['download', 'extract', 'check', 'pause', 'swap', 'migrate', 'bootstrap', 'caches', 'finish'];
 
-    public const ROLLBACK_STEPS = ['unmigrate', 'restore', 'caches', 'finish'];
+    public const ROLLBACK_STEPS = ['restore', 'caches', 'finish'];
 
     /**
      * Steps that only prepare. When one fails there is nothing to undo.
@@ -121,7 +122,7 @@ class Updater
                 'download_failures' => 0,
                 'units' => [],
                 'added' => [],
-                'batch' => null,
+                'database_changed' => false,
                 'secret' => null,
                 'was_down' => null,
                 'waiting' => null,
@@ -220,10 +221,9 @@ class Updater
             'update:pause' => $this->pauseSite($state),
             'update:swap' => $this->swap($state),
             'update:migrate' => $this->migrate($state),
-            'update:bootstrap' => $this->bootstrap(),
+            'update:bootstrap' => $this->bootstrap($state),
             'update:caches', 'rollback:caches' => $this->clearCaches(),
             'update:finish', 'rollback:finish' => $this->finish($state),
-            'rollback:unmigrate' => $this->unmigrate($state),
             'rollback:restore' => $this->restore($state),
             default => throw new UpdateException("Unknown update step [{$step}]."),
         };
@@ -549,9 +549,12 @@ class Updater
      */
     private function migrate(array &$state): bool
     {
-        // Kept from the first attempt, so a retried migrate still knows
-        // which batches the update added.
-        $state['batch'] ??= $this->lastBatch();
+        // Saved before anything runs, so a request the host kills never
+        // leaves the page claiming the database is as it was.
+        if ($this->migrationsPending()) {
+            $state['database_changed'] = true;
+            $this->save($state);
+        }
 
         if (Artisan::call('migrate', ['--force' => true]) !== 0) {
             throw new UpdateException('The database update failed: '.trim(Artisan::output()));
@@ -560,8 +563,14 @@ class Updater
         return true;
     }
 
-    private function bootstrap(): bool
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function bootstrap(array &$state): bool
     {
+        $state['database_changed'] = true;
+        $this->save($state);
+
         app(StarDustService::class)->bootstrap();
 
         return true;
@@ -574,29 +583,6 @@ class Updater
         }
 
         $this->resetOpcache();
-
-        return true;
-    }
-
-    /**
-     * Undo the migrations the update ran, with the new version's code still
-     * in place, since only it knows how.
-     *
-     * @param  array<string, mixed>  $state
-     */
-    private function unmigrate(array $state): bool
-    {
-        if ($state['batch'] === null) {
-            return true;
-        }
-
-        while (($last = $this->lastBatch()) > $state['batch']) {
-            Artisan::call('migrate:rollback', ['--force' => true]);
-
-            if ($this->lastBatch() >= $last) {
-                throw new UpdateException('The database changes couldn\'t be undone: '.trim(Artisan::output()));
-            }
-        }
 
         return true;
     }
@@ -652,11 +638,17 @@ class Updater
             ->exists();
     }
 
-    private function lastBatch(): int
+    private function migrationsPending(): bool
     {
-        $repository = app('migrator')->getRepository();
+        $migrator = app('migrator');
 
-        return $repository->repositoryExists() ? $repository->getNextBatchNumber() - 1 : 0;
+        if (! $migrator->repositoryExists()) {
+            return true;
+        }
+
+        $files = $migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()]);
+
+        return array_diff(array_keys($files), $migrator->getRepository()->getRan()) !== [];
     }
 
     private function resetOpcache(): void
