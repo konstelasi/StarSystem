@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Api\Content;
+
+use App\Access\Ability;
+use App\Api\ApiCaller;
+use App\Api\Refusal;
+use App\Files\File;
+use App\Files\FileKind;
+use App\Files\FileRejected;
+use App\Files\FileStore;
+use App\Files\FolderPath;
+use App\Files\UploadLimits;
+use Illuminate\Http\UploadedFile;
+
+/**
+ * The site's files for an API key: listing them, reading the details of one
+ * and uploading. Every question can end in a Refusal.
+ */
+final class ContentFiles
+{
+    public const NAMES = ['limit', 'cursor', 'folder', 'kind'];
+
+    private const LONGEST_ALT = 1000;
+
+    public function __construct(
+        private readonly FileStore $store,
+        private readonly FileForms $forms,
+        private readonly UploadLimits $limits,
+    ) {}
+
+    /**
+     * One page of files, newest first.
+     *
+     * @param  array<string, mixed>  $query  Any of NAMES, as an app would send them.
+     * @return array{data: list<array<string, mixed>>, next_cursor: string|null}
+     */
+    public function list(ApiCaller $caller, array $query = []): array
+    {
+        $this->expect($caller, Ability::MEDIA_VIEW);
+
+        foreach (array_keys($query) as $name) {
+            if (! in_array($name, self::NAMES, true)) {
+                throw Refusal::query((string) $name, "\"{$name}\" is not a name this address takes in the query.");
+            }
+        }
+
+        $limit = ListQuery::limit($query['limit'] ?? null);
+        $folder = isset($query['folder']) ? $this->folder($query['folder'], fn (string $message) => Refusal::query('folder', $message)) : null;
+        $kind = $query['kind'] ?? null;
+
+        if ($kind !== null && ! in_array($kind, FileKind::ALL, true)) {
+            throw Refusal::query('kind', 'kind is one of '.implode(', ', FileKind::ALL).'.');
+        }
+
+        $list = (string) json_encode(['files', $folder, $kind]);
+        $files = File::query()->orderByDesc('id');
+
+        if (isset($query['cursor'])) {
+            // The place is the public id, since the number behind it never
+            // leaves the server. A file deleted meanwhile still marks its place.
+            $last = File::withTrashed()->where('uuid', ListMark::read($query['cursor'], $list))->value('id');
+            $files->where('id', '<', $last ?? throw Refusal::cursor());
+        }
+
+        if ($folder !== null) {
+            $files->where('folder', $folder);
+        }
+
+        if ($kind !== null) {
+            FileKind::constrain($files, [$kind]);
+        }
+
+        // One more than asked for tells whether there is another page.
+        $found = $files->limit($limit + 1)->get();
+        $page = $found->take($limit);
+
+        return [
+            'data' => array_values($page->map($this->forms->whole(...))->all()),
+            'next_cursor' => $found->count() > $limit ? ListMark::write($page->last()?->uuid, $list) : null,
+        ];
+    }
+
+    /**
+     * @return array{data: array<string, mixed>}
+     */
+    public function find(ApiCaller $caller, string $id): array
+    {
+        $this->expect($caller, Ability::MEDIA_VIEW);
+
+        return ['data' => $this->forms->whole(File::query()->where('uuid', $id)->first() ?? throw Refusal::fileNotFound())];
+    }
+
+    /**
+     * @return array{data: array<string, mixed>}
+     */
+    public function upload(ApiCaller $caller, mixed $file, mixed $folder = null, mixed $alt = null): array
+    {
+        $this->expect($caller, Ability::MEDIA_UPLOAD);
+
+        if (! $file instanceof UploadedFile || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            throw self::wrong('file', 'One file is required.');
+        }
+
+        if (in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || (int) $file->getSize() > $this->limits->maxFileBytes()) {
+            throw Refusal::tooLarge($this->limits->maxFileBytes(), '/body/file');
+        }
+
+        $folder = $this->folder($folder ?? '', fn (string $message) => self::wrong('folder', $message));
+
+        if ($alt !== null && (! is_string($alt) || mb_strlen($alt) > self::LONGEST_ALT)) {
+            throw self::wrong('alt', 'alt is a text of at most '.self::LONGEST_ALT.' characters.');
+        }
+
+        try {
+            $this->store->inspect($file);
+        } catch (FileRejected $e) {
+            throw Refusal::file($e->getMessage());
+        }
+
+        try {
+            $stored = $this->store->store($file, $folder, $caller->accountId());
+        } catch (FileRejected) {
+            // It passed every check, so the server couldn't write it. The
+            // store has already logged why.
+            throw Refusal::serverError();
+        }
+
+        return ['data' => $this->forms->whole($alt === null ? $stored : $this->store->describe($stored, $alt))];
+    }
+
+    /**
+     * Refuses a caller that lacks this permission for files.
+     *
+     * @param  string  $ability  Ability::MEDIA_VIEW or Ability::MEDIA_UPLOAD.
+     */
+    public function expect(ApiCaller $caller, string $ability): void
+    {
+        if ($caller->key === null) {
+            throw Refusal::keyRequired();
+        }
+
+        if (! $caller->may($ability)) {
+            $word = $ability === Ability::MEDIA_VIEW ? 'see_files' : 'upload_files';
+
+            throw Refusal::permission($word, "This key lacks the permission \"{$word}\".");
+        }
+    }
+
+    /**
+     * @param  callable(string): Refusal  $refuse
+     */
+    private function folder(mixed $folder, callable $refuse): string
+    {
+        if (! is_string($folder)) {
+            throw $refuse('A folder is a path such as 2026/shop.');
+        }
+
+        try {
+            return FolderPath::normalize($folder);
+        } catch (FileRejected $e) {
+            throw $refuse($e->getMessage());
+        }
+    }
+
+    private static function wrong(string $name, string $message): Refusal
+    {
+        return Refusal::validation([['pointer' => "/body/{$name}", 'message' => $message]]);
+    }
+}

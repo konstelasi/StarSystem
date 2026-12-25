@@ -1,6 +1,7 @@
 <?php
 
 use App\Api\Http\EntryController;
+use App\Api\Http\FileController;
 use App\Api\Http\ModelController;
 use App\Api\Http\UnknownAddressController;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +16,10 @@ Route::prefix('api/v1')->name('api.v1.')->group(function () {
 
     Route::get('entries/{model}', [EntryController::class, 'index'])->name('entries.index');
     Route::get('entries/{model}/{id}', [EntryController::class, 'show'])->name('entries.show');
+
+    Route::get('files', [FileController::class, 'index'])->name('files.index');
+    Route::post('files', [FileController::class, 'store'])->name('files.store');
+    Route::get('files/{id}', [FileController::class, 'show'])->name('files.show');
 });
 
 // Asked last, for every other address and method under /api, after routes a

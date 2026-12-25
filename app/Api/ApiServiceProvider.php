@@ -20,7 +20,10 @@ class ApiServiceProvider extends ServiceProvider
             // A closure, not Schedule::command(): that starts a child process
             // through proc_open, which many shared hosts disable.
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
-                $schedule->call(fn (RateLimits $limits) => $limits->prune())->name('api:prune')->dailyAt('04:07');
+                $schedule->call(function (RepeatMarks $repeats, RateLimits $limits) {
+                    $repeats->prune();
+                    $limits->prune();
+                })->name('api:prune')->dailyAt('04:07');
             });
         }
 
