@@ -226,17 +226,26 @@ class ModuleAbilitiesTest extends TestCase
             );
     }
 
-    public function test_a_role_holding_a_switched_off_modules_ability_can_still_be_given_by_someone_without_it()
+    public function test_a_switched_off_modules_ability_counts_when_a_role_is_given()
     {
         $reader = $this->custom('Reader', ['forms.view', Ability::ENTRIES_VIEW]);
         $giver = $this->custom('Giver', [Ability::USERS_VIEW, Ability::USERS_UPDATE, Ability::ENTRIES_VIEW]);
 
-        $this->assertTrue(app(SiteAccess::class)->canAssign($this->memberAs($giver), $reader));
+        $holder = $this->custom('Holder', ['forms.view', Ability::ENTRIES_VIEW]);
+        $without = $this->memberAs($giver);
+        $with = $this->memberAs($holder);
+        $admin = $this->memberAs(Role::ADMINISTRATOR);
+        $access = app(SiteAccess::class);
+
+        $this->assertFalse($access->canAssign($without, $reader));
+        $this->assertTrue($access->canAssign($with, $reader));
+        $this->assertTrue($access->canAssign($admin, $reader));
 
         $this->runForms();
-        app(SiteAccess::class)->forget();
 
-        $this->assertFalse(app(SiteAccess::class)->canAssign($this->memberAs($giver), $reader));
+        $this->assertFalse($access->canAssign($without, $reader));
+        $this->assertTrue($access->canAssign($with, $reader));
+        $this->assertTrue($access->canAssign($admin, $reader));
     }
 
     public function test_copying_a_role_copies_every_row_including_a_switched_off_modules()
