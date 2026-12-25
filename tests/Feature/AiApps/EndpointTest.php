@@ -252,6 +252,15 @@ class EndpointTest extends TestCase
         $this->assertStringContainsString('use propose_change.', $editor->json('result.instructions'));
     }
 
+    public function test_the_tools_that_change_an_entry_say_how_blocks_are_sent()
+    {
+        $tools = array_column($this->newest($this->connected([Ability::ENTRIES_UPDATE]), 'tools/list')->json('result.tools'), null, 'name');
+
+        foreach (['update_entry', 'propose_change'] as $name) {
+            $this->assertStringContainsString('A block that is left out is removed', $tools[$name]['inputSchema']['properties']['fields']['description']);
+        }
+    }
+
     public function test_wrong_arguments_are_named()
     {
         $token = $this->connected();

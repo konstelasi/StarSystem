@@ -201,7 +201,7 @@
                     },
                     "fields": {
                         "type": "object",
-                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list."
+                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list. For a field of type blocks, read the entry first and send every block that should stay, with its id and all of its data. A block that is left out is removed, and a value left out of data is emptied. Send a block that was read with data null back as it is. To change words in one block, use \"replace\" instead."
                     },
                     "replace": {
                         "type": "array",
@@ -262,7 +262,7 @@
                     },
                     "fields": {
                         "type": "object",
-                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list."
+                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list. For a field of type blocks, read the entry first and send every block that should stay, with its id and all of its data. A block that is left out is removed, and a value left out of data is emptied. Send a block that was read with data null back as it is. To change words in one block, use \"replace\" instead."
                     },
                     "replace": {
                         "type": "array",
