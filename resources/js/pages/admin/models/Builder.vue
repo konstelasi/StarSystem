@@ -162,7 +162,7 @@ function finishSave() {
 </script>
 
 <template>
-    <Head :title="`${builder.schema.value.model.label}: fields`" />
+    <Head :title="`Fields of ${builder.schema.value.model.label}`" />
 
     <PageBody class="@container">
         <PageHeader
