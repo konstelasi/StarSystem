@@ -9,16 +9,23 @@ import {
 import type { ModelAbilityRow, ModelChoice, RoleAbility } from '@/types/roles';
 
 /**
- * What a role may do on particular models, one folding row per model. The
- * choices add to the role's areas and never take anything away.
+ * What a role or an API key may do on particular models, one folding row per
+ * model. For a role the choices add to its areas and never take anything away.
  */
-const props = defineProps<{
-    models: ModelChoice[];
-    rows: ModelAbilityRow[];
-    /** The abilities given, by model id. A model with none is left out. */
-    modelValue: Record<number, string[]>;
-    disabled: boolean;
-}>();
+const props = withDefaults(
+    defineProps<{
+        models: ModelChoice[];
+        rows: ModelAbilityRow[];
+        /** The abilities given, by model id. A model with none is left out. */
+        modelValue: Record<number, string[]>;
+        disabled: boolean;
+        /** What a model with nothing ticked says. */
+        empty?: string;
+        /** What one and several of the choices are called. */
+        unit?: [string, string];
+    }>(),
+    { empty: 'Nothing extra', unit: () => ['ability', 'abilities'] },
+);
 
 const emit = defineEmits<{
     'update:modelValue': [value: Record<number, string[]>];
@@ -26,8 +33,14 @@ const emit = defineEmits<{
 
 const selectedFor = (id: number) => props.modelValue[id] ?? [];
 
-function change(id: number, selected: string[]) {
+const usable = (row: ModelAbilityRow, selected: string[]) =>
+    !row.needs || row.needs.some((key) => selected.includes(key));
+
+function change(id: number, ticked: string[]) {
     const next = { ...props.modelValue };
+    const selected = ticked.filter((key) =>
+        props.rows.every((row) => row.key !== key || usable(row, ticked)),
+    );
 
     if (selected.length === 0) {
         delete next[id];
@@ -43,7 +56,10 @@ const rowsFor = (model: ModelChoice): RoleAbility[] =>
     props.rows.map((row) => ({
         key: row.key,
         label: row.label,
-        held: model.held.includes(row.key),
+        held:
+            model.held.includes(row.key) && usable(row, selectedFor(model.id)),
+        choices: row.choices,
+        hint: row.hint,
         own: row.own
             ? { ...row.own, held: model.held.includes(row.own.key) }
             : undefined,
@@ -53,10 +69,10 @@ function summary(id: number): string {
     const count = selectedFor(id).length;
 
     if (count === 0) {
-        return 'Nothing extra';
+        return props.empty;
     }
 
-    return count === 1 ? '1 ability' : `${count} abilities`;
+    return `${count} ${props.unit[count === 1 ? 0 : 1]}`;
 }
 </script>
 
