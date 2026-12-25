@@ -215,6 +215,7 @@ const saveState = computed(() => {
             :values="values"
             :errors="errors"
             :links="names.links"
+            :files="names.files"
             :disabled="processing || !canUpdate"
             :publish-locked="canUpdate ? publishLocked : null"
             :builder-href="
