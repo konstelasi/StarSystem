@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
@@ -20,8 +20,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
+import { useAbilities } from '@/composables/useAbilities';
 import { AiError, askAi } from '@/lib/ai';
 import { destroy, show, test, update } from '@/routes/admin/ai';
+import { index as aiApps } from '@/routes/admin/ai-apps';
+import { index as models } from '@/routes/admin/models';
 
 type Provider = 'anthropic' | 'openai_compatible';
 
@@ -42,6 +45,8 @@ defineOptions({
         breadcrumbs: [{ title: 'AI help', href: show() }],
     },
 });
+
+const { can } = useAbilities();
 
 const form = useForm({
     provider: (props.connection?.provider ?? 'anthropic') as Provider,
@@ -146,6 +151,28 @@ const count = (value: number) => value.toLocaleString();
 
         <div class="grid max-w-5xl items-start gap-8 lg:grid-cols-[1fr_19rem]">
             <form class="grid gap-6" @submit.prevent="save">
+                <p class="text-sm">
+                    This needs a key from the provider. A ChatGPT or Claude
+                    subscription doesn't include one. If you have a
+                    subscription, you can
+                    <Link
+                        v-if="can('keys.view')"
+                        :href="aiApps()"
+                        class="underline underline-offset-4"
+                    >
+                        connect the app to this site
+                    </Link>
+                    <template v-else>connect the app to this site</template>
+                    so it works on your entries, or have it write a model with
+                    <Link
+                        v-if="can('models.import')"
+                        :href="models()"
+                        class="underline underline-offset-4"
+                    >
+                        Import on the Models page</Link
+                    ><template v-else>Import on the Models page</template>.
+                </p>
+
                 <RadioGroup
                     v-model="form.provider"
                     class="gap-0 divide-y rounded-md border"

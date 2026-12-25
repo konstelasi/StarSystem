@@ -47,7 +47,7 @@ Create `modules/Notes/module.json`.
 }
 ```
 
-`name` has to match the folder. `slug` is the module's name in addresses and abilities, so the ability `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) lists every key a page can have.
+`name` has to match the folder. `slug` is the module's name in addresses and abilities, so the ability `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) in StarSystem's source code lists every key a page can have.
 
 ## Write the PHP
 
@@ -377,8 +377,8 @@ On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.e
 | The module switched itself off | Its provider threw an error. The Modules page shows it. |
 | The page says it could not load its data | `NotesProps` threw an error, which is in `storage/logs`. |
 | The page says it could not be loaded | The script failed. The browser's console shows why. |
-| A change to `notes.js` or `notes.css` doesn't show | Browsers keep these files for an hour. Raise `version` in `module.json`, then press **Apply update** on the Modules page. |
-| The whole admin fails | Create an empty file named `safe-mode` in `storage/`. No module loads until you delete it. |
+| A change to `notes.js` or `notes.css` doesn't show | The address of each file changes when the file does, so reload the page. If it still shows the old one, check that the file on the server is the new one. |
+| The whole admin fails | Create an empty file named `safe-mode` in `storage/`. Only the modules that ship with StarSystem load until you delete it. Write `all` into the file to stop those too. `STARSYSTEM_SAFE_MODE=true` and `STARSYSTEM_SAFE_MODE=all` in `.env` do the same. |
 
 ## Building with Vite
 

@@ -80,6 +80,20 @@ class Role extends Model
         return $this->system && $this->tenant_id === null && $this->name === self::ADMINISTRATOR;
     }
 
+    /**
+     * One line on what someone with this role may do, for whoever hands it
+     * out. The built-in roles are locked, so their lines are written out.
+     */
+    public function description(): string
+    {
+        return match ($this->system && $this->tenant_id === null ? $this->name : null) {
+            self::ADMINISTRATOR => 'Can do everything on this site, including its users, roles and settings.',
+            self::EDITOR => 'Writes, publishes and deletes entries and manages files. Can\'t change models, users or settings.',
+            self::VIEWER => 'Can look at entries and files, and can\'t change anything.',
+            default => 'A role made for this site. It may do what was chosen for it on the Roles page.',
+        };
+    }
+
     public static function builtIn(string $name): self
     {
         return static::query()->whereNull('tenant_id')->where('name', $name)->firstOrFail();

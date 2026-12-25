@@ -67,8 +67,11 @@ class ApiKeyControllerTest extends TestCase
                 ->where('permissions.0.may', ['See all Posts, drafts too', 'Create Posts', 'Edit Posts it created'])
                 ->where('files', ['See files'])
                 ->where('changeable', true)
+                ->where('apiUrl', url('/api/v1'))
                 ->hasFlash('secret'));
         $token = $page->viewData('page')['flash']['secret'];
+        $this->assertStringNotContainsString($token, json_encode($page->viewData('page')['props']));
+        $this->get(route('admin.keys.index'))->assertInertia(fn (Assert $page) => $page->where('apiUrl', url('/api/v1')));
         $this->assertSame($key->id, $this->keys()->authenticate($token, '10.0.0.1')->id);
 
         $this->get(route('admin.keys.show', $key))->assertInertia(fn (Assert $page) => $page->missingFlash('secret'));

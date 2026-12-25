@@ -39,6 +39,8 @@ type ModelRow = {
 
 const props = defineProps<{
     models: ModelRow[];
+    /** Null for someone who may not import. */
+    assistantText: string | null;
 }>();
 
 defineOptions({
@@ -88,6 +90,14 @@ const existingSlugs = computed(() => props.models.map((model) => model.slug));
                     A model defines the fields an entry has, like Article or
                     Page.
                 </CardDescription>
+                <template v-if="assistantText">
+                    <p class="text-sm text-muted-foreground">
+                        You can also let ChatGPT or Claude write one for you.
+                    </p>
+                    <Button variant="secondary" @click="importOpen = true">
+                        Use an assistant
+                    </Button>
+                </template>
             </CardHeader>
         </Card>
 
@@ -215,6 +225,9 @@ const existingSlugs = computed(() => props.models.map((model) => model.slug));
             v-model:open="createOpen"
             :existing-slugs="existingSlugs"
         />
-        <ImportModelDialog v-model:open="importOpen" />
+        <ImportModelDialog
+            v-model:open="importOpen"
+            :assistant-text="assistantText"
+        />
     </PageBody>
 </template>
