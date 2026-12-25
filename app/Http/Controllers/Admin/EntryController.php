@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\CheckedRestore;
 use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
@@ -11,7 +12,6 @@ use App\Entries\EntryFiles;
 use App\Entries\EntryLinks;
 use App\Entries\EntryList;
 use App\Entries\EntryManager;
-use App\Entries\EntryRestorer;
 use App\Entries\RestoredEntry;
 use App\Files\File;
 use App\Http\Controllers\Controller;
@@ -53,7 +53,7 @@ class EntryController extends Controller
         private readonly EntryChecks $checks,
         private readonly CheckedWrites $writes,
         private readonly PublishRule $publishing,
-        private readonly EntryRestorer $restorer,
+        private readonly CheckedRestore $restores,
         private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
     ) {}
@@ -145,20 +145,8 @@ class EntryController extends Controller
         $restored = new RestoredEntry(false, []);
 
         if ($this->entries->isTrashed($found)) {
-            $by = $this->user($request);
-
             try {
-                $restored = $this->writes->run($model, function () use ($by, $model, $entry) {
-                    $current = $this->entryOr404($model, $entry);
-
-                    // Something may have changed while it was away, such as its
-                    // address being given to another entry.
-                    $problems = $this->checks->problems($model, $this->entries->withSetAside($model, $current->fields), $current, $by);
-
-                    return $problems !== []
-                        ? array_values($problems)[0][0]
-                        : $this->restorer->restore($model, $current, $by);
-                });
+                $restored = $this->restores->restore($model, $entry, $this->user($request)) ?? abort(404);
             } catch (LockTimeoutException) {
                 return $this->busy();
             }
@@ -248,7 +236,7 @@ class EntryController extends Controller
         $query = $list->read($model, $request->query(), $this->links->hiddenKeys($model, $this->user($request)));
 
         try {
-            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match);
+            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order);
         } catch (InvalidCursorException) {
             abort(404);
         }
@@ -288,8 +276,12 @@ class EntryController extends Controller
                 // What this account may do to this entry, which depends on who
                 // made it. The server asks again when the action arrives.
                 'can' => $this->can($request, $model, $entry),
+                // Nothing in the trash is online, whatever its box says.
+                'state' => $trashed ? null : $this->publishing->state($model, $entry),
             ])->values()),
             'mine' => $mine,
+            'sort' => $query->sort,
+            'sortable' => $query->sortable,
             'filters' => [
                 'fields' => $query->fields,
                 'values' => (object) $query->values,
@@ -362,6 +354,7 @@ class EntryController extends Controller
                 // Why not, when it is published and this account may not publish.
                 'refused' => $refused,
                 'published' => $this->publishing->isPublished($model, $found),
+                'state' => $this->publishing->state($model, $found),
             ],
             // The published box, when this account may not change it.
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),

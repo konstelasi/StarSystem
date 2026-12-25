@@ -22,6 +22,8 @@ export type VersionPage = {
     data: VersionRow[];
     /** Ask for versions older than this one, or null when there are none. */
     next: number | null;
+    /** How many older versions this account may delete. */
+    deletable: number;
     limits: VersionLimits;
 };
 
