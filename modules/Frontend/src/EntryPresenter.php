@@ -80,13 +80,14 @@ class EntryPresenter
         $fields = [];
 
         foreach ($model->fields as $field) {
+            $value = $this->value($entry, $field);
             $fields[$field->key] = [
                 'label' => $field->label,
                 'type' => $field->type,
-                'value' => $entry->fields[$field->key] ?? null,
+                'value' => $value,
                 'labels' => $this->optionLabels($field),
                 'date_only' => (bool) ($field->settings['date_only'] ?? false),
-                'text' => $this->types->moduleText($field->type, $entry->fields[$field->key] ?? null, $field->settings),
+                'text' => $this->types->moduleText($field->type, $value, $field->settings),
             ];
         }
 
@@ -138,7 +139,7 @@ class EntryPresenter
                 continue;
             }
 
-            foreach (BlockList::read($entry->fields[$field->key] ?? null) as $block) {
+            foreach (BlockList::read($this->value($entry, $field)) as $block) {
                 $type = $this->blockTypes->find($block['type']);
 
                 if ($type === null) {
@@ -196,6 +197,18 @@ class EntryPresenter
     }
 
     /**
+     * What the entry holds in a field, without its hidden blocks. Everything
+     * a theme receives is read through this, since a theme can ask for the
+     * value itself.
+     */
+    private function value(Entry $entry, SchemaField $field): mixed
+    {
+        $value = $entry->fields[$field->key] ?? null;
+
+        return $field->type === 'blocks' ? BlockList::visible($value) : $value;
+    }
+
+    /**
      * The address of an entry. The home page entry is the site's root.
      */
     public function address(FrontendRoute $route, string $slug): string
@@ -219,7 +232,7 @@ class EntryPresenter
         $uuids = [];
 
         foreach ($model->fields as $field) {
-            array_push($uuids, ...FieldFiles::ids($field, $entry->fields[$field->key] ?? null));
+            array_push($uuids, ...FieldFiles::ids($field, $this->value($entry, $field)));
         }
 
         if ($uuids === []) {

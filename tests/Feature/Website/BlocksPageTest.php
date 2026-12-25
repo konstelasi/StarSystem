@@ -276,6 +276,42 @@ class BlocksPageTest extends TestCase
         $this->assertStringContainsString('id="block-imported"', $this->page('<p>Again.</p>'));
     }
 
+    public function test_a_hidden_block_reaches_neither_the_page_nor_anything_made_from_it()
+    {
+        $photo = $this->file('holiday.jpg', 'image/jpeg');
+        $blocks = [
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Marzipan week', 'text' => 'Only marzipan.', 'picture' => $photo->uuid], 'hidden' => true],
+            ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>We bake at six.</p>']],
+        ];
+        $html = $this->page($blocks);
+        $markdown = app(PageRenderer::class)->markdown($this->match($blocks));
+
+        $this->assertStringContainsString('<meta name="description" content="We bake at six.">', $html);
+
+        foreach ([$html, $markdown] as $given) {
+            $this->assertStringContainsString('We bake at six.', $given);
+            $this->assertStringNotContainsStringIgnoringCase('marzipan', $given);
+            $this->assertStringNotContainsString('holiday.jpg', $given);
+            $this->assertStringNotContainsString('aaaaaaaa', $given);
+        }
+
+        // A theme can ask for the value itself, also of an entry in a list.
+        $entry = new Entry(1, 1, 1, ['slug' => 'about', 'title' => 'Welcome', 'content' => $blocks], CarbonImmutable::parse('2026-10-22'), null);
+        $presenter = app(EntryPresenter::class);
+
+        foreach ([$presenter->present($entry, $this->model, $this->route), $presenter->outline($entry, $this->model, $this->route)] as $page) {
+            $this->assertSame(['bbbbbbbb'], array_column($page->raw('content'), 'id'));
+            $this->assertStringNotContainsStringIgnoringCase('marzipan', json_encode([$page->fields(), $page->raw('content'), $page->text('content'), $page->description()]));
+        }
+
+        // With every block hidden the field has nothing to show.
+        $hidden = new Entry(1, 1, 1, ['slug' => 'about', 'title' => 'Welcome', 'content' => [$blocks[0]]], CarbonImmutable::parse('2026-10-22'), null);
+        $page = $presenter->present($hidden, $this->model, $this->route);
+
+        $this->assertFalse($page->has('content'));
+        $this->assertNull($page->picture());
+    }
+
     /**
      * @param  list<array<string, mixed>>|string  $blocks
      * @param  array<string, mixed>  $more

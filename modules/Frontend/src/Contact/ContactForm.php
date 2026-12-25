@@ -76,8 +76,8 @@ final class ContactForm
     }
 
     /**
-     * Whether the form's page has a Contact form block, which shows the form
-     * even in a theme that never prints it on its own.
+     * Whether the form's page has a Contact form block a visitor gets, which
+     * shows the form even in a theme that never prints it on its own.
      */
     public function isInBlocks(): bool
     {
@@ -88,7 +88,7 @@ final class ContactForm
         }
 
         foreach ($match->model->fields as $field) {
-            if ($field->type === 'blocks' && in_array(ContactBlock::KEY, array_column(BlockList::read($match->entry->fields[$field->key] ?? null), 'type'), true)) {
+            if ($field->type === 'blocks' && in_array(ContactBlock::KEY, array_column(BlockList::read(BlockList::visible($match->entry->fields[$field->key] ?? null)), 'type'), true)) {
                 return true;
             }
         }

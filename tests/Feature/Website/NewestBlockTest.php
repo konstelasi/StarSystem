@@ -44,12 +44,15 @@ class NewestBlockTest extends TestCase
         config(['starsystem.multisite' => true]);
 
         $pages = $this->model('pages', new FieldSpec((string) Str::uuid(), 'content', 'Content', 'blocks'));
-        $news = $this->model('news');
+        $news = $this->model('news', new FieldSpec((string) Str::uuid(), 'story', 'Story', 'blocks'));
         $secret = $this->model('secret');
         $entries = app(EntryManager::class);
 
         foreach (range(1, 5) as $n) {
-            $entries->create($news, ['slug' => "bread-{$n}", 'title' => "Bread {$n}", 'published' => 1]);
+            $entries->create($news, ['slug' => "bread-{$n}", 'title' => "Bread {$n}", 'published' => 1, 'story' => [
+                ['id' => 'aaaaaaaa', 'type' => 'text', 'data' => ['body' => '<p>Marzipan week.</p>'], 'hidden' => true],
+                ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>Rye bread.</p>']],
+            ]]);
         }
 
         $entries->create($news, ['slug' => 'unbaked', 'title' => 'Unbaked draft', 'published' => 0]);
@@ -92,6 +95,15 @@ class NewestBlockTest extends TestCase
 
         $this->assertStringContainsString('## One more look', $markdown);
         $this->assertStringContainsString('[Bread 5](http://'.$this->site->domains[0].'/news/bread-5.md)', $markdown);
+        // A block hidden in a listed entry stays away from the list that shows it.
+        $list = $this->get('http://'.$this->site->domains[0].'/news')->assertOk()->getContent();
+        $llms = $this->get('http://'.$this->site->domains[0].'/llms.txt')->assertOk()->getContent();
+
+        foreach ([$html, $markdown, $list, $llms] as $given) {
+            $this->assertStringNotContainsString('Marzipan', $given);
+        }
+
+        $this->assertStringContainsString('Rye bread.', $list);
         $this->assertStringNotContainsString('Which list', $markdown);
         $this->assertStringNotContainsString('Nowhere', $markdown);
     }
