@@ -73,6 +73,7 @@ class StarterSiteTest extends TestCase
 
         $this->start()->assertSessionHasErrors('start');
         $this->assertSame(['news', 'pages'], $this->slugs());
+        $this->assertSame('working', $this->parts()[0]['props']['state']);
 
         // With the way clear it carries on, without a second Pages.
         SchemaModel::query()->whereKey($blocker->id)->update(['slug' => 'old-news']);

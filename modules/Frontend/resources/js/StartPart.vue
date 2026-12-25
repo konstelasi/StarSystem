@@ -115,13 +115,21 @@ const text = { fontSize: '0.875rem' };
                     then try again.
                 </p>
                 <InputError :message="form.errors.start" />
-                <div>
+                <div :style="row">
                     <Button :disabled="form.processing" @click="make">
                         {{
                             state === 'working' || form.errors.start
                                 ? 'Try again'
                                 : 'Make the starter site'
                         }}
+                    </Button>
+                    <Button
+                        v-if="state === 'working'"
+                        variant="ghost"
+                        :disabled="form.processing"
+                        @click="close"
+                    >
+                        Close
                     </Button>
                 </div>
             </template>

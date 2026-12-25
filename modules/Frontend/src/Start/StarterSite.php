@@ -100,11 +100,12 @@ final class StarterSite
     }
 
     /**
-     * Puts the last message away for good.
+     * Puts the box on the dashboard away for good, once it is made or when a
+     * run that keeps failing is given up.
      */
     public function close(): void
     {
-        if ($this->state() === 'done') {
+        if (in_array($this->state(), ['working', 'done'], true)) {
             $this->store([...$this->stored(), 'state' => 'closed']);
         }
     }
