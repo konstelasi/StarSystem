@@ -101,4 +101,43 @@ class PhotoLocationTest extends TestCase
 
         app(FileStore::class)->store($this->upload('oven.jpg', "\xFF\xD8\xFF\xE1\xFF\xFFshort"));
     }
+
+    /** Cleans $bytes and returns what comes out. */
+    private function cleaned(string $bytes): string
+    {
+        $this->disk->put('in.jpg', $bytes);
+        JpegMetadata::withoutLocation($this->disk->path('in.jpg'), $this->disk->path('out.jpg'));
+
+        return (string) $this->disk->get('out.jpg');
+    }
+
+    public function test_a_jpeg_made_of_thousands_of_segments_is_refused()
+    {
+        $this->expectException(FileRejected::class);
+
+        $this->cleaned("\xFF\xD8".str_repeat($this->segment(0xFE, ''), 6000)."\xFF\xD9");
+    }
+
+    public function test_pixel_data_full_of_ff_bytes_is_copied_as_it_is_and_quickly()
+    {
+        // The odd byte puts an FF at the end of one read and its pair in the next.
+        $pixels = 'x'.str_repeat("\xFF\x00", 524288).str_repeat("\xFF\xD0", 8);
+        $photo = "\xFF\xD8".$this->segment(0xDA, "\x01\x01\0\0\x3F\0").$pixels."\xFF\xD9";
+
+        $started = microtime(true);
+        $cleaned = $this->cleaned($photo);
+
+        $this->assertSame($photo, $cleaned);
+        $this->assertLessThan(2.0, microtime(true) - $started);
+    }
+
+    public function test_stray_and_fill_bytes_between_segments_are_dropped()
+    {
+        $table = $this->segment(0xC4, 'TABLE');
+
+        $this->assertSame(
+            "\xFF\xD8".$table."\xFF\xD9",
+            $this->cleaned("\xFF\xD8".str_repeat("\0", 200000).str_repeat("\xFF", 200000).substr($table, 1)."\xFF\xD9"),
+        );
+    }
 }

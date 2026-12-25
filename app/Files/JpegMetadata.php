@@ -2,6 +2,8 @@
 
 namespace App\Files;
 
+use Closure;
+
 /**
  * Reads and cleans what a camera writes into a JPEG. A phone puts the place a
  * photo was taken into it, and every upload is public.
@@ -17,6 +19,9 @@ final class JpegMetadata
 
     private const EXIF = "Exif\0\0";
 
+    /** A camera writes a few dozen. A file with thousands is made to keep the server busy. */
+    private const MOST_MARKERS = 5000;
+
     /** Bytes per value of each TIFF type. */
     private const TYPE_SIZES = [1 => 1, 2 => 1, 3 => 2, 4 => 4, 5 => 8, 6 => 1, 7 => 1, 8 => 2, 9 => 4, 10 => 8, 11 => 4, 12 => 8, 13 => 4];
 
@@ -31,6 +36,11 @@ final class JpegMetadata
     private $in;
 
     private string $buffer = '';
+
+    /** The read position in the buffer, so that taking a byte doesn't copy the rest. */
+    private int $at = 0;
+
+    private int $markers = 0;
 
     /** @param resource $in */
     private function __construct($in)
@@ -316,17 +326,30 @@ final class JpegMetadata
     /** The next marker, skipping fill and stray bytes, or null at the end of the file. */
     private function marker(): ?int
     {
+        if (++$this->markers > self::MOST_MARKERS) {
+            throw self::damaged();
+        }
+
+        $this->skip(fn () => strcspn($this->buffer, "\xFF", $this->at));
+        $this->skip(fn () => strspn($this->buffer, "\xFF", $this->at));
+
         $byte = $this->take(1);
 
-        while ($byte !== '' && $byte !== "\xFF") {
-            $byte = $this->take(1);
-        }
-
-        while ($byte === "\xFF") {
-            $byte = $this->take(1);
-        }
-
         return $byte === '' ? null : ord($byte);
+    }
+
+    /**
+     * Steps over a run of bytes in one go, reading on while it reaches the end
+     * of the buffer.
+     *
+     * @param  Closure(): int  $run  how long the run is from the read position
+     */
+    private function skip(Closure $run): void
+    {
+        do {
+            $this->fill(1);
+            $this->at += $run();
+        } while ($this->at === strlen($this->buffer) && ! feof($this->in));
     }
 
     private function segment(int $marker): string
@@ -357,37 +380,22 @@ final class JpegMetadata
         while (true) {
             $this->fill(2);
 
-            if (strlen($this->buffer) < 2) {
-                fwrite($out, $this->buffer);
-                $this->buffer = '';
+            if (preg_match('/\xFF[^\x00\xD0-\xD7\xFF]/', $this->buffer, $found, PREG_OFFSET_CAPTURE, $this->at)) {
+                fwrite($out, $this->take($found[0][1] - $this->at));
 
                 return;
             }
 
-            $at = strpos($this->buffer, "\xFF");
+            $left = strlen($this->buffer) - $this->at;
 
-            if ($at === false) {
-                fwrite($out, $this->buffer);
-                $this->buffer = '';
+            if ($left < 2) {
+                fwrite($out, $this->take($left));
 
-                continue;
-            }
-
-            if ($at > 0) {
-                fwrite($out, $this->take($at));
-
-                continue;
-            }
-
-            $next = ord($this->buffer[1]);
-
-            if ($next === 0x00 || ($next >= 0xD0 && $next <= 0xD7)) {
-                fwrite($out, $this->take(2));
-            } elseif ($next === 0xFF) {
-                fwrite($out, $this->take(1));
-            } else {
                 return;
             }
+
+            // An FF at the end may be the first half of the next marker.
+            fwrite($out, $this->take(str_ends_with($this->buffer, "\xFF") ? $left - 1 : $left));
         }
     }
 
@@ -395,16 +403,17 @@ final class JpegMetadata
     {
         $this->fill($length);
 
-        $taken = substr($this->buffer, 0, $length);
-        $this->buffer = substr($this->buffer, strlen($taken));
+        $taken = substr($this->buffer, $this->at, $length);
+        $this->at += strlen($taken);
 
         return $taken;
     }
 
     private function fill(int $length): void
     {
-        while (strlen($this->buffer) < $length && ! feof($this->in)) {
-            $this->buffer .= (string) fread($this->in, self::CHUNK);
+        while (strlen($this->buffer) - $this->at < $length && ! feof($this->in)) {
+            $this->buffer = substr($this->buffer, $this->at).fread($this->in, self::CHUNK);
+            $this->at = 0;
         }
     }
 
