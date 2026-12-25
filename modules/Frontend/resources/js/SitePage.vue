@@ -22,6 +22,8 @@ import ContactSection from './ContactSection.vue';
 import type { ContactFields } from './ContactSection.vue';
 import LookSection from './LookSection.vue';
 import OldAddressesSection from './OldAddressesSection.vue';
+import { pagesToChoose } from './sitePages';
+import type { PageList } from './sitePages';
 import { forSaving, newRoute } from './siteRoutes';
 import type { SiteModel, SiteRoute } from './siteRoutes';
 import SiteTabs from './SiteTabs.vue';
@@ -65,6 +67,8 @@ const props = defineProps<{
     logo_url: string | null;
     color: string | null;
     routes: SiteRoute[];
+    /** The pages at the saved root address, or null when there are none to offer. */
+    pages: PageList | null;
     /** The owner's old addresses, one a line. */
     oldAddresses: string;
     models: SiteModel[];
@@ -108,6 +112,11 @@ const missingPage = computed(() =>
 
 /** The form sits on a page at the root, so a model has to have that address. */
 const hasRoot = computed(() => form.routes.some((row) => row.path === ''));
+
+/** The pages to choose the home page and the contact page from, or null to type. */
+const choosable = computed(() =>
+    pagesToChoose(props.pages, props.routes, form.routes),
+);
 
 /** The theme shown as chosen: the default one while the site has none. */
 const chosen = computed(() => form.theme ?? props.defaultTheme);
@@ -388,6 +397,7 @@ function save() {
                     :errors="form.errors"
                     :disabled="!editable"
                     :has-root="hasRoot"
+                    :pages="choosable"
                     :hidden-by="hidesForm"
                     :missing-page="missingPage"
                     :mail="mail"
@@ -440,6 +450,7 @@ function save() {
                         :position="position"
                         :models="models"
                         :choices="modelsFor(route)"
+                        :pages="choosable"
                         :editable="editable"
                         :error="form.errors[`routes.${position}`]"
                         :fresh="added.has(rowKeys[position])"

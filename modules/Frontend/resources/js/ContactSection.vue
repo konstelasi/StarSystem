@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Input, InputError, Label } from '@starsystem/ui';
+import PagePicker from './PagePicker.vue';
+import type { RootPage } from './sitePages';
 
 export type ContactFields = {
     /** The address of the page that shows the form, or empty for no form. */
@@ -12,6 +14,8 @@ defineProps<{
     errors: Partial<Record<`contact.${keyof ContactFields}`, string>>;
     disabled: boolean;
     hasRoot: boolean;
+    /** The pages to choose from, or null to type the address. */
+    pages: RootPage[] | null;
     mail: boolean;
     mayChooseRecipient: boolean;
     /** The chosen theme's name when it never prints the form. */
@@ -46,18 +50,20 @@ const contact = defineModel<ContactFields>({ required: true });
         </p>
 
         <div class="frontend-field">
-            <Label for="contact-page">Show a contact form on this page</Label>
-            <Input
+            <Label for="contact-page">Page with the contact form</Label>
+            <PagePicker
                 id="contact-page"
                 v-model="contact.page"
-                autocomplete="off"
-                spellcheck="false"
-                maxlength="120"
+                :pages="pages"
+                none="No form"
                 placeholder="contact"
                 :disabled="disabled || !hasRoot"
             />
             <p v-if="!hasRoot" class="frontend-note">
-                Under Addresses, leave one model's address empty first.
+                Under Pages and menu, leave one model's address empty first.
+            </p>
+            <p v-else-if="pages !== null" class="frontend-note">
+                The form shows once that page is published.
             </p>
             <p v-else class="frontend-note">
                 The address of a page right after your domain, such as

@@ -12,6 +12,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@starsystem/ui';
+import PagePicker from './PagePicker.vue';
+import type { RootPage } from './sitePages';
 import {
     addressFields,
     descriptionFields,
@@ -34,6 +36,8 @@ const props = defineProps<{
     models: SiteModel[];
     /** The models this row can take. */
     choices: SiteModel[];
+    /** The pages the home page is chosen from, or null to type its address. */
+    pages: RootPage[] | null;
     editable: boolean;
     error?: string;
     /** Added just now, so it starts with "Set up" open. */
@@ -137,17 +141,15 @@ function mark(field: SiteField): string {
         </Label>
 
         <div v-else class="frontend-field">
-            <Label :for="`home-${position}`">Home page entry</Label>
-            <Input
+            <Label :for="`home-${position}`">Home page</Label>
+            <PagePicker
                 :id="`home-${position}`"
                 :model-value="route.home_slug ?? ''"
-                autocomplete="off"
-                spellcheck="false"
+                :pages="pages"
+                none="No home page"
                 placeholder="The address of the entry shown at /"
                 @update:model-value="
-                    (value) =>
-                        (route.home_slug =
-                            String(value) === '' ? null : String(value))
+                    (value) => (route.home_slug = value === '' ? null : value)
                 "
             />
         </div>
