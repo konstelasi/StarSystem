@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Frontend\PageCheck;
+use Modules\Frontend\PageCheckForApps;
 use RuntimeException;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
@@ -207,6 +208,23 @@ class PageCheckTest extends TestCase
         $this->assertCount(10, $this->problems($ten));
         $this->assertSame($this->problems($ten), $this->problems($twenty));
         $this->assertSame($this->queries($ten), $this->queries($twenty));
+    }
+
+    public function test_whoever_can_wait_hears_that_not_every_link_was_followed()
+    {
+        $entries = app(EntryManager::class);
+        $links = fn (int $count) => implode('', array_map(fn (int $n) => "<p><a href=\"https://another.test/{$n}\">Read</a></p>", range(1, $count)));
+        $within = $entries->create($this->pages, ['slug' => 'within', 'title' => 'Within', 'published' => 1, 'body' => $links(20)]);
+        $over = $entries->create($this->pages, ['slug' => 'over', 'title' => 'Over', 'published' => 1, 'body' => $links(21)]);
+        $this->drain();
+
+        // The form of an entry stays quiet. An app is told, so it doesn't call the page fine.
+        $this->assertSame([], $this->problems($over));
+
+        $this->freezeTime();
+        $app = app(PageCheckForApps::class);
+        $this->assertSame(['Not every link on this page was followed, so check the others by hand.'], $app->problems($this->pages, $over));
+        $this->assertSame([], $app->problems($this->pages, $within));
     }
 
     /**

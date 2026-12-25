@@ -80,7 +80,7 @@ Tick "See files" and "Set the alt text of files" when you connect it. Neither is
 
 ## Find what a visitor would trip over
 
-Ask the app to "check our pages for dead links and leftover text, and suggest corrections". It gets the same sentences the form of an entry shows, such as a link that leads to no page or "[Your phone number]" that nobody replaced. The check changes nothing. A correction is saved or suggested the way any other change is, so what the app may do decides which.
+Ask the app to "check our pages for dead links and leftover text, and suggest corrections". It gets the same sentences the form of an entry shows, such as a link that leads to no page or "[Your phone number]" that nobody replaced. The check follows up to 20 different links on a page, for up to half a second, and says so when that wasn't all of them. The check changes nothing. A correction is saved or suggested the way any other change is, so what the app may do decides which.
 
 An app is offered this only while the Website module is on, since that is what draws the pages. It checks only entries it may read, and it goes through a long list in several calls.
 

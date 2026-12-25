@@ -30,6 +30,9 @@ class PageCheck
     /** Other square brackets are left alone, since people write with them. */
     private const LEFTOVER = '~\[\s*(?:your|insert|add|nama|isi|masukkan)(?!\p{L})[^\[\]]{0,50}\]|\blorem\s+ipsum\b~iu';
 
+    /** Whether the check at hand left links unfollowed. */
+    private bool $cut = false;
+
     public function __construct(
         private readonly EntryPresenter $presenter,
         private readonly FrontendRouter $router,
@@ -39,10 +42,13 @@ class PageCheck
     ) {}
 
     /**
+     * @param  bool  $sayWhenCut  Whether to end with a sentence when not every link was followed, for a
+     *                            reader who would otherwise take silence to mean that they all work.
      * @return list<string> One sentence for each problem, links first.
      */
-    public function problems(FrontendMatch $match): array
+    public function problems(FrontendMatch $match, bool $sayWhenCut = false): array
     {
+        $this->cut = false;
         [$model, $route, $entry] = [$match->model, $match->route, $match->entry];
 
         if ($model === null || $route === null || $entry === null) {
@@ -67,7 +73,7 @@ class PageCheck
             }
         }
 
-        return array_slice(array_values(array_unique([
+        $problems = array_slice(array_values(array_unique([
             ...$this->linkProblems($found['links'], (string) $this->oldAddresses->ownPath($page->url), $match->routes),
             ...$this->listProblems($lists),
             ...$this->wordProblems($found['words']),
@@ -76,6 +82,11 @@ class PageCheck
                 $found['pictures'],
             ),
         ])), 0, self::MOST_PROBLEMS);
+
+        // Added after the list is cut to size, so it is never the one left out.
+        return $sayWhenCut && $this->cut
+            ? [...$problems, 'Not every link on this page was followed, so check the others by hand.']
+            : $problems;
     }
 
     /**
@@ -158,10 +169,17 @@ class PageCheck
         $links = array_filter(array_unique($links), fn (string $link) => $link !== '' && preg_match('~\A(?:tel|mailto):~i', $link) !== 1);
         $problems = [];
         $until = now()->addMilliseconds(self::MOST_MILLISECONDS);
+        $this->cut = count($links) > self::MOST_LINKS;
 
         foreach (array_slice($links, 0, self::MOST_LINKS) as $link) {
             // More than this is never shown.
-            if (count($problems) === self::MOST_PROBLEMS || now()->greaterThan($until)) {
+            if (count($problems) === self::MOST_PROBLEMS) {
+                break;
+            }
+
+            if (now()->greaterThan($until)) {
+                $this->cut = true;
+
                 break;
             }
 

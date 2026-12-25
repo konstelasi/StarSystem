@@ -8,7 +8,8 @@ use App\Models\SchemaModel;
 
 /**
  * The same findings the form of an entry shows, for whoever asks by the
- * entry's id, such as a connected AI app.
+ * entry's id, such as a connected AI app. It also hears when some links
+ * weren't followed.
  */
 final class PageCheckForApps implements ChecksPage
 {
@@ -26,6 +27,6 @@ final class PageCheckForApps implements ChecksPage
         $entry = $this->entries->get($model, $entryId);
         $match = $entry === null || $this->entries->isTrashed($entry) ? null : $this->pages->match($model, $entry);
 
-        return $match === null ? null : $this->check->problems($match);
+        return $match === null ? null : $this->check->problems($match, sayWhenCut: true);
     }
 }
