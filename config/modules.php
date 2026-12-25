@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Bundled modules
+    |--------------------------------------------------------------------------
+    |
+    | Modules that ship with StarSystem are switched on as it installs. An
+    | install that should stay headless sets STARSYSTEM_ENABLE_BUNDLED=false
+    | before installing. A switch the owner makes later is kept either way.
+    |
+    */
+
+    'enable_bundled' => (bool) env('STARSYSTEM_ENABLE_BUNDLED', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | StarSystem version
     |--------------------------------------------------------------------------
     |

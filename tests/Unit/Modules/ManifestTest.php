@@ -41,6 +41,71 @@ class ManifestTest extends TestCase
         $this->assertSame([], Manifest::load(dirname(__DIR__, 2).'/Fixtures/modules/Example')->abilities);
     }
 
+    public function test_pages_are_read_with_their_defaults()
+    {
+        $manifest = Manifest::fromArray([...$this->withPages([['style' => 'css/page.css', 'icon' => 'globe', 'group' => 'Content']]), 'ui' => 2], '/tmp/Example');
+
+        $this->assertSame(2, $manifest->ui);
+        $this->assertCount(1, $manifest->pages);
+        $this->assertSame('css/page.css', $manifest->pages[0]->style);
+        $this->assertSame('globe', $manifest->pages[0]->icon);
+        $this->assertSame('Content', $manifest->pages[0]->group);
+        $this->assertSame('example.view', $manifest->pages[0]->qualifiedAbility($manifest->slug));
+
+        $plain = Manifest::fromArray($this->withPages([[]]), '/tmp/Example')->pages[0];
+
+        $this->assertSame(['puzzle', 'Build', null], [$plain->icon, $plain->group, $plain->style]);
+    }
+
+    public function test_a_module_without_pages_needs_no_ui_number()
+    {
+        $manifest = Manifest::fromArray($this->valid(), '/tmp/Example');
+
+        $this->assertSame(0, $manifest->ui);
+        $this->assertSame([], $manifest->pages);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function invalidPages(): array
+    {
+        return [
+            'no ui number' => [['ui' => null], '"ui" must be a whole number'],
+            'ui as text' => [['ui' => '1'], '"ui" must be a whole number'],
+            'no assets folder' => [['assets' => null], 'needs "assets"'],
+            'pages as an object' => [['pages' => ['list' => []]], 'must be a list'],
+            'too many pages' => [['pages' => array_fill(0, 11, [])], 'at most 10'],
+            'duplicate key' => [['pages' => [self::page(), self::page()]], 'Two pages'],
+            'bad key' => [['pages' => [self::page(['key' => 'Site_2'])]], '"key"'],
+            'no title' => [['pages' => [self::page(['title' => ' '])]], '"title"'],
+            'unknown icon' => [['pages' => [self::page(['icon' => 'rocket'])]], 'unknown "icon"'],
+            'unknown group' => [['pages' => [self::page(['group' => 'Extras'])]], 'unknown "group"'],
+            'no ability' => [['pages' => [self::page(['ability' => null])]], 'needs an "ability"'],
+            'undeclared ability' => [['pages' => [self::page(['ability' => 'delete'])]], 'needs an "ability"'],
+            'script outside the assets folder' => [['pages' => [self::page(['script' => '../src/page.js'])]], '"script"'],
+            'absolute script' => [['pages' => [self::page(['script' => '/page.js'])]], '"script"'],
+            'script that is not a script' => [['pages' => [self::page(['script' => 'page.php'])]], '"script"'],
+            'style outside the assets folder' => [['pages' => [self::page(['style' => '../page.css'])]], '"style"'],
+            'bad component name' => [['pages' => [self::page(['component' => 'My Page'])]], '"component"'],
+            'props outside the namespace' => [['pages' => [self::page(['props' => 'App\Models\User'])]], 'class in the module'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $override
+     */
+    #[DataProvider('invalidPages')]
+    public function test_invalid_pages_say_what_is_wrong(array $override, string $message)
+    {
+        $data = array_filter([...$this->withPages([[]]), ...$override], fn ($value) => $value !== null);
+
+        $this->expectException(InvalidManifest::class);
+        $this->expectExceptionMessage($message);
+
+        Manifest::fromArray($data, '/tmp/Example');
+    }
+
     public function test_a_core_area_name_is_fine_for_a_module_that_adds_no_abilities()
     {
         $manifest = Manifest::fromArray([...$this->valid(), 'slug' => 'users'], '/tmp/Example');
@@ -87,6 +152,7 @@ class ManifestTest extends TestCase
             'ability label not text' => [['abilities' => ['view' => 5]], 'needs a label'],
             'ability label too long' => [['abilities' => ['view' => str_repeat('x', 121)]], 'needs a label'],
             'too many abilities' => [['abilities' => array_combine(array_map(fn (int $n) => "ability_{$n}", range(1, 21)), array_fill(0, 21, 'Does something'))], 'at most 20'],
+            'bundled as text' => [['bundled' => 'yes'], '"bundled"'],
             'slug is one of the core areas' => [['slug' => 'users', 'abilities' => ['view' => 'See submissions']], "StarSystem's own abilities"],
         ];
     }
@@ -103,6 +169,32 @@ class ManifestTest extends TestCase
         $this->expectExceptionMessage($message);
 
         Manifest::fromArray($data, '/tmp/Example');
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $pages  What each page changes of a good one.
+     * @return array<string, mixed>
+     */
+    private function withPages(array $pages): array
+    {
+        return [...$this->valid(), 'assets' => 'dist', 'abilities' => ['view' => 'See it'], 'ui' => 1, 'pages' => array_map(self::page(...), $pages)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $override
+     * @return array<string, mixed>
+     */
+    private static function page(array $override = []): array
+    {
+        return array_filter([
+            'key' => 'overview',
+            'title' => 'Overview',
+            'ability' => 'view',
+            'script' => 'page.js',
+            'component' => 'Overview',
+            'props' => 'Modules\Example\OverviewProps',
+            ...$override,
+        ], fn ($value) => $value !== null);
     }
 
     /**

@@ -39,8 +39,11 @@ use UnexpectedValueException;
  *   to its page, e.g. `backend.controller:entries:edit:data`.
  * - `<area>.view:<page>[:<place>]` names a view slot, e.g.
  *   `backend.view:entries:edit`. See viewSlot().
+ * - An action core announces with an object is named by the object's class,
+ *   and the class has a listen() that takes the callback, so nobody spells
+ *   the name out. See EntryWritten.
  * - Registries that modules extend are filters over a keyed array, e.g.
- *   `schema.field_types`.
+ *   `schema.field_types`. A new one is a class instead, see ExtensionPoint.
  *
  * Callbacks are remembered with the module that added them (see
  * asOwner()), so a failing module's callbacks can be dropped and hooks can

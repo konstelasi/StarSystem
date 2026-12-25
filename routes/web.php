@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\InviteController;
 use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
+use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\ReleaseNoticeController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
@@ -50,6 +51,13 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::post('admin/health/tick-secret', TickSecretController::class)->middleware(['can:manage-install', RequirePassword::class, 'throttle:6,1'])->name('admin.health.tick-secret');
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
+
+    // Which models anyone may read without signing in.
+    Route::prefix('admin/public-access')->name('admin.public-access.')->controller(PublicAccessController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:'.Ability::PUBLIC_ACCESS_VIEW)->name('index');
+        Route::put('{model}', 'update')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('update')->whereNumber('model');
+        Route::delete('{model}', 'destroy')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('destroy')->whereNumber('model');
+    });
 
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {

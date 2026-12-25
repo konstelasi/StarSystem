@@ -34,7 +34,7 @@ class SchemaManager
         private readonly SchemaDiff $diff,
         private readonly SchemaApplier $applier,
         private readonly RelationCheck $relations,
-        private readonly FrontendCheck $frontend,
+        private readonly SchemaGuards $guards,
     ) {}
 
     /**
@@ -258,8 +258,8 @@ class SchemaManager
             throw new SchemaException(SchemaException::text('This model is already being deleted.'));
         }
 
-        if (($published = $this->frontend->deleteProblem($model)) !== null) {
-            throw new SchemaException(SchemaException::text($published));
+        if (($problem = $this->guards->deleteProblem($model)) !== null) {
+            throw new SchemaException(SchemaException::text($problem));
         }
 
         try {
@@ -405,7 +405,7 @@ class SchemaManager
             $plan = $plan->withError(null, $taken);
         }
 
-        foreach ([...$this->relations->errors($model, $desired, $by), ...$this->frontend->errors($model, $desired)] as $error) {
+        foreach ([...$this->relations->errors($model, $desired, $by), ...$this->guards->errors($model, $desired)] as $error) {
             $plan = $plan->withError($error['field_uuid'], $error['message']);
         }
 
