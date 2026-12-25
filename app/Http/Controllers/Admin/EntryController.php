@@ -288,6 +288,8 @@ class EntryController extends Controller
                 // What this account may do to this entry, which depends on who
                 // made it. The server asks again when the action arrives.
                 'can' => $this->can($request, $model, $entry),
+                // Nothing in the trash is online, whatever its box says.
+                'state' => $trashed ? null : $this->publishing->state($model, $entry),
             ])->values()),
             'mine' => $mine,
             'sort' => $query->sort,
@@ -364,6 +366,7 @@ class EntryController extends Controller
                 // Why not, when it is published and this account may not publish.
                 'refused' => $refused,
                 'published' => $this->publishing->isPublished($model, $found),
+                'state' => $this->publishing->state($model, $found),
             ],
             // The published box, when this account may not change it.
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),

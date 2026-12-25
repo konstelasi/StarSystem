@@ -14,6 +14,7 @@ import EntryListFilters from '@/components/entries/EntryListFilters.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SortButton from '@/components/SortButton.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -52,6 +53,8 @@ type EntryRow = {
     author: { state: 'known' | 'former' | 'unknown'; name: string | null };
     /** What this account may do to this one entry. */
     can: { update: boolean; trash: boolean; restore: boolean; delete: boolean };
+    /** Null where the model has no drafts to tell apart, and in the trash. */
+    state: 'draft' | 'published' | null;
 };
 
 const props = defineProps<{
@@ -78,6 +81,8 @@ const props = defineProps<{
 const { can } = useAbilities();
 
 const inTrash = computed(() => props.view === 'trash');
+
+const showsState = computed(() => !inTrash.value && props.filters.hasState);
 
 const loadingMore = ref(false);
 
@@ -346,6 +351,7 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                             />
                             <template v-else>{{ column.label }}</template>
                         </th>
+                        <th v-if="showsState" class="px-4 py-2">State</th>
                         <th class="px-4 py-2 max-md:hidden">Made by</th>
                         <th class="px-4 py-2 max-sm:hidden">
                             <template v-if="inTrash">Trashed</template>
@@ -406,6 +412,22 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                             >
                                 {{ cell(entry, column) }}
                             </span>
+                        </td>
+                        <td v-if="showsState" class="px-4 py-2">
+                            <Badge
+                                v-if="entry.state"
+                                :variant="
+                                    entry.state === 'published'
+                                        ? 'secondary'
+                                        : 'outline'
+                                "
+                            >
+                                {{
+                                    entry.state === 'published'
+                                        ? 'Published'
+                                        : 'Draft'
+                                }}
+                            </Badge>
                         </td>
                         <td
                             class="px-4 py-2 whitespace-nowrap max-md:hidden"

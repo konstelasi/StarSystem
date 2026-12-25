@@ -82,6 +82,12 @@ class EntryListTest extends TestCase
             ->where('filters.state', 'draft')
             ->where('filters.hasState', true));
 
+        $this->list($user, $model, [])->assertInertia(fn (Assert $page) => $page
+            ->where('entries.0.state', 'draft')
+            ->where('entries.2.state', 'published'));
+        $this->actingAs($user)->get($this->url('admin.models.entries.edit', ['model' => $model->id, 'entry' => $soup]))
+            ->assertInertia(fn (Assert $page) => $page->where('entry.state', 'published'));
+
         $shows(['sort' => 'created_at'], [$soup, $cake, $tea]);
         $shows(['sort' => 'price'], [$tea, $soup, $cake]);
         $shows(['sort' => '-price'], [$cake, $soup, $tea]);
