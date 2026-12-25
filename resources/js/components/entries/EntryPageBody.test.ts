@@ -42,3 +42,18 @@ test('the form stays as it is when a save adds the first part', async () => {
     expect(root.querySelector('input')).toBe(input);
     app.unmount();
 });
+
+test('the column beside the form is 20rem unless a part asks for more', () => {
+    const root = document.createElement('div');
+    page.props.hookSlots.entry_form = [{}];
+    const app = createApp({ render: () => h(EntryPageBody) });
+    app.mount(root);
+
+    expect(root.firstElementChild?.className).toContain(
+        'var(--entry-beside,20rem)',
+    );
+    // Stretched, so a part can stay in view while the form scrolls.
+    expect(root.querySelector('aside')?.className).toContain('lg:self-stretch');
+    app.unmount();
+    page.props.hookSlots.entry_form = [];
+});

@@ -275,6 +275,8 @@ List `view_slot` under `points` and set `assets` and `ui`. There are three place
 | `EntryListSlot`      | Above a model's list of entries, not in its trash | `model`                                                |
 | `EntryFormSlot`      | Beside the form of an entry                       | `model` and `entryId`, which is `null` for a new entry |
 
+The column beside an entry form is 20rem wide on a large screen. A part that needs more room, such as the page shown beside the form, sets the CSS property `--entry-beside` on `document.documentElement` to a column width such as `minmax(28rem, 50%)`, and removes it when it closes or goes away. The column is as tall as the form, so a `position: sticky` box in it stays in view.
+
 ```php
 use App\Models\User;
 use App\Slots\DashboardSlot;
