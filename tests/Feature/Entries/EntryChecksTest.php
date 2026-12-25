@@ -33,7 +33,7 @@ class EntryChecksTest extends TestCase
         parent::setUp();
 
         // An empty registry, without the checks the app adds while it boots.
-        $this->app->instance(HookRegistry::class, new HookRegistry($this->app));
+        $this->app->instance(HookRegistry::class, new HookRegistry);
     }
 
     public function test_nothing_is_wrong_when_nobody_checks()

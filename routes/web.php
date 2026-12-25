@@ -4,6 +4,7 @@ use App\Access\Ability;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\ApiKeyController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InstallLogController;
 use App\Http\Controllers\Admin\InviteController;
@@ -47,7 +48,7 @@ Route::controller(OwnerRecoveryController::class)->prefix('owner-recovery')->nam
 });
 
 Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
 

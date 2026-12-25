@@ -20,7 +20,7 @@ class ExtensionPointTest extends TestCase
         parent::setUp();
 
         // An empty registry, without what the app attaches while it boots.
-        $this->hooks = new HookRegistry($this->app);
+        $this->hooks = new HookRegistry;
         $this->app->instance(HookRegistry::class, $this->hooks);
     }
 
