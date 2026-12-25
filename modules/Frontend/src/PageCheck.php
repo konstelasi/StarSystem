@@ -5,11 +5,13 @@ namespace Modules\Frontend;
 use App\Files\File;
 use App\Http\AddressConflicts;
 use Illuminate\Support\Str;
+use Modules\Frontend\Blocks\NewestBlock;
+use Modules\Frontend\Blocks\NewestEntries;
 
 /**
  * What a visitor would trip over on the page of a saved entry: a link that
- * leads nowhere, words left over from a draft, and a picture that says nothing
- * to someone who can't see it. It reads what the page would print, stops
+ * leads nowhere, a list of newest entries that isn't there, words left over
+ * from a draft, and a picture that says nothing to someone who can't see it. It reads what the page would print, stops
  * nothing from being saved and never calls another site.
  */
 class PageCheck
@@ -33,6 +35,7 @@ class PageCheck
         private readonly FrontendRouter $router,
         private readonly OldAddresses $oldAddresses,
         private readonly AddressConflicts $conflicts,
+        private readonly NewestEntries $newest,
     ) {}
 
     /**
@@ -48,11 +51,16 @@ class PageCheck
 
         $page = $this->presenter->present($entry, $model, $route);
         $found = ['links' => [], 'words' => [PlainText::oneLine($page->title)], 'pictures' => []];
+        $lists = [];
 
         foreach ($page->fields() as $field) {
             $this->read($page, $field, $found);
 
             foreach ($page->blocks($field['key']) as $block) {
+                if ($block->type === NewestBlock::KEY) {
+                    $lists[] = PlainText::oneLine($block->text('list'));
+                }
+
                 foreach ($block->fields() as $value) {
                     $this->read($block, $value, $found);
                 }
@@ -61,6 +69,7 @@ class PageCheck
 
         return array_slice(array_values(array_unique([
             ...$this->linkProblems($found['links'], (string) $this->oldAddresses->ownPath($page->url), $match->routes),
+            ...$this->listProblems($lists),
             ...$this->wordProblems($found['words']),
             ...array_map(
                 fn (string $name) => "The picture {$name} has no alternative text, which is read aloud to people who can't see it.",
@@ -120,6 +129,22 @@ class PageCheck
                 $found['pictures'][] = $name;
             }
         }
+    }
+
+    /**
+     * A block that names no list shows nothing at all, not even its heading.
+     *
+     * @param  list<string>  $lists
+     * @return list<string>
+     */
+    private function listProblems(array $lists): array
+    {
+        $missing = array_filter(array_unique($lists), fn (string $list) => $list !== '' && ! $this->newest->hasList($list));
+
+        return array_values(array_map(
+            fn (string $list) => 'Newest entries names a list, '.PlainText::cut($list, self::MOST_QUOTED).", that this website doesn't have.",
+            $missing,
+        ));
     }
 
     /**

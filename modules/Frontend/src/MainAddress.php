@@ -39,13 +39,15 @@ final class MainAddress
     }
 
     /**
-     * Where the page at this address of ours is found as Markdown.
+     * Where the page at this address of ours is found as Markdown. A query,
+     * such as a later page of a list, stays at the end.
      */
     public function markdown(string $page): string
     {
-        $page = $this->of($page);
+        [$page, $query] = array_pad(explode('?', $this->of($page), 2), 2, null);
+        $markdown = $page === $this->to() ? $this->to('index.md') : $page.'.md';
 
-        return $page === $this->to() ? $this->to('index.md') : $page.'.md';
+        return $query === null ? $markdown : "{$markdown}?{$query}";
     }
 
     private function origin(): string

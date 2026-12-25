@@ -80,6 +80,16 @@ class BusinessDetailsTest extends TestCase
         $this->assertStringNotContainsString('Kaliurang', (string) json_encode($logged->toArray()));
     }
 
+    public function test_llms_txt_names_the_details_in_the_language_of_the_site()
+    {
+        $this->site->update(['locale' => 'id']);
+        $this->save(self::FILLED)->assertSessionHasNoErrors();
+
+        $llms = (string) $this->get('/llms.txt')->assertOk()->getContent();
+
+        $this->assertStringContainsString("- Alamat: Jl. Kaliurang 5, Yogyakarta\n- Telepon: +62 (0) 274 123-456\n- Email: halo@toko.test\n- Jam buka: Monday", $llms);
+    }
+
     public function test_a_site_that_fills_in_nothing_says_nothing_more()
     {
         $html = (string) $this->get('/')->assertOk()->getContent();

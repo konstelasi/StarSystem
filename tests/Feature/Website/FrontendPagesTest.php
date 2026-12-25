@@ -114,7 +114,16 @@ class FrontendPagesTest extends TestCase
         preg_match('~href="([^"]*/blog\?after=[^"]+)" rel="next"~', $list->getContent(), $next);
         $this->assertNotEmpty($next, 'The first page links to the next one.');
 
-        $second = $this->get(html_entity_decode($next[1]));
+        // It names itself as the original, and keeps nothing else a visitor added.
+        $after = (string) parse_url(html_entity_decode($next[1]), PHP_URL_QUERY);
+        $second = $this->get(html_entity_decode($next[1]).'&ref=card');
+        $second->assertSee('<link rel="canonical" href="'.$this->address('/blog').'?'.$after.'">', false)
+            ->assertSee('<meta property="og:url" content="'.$this->address('/blog').'?'.$after.'">', false)
+            ->assertSee('<link rel="alternate" type="text/markdown" href="'.$this->address('/blog.md').'?'.$after.'">', false)
+            ->assertDontSee('ref=card', false);
+        $this->visit('/blog.md?'.$after)->assertOk()->assertHeader('Link', '<'.$this->address('/blog').'?'.$after.'>; rel="canonical"');
+        // A made-up mark gives the first page, which is what it says it is.
+        $this->visit('/blog?after=nonsense')->assertSee('<link rel="canonical" href="'.$this->address('/blog').'">', false);
         $second->assertOk()->assertSee('Hello post')->assertDontSee('Post 12');
         $this->assertSame(1, substr_count($second->getContent(), 'class="post-link"'));
         $this->assertStringNotContainsString('rel="next"', $second->getContent());

@@ -30,6 +30,7 @@ final class FrontendMatch
      * @param  self::HOME|self::ENTRY|self::LIST|self::NONE  $kind
      * @param  string|null  $next  The cursor of the next page of a list, if there is one.
      * @param  list<FrontendRoute>  $routes  Every row of the address table that works.
+     * @param  string|null  $after  The cursor this page of a list was read from. Null on the first page.
      */
     public function __construct(
         public readonly string $kind,
@@ -39,6 +40,7 @@ final class FrontendMatch
         public readonly ?EntryPage $page = null,
         public readonly ?string $next = null,
         public readonly array $routes = [],
+        public readonly ?string $after = null,
     ) {}
 
     /**
@@ -46,7 +48,7 @@ final class FrontendMatch
      */
     public function withRoutes(array $routes): self
     {
-        return new self($this->kind, $this->route, $this->model, $this->entry, $this->page, $this->next, $routes);
+        return new self($this->kind, $this->route, $this->model, $this->entry, $this->page, $this->next, $routes, $this->after);
     }
 
     public static function none(): self
