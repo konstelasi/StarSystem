@@ -3,10 +3,15 @@
 namespace Tests\Feature\Entries;
 
 use App\Entries\EntryManager;
+use App\Entries\EntryWritten;
 use App\Models\SchemaModel;
 use App\Schema\ModelSchema;
+use App\Sites\CurrentSite;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use StarDust\Exception\RetypeInProgressException;
 use StarDust\Read\Entry;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
@@ -25,6 +30,31 @@ class EntryManagerTest extends TestCase
 
         $this->assertSame('Hello', $entry->fields['title']);
         $this->assertSame(0, $entry->fields[EntryManager::TRASH_FIELD]);
+    }
+
+    public function test_an_entry_that_was_stored_is_not_failed_by_its_indexing()
+    {
+        $model = $this->registerModel('articles');
+        $real = app(StarDustService::class);
+        $this->app->instance(StarDustService::class, new class($this->app, app(CurrentSite::class)) extends StarDustService
+        {
+            public function promoteField(int $modelId, int $fieldId): void
+            {
+                throw new RetypeInProgressException('Another request is promoting it.');
+            }
+        });
+        Event::fake([EntryWritten::class]);
+
+        $entryId = $this->manager()->create($model, ['title' => 'Hello'], userId: 1);
+
+        $this->assertSame('Hello', $this->manager()->get($model, $entryId)->fields['title']);
+        Event::assertDispatched(EntryWritten::class);
+
+        $this->app->instance(StarDustService::class, $real);
+        $this->manager()->create($model, ['title' => 'Again'], userId: 1);
+        $this->drain();
+
+        $this->assertTrue($this->trashIndexed($model));
     }
 
     public function test_the_trash_field_is_filterable_and_stays_out_of_the_builder()

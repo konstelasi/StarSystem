@@ -14,6 +14,7 @@ use StarDust\Exception\EntryNotFoundException;
 use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
+use StarDust\Exception\RetypeInProgressException;
 use StarDust\Filter\Ast\AndNode;
 use StarDust\Filter\Ast\LeafNode;
 use StarDust\Read\Cursor;
@@ -100,16 +101,34 @@ class EntryManager
             ...$this->savedNow($userId, $keyId),
         ]);
 
-        $this->stardust->ensureTrashField($model->stardust_model_id);
+        $this->index(fn () => $this->stardust->ensureTrashField($model->stardust_model_id));
 
         // Filterable, so a list can ask for the entries one person made.
         if ($userId !== null) {
-            $this->stardust->ensureReservedIntField($model->stardust_model_id, self::CREATED_BY_FIELD);
+            $this->index(fn () => $this->stardust->ensureReservedIntField($model->stardust_model_id, self::CREATED_BY_FIELD));
         }
 
         $this->announce(new EntryWritten($model, $entryId, EntryChange::Created, $userId));
 
         return $entryId;
+    }
+
+    /**
+     * Makes a reserved field filterable after an entry was written. A failure
+     * must not fail the request, or the person saves the same entry twice.
+     * The next entry tries again, and the value is in this one already.
+     *
+     * @param  Closure(): void  $work
+     */
+    private function index(Closure $work): void
+    {
+        try {
+            $work();
+        } catch (RetypeInProgressException) {
+            // Another request is doing it.
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     public function get(SchemaModel $model, int $entryId): ?Entry
