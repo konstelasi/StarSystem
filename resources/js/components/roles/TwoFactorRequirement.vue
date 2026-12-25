@@ -63,9 +63,7 @@ function save() {
                 >
                     <Checkbox
                         :model-value="form.roles.includes(role.id)"
-                        :disabled="
-                            !editable || !changeable.includes(role.id)
-                        "
+                        :disabled="!editable || !changeable.includes(role.id)"
                         @update:model-value="
                             (on) => toggle(role.id, on === true)
                         "
