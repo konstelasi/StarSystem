@@ -1,0 +1,247 @@
+<?php
+
+namespace Modules\Frontend;
+
+use App\Files\File;
+use App\Http\AddressConflicts;
+use Illuminate\Support\Str;
+
+/**
+ * What a visitor would trip over on the page of a saved entry: a link that
+ * leads nowhere, words left over from a draft, and a picture that says nothing
+ * to someone who can't see it. It reads what the page would print, stops
+ * nothing from being saved and never calls another site.
+ */
+class PageCheck
+{
+    private const MOST_PROBLEMS = 10;
+
+    /** How many different links are followed, since each asks the database. */
+    private const MOST_LINKS = 20;
+
+    /** The longest address quoted in a sentence, in characters. */
+    private const MOST_QUOTED = 100;
+
+    /** Other square brackets are left alone, since people write with them. */
+    private const LEFTOVER = '~\[\s*(?:your|insert|add|nama|isi|masukkan)(?!\p{L})[^\[\]]{0,50}\]|\blorem\s+ipsum\b~iu';
+
+    public function __construct(
+        private readonly EntryPresenter $presenter,
+        private readonly FrontendRouter $router,
+        private readonly OldAddresses $oldAddresses,
+        private readonly AddressConflicts $conflicts,
+    ) {}
+
+    /**
+     * @return list<string> One sentence for each problem, links first.
+     */
+    public function problems(FrontendMatch $match): array
+    {
+        [$model, $route, $entry] = [$match->model, $match->route, $match->entry];
+
+        if ($model === null || $route === null || $entry === null) {
+            return [];
+        }
+
+        $page = $this->presenter->present($entry, $model, $route);
+        $found = ['links' => [], 'words' => [PlainText::oneLine($page->title)], 'pictures' => []];
+
+        foreach ($page->fields() as $field) {
+            $this->read($page, $field, $found);
+
+            foreach ($page->blocks($field['key']) as $block) {
+                foreach ($block->fields() as $value) {
+                    $this->read($block, $value, $found);
+                }
+            }
+        }
+
+        return array_slice(array_values(array_unique([
+            ...$this->linkProblems($found['links'], (string) $this->oldAddresses->ownPath($page->url)),
+            ...$this->wordProblems($found['words']),
+            ...array_map(
+                fn (string $name) => "The picture {$name} has no alternative text, which is read aloud to people who can't see it.",
+                $found['pictures'],
+            ),
+        ])), 0, self::MOST_PROBLEMS);
+    }
+
+    /**
+     * Adds the links, words and pictures without alternative text of one value.
+     *
+     * @param  array{key: string, type: string}  $field
+     * @param  array{links: list<string>, words: list<string>, pictures: list<string>}  $found
+     */
+    private function read(PresentedEntry|PresentedBlock $of, array $field, array &$found): void
+    {
+        ['key' => $key, 'type' => $type] = $field;
+
+        // A blocks field is read one block at a time, by the caller.
+        if ($type === 'file') {
+            foreach ($of->files($key) as $file) {
+                if ($file->isImage && trim($file->alt) === '') {
+                    $found['pictures'][] = $file->name;
+                }
+            }
+        } elseif ($type === 'url') {
+            $found['links'][] = $of->href($key);
+        } elseif ($type === 'rich_text') {
+            $this->readRichText((string) $of->html($key), $found);
+        } elseif ($type !== 'blocks') {
+            $found['words'][] = PlainText::oneLine($of->text($key));
+        }
+    }
+
+    /**
+     * @param  string  $html  Already cleaned by HtmlCleaner, so every attribute is in double quotes.
+     * @param  array{links: list<string>, words: list<string>, pictures: list<string>}  $found
+     */
+    private function readRichText(string $html, array &$found): void
+    {
+        $found['words'][] = PlainText::fromHtml($html);
+
+        preg_match_all('~<a\b[^>]*?\shref="([^"]*)"~i', $html, $links);
+        array_push($found['links'], ...array_map($this->decoded(...), $links[1]));
+
+        preg_match_all('~<img\b[^>]*>~i', $html, $tags);
+
+        foreach ($tags[0] as $tag) {
+            if (preg_match('~\salt="([^"]*)"~', $tag, $alt) === 1 && trim($this->decoded($alt[1])) !== '') {
+                continue;
+            }
+
+            $source = preg_match('~\ssrc="([^"]+)"~', $tag, $src) === 1 ? $this->decoded($src[1]) : '';
+            $name = rawurldecode(basename((string) parse_url($source, PHP_URL_PATH)));
+
+            if ($name !== '') {
+                $found['pictures'][] = $name;
+            }
+        }
+    }
+
+    /**
+     * @param  list<string>  $links
+     * @param  string  $own  The path of the page itself, which a draft links to before it is public.
+     * @return list<string>
+     */
+    private function linkProblems(array $links, string $own): array
+    {
+        $links = array_filter(array_unique($links), fn (string $link) => $link !== '' && preg_match('~\A(?:tel|mailto):~i', $link) !== 1);
+        $problems = [];
+
+        foreach (array_slice($links, 0, self::MOST_LINKS) as $link) {
+            $problem = $this->linkProblem($link, $own);
+
+            if ($problem !== null) {
+                $problems[] = $problem;
+            }
+        }
+
+        return $problems;
+    }
+
+    private function linkProblem(string $link, string $own): ?string
+    {
+        $quoted = PlainText::cut($link, self::MOST_QUOTED);
+        $leftover = "The link {$quoted} was left over from an example.";
+
+        if ($link === '#') {
+            return $leftover;
+        }
+
+        // A place on the same page.
+        if (str_starts_with($link, '#') || str_starts_with($link, '?')) {
+            return null;
+        }
+
+        $address = $this->absolute($link, $own);
+        $path = $this->oldAddresses->ownPath($address);
+
+        if ($path === null) {
+            $host = rtrim(strtolower((string) parse_url($address, PHP_URL_HOST)), '.');
+
+            return preg_match('~(\A|\.)example\.(com|org)\z~', $host) === 1 ? $leftover : null;
+        }
+
+        return $path === $own || $this->isThere($path) ? null : "The link {$quoted} leads to no page that visitors can open.";
+    }
+
+    /**
+     * The link as a browser on the page would read it: in full, or a path from
+     * the root of the site.
+     */
+    private function absolute(string $link, string $own): string
+    {
+        // Two slashes start the address of a site, not a page of this one.
+        if (str_starts_with($link, '//')) {
+            return "https:{$link}";
+        }
+
+        if (preg_match('~\A[a-z][a-z0-9+.-]*:~i', $link) === 1) {
+            return $link;
+        }
+
+        if (str_starts_with($link, '/')) {
+            // StarSystem may live in a folder, which its own paths leave out.
+            $base = rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/');
+
+            return $base !== '' && str_starts_with($link, "{$base}/") ? substr($link, strlen($base)) : $link;
+        }
+
+        // A link without a slash in front starts where the page is.
+        $folder = explode('/', $own);
+        array_pop($folder);
+
+        while (preg_match('~\A\.\.?/~', $link, $dots) === 1) {
+            if ($dots[0] === '../') {
+                array_pop($folder);
+            }
+
+            $link = substr($link, strlen($dots[0]));
+        }
+
+        return '/'.implode('/', [...$folder, $link]);
+    }
+
+    /**
+     * Whether a visitor who follows a path of this site gets something.
+     */
+    private function isThere(string $path): bool
+    {
+        $first = Str::before($path, '/');
+
+        if ($first === 'files') {
+            $uuid = explode('/', $path)[1] ?? '';
+
+            return $uuid !== '' && File::query()->where('uuid', $uuid)->exists();
+        }
+
+        return $this->conflicts->uses($first)
+            || $this->router->resolve($path)->found()
+            || $this->oldAddresses->leadsTo($path) !== null;
+    }
+
+    /**
+     * @param  list<string>  $texts
+     * @return list<string>
+     */
+    private function wordProblems(array $texts): array
+    {
+        $problems = [];
+
+        foreach ($texts as $text) {
+            preg_match_all(self::LEFTOVER, $text, $leftovers);
+
+            foreach ($leftovers[0] as $words) {
+                $problems[] = "The page still says \"{$words}\".";
+            }
+        }
+
+        return $problems;
+    }
+
+    private function decoded(string $attribute): string
+    {
+        return html_entity_decode($attribute, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+}

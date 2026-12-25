@@ -7,17 +7,20 @@ use App\Models\User;
 use App\Slots\EntryFormSlot;
 use App\Slots\Slot;
 use App\Slots\SlotPart;
+use Throwable;
 
 /**
  * Links from the form of a saved entry to its page: a preview of what is
- * saved, and the page on the site once visitors can see it. A model without
- * an address has neither, and so has an entry in the trash.
+ * saved, and the page on the site once visitors can see it, with what a visitor
+ * would trip over there. A model without an address has none of these, and
+ * neither has an entry in the trash.
  */
 final class SiteLinkPart implements SlotPart
 {
     public function __construct(
         private readonly DraftPage $pages,
         private readonly EntryManager $entries,
+        private readonly PageCheck $check,
     ) {}
 
     public function script(): string
@@ -31,7 +34,7 @@ final class SiteLinkPart implements SlotPart
     }
 
     /**
-     * @return array{url: string|null, preview_url: string, beside_url: string, version: int}|null
+     * @return array{url: string|null, preview_url: string, beside_url: string, version: int, problems: list<string>}|null
      */
     public function props(Slot $slot, User $user): ?array
     {
@@ -54,6 +57,23 @@ final class SiteLinkPart implements SlotPart
             'beside_url' => route('frontend.preview', [...$preview, 'beside' => 1]),
             // The page beside the form loads again when this changes.
             'version' => $this->entries->version($entry),
+            'problems' => $this->problems($match),
         ];
+    }
+
+    /**
+     * The form of an entry always opens, so a check that fails says nothing.
+     *
+     * @return list<string>
+     */
+    private function problems(FrontendMatch $match): array
+    {
+        try {
+            return $this->check->problems($match);
+        } catch (Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 }
