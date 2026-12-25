@@ -42,6 +42,7 @@ final class SitePageProps implements ModulePageProps
             'theme' => $site->theme !== null && $this->themes->find($site->theme) !== null ? $site->theme : null,
             'defaultTheme' => config()->string('starsystem.themes.default'),
             'description' => $this->settings->description(),
+            'assistants' => $this->settings->offersMarkdown(),
             'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
             // Rows of models that are private for now too, or saving the page
             // would drop them.

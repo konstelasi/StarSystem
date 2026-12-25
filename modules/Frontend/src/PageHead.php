@@ -52,6 +52,7 @@ final class PageHead
                 ...$tags,
                 ...$this->meta('name', ['description' => $description]),
                 '<link rel="canonical" href="'.e($url).'">',
+                ...($this->settings->offersMarkdown() ? ['<link rel="alternate" type="text/markdown" href="'.e($this->address->markdown($url)).'">'] : []),
                 ...$this->shared($match, $heading, $description, $url, $picture, $entry),
                 $this->facts($match, $heading, $description, $url, $picture, $entry),
             ];

@@ -33,6 +33,7 @@ class SiteController extends Controller
         $request->validate([
             'theme' => ['nullable', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:'.FrontendSettings::MOST_DESCRIPTION],
+            'assistants' => ['sometimes', 'boolean'],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
         ]);
@@ -55,9 +56,12 @@ class SiteController extends Controller
         }
 
         // What a request leaves out stays as it is.
-        $choices = $request->exists('description') ? ['description' => PlainText::oneLine($request->string('description')->toString())] : [];
+        $choices = [
+            ...($request->exists('description') ? ['description' => PlainText::oneLine($request->string('description')->toString())] : []),
+            ...($request->exists('assistants') ? ['assistants' => $request->boolean('assistants')] : []),
+        ];
 
-        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'description' => $this->settings->description()];
+        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found()];
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
         $this->settings->save($rows, $choices);
@@ -66,7 +70,7 @@ class SiteController extends Controller
 
         $changes = [
             ...($before['theme'] === $site->theme ? [] : ['theme' => $site->theme ?? config()->string('starsystem.themes.default')]),
-            ...($before['description'] === $this->settings->description() ? [] : ['description' => $this->settings->description()]),
+            ...array_filter($this->found(), fn (mixed $value, string $key) => $value !== $before['found'][$key], ARRAY_FILTER_USE_BOTH),
             ...($before['addresses'] === $after ? [] : ['addresses' => array_map(fn (array $route) => '/'.$route['path'], $after)]),
         ];
 
@@ -77,6 +81,19 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Site saved.']);
 
         return to_route('admin.module-pages.show', ['module' => 'frontend', 'page' => 'site']);
+    }
+
+    /**
+     * What decides how search engines and AI assistants see the site.
+     *
+     * @return array<string, string|bool>
+     */
+    private function found(): array
+    {
+        return [
+            'description' => $this->settings->description(),
+            'assistants' => $this->settings->offersMarkdown(),
+        ];
     }
 
     /**

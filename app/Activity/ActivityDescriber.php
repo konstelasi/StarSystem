@@ -114,6 +114,7 @@ final class ActivityDescriber
             ...($timezone === null ? [] : ["time zone set to {$timezone}"]),
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('description', $with) ? [self::string($with, 'description') === null ? 'description removed' : 'description changed'] : []),
+            ...(array_key_exists('assistants', $with) ? [$with['assistants'] === true ? 'pages offered to AI assistants as plain text' : 'pages no longer offered to AI assistants as plain text'] : []),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
     }

@@ -48,6 +48,8 @@ const props = defineProps<{
     /** What the site says about itself. */
     description: string;
     mostDescription: number;
+    /** Whether each page is offered as Markdown too. */
+    assistants: boolean;
     routes: SiteRoute[];
     models: SiteModel[];
     editable: boolean;
@@ -62,10 +64,12 @@ const AUTOMATIC = 'automatic';
 const form = useForm<{
     theme: string | null;
     description: string;
+    assistants: boolean;
     routes: SiteRoute[];
 }>({
     theme: props.theme,
     description: props.description,
+    assistants: props.assistants,
     routes: props.routes.map((route) => ({ ...route })),
 });
 
@@ -216,6 +220,27 @@ function save() {
                         app where somebody shares its link.
                     </p>
                     <InputError :message="form.errors.description" />
+                </div>
+
+                <div class="frontend-field">
+                    <Label class="frontend-check">
+                        <Checkbox
+                            :model-value="form.assistants"
+                            :disabled="!editable"
+                            @update:model-value="
+                                (on) => (form.assistants = on === true)
+                            "
+                        />
+                        Offer pages to AI assistants as plain text
+                    </Label>
+                    <p class="frontend-note">
+                        Each page can also be read without the theme at its
+                        address with <code>.md</code> added, and
+                        <code>/llms.txt</code> lists the pages. They show
+                        nothing a visitor can't already read. Turning this off
+                        doesn't stop an assistant from reading the ordinary
+                        pages.
+                    </p>
                 </div>
             </section>
 

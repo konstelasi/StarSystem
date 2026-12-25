@@ -121,10 +121,43 @@ class FrontendPagesTest extends TestCase
             $this->visit($path)->assertNotFound()->assertSee('Page not found')->assertDontSee('Old text')->assertDontSee('Draft text')->assertDontSee('Gone text');
         }
 
+        // Every page is there as Markdown too, and names the page as the original.
+        $markdown = $this->visit('/about.md')->assertOk()->assertHeader('Content-Type', 'text/markdown; charset=UTF-8');
+        $markdown->assertHeader('Link', '<'.$this->address('/about').'>; rel="canonical"');
+        $this->assertSame("# About us\n\nWe are **small**.\n", $markdown->getContent());
+        $this->assertSame("# Welcome\n\nHome text\n", $this->visit('/index.md')->assertOk()->getContent());
+        $about->assertSee('<link rel="alternate" type="text/markdown" href="'.$this->address('/about.md').'">', false)->assertHeader('Vary', 'Accept');
+        $this->assertStringContainsString('[Post 12]('.$this->address('/blog/post-12.md').'), ', $this->visit('/blog.md')->assertOk()->assertDontSee('Draft post')->getContent());
+
+        // A reader that prefers it gets it at the page's own address, and a browser never does.
+        $this->get($this->address('/about'), ['Accept' => 'text/markdown, text/html, */*'])->assertHeader('Content-Type', 'text/markdown; charset=UTF-8');
+        $this->get($this->address('/about'), ['Accept' => 'text/html,application/xhtml+xml,*/*;q=0.8'])->assertSee('<!DOCTYPE html>', false);
+
+        foreach (['/old.md', '/blog/gone.md', '/blog/draft.md', '/nothing.md', '/.md', '/about.md.md'] as $path) {
+            $this->visit($path)->assertNotFound()->assertDontSee('Old')->assertDontSee('Draft')->assertDontSee('Gone');
+        }
+
+        // The table of contents holds public entries alone.
+        $llms = $this->visit('/llms.txt')->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8')->getContent();
+        $this->assertStringStartsWith("# {$site}\n\n## Pages\n\n", $llms);
+        $this->assertStringContainsString("- [About us]({$this->address('/about.md')})\n- [Welcome]({$this->address('/')}/index.md)\n\n## Journal\n\n- [Post 12]", $llms);
+        $this->assertStringContainsString("- [Hello post]({$this->address('/blog/hello.md')})\n", $llms);
+        $this->assertStringNotContainsString('Draft', $llms);
+        $this->assertStringNotContainsString('Gone', $llms);
+        $this->assertStringNotContainsString('Old', $llms);
+
+        // Switched off, all of it is gone and the pages stay.
+        $settings = $this->site->settings;
+        $this->site->update(['settings' => [...$settings, 'frontend' => [...$settings['frontend'], 'assistants' => false]]]);
+        $this->visit('/llms.txt')->assertNotFound();
+        $this->visit('/about.md')->assertNotFound();
+        $this->get($this->address('/about'), ['Accept' => 'text/markdown'])->assertOk()->assertSee('<!DOCTYPE html>', false)->assertDontSee('text/markdown', false);
+        $this->site->update(['settings' => $settings]);
+
         // Another site on this install sees none of it.
         $other = $this->makeSite(Str::lower(Str::random(12)).'.test', 'Other site');
 
-        foreach (['/', '/about', '/blog', '/blog/hello'] as $path) {
+        foreach (['/', '/about', '/blog', '/blog/hello', '/about.md', '/index.md', '/llms.txt'] as $path) {
             $response = $this->get('http://'.$other->domains[0].$path);
 
             $this->assertNotContains($response->getStatusCode(), [500]);

@@ -13,9 +13,13 @@ use LogicException;
 use Modules\Frontend\EntryPresenter;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
+use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\MarkdownPage;
 use Modules\Frontend\PageHead;
+use Modules\Frontend\PresentedEntry;
 use Modules\Frontend\Theme;
 use Modules\Frontend\ThemeManager;
+use StarDust\Read\Entry;
 
 /**
  * The site's public pages. It asks FrontendRouter what an address leads to,
@@ -33,6 +37,8 @@ class FrontendController extends Controller
         private readonly ThemeManager $themes,
         private readonly EntryPresenter $presenter,
         private readonly PageHead $head,
+        private readonly MarkdownPage $writer,
+        private readonly FrontendSettings $settings,
         private readonly AddressConflicts $conflicts,
         private readonly CurrentSite $site,
     ) {}
@@ -58,8 +64,24 @@ class FrontendController extends Controller
 
     private function respond(Request $request, string $path): Response
     {
+        $offered = $this->settings->offersMarkdown();
+        $page = $offered ? $this->pageOfMarkdown($path) : null;
         $cursor = $request->query('after');
-        $match = $this->router->resolve($path, is_string($cursor) && $cursor !== '' ? $cursor : null);
+        $match = $this->router->resolve($page ?? $path, is_string($cursor) && $cursor !== '' ? $cursor : null);
+
+        $headers = [
+            'Cache-Control' => 'public, max-age=0, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'strict-origin-when-cross-origin',
+            // The same address can give either, so whoever keeps it has to
+            // know what was asked for.
+            ...($offered ? ['Vary' => 'Accept'] : []),
+        ];
+
+        if ($match->found() && ($page !== null || ($offered && $this->prefersMarkdown($request)))) {
+            return $this->markdown($match, $headers);
+        }
+
         $site = $this->site->get();
         $theme = $this->themes->active($site);
 
@@ -79,11 +101,70 @@ class FrontendController extends Controller
             ...$data,
         ])->render();
 
-        return response($html, $match->found() ? 200 : 404, [
-            'Cache-Control' => 'public, max-age=0, must-revalidate',
-            'X-Content-Type-Options' => 'nosniff',
-            'Referrer-Policy' => 'strict-origin-when-cross-origin',
+        return response($html, $match->found() ? 200 : 404, $headers);
+    }
+
+    /**
+     * The path of the page whose Markdown version this path names, so
+     * "blog/hello" for "blog/hello.md" and "" for "index.md". Null when it
+     * names none. No page has a dot in its address.
+     */
+    private function pageOfMarkdown(string $path): ?string
+    {
+        if (! str_ends_with($path, '.md') || $path === '.md') {
+            return null;
+        }
+
+        return $path === 'index.md' ? '' : substr($path, 0, -3);
+    }
+
+    /**
+     * Whether the reader asks for Markdown ahead of a web page, as some of
+     * the tools assistants read pages with do. A browser never does.
+     */
+    private function prefersMarkdown(Request $request): bool
+    {
+        $wanted = $request->getAcceptableContentTypes();
+        $markdown = array_search('text/markdown', $wanted, true);
+        $html = array_search('text/html', $wanted, true);
+
+        return $markdown !== false && ($html === false || $markdown < $html);
+    }
+
+    /**
+     * It names the page as the original, so a search engine that finds both
+     * lists the page.
+     *
+     * @param  array<string, string>  $headers
+     */
+    private function markdown(FrontendMatch $match, array $headers): Response
+    {
+        [$entry, $entries] = $this->presented($match);
+
+        return response($this->writer->write($match, $entry, $entries), 200, [
+            ...$headers,
+            'Content-Type' => 'text/markdown; charset=UTF-8',
+            'Link' => '<'.$this->head->page($match, $entry, $entries)['url'].'>; rel="canonical"',
         ]);
+    }
+
+    /**
+     * The entry a page shows, and the entries a list shows.
+     *
+     * @return array{PresentedEntry|null, list<PresentedEntry>}
+     */
+    private function presented(FrontendMatch $match): array
+    {
+        [$model, $route] = [$match->model, $match->route];
+
+        if ($model === null || $route === null) {
+            return [null, []];
+        }
+
+        return [
+            $match->entry === null ? null : $this->presenter->present($match->entry, $model, $route),
+            array_map(fn (Entry $row) => $this->presenter->present($row, $model, $route), $match->page->rows ?? []),
+        ];
     }
 
     /**
@@ -93,15 +174,13 @@ class FrontendController extends Controller
      */
     private function variables(FrontendMatch $match, Theme $theme): array
     {
-        if ($match->kind === FrontendMatch::HOME) {
-            $entry = $match->entry === null ? null : $this->presenter->present($match->entry, $match->model, $match->route);
+        [$entry, $entries] = $this->presented($match);
 
+        if ($match->kind === FrontendMatch::HOME) {
             return [$this->template($theme, ['home']), ['entry' => $entry, 'page' => $this->head->page($match, $entry)]];
         }
 
         if ($match->kind === FrontendMatch::ENTRY) {
-            $entry = $this->presenter->present($match->entry, $match->model, $match->route);
-
             return [
                 $this->template($theme, ['entry-'.$match->model->slug, 'entry']),
                 [
@@ -114,7 +193,6 @@ class FrontendController extends Controller
 
         if ($match->kind === FrontendMatch::LIST) {
             $address = url($match->route->path);
-            $entries = array_map(fn ($row) => $this->presenter->present($row, $match->model, $match->route), $match->page->rows);
 
             return [
                 $this->template($theme, ['list-'.$match->model->slug, 'list']),

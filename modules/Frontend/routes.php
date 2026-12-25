@@ -3,6 +3,7 @@
 use App\Http\Middleware\RedirectToMainDomain;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Support\Facades\Route;
+use Modules\Frontend\Http\CrawlerController;
 use Modules\Frontend\Http\FrontendController;
 use Modules\Frontend\Http\SiteController;
 use Modules\Frontend\Http\ThemeAssetController;
@@ -23,6 +24,7 @@ Route::get('/_themes/{name}/{path}', ThemeAssetController::class)
 // its chance, and shows a published entry or the theme's 404 page.
 Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(function () {
     Route::get('/', [FrontendController::class, 'home'])->name('home');
+    Route::get('/llms.txt', [CrawlerController::class, 'llms'])->name('frontend.llms');
     Route::fallback([FrontendController::class, 'show']);
 });
 
