@@ -2,6 +2,7 @@
 
 namespace Modules\Frontend\Contact;
 
+use App\Blocks\BlockList;
 use App\Entries\EntryChange;
 use App\Entries\EntryManager;
 use App\Entries\EntryVersions;
@@ -10,6 +11,7 @@ use App\Models\SchemaField;
 use App\Sites\CurrentSite;
 use Illuminate\Support\HtmlString;
 use Modules\Frontend\AddressLookup;
+use Modules\Frontend\Blocks\ContactBlock;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
@@ -71,6 +73,27 @@ final class ContactForm
     public function isShown(): bool
     {
         return $this->settings->contact()['page'] !== '' && $this->isOn($this->match());
+    }
+
+    /**
+     * Whether the form's page has a Contact form block, which shows the form
+     * even in a theme that never prints it on its own.
+     */
+    public function isInBlocks(): bool
+    {
+        $match = $this->match();
+
+        if (! $this->isOn($match)) {
+            return false;
+        }
+
+        foreach ($match->model->fields as $field) {
+            if ($field->type === 'blocks' && in_array(ContactBlock::KEY, array_column(BlockList::read($match->entry->fields[$field->key] ?? null), 'type'), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

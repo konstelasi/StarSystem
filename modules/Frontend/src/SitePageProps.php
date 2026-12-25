@@ -45,7 +45,7 @@ final class SitePageProps implements ModulePageProps
                 'version' => $theme->manifest->version,
                 'description' => $theme->manifest->description,
                 'author' => $theme->manifest->author,
-                'shows_contact_form' => $theme->prints('contact'),
+                'shows_contact_form' => $theme->prints('contact') || $this->form->isInBlocks(),
                 'block_problems' => $theme->name === $inUse?->name ? $this->blockProblems($theme) : [],
             ])->values()->all(),
             'broken' => collect($this->themes->problems())->map(fn ($message, $folder) => ['folder' => $folder, 'message' => $message])->values()->all(),

@@ -114,6 +114,7 @@ class ContactBlockTest extends TestCase
         $this->drain();
 
         $this->assertThemesDecideHowTheyShowIt();
+        $this->assertTheWebsitePageKnowsTheFormShows();
 
         // With no page chosen there is no form, and the block shows nothing.
         $this->choose('');
@@ -141,6 +142,26 @@ class ContactBlockTest extends TestCase
         $this->useTheme(['entry' => '<main>{{ $contact }}<p>Between.</p>{!! $entry->html(\'content\') !!}</main>'], function (): void {
             $html = (string) $this->visit('/contact')->assertOk()->assertSeeInOrder(['Between.', '<form '], false)->getContent();
             $this->assertSame(1, substr_count($html, '<form '));
+        });
+    }
+
+    /**
+     * A theme that never prints $contact still shows the form at a block, so the
+     * Website page must not say that visitors don't see it.
+     */
+    private function assertTheWebsitePageKnowsTheFormShows(): void
+    {
+        $this->withoutVite();
+
+        $this->useTheme(['home' => 'Home', 'entry' => '{!! $entry->html(\'content\') !!}'], function (): void {
+            $this->actingAs(User::factory()->installOwner()->create());
+            $shows = fn (): bool => collect($this->get($this->address('/admin/pages/frontend/site'))->assertOk()->inertiaProps('props.themes'))->firstWhere('name', 'default')['shows_contact_form'];
+
+            $this->assertTrue($shows());
+            $this->choose('');
+            $this->assertFalse($shows());
+            $this->choose('contact');
+            $this->app['auth']->forgetGuards();
         });
     }
 
