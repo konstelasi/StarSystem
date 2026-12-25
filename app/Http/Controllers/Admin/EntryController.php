@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Blocks\BlockList;
 use App\Blocks\FieldFiles;
 use App\Entries\AddressFill;
 use App\Entries\CheckedRestore;
@@ -64,6 +65,7 @@ class EntryController extends Controller
         private readonly CheckedRestore $restores,
         private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
+        private readonly BlockList $blocks,
     ) {}
 
     public function index(Request $request, SchemaModel $model, EntryList $list): Response
@@ -599,6 +601,12 @@ class EntryController extends Controller
 
         $validated = Validator::make($input, $rules)->validate();
         $fields = $this->entries->normalizeFields($model, $validated['fields'] ?? []);
+
+        foreach ($model->fields->where('type', 'blocks')->whereNotIn('key', $kept) as $field) {
+            if (array_key_exists($field->key, $fields)) {
+                $fields[$field->key] = $this->blocks->carry($fields[$field->key], $stored?->fields[$field->key] ?? null);
+            }
+        }
 
         if ($stored === null) {
             $this->refuseRequiredHidden($model, $hidden);

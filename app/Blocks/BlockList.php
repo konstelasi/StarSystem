@@ -56,7 +56,8 @@ final class BlockList
     /**
      * The list as it is stored. The values of a known type are in the order
      * the type lists them, so a database that returns keys in another order
-     * doesn't make the same page look changed.
+     * doesn't make the same page look changed. A value the type doesn't list
+     * stays after them, since an update or a module can drop one by mistake.
      *
      * @return list<array{id: string, type: string, data: array<string, mixed>}>|null
      */
@@ -106,6 +107,36 @@ final class BlockList
 
             return $block;
         }, $sent);
+    }
+
+    /**
+     * What a save may do with values a type doesn't list. They can't be seen,
+     * so they stay as the entry holds them, and nobody can add one.
+     *
+     * @param  list<array{id: string, type: string, data: array<string, mixed>}>|null  $blocks  Normalized.
+     * @return list<array{id: string, type: string, data: array<string, mixed>}>|null
+     */
+    public function carry(?array $blocks, mixed $stored): ?array
+    {
+        if ($blocks === null) {
+            return null;
+        }
+
+        $held = array_column(self::read($stored), null, 'id');
+
+        return array_map(function (array $block) use ($held) {
+            $type = $this->types->find($block['type']);
+
+            if ($type === null) {
+                return $block;
+            }
+
+            $listed = array_flip(array_map(fn (BlockField $field) => $field->key, $type->fields()));
+            $before = ($held[$block['id']]['type'] ?? null) === $block['type'] ? $held[$block['id']]['data'] : [];
+            $block['data'] = array_intersect_key($block['data'], $listed) + (array) self::sorted(array_diff_key($before, $listed));
+
+            return $block;
+        }, $blocks);
     }
 
     /**
@@ -217,8 +248,8 @@ final class BlockList
     }
 
     /**
-     * The declared values of a known type, each as its field type stores it.
-     * What the type doesn't declare is dropped.
+     * The declared values of a known type, each as its field type stores it,
+     * and after them what the type doesn't declare, as it is.
      *
      * @param  array<array-key, mixed>  $data
      * @return array<string, mixed>
@@ -233,7 +264,7 @@ final class BlockList
             $values[$field->key] = $value === [] || $value === '' ? null : $value;
         }
 
-        return $values;
+        return $values + (array) self::sorted(array_diff_key($data, $values));
     }
 
     /**

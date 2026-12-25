@@ -5,6 +5,7 @@ namespace Tests\Feature\Entries;
 use App\Entries\EntryManager;
 use App\Files\File;
 use App\Files\FileStore;
+use App\Models\EntryVersion;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\FieldSpec;
@@ -92,6 +93,7 @@ class BlocksFieldTest extends TestCase
         $this->refusesWhatIsWrong();
         $this->keepsWhatItHolds();
         $this->asksAboutFiles();
+        $this->keepsWhatItsTypeStoppedListing();
         $this->restoresOneBlock();
         $this->restoresWhatIsNowRefused();
     }
@@ -154,6 +156,20 @@ class BlocksFieldTest extends TestCase
         app(FileStore::class)->delete($picture);
         $this->save([$this->body()[1], $text])->assertSessionHasNoErrors();
         $this->assertSame(['pict0001', 'imported'], array_column($this->body(), 'id'));
+    }
+
+    private function keepsWhatItsTypeStoppedListing(): void
+    {
+        $text = $this->body()[0];
+        // As an update that dropped a value would leave it.
+        $hero = ['id' => 'hero0003', 'type' => 'hero', 'data' => ['title' => 'Old', 'old_note' => 'From before']];
+        app(EntryManager::class)->update($this->pages, $this->entry, ['title' => 'Home', 'body' => [$text, $hero]]);
+
+        $this->save([$text, [...$hero, 'data' => ['title' => 'New']]])->assertSessionHasNoErrors();
+
+        $this->assertSame('From before', $this->body()[1]['data']['old_note']);
+        $kept = EntryVersion::query()->where('entry_id', $this->entry)->orderByDesc('version')->firstOrFail();
+        $this->assertSame('From before', $kept->held($this->pages->fields->firstWhere('key', 'body'))['value'][1]['data']['old_note']);
     }
 
     private function restoresOneBlock(): void

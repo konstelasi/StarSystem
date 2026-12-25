@@ -130,6 +130,12 @@ final class EntryInput
         $errors = [...$errors, ...$this->broken($model, $given, array_values($asked), $stored->fields ?? [])];
 
         $new = $this->entries->normalizeFields($model, Arr::except($given, array_map(fn (array $error) => $error['field'], $errors)));
+
+        foreach ($model->fields->where('type', 'blocks') as $field) {
+            if (array_key_exists($field->key, $new)) {
+                $new[$field->key] = $this->blocks->carry($new[$field->key], $stored?->fields[$field->key] ?? null);
+            }
+        }
         $fields = [...$kept, ...$new];
 
         if (! $proposal) {

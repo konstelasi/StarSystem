@@ -39,12 +39,32 @@ class BlockListTest extends TestCase
             ['id' => 'b81mz5qa', 'type' => 'gallery', 'data' => ['pictures' => 'abc', 'caption' => '']],
         ]);
 
-        $this->assertSame(['title' => 'Open again', 'text' => null, 'picture' => null, 'button_text' => null, 'button_link' => null], $once[0]['data']);
+        // What the type doesn't list comes after what it does.
+        $this->assertSame(['title' => 'Open again', 'text' => null, 'picture' => null, 'button_text' => null, 'button_link' => null, 'extra' => 'x'], $once[0]['data']);
         $this->assertSame(['pictures' => ['abc'], 'caption' => null], $once[1]['data']);
         $this->assertSame('b81mz5qa', $once[1]['id']);
         $this->assertMatchesRegularExpression('/\A[a-z0-9]{8}\z/', $once[0]['id']);
         $this->assertSame($once, $this->blocks()->normalize($once));
-        $this->assertSame($once[0]['id'], $this->blocks()->normalize([['type' => 'hero', 'data' => ['title' => 'Open again']]])[0]['id']);
+        $plain = [['type' => 'hero', 'data' => ['title' => 'Open again']]];
+        $this->assertSame($this->blocks()->normalize($plain)[0]['id'], $this->blocks()->normalize($plain)[0]['id']);
+    }
+
+    public function test_values_a_type_stopped_listing_are_carried_and_new_ones_are_not_taken()
+    {
+        $stored = [['id' => 'k3f9a2c1', 'type' => 'text', 'data' => ['body' => 'Hi', 'old_note' => 'Kept']]];
+        $sent = $this->blocks()->normalize([
+            ['id' => 'k3f9a2c1', 'type' => 'text', 'data' => ['body' => 'Hello', 'old_note' => 'Changed', 'invented' => 'x']],
+            // A copy is a new block, so it has none of the old values.
+            ['id' => 'copy0001', 'type' => 'text', 'data' => ['body' => 'Hi', 'old_note' => 'Kept']],
+        ]);
+
+        $carried = $this->blocks()->carry($sent, $stored);
+
+        $this->assertSame(['body' => 'Hello', 'old_note' => 'Kept'], $carried[0]['data']);
+        $this->assertSame(['body' => 'Hi'], $carried[1]['data']);
+        // Also when the sender left them out.
+        $this->assertSame(['body' => 'Hi', 'old_note' => 'Kept'], $this->blocks()->carry($this->blocks()->normalize([['id' => 'k3f9a2c1', 'type' => 'text', 'data' => ['body' => 'Hi']]]), $stored)[0]['data']);
+        $this->assertNull($this->blocks()->carry(null, $stored));
     }
 
     public function test_an_id_that_is_taken_or_wrong_is_replaced()
