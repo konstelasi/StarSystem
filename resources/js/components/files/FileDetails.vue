@@ -108,6 +108,9 @@ const changes = computed<FileChanges>(() => {
 
 const dirty = computed(() => Object.keys(changes.value).length > 0);
 
+// The page asks before it swaps this file for another.
+defineExpose({ dirty });
+
 const inlinePreview = computed(
     () =>
         ['image', 'video', 'audio'].includes(props.file.kind) ||

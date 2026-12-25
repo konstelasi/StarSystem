@@ -35,6 +35,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { useFileBrowser } from '@/composables/useFileBrowser';
 import { useFileUploads } from '@/composables/useFileUploads';
+import { LEAVE_MESSAGE, useLeaveGuard } from '@/composables/useLeaveGuard';
 import { normalizeFolder } from '@/lib/files';
 import { cn } from '@/lib/utils';
 import { files as mediaLibrary } from '@/routes/admin';
@@ -60,9 +61,24 @@ browser.limits.value = props.limits;
 const selected = ref<StoredFile | null>(null);
 const view = ref<'grid' | 'list'>('grid');
 
+const details = useTemplateRef<InstanceType<typeof FileDetails>>('details');
+const dirty = computed(() => details.value?.dirty ?? false);
+useLeaveGuard(dirty);
+
+/** Whether what is typed about the open file may be dropped. */
+const mayDrop = () => !dirty.value || window.confirm(LEAVE_MESSAGE);
+
+/** Opens the details of another file, or closes them. */
+function show(file: StoredFile | null) {
+    if (file?.uuid !== selected.value?.uuid && mayDrop()) {
+        selected.value = file;
+    }
+}
+
 const uploads = useFileUploads(browser.limits, (file) => {
     browser.upsert(file);
-    selected.value = file;
+    // A later upload must not push aside the file someone is describing.
+    selected.value ??= file;
 });
 
 const dropzone = useTemplateRef<InstanceType<typeof FileDropzone>>('dropzone');
@@ -101,31 +117,50 @@ watch([folder, view], () => {
     }
 
     window.history.replaceState(window.history.state, '', url);
-    selected.value = null;
 });
 
+watch(folder, () => (selected.value = null));
+
 function navigate(path: string) {
+    if (path !== folder.value && !mayDrop()) {
+        return;
+    }
+
     search.value = '';
     folder.value = path;
 }
 
 function select(file: StoredFile) {
-    selected.value = selected.value?.uuid === file.uuid ? null : file;
+    show(selected.value?.uuid === file.uuid ? null : file);
 }
 
+// A save can answer after the person has moved on to another file.
 function onUpdated(file: StoredFile) {
     browser.upsert(file);
-    selected.value =
-        file.folder === folder.value || searching.value ? file : null;
+
+    if (selected.value?.uuid === file.uuid) {
+        selected.value =
+            file.folder === folder.value || searching.value ? file : null;
+    }
 }
 
 function onDeleted(uuid: string) {
     browser.remove(uuid);
-    selected.value = null;
+
+    if (selected.value?.uuid === uuid) {
+        selected.value = null;
+    }
 }
 
 // The trash takes the library's place, so it is read afresh each time.
 const showingTrash = ref(false);
+
+function openTrash() {
+    if (mayDrop()) {
+        selected.value = null;
+        showingTrash.value = true;
+    }
+}
 
 function closeTrash() {
     showingTrash.value = false;
@@ -219,10 +254,7 @@ function createFolder() {
                 <Button
                     v-if="can('media.delete')"
                     variant="ghost"
-                    @click="
-                        showingTrash = true;
-                        selected = null;
-                    "
+                    @click="openTrash"
                 >
                     <Trash2 /> Trash
                 </Button>
@@ -282,7 +314,7 @@ function createFolder() {
                         :view="view"
                         :selected="selected ? [selected.uuid] : []"
                         @select="select"
-                        @open="(file) => (selected = file)"
+                        @open="show"
                     />
 
                     <div
@@ -330,12 +362,13 @@ function createFolder() {
 
             <FileDetails
                 v-if="selected"
+                ref="details"
                 :file="selected"
                 :folders="folders"
                 class="w-full shrink-0 lg:sticky lg:top-[4.5rem] lg:w-80"
                 @updated="onUpdated"
                 @deleted="onDeleted"
-                @close="selected = null"
+                @close="show(null)"
             />
         </div>
 
