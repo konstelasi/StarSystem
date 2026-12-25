@@ -3,16 +3,19 @@
 namespace Tests\Feature\Website;
 
 use App\Entries\HtmlCleaner;
+use App\Files\FileStore;
 use App\Models\Site;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\PageHead;
 use Modules\Frontend\PresentedEntry;
 use Modules\Frontend\PresentedFile;
+use Tests\Concerns\FakeUploads;
 use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
@@ -22,7 +25,7 @@ use Tests\TestCase;
  */
 class PageHeadTest extends TestCase
 {
-    use RefreshDatabase, WithWebsiteModule;
+    use FakeUploads, RefreshDatabase, WithWebsiteModule;
 
     private const PHOTO = '0b4a3d4e-7f1b-4c47-9f6e-1c2d3e4f5a01';
 
@@ -161,7 +164,7 @@ class PageHeadTest extends TestCase
         $this->assertSame(['WebSite', 'CollectionPage'], array_column($this->facts((string) $list['head']), '@type'));
 
         $missing = $head->page(FrontendMatch::none());
-        $this->assertSame('<title>Page not found | Toko Roti</title>', (string) $missing['head']);
+        $this->assertMatchesRegularExpression('~^<title>Page not found \| Toko Roti</title>\s*<link rel="icon" type="image/svg\+xml" href="data:image/svg\+xml,[^"<>]+">$~', (string) $missing['head']);
     }
 
     public function test_an_entry_of_a_list_in_another_order_is_no_article()
@@ -183,6 +186,62 @@ class PageHeadTest extends TestCase
         // Without a domain of its own a site answers for the one it was asked on.
         $this->site->update(['domains' => []]);
         $this->assertSame(url('/blog/oven'), $this->page($this->entry())['url']);
+    }
+
+    public function test_the_tab_icon_is_a_logo_that_is_nearly_square()
+    {
+        Storage::fake('files');
+        $logo = app(FileStore::class)->store($this->png('logo.png'), '');
+        $this->site->update(['settings' => ['frontend' => ['logo' => $logo->uuid]]]);
+        $head = fn () => (string) $this->page($this->entry())['head'];
+
+        foreach ([[200, 200], [200, 160], [160, 200]] as [$width, $height]) {
+            $logo->forceFill(['width' => $width, 'height' => $height])->save();
+
+            $this->assertStringContainsString('<link rel="icon" href="'.e($logo->url()).'">', $head(), "{$width} by {$height}");
+        }
+
+        // A wide one would be a smear on a tab, and a size nobody knows may be wide.
+        foreach ([[300, 100], [201, 160], [null, null]] as [$width, $height]) {
+            $logo->forceFill(['width' => $width, 'height' => $height])->save();
+
+            $this->assertStringContainsString('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,', $head(), "{$width} by {$height}");
+        }
+    }
+
+    public function test_without_a_logo_the_tab_icon_is_the_first_letter_on_the_sites_color()
+    {
+        $this->assertStringContainsString('fill="#0b5c6b"', $this->icon());
+        $this->assertStringContainsString('fill="#ffffff">T</text>', $this->icon());
+
+        $this->site->update(['name' => ' éclair', 'settings' => ['frontend' => ['color' => '#ffd400']]]);
+
+        $this->assertStringContainsString('fill="#ffd400"', $this->icon());
+        // White can't be read on yellow.
+        $this->assertStringContainsString('fill="#1a1d1f">É</text>', $this->icon());
+
+        $this->site->update(['name' => '<b> "Roti"']);
+
+        $this->assertStringContainsString('>B</text>', $this->icon());
+        $this->assertStringNotContainsString('&lt;', $this->icon());
+
+        $this->site->update(['name' => '<?!>']);
+
+        $this->assertStringNotContainsString('<text', $this->icon());
+        $this->assertStringContainsString('<rect', $this->icon());
+    }
+
+    /**
+     * The drawing named as the tab icon, as the browser reads it.
+     */
+    private function icon(): string
+    {
+        $head = (string) $this->page($this->entry())['head'];
+        $this->assertSame(1, preg_match('~<link rel="icon" type="image/svg\+xml" href="data:image/svg\+xml,([^"<>]+)">~', $head, $found));
+        $svg = rawurldecode($found[1]);
+        $this->assertNotFalse(simplexml_load_string($svg), $svg);
+
+        return $svg;
     }
 
     /**

@@ -50,7 +50,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$menu`                | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages of the model with no address that have the menu box ticked, then each model with a list. |
 | `$business`            | The business details from the Website page, described below                                                                                                                     |
 | `$contact`             | The contact form, ready to print with `{{ $contact }}`, on the page the owner put it on. Empty on every other page, and where a Contact form block holds the form.              |
-| `$page['head']`        | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>`                                                                          |
+| `$page['head']`        | The `<title>`, the browser tab's icon and every tag that search engines and link previews read, ready to print inside `<head>`                                                  |
 | `$page['title']`       | The page's title on its own, already in `head`                                                                                                                                  |
 | `$page['description']` | The summary for search engines, which can be empty and is already in `head`                                                                                                     |
 | `$page['url']`         | The page's own address, empty on the 404 page                                                                                                                                   |
