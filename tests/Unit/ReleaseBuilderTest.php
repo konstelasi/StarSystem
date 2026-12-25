@@ -44,6 +44,7 @@ class ReleaseBuilderTest extends TestCase
         self::$release = (new ReleaseBuilder(
             self::repo(), 'HEAD', self::assets(), self::fakeVendor(),
             signingKey: base64_encode(sodium_crypto_sign_secretkey($keys)),
+            modules: self::modules(),
         ))->build(self::tempDir());
 
         $zip = new ZipArchive;
@@ -97,7 +98,7 @@ class ReleaseBuilderTest extends TestCase
 
     public function test_release_json_has_no_signature_without_a_key(): void
     {
-        $release = (new ReleaseBuilder(self::repo(), 'HEAD', self::assets(), self::fakeVendor()))->build(self::tempDir());
+        $release = (new ReleaseBuilder(self::repo(), 'HEAD', self::assets(), self::fakeVendor(), modules: self::modules()))->build(self::tempDir());
         $feed = json_decode((string) file_get_contents($release['feed']), true);
 
         $this->assertArrayNotHasKey('signature', $feed);
@@ -231,7 +232,7 @@ class ReleaseBuilderTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('--no-dev');
 
-        (new ReleaseBuilder(self::repo(), 'HEAD', self::assets(), self::fakeVendor(dev: true)))->build(self::tempDir());
+        (new ReleaseBuilder(self::repo(), 'HEAD', self::assets(), self::fakeVendor(dev: true), modules: self::modules()))->build(self::tempDir());
     }
 
     public function test_a_missing_front_end_build_is_refused(): void
@@ -240,6 +241,33 @@ class ReleaseBuilderTest extends TestCase
         $this->expectExceptionMessage('npm run build');
 
         (new ReleaseBuilder(self::repo(), 'HEAD', self::tempDir(), self::fakeVendor()))->build(self::tempDir());
+    }
+
+    public function test_a_bundled_module_ships_its_built_files_and_not_their_sources(): void
+    {
+        $module = ReleaseBuilder::ROOT.'/modules/Frontend/';
+
+        $this->assertContains($module.'module.json', self::$entries);
+        $this->assertContains($module.'dist/site.js', self::$entries);
+        $this->assertNotContains($module.'vite.config.ts', self::$entries);
+        $this->assertSame([], array_values(array_filter(self::$entries, fn (string $entry) => str_starts_with($entry, $module.'resources/'))));
+    }
+
+    public function test_a_module_that_was_not_built_is_refused(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('No built files for the module Frontend');
+
+        (new ReleaseBuilder(self::repo(), 'HEAD', self::assets(), self::fakeVendor(), modules: self::tempDir()))->build(self::tempDir());
+    }
+
+    private static function modules(): string
+    {
+        $dir = self::tempDir();
+        mkdir($dir.'/Frontend/dist', 0775, true);
+        file_put_contents($dir.'/Frontend/dist/site.js', '');
+
+        return $dir;
     }
 
     private static function repo(): string

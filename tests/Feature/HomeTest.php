@@ -4,11 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 class HomeTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, WithWebsiteModule;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->loadWebsiteModule();
+    }
 
     public function test_visitors_see_the_holding_page_with_the_site_name()
     {

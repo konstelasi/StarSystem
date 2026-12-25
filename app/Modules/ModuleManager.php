@@ -310,6 +310,27 @@ class ModuleManager
         return $enabled;
     }
 
+    /**
+     * What the person installing chose for the modules that ship with
+     * StarSystem. It wins over what the migrations did before they were asked.
+     *
+     * @throws ModuleException
+     */
+    public function chooseBundled(bool $on): void
+    {
+        foreach ($this->discover() as $manifest) {
+            if (! $manifest instanceof Manifest || ! $manifest->bundled) {
+                continue;
+            }
+
+            if (! $on) {
+                $this->disable($manifest->slug);
+            } elseif (! $this->container->make(SafeMode::class)->isOn()) {
+                $this->enable($manifest->slug);
+            }
+        }
+    }
+
     public function disable(string $slug): void
     {
         Module::query()->where('slug', $slug)->update(['enabled' => false]);

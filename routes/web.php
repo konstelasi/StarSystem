@@ -15,7 +15,6 @@ use App\Http\Controllers\Admin\PasswordResetLinkController;
 use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\ReleaseNoticeController;
 use App\Http\Controllers\Admin\RoleController;
-use App\Http\Controllers\Admin\SiteController;
 use App\Http\Controllers\Admin\SiteSettingsController;
 use App\Http\Controllers\Admin\TickSecretController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
@@ -66,12 +65,6 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
         Route::get('/', 'index')->middleware('can:'.Ability::PUBLIC_ACCESS_VIEW)->name('index');
         Route::put('{model}', 'update')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('update')->whereNumber('model');
         Route::delete('{model}', 'destroy')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('destroy')->whereNumber('model');
-    });
-
-    // The theme the site shows and which models it publishes, and where.
-    Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {
-        Route::get('/', 'index')->middleware('can:'.Ability::SITE_VIEW)->name('index');
-        Route::put('/', 'update')->middleware('can:'.Ability::SITE_UPDATE)->name('update');
     });
 
     // The site's name and domains. A domain ends up in emailed links, so

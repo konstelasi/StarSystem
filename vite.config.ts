@@ -45,7 +45,10 @@ export default defineConfig({
         },
     },
     test: {
-        include: ['resources/js/**/*.test.ts'],
+        include: [
+            'resources/js/**/*.test.ts',
+            'modules/Frontend/resources/**/*.test.ts',
+        ],
         // `// @vitest-environment page` at the top of a test gives it a page.
         alias: {
             'vitest-environment-page': fileURLToPath(

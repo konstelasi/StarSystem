@@ -14,7 +14,7 @@ import { store } from '@/routes/install/admin';
 defineOptions({ layout: InstallLayout });
 
 defineProps<{
-    defaults: { site_name: string; app_url: string };
+    defaults: { site_name: string; app_url: string; site_kind: string };
     timezones: string[];
 }>();
 
@@ -95,7 +95,7 @@ const kinds = [
                         name="site_kind"
                         class="mt-1 accent-primary"
                         :value="kind.value"
-                        :checked="kind.value === 'website'"
+                        :checked="kind.value === defaults.site_kind"
                     />
                     <span>
                         {{ kind.label }}

@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\Site;
 use App\Models\SiteUser;
 use App\Models\User;
+use App\Modules\ModuleManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use App\Update\MigrationRunner;
@@ -178,6 +179,8 @@ class Installer
             'STARDUST_TICK_SECRET' => $secret,
             'APP_KEY' => $key,
         ]);
+
+        app(ModuleManager::class)->chooseBundled($publicPages);
 
         $this->installation->markInstalled([
             'version' => $this->version(),

@@ -2,7 +2,7 @@
 
 namespace App\Api\Content;
 
-use App\Frontend\HtmlCleaner;
+use App\Entries\HtmlCleaner;
 use App\Models\SchemaField;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\FieldTypeRegistry;

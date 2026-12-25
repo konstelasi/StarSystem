@@ -349,6 +349,26 @@ For people who run Composer, publish the same folder as a package with this in i
 
 After `composer require you/starsystem-notes` the module is on the Modules page, switched off like any new one. Composer updates and removes it from then on. An install with such modules is also updated with Composer, and the Updates page refuses to do it.
 
+## Saving from a page
+
+A page saves through an address the module adds itself, under `admin/pages/{slug}/`. The `module-admin` middleware group asks for a signed-in member of the site, and `can()` adds one of the module's abilities. This goes in the provider.
+
+```php
+public function boot(): void
+{
+    Route::middleware(['module-admin', $this->can('view')])
+        ->post('admin/pages/notes/add', function (Request $request) {
+            $request->validate(['text' => ['required', 'string', 'max:200']]);
+
+            // Keep the note here, for the current site only.
+
+            return back();
+        });
+}
+```
+
+On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.errors` holds what validation refused. A module that changes something should declare a second ability for that and ask for it here.
+
 ## When something is wrong
 
 | What you see | Where to look |

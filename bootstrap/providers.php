@@ -6,7 +6,6 @@ use App\Ai\AiServiceProvider;
 use App\AiApps\AiAppsServiceProvider;
 use App\Api\ApiServiceProvider;
 use App\Files\FilesServiceProvider;
-use App\Frontend\FrontendServiceProvider;
 use App\Hooks\HooksServiceProvider;
 use App\Modules\ModulesServiceProvider;
 use App\Providers\AppServiceProvider;
@@ -36,6 +35,5 @@ return [
     PublicAccessServiceProvider::class,
     AiServiceProvider::class,
     ApiServiceProvider::class,
-    FrontendServiceProvider::class,
     ImportServiceProvider::class,
 ];

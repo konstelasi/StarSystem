@@ -190,7 +190,7 @@ class InstallController extends Controller
             email: strtolower($input['email']),
             password: $input['password'],
             timezone: $input['timezone'] ?? 'UTC',
-            publicPages: ($input['site_kind'] ?? 'website') === 'website',
+            publicPages: ($input['site_kind'] ?? $this->siteKind()) === 'website',
         );
 
         // Rendered here rather than redirected to: from now on /install is
@@ -269,6 +269,7 @@ class InstallController extends Controller
             'defaults' => [
                 'site_name' => 'My StarSystem site',
                 'app_url' => $request->root(),
+                'site_kind' => $this->siteKind(),
             ],
             'timezones' => DateTimeZone::listIdentifiers(),
             'errors' => $this->firstErrors($errors),
@@ -281,6 +282,15 @@ class InstallController extends Controller
     private function firstErrors(array $errors): object
     {
         return (object) array_map(fn (array $messages) => $messages[0], $errors);
+    }
+
+    /**
+     * The answer the form starts with. An install told to leave the bundled
+     * modules off starts as a headless one.
+     */
+    private function siteKind(): string
+    {
+        return config('modules.enable_bundled', true) ? 'website' : 'headless';
     }
 
     private function ownsInstall(Request $request): bool

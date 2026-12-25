@@ -4,6 +4,7 @@ namespace App\Modules;
 
 use App\Models\Module;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
 
@@ -25,6 +26,9 @@ class ModulesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // What every admin route asks first, under a name a module can use.
+        Route::middlewareGroup('module-admin', ['web', 'auth', 'site.member', 'verified']);
+
         $this->loadRoutesFrom(base_path('routes/modules.php'));
 
         $this->app->make(ModuleLoader::class)->bootLoaded();

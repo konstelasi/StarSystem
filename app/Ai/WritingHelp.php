@@ -2,7 +2,7 @@
 
 namespace App\Ai;
 
-use App\Frontend\HtmlCleaner;
+use App\Entries\HtmlCleaner;
 use App\Models\SchemaField;
 use Illuminate\Support\Str;
 

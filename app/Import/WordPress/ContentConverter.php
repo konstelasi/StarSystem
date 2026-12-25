@@ -2,7 +2,7 @@
 
 namespace App\Import\WordPress;
 
-use App\Frontend\HtmlCleaner;
+use App\Entries\HtmlCleaner;
 use Closure;
 
 /**

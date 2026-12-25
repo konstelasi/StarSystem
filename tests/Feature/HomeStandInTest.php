@@ -8,21 +8,19 @@ use App\Models\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
+use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 class HomeStandInTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, WithWebsiteModule;
 
     public function test_a_site_without_pages_says_so_and_offers_the_way_in()
     {
         $site = Site::query()->findOrFail(config()->integer('starsystem.default_site'));
         $site->update(['name' => 'Rina & Sons']);
 
-        // At an address of its own, because the public pages answer "/" here.
-        $this->app->make(Router::class)->get('/stand-in', HomeController::class)->middleware(ResolveSite::class);
-
-        $response = $this->get('/stand-in');
+        $response = $this->get('/');
 
         $response->assertOk()
             ->assertSee('<h1>Rina &amp; Sons</h1>', false)
@@ -36,7 +34,8 @@ class HomeStandInTest extends TestCase
 
     public function test_it_takes_the_home_address_only_when_nothing_else_has_it()
     {
-        // As the app boots, the public pages have "/" and keep it.
+        // The public pages have "/" once their module loads, and keep it.
+        $this->loadWebsiteModule();
         $this->get('/')->assertOk()->assertDontSee('This site has no public pages.');
 
         $router = new Router($this->app->make('events'), $this->app);

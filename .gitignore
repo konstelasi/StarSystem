@@ -1,6 +1,8 @@
 /.phpunit.cache
 /modules/*
 !/modules/.gitkeep
+!/modules/Frontend
+/modules/Frontend/dist
 /bootstrap/ssr
 /dist
 /node_modules

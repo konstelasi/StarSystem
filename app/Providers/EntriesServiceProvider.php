@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Entries\Console\PruneVersionsCommand;
 use App\Entries\Console\PurgeTrashCommand;
+use App\Entries\HtmlCleaner;
 use App\Entries\TrashPurger;
 use App\Entries\VersionPruner;
 use App\StarDust\DailyJobs;
@@ -12,6 +13,11 @@ use Illuminate\Support\ServiceProvider;
 
 class EntriesServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->singleton(HtmlCleaner::class);
+    }
+
     /**
      * Load the entries admin's routes into the web group, and empty the
      * trash and remove old versions daily.

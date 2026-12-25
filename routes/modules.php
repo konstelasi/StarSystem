@@ -14,7 +14,7 @@ Route::get('/_modules/{slug}/{path}', ModuleAssetController::class)
 
 // The admin pages modules list. The controller checks the page's own
 // ability, which differs from page to page.
-Route::middleware(['web', 'auth', 'site.member', 'verified'])
+Route::middleware('module-admin')
     ->get('admin/pages/{module}/{page}', [ModulePageController::class, 'show'])
     ->where(['module' => '[a-z][a-z0-9-]*', 'page' => '[a-z][a-z-]*'])
     ->name('admin.module-pages.show');
