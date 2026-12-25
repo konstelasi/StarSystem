@@ -61,7 +61,8 @@ class ContactController extends Controller
         $match = $this->form->match();
         abort_unless($this->form->isOn($match), 404, '', self::NOT_STORED);
 
-        $sent = redirect(($match->kind === FrontendMatch::HOME ? url('/').'/' : url($page)).'?sent=1#contact-form', 303, self::NOT_STORED);
+        // Not through redirect(), which would write the address in full.
+        $sent = new RedirectResponse($this->form->pagePath($match).'?sent=1#contact-form', 303, self::NOT_STORED);
 
         // Only a program fills in the field nobody sees. It is told what a person would be.
         if (! in_array($request->post('website'), [null, ''], true)) {

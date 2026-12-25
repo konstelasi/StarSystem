@@ -63,7 +63,7 @@ class ContactFormTest extends TestCase
 
         // Only the chosen page shows the form, and nothing on it is the visitor's own.
         $page = $this->visit('/contact')->assertOk();
-        $page->assertSee('<form method="post" action="'.$this->address('/_contact').'">', false)
+        $page->assertSee('<form method="post" action="/_contact">', false)
             ->assertSee('<input type="hidden" name="page" value="contact">', false)
             ->assertSee('We answer &lt;soon&gt;.', false);
         $this->assertNoCookie($page);
@@ -71,7 +71,7 @@ class ContactFormTest extends TestCase
         $this->visit('/')->assertOk()->assertDontSee('contact-form');
 
         // A good message is kept for this site and leads back to the page.
-        $sent = $this->send()->assertStatus(303)->assertRedirect($this->address('/contact?sent=1#contact-form'));
+        $sent = $this->send()->assertStatus(303)->assertHeader('Location', '/contact?sent=1#contact-form');
         $this->assertStringContainsString('no-store', (string) $sent->headers->get('Cache-Control'));
         $this->assertNoCookie($sent);
         $this->visit('/contact?sent=1')->assertSee('Thank you. Your message has been sent.')->assertDontSee('<form', false);
@@ -163,7 +163,7 @@ class ContactFormTest extends TestCase
         // The home page can hold the form too, at the root.
         $this->choose('home');
         $this->visit('/')->assertSee('<input type="hidden" name="page" value="home">', false);
-        $this->comingFrom('10.0.0.6')->send(['page' => 'home'])->assertRedirect($this->address('/?sent=1#contact-form'));
+        $this->comingFrom('10.0.0.6')->send(['page' => 'home'])->assertHeader('Location', '/?sent=1#contact-form');
         $this->send()->assertNotFound();
 
         // A page that isn't published, and a site with no page chosen, take nothing.
