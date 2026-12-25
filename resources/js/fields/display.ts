@@ -40,7 +40,7 @@ type CellOptions = {
 export type CellNames = {
     files?: Record<string, string>;
     links?: Record<string, LinkLabel>;
-    /** What a module's field type shows for this value. */
+    /** What the server words for this value: a module's type or blocks. */
     text?: string;
     /** What describes the blocks of a blocks field, to name them. */
     blockTypes?: BlockTypeJson[];
@@ -58,15 +58,13 @@ export function cellText(
     names: CellNames = {},
     options: CellOptions = {},
 ): string {
-    if (isEmpty(value)) {
-        return EMPTY_CELL;
+    // The list isn't sent the blocks, only the server's words for them.
+    if (field.type === 'blocks') {
+        return names.text ? truncate(names.text) : EMPTY_CELL;
     }
 
-    // A list only says how much a page holds.
-    if (field.type === 'blocks') {
-        const count = readBlocks(value).length;
-
-        return `${count} block${count === 1 ? '' : 's'}`;
+    if (isEmpty(value)) {
+        return EMPTY_CELL;
     }
 
     return truncate(format(field, value, names, options, CELL_LINKS));

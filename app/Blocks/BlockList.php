@@ -3,6 +3,7 @@
 namespace App\Blocks;
 
 use App\Schema\FieldTypes\FieldTypeRegistry;
+use Illuminate\Support\Str;
 
 /**
  * The value of a blocks field: an ordered list of blocks, each with an id, a
@@ -18,6 +19,9 @@ final class BlockList
 
     /** The field types whose values are words of the page. */
     public const WORDS = ['text', 'textarea', 'rich_text'];
+
+    /** The most of the page's words a list of entries shows. */
+    private const SUMMARY_LENGTH = 79;
 
     public function __construct(
         private readonly BlockTypeRegistry $types,
@@ -219,6 +223,27 @@ final class BlockList
         }, $this->texts($stored));
 
         return implode(' ', array_filter($words, fn (string $text) => $text !== ''));
+    }
+
+    /**
+     * What a list of entries shows for the value: the first words of the page,
+     * or how many blocks it has when none holds words. Null without a block.
+     */
+    public function summary(mixed $stored): ?string
+    {
+        $count = count(self::read($stored));
+
+        if ($count === 0) {
+            return null;
+        }
+
+        $words = $this->words($stored);
+
+        if ($words === '') {
+            return $count === 1 ? '1 block' : "{$count} blocks";
+        }
+
+        return Str::limit($words, self::SUMMARY_LENGTH, '…');
     }
 
     /**

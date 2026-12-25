@@ -175,7 +175,7 @@ const blockTypes = [
     },
 ];
 
-test('a list says how many blocks and a comparison names each one', () => {
+test('a list shows the server words and a comparison names each block', () => {
     const value = [
         {
             id: 'a',
@@ -185,8 +185,11 @@ test('a list says how many blocks and a comparison names each one', () => {
         { id: 'b', type: 'shop.product', data: { name: 'Bread' } },
     ];
 
-    expect(cellText(field('blocks'), value)).toBe('2 blocks');
-    expect(cellText(field('blocks'), [value[0]])).toBe('1 block');
+    // A list is sent no blocks, only what the server wrote of them.
+    expect(cellText(field('blocks'), undefined, { text: '2 blocks' })).toBe(
+        '2 blocks',
+    );
+    expect(cellText(field('blocks'), undefined)).toBe(EMPTY_CELL);
     expect(
         valueText(field('blocks'), value, {
             blockTypes,
