@@ -30,6 +30,7 @@ class ModuleController extends Controller
         return Inertia::render('admin/modules/Index', [
             'modules' => $this->modules->overview(),
             'safeMode' => $safeMode->reason(),
+            'safeModeAll' => $safeMode->stopsAll(),
             'coreVersion' => $this->modules->coreVersion(),
         ]);
     }

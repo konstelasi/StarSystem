@@ -44,7 +44,7 @@ class SlotRendererTest extends TestCase
 
         $this->assertSame(['example::First', 'example::ExampleNotice', 'example::Late'], array_column($items, 'component'));
         $this->assertSame(['count' => 3], $items[0]['props']);
-        $this->assertSame(url('_modules/example/components.js').'?v=1.0.0', $items[0]['src']);
+        $this->assertSame($this->assetUrl('Example', 'components.js', '1.0.0'), $items[0]['src']);
     }
 
     public function test_a_part_that_throws_is_left_out_and_noted()
