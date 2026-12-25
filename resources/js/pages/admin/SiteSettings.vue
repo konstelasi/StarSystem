@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { edit, update } from '@/routes/admin/site-settings';
 
 const props = defineProps<{
@@ -58,6 +59,8 @@ const form = useForm<{
     domains: [...props.domains],
     main: 0,
 });
+
+useLeaveGuard(computed(() => form.isDirty));
 
 /** Errors for a line of the list arrive as "domains.0". */
 const errorFor = (key: string) =>

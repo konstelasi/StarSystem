@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { keyPresets, presetFor } from '@/lib/keyPresets';
 import { create, edit, index, show, store, update } from '@/routes/admin/keys';
 import { index as modelsPage } from '@/routes/admin/models';
@@ -76,6 +77,10 @@ const expiresOn = computed(() => {
         ? picked.value
         : inDays(Number(lifetime.value));
 });
+
+const firstExpiry = expiresOn.value;
+
+useLeaveGuard(computed(() => form.isDirty || expiresOn.value !== firstExpiry));
 
 const preset = ref(keyPresets[0].id);
 const presetModels = ref<number[]>([]);
