@@ -81,7 +81,9 @@ final class NewestEntries
      */
     public function hasList(string $address): bool
     {
-        return $this->route($this->settings->routes(), $this->path($address)) !== null;
+        $path = $this->path($address);
+
+        return preg_match(FrontendSettings::ADDRESS_PATTERN, $path) === 1 && $this->route($this->settings->routes(), $path) !== null;
     }
 
     private function path(string $address): string
@@ -100,11 +102,6 @@ final class NewestEntries
      */
     private function route(array $table, string $path): ?FrontendRoute
     {
-        // Anything else is no list's address, and the root holds pages.
-        if (preg_match(FrontendSettings::ADDRESS_PATTERN, $path) !== 1) {
-            return null;
-        }
-
         $routes = collect($table);
         $route = $routes->first(fn (FrontendRoute $route) => $route->path === $path);
 
@@ -126,6 +123,11 @@ final class NewestEntries
      */
     private function read(string $path): ?array
     {
+        // Anything else is no list's address, and the root holds pages.
+        if (preg_match(FrontendSettings::ADDRESS_PATTERN, $path) !== 1) {
+            return null;
+        }
+
         $table = $this->settings->routes();
         $route = $this->route($table, $path);
 
