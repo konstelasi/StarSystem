@@ -4,6 +4,7 @@ import { AlertTriangle, Save } from '@lucide/vue';
 import { computed } from 'vue';
 import EntryConflict from '@/components/entries/EntryConflict.vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
+import EntryHistory from '@/components/entries/EntryHistory.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -61,6 +62,7 @@ const {
     processing,
     conflict,
     changed,
+    dirty,
     updateValue,
     keepMine,
     takeTheirs,
@@ -115,7 +117,16 @@ const description = (() => {
     <Head :title="`Edit ${model.label}`" />
 
     <PageBody>
-        <PageHeader :title="`Edit ${model.label}`" :description="description" />
+        <PageHeader :title="`Edit ${model.label}`" :description="description">
+            <template #actions>
+                <EntryHistory
+                    :model-id="model.id"
+                    :entry-id="entry.id"
+                    :schema="schema"
+                    :unsaved="dirty"
+                />
+            </template>
+        </PageHeader>
 
         <p
             v-if="!canUpdate"
