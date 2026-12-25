@@ -138,7 +138,7 @@ curl -X PATCH http://localhost:8000/api/v1/entries/pages/3 \
       ]}}'
 ```
 
-Every block you read has an `id`. Sending the field replaces the whole list, so send back the blocks you want to keep, with their ids. A block of a kind the site no longer has is read with `"data": null`. Send it back like that to keep it, since its values can't be changed.
+Every block you read has an `id`. Sending the field replaces the whole list, so send back the blocks you want to keep, with their ids. A block of a kind the site no longer has is read with `"data": null`. Send it back like that to keep it, since its values can't be changed. A picture that was deleted is read as null. Sending the block back keeps its place, in case the file is restored.
 
 ## When the answer is no
 

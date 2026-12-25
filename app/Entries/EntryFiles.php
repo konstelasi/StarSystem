@@ -76,6 +76,56 @@ final class EntryFiles
     }
 
     /**
+     * Puts back into blocks an app sent the files it couldn't see. A deleted
+     * file is read as null, or is missing from a list, so sending a block back
+     * would otherwise remove it, and restoring the file wouldn't bring it back.
+     *
+     * @param  array<array-key, mixed>  $sent
+     * @return array<array-key, mixed>
+     */
+    public function keepUnseen(array $sent, mixed $stored): array
+    {
+        $named = $this->blocks->fileIds($stored);
+
+        if ($named === []) {
+            return $sent;
+        }
+
+        $seen = $this->uuids(File::query()->whereIn('uuid', $named)->pluck('uuid')->all());
+        $unseen = array_diff($named, $seen);
+        $held = array_column(BlockList::read($stored), null, 'id');
+
+        return array_map(function (mixed $block) use ($held, $unseen) {
+            if (! is_array($block) || ! is_array($block['data'] ?? null) || ! is_string($block['id'] ?? null) || ! is_string($block['type'] ?? null)) {
+                return $block;
+            }
+
+            $before = $held[$block['id']] ?? null;
+
+            if (($before['type'] ?? null) !== $block['type']) {
+                return $block;
+            }
+
+            foreach ($this->blockTypes->find($block['type'])?->fields() ?? [] as $field) {
+                $gone = $field->type === 'file' ? array_values(array_intersect($this->uuids($before['data'][$field->key] ?? null), $unseen)) : [];
+                $value = $block['data'][$field->key] ?? null;
+
+                if ($gone === []) {
+                    continue;
+                }
+
+                if (! ($field->settings['multiple'] ?? false)) {
+                    $block['data'][$field->key] = $value ?? $gone[0];
+                } elseif ($value === null || is_array($value)) {
+                    $block['data'][$field->key] = [...(array) $value, ...array_diff($gone, $this->uuids($value))];
+                }
+            }
+
+            return $block;
+        }, $sent);
+    }
+
+    /**
      * The files this value names that the stored one didn't, for each place
      * that takes a file. Moving a picture to another block asks nothing.
      *

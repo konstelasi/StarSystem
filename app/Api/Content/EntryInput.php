@@ -97,6 +97,7 @@ final class EntryInput
             // A block of a kind the site doesn't have is read without its values.
             if ($field->type === 'blocks' && is_array($read)) {
                 $read = $this->blocks->keep($read, $stored?->fields[$field->key] ?? null);
+                $read = $this->files->keepUnseen($read, $stored?->fields[$field->key] ?? null);
             }
 
             if ($wrong === []) {

@@ -67,6 +67,7 @@ class BlocksInApiTest extends TestCase
         $this->assertSame('Body must be a list.', $wrong(['type' => 'hero'], '/body/fields/body'));
 
         $this->keepsAnUnknownBlock($pages, $id, $key);
+        $this->keepsWhatAnAppCannotSee($pages, $id, $key);
     }
 
     private function keepsAnUnknownBlock(SchemaModel $pages, int $id, string $key): void
@@ -83,5 +84,33 @@ class BlocksInApiTest extends TestCase
 
         $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => [[...$body[0], 'id' => 'gone0002']]]], $key)
             ->assertStatus(422)->assertJsonPath('pointer', '/body/fields/body/0');
+    }
+
+    /** A deleted picture is read as null, and sending a block back leaves it in place. */
+    private function keepsWhatAnAppCannotSee(SchemaModel $pages, int $id, string $key): void
+    {
+        [$oven, $shop, $bread, $new] = [$this->photo(), $this->photo(), $this->photo(), $this->photo()];
+        app(EntryManager::class)->update($pages, $id, ['title' => 'Home', 'body' => [
+            ['id' => 'pict0001', 'type' => 'picture', 'data' => ['picture' => $oven->uuid]],
+            ['id' => 'hero0001', 'type' => 'hero', 'data' => ['title' => 'Bread', 'picture' => $shop->uuid]],
+            ['id' => 'gall0001', 'type' => 'gallery', 'data' => ['pictures' => [$oven->uuid, $bread->uuid]]],
+        ]]);
+        $oven->delete();
+        $shop->delete();
+
+        $body = $this->api('GET', "entries/pages/{$id}", key: $key)->assertOk()->json('data.fields.body');
+        $this->assertNull($body[0]['data']['picture']);
+        $body[1]['data']['title'] = 'Fresh bread';
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => $body]], $key)->assertOk();
+
+        $stored = fn () => array_column(app(EntryManager::class)->get($pages, $id)->fields['body'], 'data', 'id');
+        $this->assertSame($oven->uuid, $stored()['pict0001']['picture']);
+        $this->assertSame($shop->uuid, $stored()['hero0001']['picture']);
+        $this->assertEqualsCanonicalizing([$oven->uuid, $bread->uuid], $stored()['gall0001']['pictures']);
+
+        // A picture the app chooses takes the place of the one it couldn't see.
+        $body[0]['data']['picture'] = $new->uuid;
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['body' => $body]], $key)->assertOk();
+        $this->assertSame($new->uuid, $stored()['pict0001']['picture']);
     }
 }
