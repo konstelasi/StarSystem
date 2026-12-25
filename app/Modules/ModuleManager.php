@@ -239,14 +239,13 @@ class ModuleManager
             throw new ModuleException($this->incompatibility($manifest));
         }
 
-        if ($manifest->package === null) {
-            $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
-        }
-
         try {
+            $this->autoloader->addModule($manifest);
             $loads = class_exists($manifest->provider);
+        } catch (ModuleException $e) {
+            throw $e;
         } catch (Throwable $e) {
-            throw new ModuleException("{$manifest->name}'s provider has an error: {$e->getMessage()}", previous: $e);
+            throw new ModuleException("{$manifest->name}'s provider or a library has an error: {$e->getMessage()}", previous: $e);
         }
 
         if (! $loads) {
@@ -382,7 +381,7 @@ class ModuleManager
 
         Module::query()->where('slug', $slug)->delete();
 
-        $this->autoloader->remove($manifest->namespace);
+        $this->autoloader->removeModule($manifest);
 
         // deleteDirectory() doesn't follow symlinks, so a link inside the
         // module can't take files outside it along.

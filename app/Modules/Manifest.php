@@ -277,6 +277,15 @@ final class Manifest
     }
 
     /**
+     * The libraries a module in modules/ carries, as Composer laid them out
+     * when its zip was built.
+     */
+    public function librariesPath(): string
+    {
+        return $this->path.DIRECTORY_SEPARATOR.'vendor';
+    }
+
+    /**
      * Module migrations live here and run when the module is enabled.
      */
     public function migrationsPath(): string

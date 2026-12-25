@@ -45,9 +45,7 @@ class ModuleLoader
             }
 
             try {
-                if ($manifest->package === null) {
-                    $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
-                }
+                $this->autoloader->addModule($manifest);
 
                 $provider = $this->makeProvider($manifest);
                 $this->hooks->asOwner($this->owner($manifest), fn () => $this->register($provider));
@@ -128,13 +126,13 @@ class ModuleLoader
 
     /**
      * Takes back what a failing module added, as far as that's possible:
-     * its hooks, what it attached and its classes. Container bindings and routes it already
-     * added stay for this request; from the next one it isn't loaded.
+     * its hooks, what it attached and its classes. Container bindings and
+     * routes it already added stay for this request; from the next one it isn't loaded.
      */
     private function fail(Manifest $manifest, string $why, Throwable $e): void
     {
         $this->hooks->removeOwnedBy($manifest->slug);
-        $this->autoloader->remove($manifest->namespace);
+        $this->autoloader->removeModule($manifest);
         unset($this->loaded[$manifest->slug]);
 
         $this->safeMode->switchOff($manifest->slug, $why, $e);

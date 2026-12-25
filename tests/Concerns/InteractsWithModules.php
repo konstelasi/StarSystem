@@ -45,6 +45,68 @@ trait InteractsWithModules
     }
 
     /**
+     * Gives a module a vendor folder with one library, laid out as Composer
+     * lays it out.
+     *
+     * @param  array<string, string>  $namespaces  Folders in the library, by namespace.
+     * @param  array<string, string>  $sources  File contents, by path in the library.
+     * @param  list<string>  $run  Files of the library that run with the autoloader.
+     */
+    protected function addLibrary(string $module, string $library, array $namespaces, array $sources, array $run = [], string $suffix = ''): void
+    {
+        $vendor = $this->modulesPath.DIRECTORY_SEPARATOR.$module.'/vendor';
+        $class = 'ComposerAutoloaderInit'.($suffix ?: Str::random(20));
+        $prefixes = var_export(array_map(fn (string $folder) => ["{$vendor}/{$library}/{$folder}"], $namespaces), true);
+        $files = [];
+
+        foreach ($run as $file) {
+            $files[md5($library.$file.$vendor)] = "{$vendor}/{$library}/{$file}";
+        }
+
+        $sources = [
+            ...array_combine(array_map(fn (string $path) => "{$library}/{$path}", array_keys($sources)), $sources),
+            'autoload.php' => "<?php require_once __DIR__.'/composer/autoload_real.php'; return {$class}::getLoader();",
+            'composer/autoload_files.php' => '<?php return '.var_export($files, true).';',
+            'composer/installed.json' => (string) json_encode(['packages' => [['name' => $library, 'autoload' => ['psr-4' => $namespaces]]]]),
+            'composer/autoload_real.php' => <<<PHP
+                <?php
+
+                class {$class}
+                {
+                    private static \$loader;
+
+                    public static function getLoader()
+                    {
+                        if (null !== self::\$loader) {
+                            return self::\$loader;
+                        }
+
+                        self::\$loader = \$loader = new \Composer\Autoload\ClassLoader(dirname(__DIR__));
+                        foreach ({$prefixes} as \$prefix => \$folders) {
+                            \$loader->setPsr4(\$prefix, \$folders);
+                        }
+                        \$loader->register(true);
+
+                        foreach (require __DIR__.'/autoload_files.php' as \$id => \$file) {
+                            if (empty(\$GLOBALS['__composer_autoload_files'][\$id])) {
+                                \$GLOBALS['__composer_autoload_files'][\$id] = true;
+                                require \$file;
+                            }
+                        }
+
+                        return \$loader;
+                    }
+                }
+                PHP,
+        ];
+
+        foreach ($sources as $path => $contents) {
+            File::ensureDirectoryExists(dirname("{$vendor}/{$path}"));
+            File::put("{$vendor}/{$path}", $contents);
+        }
+    }
+
+    /**
      * Copies a fixture module into a vendor folder of its own and lists it as
      * Composer would, by package name and fixture name. The classes load
      * from there, as they do from Composer's autoloader.
