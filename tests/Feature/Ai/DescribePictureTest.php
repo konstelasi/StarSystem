@@ -72,6 +72,33 @@ class DescribePictureTest extends TestCase
         $this->assertStringContainsString(base64_encode($this->pngBytes()), str_replace('\/', '/', $this->sentToAi()->body()));
     }
 
+    public function test_a_large_picture_is_sent_as_a_smaller_copy()
+    {
+        if (! function_exists('imagecreatefromstring')) {
+            $this->markTestSkipped('This server has no GD.');
+        }
+
+        // Noise doesn't compress, so this is about 1.8 MB.
+        $rows = '';
+        for ($y = 0; $y < 300; $y++) {
+            $rows .= "\0".random_bytes(2000 * 3);
+        }
+        $chunk = fn (string $type, string $data) => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+        $png = "\x89PNG\r\n\x1a\n".$chunk('IHDR', pack('NNC5', 2000, 300, 8, 2, 0, 0, 0)).$chunk('IDAT', (string) gzcompress($rows, 1)).$chunk('IEND', '');
+
+        $file = app(FileStore::class)->store($this->upload('noise.png', $png), '');
+        $this->connectAi();
+        Http::fake(['*' => $this->anthropicAnswer(['text' => 'Coloured noise.'])]);
+
+        $this->ask($file)->assertOk();
+
+        $source = collect($this->sentToAi()['messages'][0]['content'])->firstWhere('type', 'image')['source'];
+        $sent = (string) base64_decode($source['data']);
+        $this->assertSame('image/jpeg', $source['media_type']);
+        $this->assertSame(1568, getimagesizefromstring($sent)[0] ?? null);
+        $this->assertLessThan(strlen($png), strlen($sent));
+    }
+
     public function test_only_a_picture_that_is_there_is_sent()
     {
         $pdf = app(FileStore::class)->store($this->pdf(), '');
