@@ -32,6 +32,7 @@ Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class
         Route::post('bulk/delete', [EntryBulkController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('bulk.destroy')->whereNumber('model');
 
         Route::get('{entry}/versions', [EntryVersionController::class, 'index'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.index')->whereNumber(['model', 'entry']);
+        Route::delete('{entry}/versions', [EntryVersionController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('versions.destroy')->whereNumber(['model', 'entry']);
         Route::get('{entry}/versions/{version}', [EntryVersionController::class, 'show'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.show')->whereNumber(['model', 'entry', 'version']);
         Route::post('{entry}/versions/{version}/restore', [EntryVersionController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('versions.restore')->whereNumber(['model', 'entry', 'version']);
     });

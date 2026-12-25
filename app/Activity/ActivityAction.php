@@ -87,6 +87,8 @@ final class ActivityAction
 
     public const HISTORY_UPDATED = 'site.history_updated';
 
+    public const ENTRY_HISTORY_DELETED = 'entry.history_deleted';
+
     public const MODEL_MADE_PUBLIC = 'public_access.opened';
 
     public const MODEL_MADE_PRIVATE = 'public_access.closed';
@@ -233,6 +235,9 @@ final class ActivityAction
                 self::MODEL_CREATED => 'Created a model',
                 self::MODEL_UPDATED => 'Changed a model',
                 self::MODEL_DELETED => 'Deleted a model',
+            ],
+            'Entries' => [
+                self::ENTRY_HISTORY_DELETED => 'Deleted the history of an entry',
             ],
             'Import' => [
                 self::IMPORT_STARTED => 'Started an import from WordPress',

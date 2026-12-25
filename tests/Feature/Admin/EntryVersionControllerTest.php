@@ -177,6 +177,30 @@ class EntryVersionControllerTest extends TestCase
             ->assertJsonPath('data.1.saved_by', ['kind' => 'key', 'name' => 'Newsletter']);
     }
 
+    public function test_whoever_may_delete_an_entry_may_delete_its_history()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entries = app(EntryManager::class);
+        $editor = $this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]);
+        $remover = $this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_DELETE]);
+
+        $id = $entries->create($model, ['title' => 'Call', 'body' => '0812 0000'], $editor->id);
+        $entries->update($model, $id, ['title' => 'Call', 'body' => 'Write to us'], $editor->id);
+        $other = $entries->create($model, ['title' => 'Other'], $editor->id);
+        $entries->update($model, $other, ['title' => 'Another'], $editor->id);
+
+        $this->actingAs($editor)->getJson($this->versionUrl('index', $model, $id))->assertJsonPath('deletable', 0);
+        $this->actingAs($editor)->delete($this->versionUrl('destroy', $model, $id))->assertForbidden();
+
+        $this->actingAs($remover)->getJson($this->versionUrl('index', $model, $id))->assertJsonPath('deletable', 1);
+        $this->actingAs($remover)->delete($this->versionUrl('destroy', $model, $id))->assertRedirect();
+
+        $this->assertSame([$other], EntryVersion::query()->pluck('entry_id')->all());
+        $this->assertSame('Write to us', $entries->get($model, $id)->fields['body']);
+        $row = Activity::query()->where('action', 'entry.history_deleted')->sole();
+        $this->assertSame(['entry' => $id, 'versions' => 1], $row->properties);
+    }
+
     public function test_only_whoever_may_manage_history_sets_how_long_it_is_kept()
     {
         $url = $this->url('admin.entry-history.update');
