@@ -127,6 +127,40 @@ class SwapGuardTest extends TestCase
         $this->assertFiles('old');
     }
 
+    public function test_a_try_at_the_step_is_counted_while_the_version_is_on_trial(): void
+    {
+        $this->swapped(tries: 0);
+
+        $this->assertSame('booted', $this->step());
+        $this->assertSame('1', file_get_contents("{$this->work}/trial"));
+        $this->assertFiles('new');
+    }
+
+    public function test_a_version_that_keeps_failing_is_undone(): void
+    {
+        $this->swapped(tries: 3);
+
+        $this->assertStringContainsString('being updated', $this->step());
+        $this->assertFiles('old');
+        $this->assertFileDoesNotExist("{$this->work}/trial");
+        $this->assertFileDoesNotExist("{$this->work}/swap.json");
+
+        $state = json_decode((string) file_get_contents("{$this->work}/state.json"), true);
+        $this->assertSame('rollback', $state['mode']);
+        $this->assertSame('restore', $state['step']);
+        $this->assertStringContainsString('1.1.0', $state['error']);
+    }
+
+    public function test_other_requests_are_not_counted(): void
+    {
+        $this->swapped(tries: 3);
+
+        $this->assertSame('booted', $this->request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/updates/step']));
+        $this->assertSame('booted', $this->request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/login']));
+        $this->assertSame('3', file_get_contents("{$this->work}/trial"));
+        $this->assertFiles('new');
+    }
+
     public function test_the_hook_is_added_once_and_keeps_what_the_maintenance_file_held(): void
     {
         $this->write("{$this->base}/maintenance.php", "<?php\n\necho 'down';\n");
@@ -137,6 +171,26 @@ class SwapGuardTest extends TestCase
         $source = (string) file_get_contents("{$this->base}/maintenance.php");
         $this->assertSame(1, substr_count($source, 'require $guard;'));
         $this->assertStringContainsString("echo 'down';", $source);
+    }
+
+    /**
+     * A swap that finished, with its new version still on trial.
+     */
+    private function swapped(int $tries): void
+    {
+        $this->journal('new');
+        $this->cutAt('everything');
+        unlink("{$this->work}/swap.json");
+        file_put_contents("{$this->work}/trial", (string) $tries);
+        file_put_contents("{$this->work}/state.json", json_encode([
+            'format' => 1, 'status' => 'running', 'mode' => 'update', 'step' => 'migrate',
+            'to' => ['version' => '1.1.0'], 'units' => self::UNITS, 'added' => self::ADDED,
+        ]));
+    }
+
+    private function step(): string
+    {
+        return $this->request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/cms/admin/updates/step?x=1']);
     }
 
     private function journal(string $to): void

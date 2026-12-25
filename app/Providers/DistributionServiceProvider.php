@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Install\Http\RedirectToInstaller;
 use App\Install\Installation;
 use App\StarDust\TickPause;
+use App\Update\Http\ConfirmNewVersion;
 use App\Update\MigrationRunner;
 use App\Update\ReleaseFeed;
 use App\Update\Updater;
@@ -35,6 +36,8 @@ class DistributionServiceProvider extends ServiceProvider
             storage_path('app/migrating.json'),
         ));
 
+        $this->app->bind(ConfirmNewVersion::class, fn () => new ConfirmNewVersion(storage_path('app/update/trial')));
+
         // Beside the updater's work folder and not in it, because every
         // update empties that.
         $this->app->bind(ReleaseFeed::class, fn () => new ReleaseFeed(storage_path('app/update-feed-seen.json')));
@@ -47,5 +50,8 @@ class DistributionServiceProvider extends ServiceProvider
         // Global, ahead of the web group, whose cookie middleware throws
         // before anything else can run while APP_KEY is empty.
         $this->app->make(HttpKernel::class)->prependMiddleware(RedirectToInstaller::class);
+
+        // Outermost, so it sees the status of whatever the request ended as.
+        $this->app->make(HttpKernel::class)->prependMiddleware(ConfirmNewVersion::class);
     }
 }

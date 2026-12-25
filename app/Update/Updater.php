@@ -562,6 +562,8 @@ class Updater
             throw $e;
         }
 
+        // On trial until the new version has answered a request.
+        file_put_contents($this->work.'/trial', '0');
         $journal->close();
         $this->resetOpcache();
 
@@ -621,6 +623,7 @@ class Updater
         $journal->install();
         $journal->open('old', $state['units'], $state['added']);
         $this->fileSwap()->restore($state['units'], $state['added']);
+        @unlink($this->work.'/trial');
         $journal->close();
         $this->resetOpcache();
 

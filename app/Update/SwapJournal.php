@@ -36,6 +36,9 @@ final class SwapJournal
             }
         }
 
+        // For a journal the guard has to write itself.
+        $this->write($guard.'/root', $this->root);
+
         $path = $guard.'/swap-guard.php';
         $hook = var_export($path, true);
         $source = is_file($this->maintenanceFile) ? (string) file_get_contents($this->maintenanceFile) : "<?php\n";
