@@ -34,6 +34,7 @@ class RolesSchemaTest extends TestCase
         $this->assertContains('activity.view', $administrator);
         $this->assertContains('public_access.view', $administrator);
         $this->assertContains('public_access.update', $administrator);
+        $this->assertContains('import.run', $administrator);
         $this->assertContains('site.view', $administrator);
         $this->assertContains('site.update', $administrator);
         $this->assertContains('users.suspend', $administrator);
