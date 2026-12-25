@@ -70,6 +70,24 @@ test('a lone id becomes a list once a relation allows several', () => {
     expect(formValue(field('relation'), 12)).toBe(12);
 });
 
+test('a single text becomes a list once a field allows several', () => {
+    for (const several of [
+        field('checkboxes'),
+        field('select', { multiple: true }),
+        field('file', { multiple: true }),
+    ]) {
+        expect(formValue(several, 'a')).toEqual(['a']);
+        expect(formValue(several, '')).toEqual([]);
+        expect(formValue(several, ['a', 'b'])).toEqual(['a', 'b']);
+    }
+});
+
+test('a list of one becomes its item once a field takes one', () => {
+    expect(formValue(field('select'), ['a'])).toBe('a');
+    expect(formValue(field('file'), ['a'])).toBe('a');
+    expect(formValue(field('select'), ['a', 'b'])).toEqual(['a', 'b']);
+});
+
 test('other values pass through unchanged', () => {
     expect(formValue(field('text'), 'Hello')).toBe('Hello');
     expect(formValue(field('number'), 42)).toBe(42);

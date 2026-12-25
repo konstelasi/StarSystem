@@ -40,18 +40,29 @@ export function initialValue(field: FieldSpecJson): unknown {
     return empty === '' && typeof fallback === 'string' ? fallback : empty;
 }
 
+function asList(stored: unknown): unknown {
+    if (typeof stored !== 'string') {
+        return stored;
+    }
+
+    return stored === '' ? [] : [stored];
+}
+
 /**
  * A stored value in the shape the field's input expects, for editing an
  * existing entry. A missing value is shown empty, so that saving doesn't fill
  * it with a default nobody chose.
  *
- * Three types are stored differently from how their inputs speak:
+ * Some are stored differently from how their inputs speak:
  * - checkbox: stored `1` or `0`, the input wants `true` or `false`.
  * - datetime: stored `Y-m-d H:i:s` in UTC with no zone, which a browser
  *   would read as local time; date-only fields store `Y-m-d 00:00:00`,
  *   which would fail the `Y-m-d` check when saved unchanged.
  * - relation: one id stored before "several" was switched on is a lone
  *   number, and the input wants a list.
+ * - checkboxes, select and file: a single text stored before the field
+ *   allowed several becomes a list, and a list of one becomes its item once
+ *   the field takes one. A longer list is left for the server to refuse.
  */
 export function formValue(field: FieldSpecJson, stored: unknown): unknown {
     if (stored === null || stored === undefined) {
@@ -78,6 +89,17 @@ export function formValue(field: FieldSpecJson, stored: unknown): unknown {
             return booleanSetting(field, 'multiple') &&
                 typeof stored === 'number'
                 ? [stored]
+                : stored;
+        case 'checkboxes':
+            return asList(stored);
+        case 'select':
+        case 'file':
+            if (booleanSetting(field, 'multiple')) {
+                return asList(stored);
+            }
+
+            return Array.isArray(stored) && stored.length === 1
+                ? stored[0]
                 : stored;
         default:
             return stored;
