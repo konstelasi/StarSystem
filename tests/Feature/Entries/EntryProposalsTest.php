@@ -14,7 +14,10 @@ use App\Models\EntryVersion;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\CrossSite;
 use Tests\Concerns\MakesApiContent;
+use Tests\Concerns\MakesApiKeys;
 use Tests\Concerns\UsesStarDust;
 use Tests\TestCase;
 
@@ -23,7 +26,7 @@ use Tests\TestCase;
  */
 class EntryProposalsTest extends TestCase
 {
-    use MakesApiContent, RefreshDatabase, UsesStarDust;
+    use CrossSite, MakesApiContent, MakesApiKeys, RefreshDatabase, UsesStarDust;
 
     public function test_a_proposal_waits_until_a_person_saves_it_as_their_own()
     {
@@ -107,5 +110,70 @@ class EntryProposalsTest extends TestCase
         $this->assertStringContainsString('in the trash', (string) $proposals->accept($this->posts, $id, EntryProposal::query()->firstOrFail(), $owner));
         $entries->delete($this->posts, $entry());
         $this->assertSame(0, EntryProposal::query()->count());
+    }
+
+    public function test_a_person_decides_on_the_entry_page_and_hears_of_it_on_the_dashboard()
+    {
+        $this->withoutVite();
+        $this->openBakery();
+        $this->keyFor([$this->posts->id => [Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]]);
+        $key = ApiKey::query()->firstOrFail();
+        $may = fn (string ...$abilities) => $this->person([], [$this->posts->id => $abilities]);
+        $editor = $may(Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE);
+        $publisher = $may(Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH);
+        $viewer = $may(Ability::ENTRIES_VIEW);
+        $ownOnly = $may(Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE_OWN);
+        $entries = app(EntryManager::class);
+        $online = $this->add($this->posts, ['title' => 'Contact', 'published' => 1]);
+        $draft = $this->add($this->posts, ['title' => 'Draft', 'published' => 0]);
+        $suggest = fn (int $id, array $values) => app(EntryProposals::class)->keep($this->posts, $entries->get($this->posts, $id), $key->id, $values, 'A reason.')->id;
+        $first = $suggest($online, ['title' => 'Find us', 'author' => $this->add($this->authors, ['name' => 'Sari'])]);
+        $second = $suggest($draft, ['title' => 'Still a draft']);
+
+        $root = "https://{$this->site->domains[0]}";
+        $page = fn (int $id) => "{$root}/admin/models/{$this->posts->id}/entries/{$id}";
+        $dashboard = fn (User $user, int $count) => $this->actingAs($user)->get("{$root}/dashboard")
+            ->assertInertia(fn (Assert $props) => $props->has('proposals', $count));
+
+        $dashboard($viewer, 0);
+        $dashboard($ownOnly, 0);
+        $dashboard($editor, 2)->assertInertia(fn (Assert $props) => $props
+            ->where('proposals.0.title', 'Contact')
+            ->where('proposals.0.model', 'Posts')
+            ->where('proposals.0.url', "/admin/models/{$this->posts->id}/entries/{$online}"));
+
+        // The linked entry it may not see is left out, and keeps it from accepting.
+        $this->actingAs($publisher)->get($page($online))->assertInertia(fn (Assert $props) => $props
+            ->where('proposals.0.after', ['title' => 'Find us'])
+            ->where('proposals.0.blocked', "This changes a link you can't see."));
+        $owner = User::factory()->create(['is_install_owner' => true]);
+        $this->actingAs($owner)->get($page($online))->assertInertia(fn (Assert $props) => $props
+            ->where('proposals.0.blocked', null)
+            ->where('proposals.0.reason', 'A reason.')
+            ->has('links.author', 1));
+        $this->actingAs($editor)->get($page($online))->assertInertia(fn (Assert $props) => $props
+            ->where('entry.can_update', false)
+            ->whereNot('proposals.0.blocked', null));
+
+        $this->actingAs($viewer)->post($page($online)."/proposals/{$first}/accept")->assertForbidden();
+        $this->actingAs($ownOnly)->delete($page($online)."/proposals/{$first}")->assertForbidden();
+        $this->actingAs($editor)->post($page($online)."/proposals/{$first}/accept")->assertRedirect($page($online));
+        $this->actingAs($editor)->post($page($draft)."/proposals/{$first}/accept")->assertNotFound();
+        $this->assertSame('Contact', $entries->get($this->posts, $online)->fields['title']);
+
+        $this->actingAs($editor)->delete($page($draft)."/proposals/{$second}")->assertRedirect($page($draft));
+        $this->assertSame(EntryProposal::DISMISSED, EntryProposal::query()->findOrFail($second)->status);
+        $this->assertSame(1, $entries->version($entries->get($this->posts, $draft)));
+
+        $this->actingAs($owner)->post($page($online)."/proposals/{$first}/accept")->assertRedirect($page($online));
+        $this->assertSame('Find us', $entries->get($this->posts, $online)->fields['title']);
+        $this->actingAs($owner)->post($page($online)."/proposals/{$first}/accept")->assertNotFound();
+        $dashboard($owner, 0);
+
+        // Another site sees none of it.
+        $third = $suggest($online, ['title' => 'Elsewhere']);
+        $this->makeSite('other.example');
+        $this->actingAs($owner)->post("https://other.example/admin/models/{$this->posts->id}/entries/{$online}/proposals/{$third}/accept")->assertNotFound();
+        $this->actingAs($owner)->get('https://other.example/dashboard')->assertInertia(fn (Assert $props) => $props->has('proposals', 0));
     }
 }

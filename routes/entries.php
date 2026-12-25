@@ -3,6 +3,7 @@
 use App\Access\Ability;
 use App\Http\Controllers\Admin\EntryBulkController;
 use App\Http\Controllers\Admin\EntryController;
+use App\Http\Controllers\Admin\EntryProposalController;
 use App\Http\Controllers\Admin\EntryVersionController;
 use App\Http\Middleware\RefuseDeletingModel;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,10 @@ Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class
         Route::delete('{entry}', [EntryController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('destroy')->whereNumber(['model', 'entry']);
         Route::post('{entry}/trash', [EntryController::class, 'moveToTrash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('trash.store')->whereNumber(['model', 'entry']);
         Route::post('{entry}/restore', [EntryController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('restore')->whereNumber(['model', 'entry']);
+
+        // Deciding on a suggested change.
+        Route::post('{entry}/proposals/{proposal}/accept', [EntryProposalController::class, 'accept'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('proposals.accept')->whereNumber(['model', 'entry', 'proposal']);
+        Route::delete('{entry}/proposals/{proposal}', [EntryProposalController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('proposals.destroy')->whereNumber(['model', 'entry', 'proposal']);
 
         // One action on the entries ticked in the list or in the trash.
         Route::post('bulk/trash', [EntryBulkController::class, 'trash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('bulk.trash')->whereNumber('model');

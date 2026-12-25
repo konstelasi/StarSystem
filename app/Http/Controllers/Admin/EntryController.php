@@ -14,6 +14,7 @@ use App\Entries\EntryFormProps;
 use App\Entries\EntryLinks;
 use App\Entries\EntryList;
 use App\Entries\EntryManager;
+use App\Entries\EntryProposals;
 use App\Entries\RestoredEntry;
 use App\Files\File;
 use App\Http\Controllers\Controller;
@@ -332,7 +333,7 @@ class EntryController extends Controller
      * form turns them into what each input expects (see formValue() in
      * resources/js/fields).
      */
-    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form): Response|RedirectResponse
+    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form, EntryProposals $proposals): Response|RedirectResponse
     {
         $found = $this->entryOr404($model, $entry);
 
@@ -344,6 +345,16 @@ class EntryController extends Controller
         $names = $this->userNames([$this->entries->createdBy($found), $savedBy]);
         $mayEdit = $this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($found), $model->id);
         $refused = $mayEdit ? $this->publishing->problems($model, $found->fields, $found, $this->user($request))[''][0] ?? null : null;
+
+        // The files and linked entries a suggested change points at are named too.
+        $waiting = $proposals->forPage($model, $found, $this->user($request));
+        $named = [$found];
+
+        foreach ($waiting as $proposal) {
+            foreach ([$proposal['before'], $proposal['after']] as $values) {
+                $named[] = new Entry($found->id, $found->tenantId, $found->modelId, $values, $found->createdAt, null);
+            }
+        }
 
         return Inertia::render('admin/entries/Edit', [
             'model' => ['id' => $model->id, 'label' => $model->label],
@@ -369,11 +380,12 @@ class EntryController extends Controller
             // The published box, when this account may not change it.
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
             'values' => (object) Arr::only($found->fields, $model->fields->pluck('key')->all()),
-            'files' => (object) $this->fileNames($model->fields, [$found]),
+            'proposals' => $waiting,
+            'files' => (object) $this->fileNames($model->fields, $named),
             // Every linked entry of the form, not just the first few of a cell.
             'links' => (object) array_map(
                 fn (array $names) => (object) $names,
-                $this->links->labels($model->fields->where('type', 'relation'), [$found], $this->user($request), null),
+                $this->links->labels($model->fields->where('type', 'relation'), $named, $this->user($request), null),
             ),
         ]);
     }
