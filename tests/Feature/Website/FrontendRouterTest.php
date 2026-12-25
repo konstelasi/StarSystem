@@ -297,6 +297,38 @@ class FrontendRouterTest extends TestCase
         $this->assertSame(FrontendMatch::ENTRY, $this->router()->resolve('shows/yesterday')->kind);
     }
 
+    public function test_a_later_page_of_a_list_that_has_lost_its_place_shows_the_first_one()
+    {
+        $shows = $this->shows();
+        $made = [];
+
+        foreach (range(2, 14) as $date) {
+            $day = sprintf('2030-01-%02d', $date);
+            $made[$day] = $this->write($shows, ['slug' => "show-{$date}", 'title' => "Show {$date}", 'day' => $day]);
+        }
+
+        $this->drain();
+        $this->travelTo('2030-01-01T12:00:00Z');
+        // Latest first, so the first page ends with the show of the 3rd and the second holds the one of the 2nd.
+        $this->order($shows, 'day', true, past: true);
+        $cursor = $this->router()->resolve('shows')->next;
+        $rows = fn (?string $cursor) => array_map(fn (Entry $row) => $row->id, $this->router()->resolve('shows', $cursor)->page->rows);
+        $this->assertSame([$made['2030-01-02']], $rows($cursor));
+
+        // That show is over, so nothing comes before it that isn't over too.
+        $this->travelTo('2030-01-04T12:00:00Z');
+        $this->assertCount(11, $rows(null));
+        $this->assertSame($rows(null), $rows($cursor));
+
+        // Or it has lost its date, so only shows without one come after it.
+        $this->travelTo('2030-01-01T12:00:00Z');
+        $entries = app(EntryManager::class);
+        $entries->update($shows, $made['2030-01-03'], $entries->normalizeFields($shows, ['slug' => 'show-3', 'title' => 'Show 3', 'day' => null]));
+        $this->drain();
+        $this->assertCount(12, $rows(null));
+        $this->assertSame($rows(null), $rows($cursor));
+    }
+
     /**
      * Gives the shows list this order and reads all its pages.
      *

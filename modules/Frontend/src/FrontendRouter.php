@@ -121,6 +121,12 @@ class FrontendRouter
             $page = new EntryPage([], null, self::LIST_SIZE);
         }
 
+        // The entry this address goes on from can have lost its place, such as
+        // an event that is over by now. The first page is the answer then too.
+        if ($cursor !== null && $page->rows === []) {
+            return $this->list($route, $model, null);
+        }
+
         return new FrontendMatch(FrontendMatch::LIST, $route, $model, page: $page, next: $page->nextCursor?->opaque);
     }
 
