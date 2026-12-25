@@ -158,6 +158,25 @@ class PageCheckTest extends TestCase
         Exceptions::assertReported(RuntimeException::class);
     }
 
+    public function test_a_newest_entries_block_that_names_no_list_is_named()
+    {
+        $settings = $this->site->settings;
+        // A list that has nothing in it yet is no mistake.
+        $events = [...$settings['frontend']['routes'][0], 'path' => 'events', 'list' => true];
+        $settings['frontend']['routes'][] = $events;
+        $settings['public_access']['models'][] = $events;
+        $this->site->update(['settings' => $settings]);
+
+        $newest = fn (string $list, bool $hidden = false) => ['type' => 'frontend.newest', 'data' => ['list' => $list], ...($hidden ? ['hidden' => true] : [])];
+        $entry = app(EntryManager::class)->create($this->pages, ['slug' => 'home', 'title' => 'Home', 'published' => 1, 'content' => [
+            $newest('events'), $newest('/Events/'), $newest("http://{$this->site->domains[0]}/events"),
+            $newest('blog'), $newest('old-news', hidden: true),
+        ]]);
+        $this->drain();
+
+        $this->assertSame(["Newest entries names a list, blog, that this website doesn't have."], $this->problems($entry));
+    }
+
     public function test_no_more_is_asked_than_the_sentences_that_are_shown_need()
     {
         $settings = $this->site->settings;

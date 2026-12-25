@@ -56,13 +56,7 @@ final class NewestEntries
      */
     public function of(string $address, int $count): array
     {
-        $path = mb_strtolower(trim((string) parse_url(trim($address), PHP_URL_PATH), '/'));
-        // A pasted web address holds the folder StarSystem is installed in.
-        $folder = mb_strtolower(trim((string) parse_url(url('/'), PHP_URL_PATH), '/'));
-
-        if ($folder !== '' && str_starts_with($path, $folder.'/')) {
-            $path = substr($path, strlen($folder) + 1);
-        }
+        $path = $this->path($address);
 
         if (! array_key_exists($path, $this->read)) {
             $this->read[$path] = $this->read($path);
@@ -82,6 +76,49 @@ final class NewestEntries
     }
 
     /**
+     * Whether the address, written as for of(), is one of this website's lists.
+     * A list with nothing to show yet is still one.
+     */
+    public function hasList(string $address): bool
+    {
+        return $this->route($this->settings->routes(), $this->path($address)) !== null;
+    }
+
+    private function path(string $address): string
+    {
+        $path = mb_strtolower(trim((string) parse_url(trim($address), PHP_URL_PATH), '/'));
+        // A pasted web address holds the folder StarSystem is installed in.
+        $folder = mb_strtolower(trim((string) parse_url(url('/'), PHP_URL_PATH), '/'));
+
+        return $folder !== '' && str_starts_with($path, $folder.'/') ? substr($path, strlen($folder) + 1) : $path;
+    }
+
+    /**
+     * The row of the address table for this path, under its present address or a former one.
+     *
+     * @param  list<FrontendRoute>  $table
+     */
+    private function route(array $table, string $path): ?FrontendRoute
+    {
+        // Anything else is no list's address, and the root holds pages.
+        if (preg_match(FrontendSettings::ADDRESS_PATTERN, $path) !== 1) {
+            return null;
+        }
+
+        $routes = collect($table);
+        $route = $routes->first(fn (FrontendRoute $route) => $route->path === $path);
+
+        if ($route !== null) {
+            return $route;
+        }
+
+        // The list may have been given another address since the block was made.
+        $moved = OldAddress::query()->where('path', $path)->whereNull('entry_id')->whereNull('target')->value('model_id');
+
+        return $moved === null ? null : $routes->first(fn (FrontendRoute $route) => $route->modelId === (int) $moved && ! $route->isRoot());
+    }
+
+    /**
      * The list at this path and its entries that have a page, or null when
      * there is no list to show.
      *
@@ -89,20 +126,8 @@ final class NewestEntries
      */
     private function read(string $path): ?array
     {
-        // Anything else is no list's address, and the root holds pages.
-        if (preg_match(FrontendSettings::ADDRESS_PATTERN, $path) !== 1) {
-            return null;
-        }
-
         $table = $this->settings->routes();
-        $routes = collect($table);
-        $route = $routes->first(fn (FrontendRoute $route) => $route->path === $path);
-
-        if ($route === null) {
-            // The list may have been given another address since the block was made.
-            $moved = OldAddress::query()->where('path', $path)->whereNull('entry_id')->whereNull('target')->value('model_id');
-            $route = $moved === null ? null : $routes->first(fn (FrontendRoute $route) => $route->modelId === (int) $moved && ! $route->isRoot());
-        }
+        $route = $this->route($table, $path);
 
         if ($route === null) {
             return null;
