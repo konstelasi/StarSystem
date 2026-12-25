@@ -16,6 +16,8 @@ import type { ModelSchemaJson } from '@/types/schema';
 const props = defineProps<{
     model: { id: number; label: string };
     schema: ModelSchemaJson;
+    publishLocked: string | null;
+    refused: string | null;
 }>();
 
 provideWritingHelp(props.model.id);
@@ -36,7 +38,7 @@ const {
     processing,
     updateValue,
     submit,
-} = useEntryForm(props.schema);
+} = useEntryForm(props.schema, undefined, undefined, props.publishLocked);
 </script>
 
 <template>
@@ -44,6 +46,13 @@ const {
 
     <PageBody>
         <PageHeader :title="`New ${model.label}`" />
+
+        <p
+            v-if="refused"
+            class="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
+        >
+            {{ refused }}
+        </p>
 
         <Alert v-if="formError" variant="destructive" role="alert">
             <AlertTriangle />
@@ -55,14 +64,15 @@ const {
             :schema="openedSchema"
             :values="values"
             :errors="errors"
-            :disabled="processing"
+            :disabled="processing || refused !== null"
+            :publish-locked="publishLocked"
             :builder-href="builder(model.id).url"
             @update:values="updateValue"
         />
 
         <div class="flex gap-2">
             <Button
-                :disabled="processing"
+                :disabled="processing || refused !== null"
                 @click="submit(store(model.id).url, 'post')"
             >
                 <Spinner v-if="processing" />

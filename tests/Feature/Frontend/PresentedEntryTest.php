@@ -136,6 +136,20 @@ class PresentedEntryTest extends TestCase
         $this->assertSame('', $entry->date('missing'));
     }
 
+    public function test_moments_are_written_in_the_sites_time_zone_and_plain_dates_are_not_moved()
+    {
+        $entry = $this->entry(
+            [
+                'when' => $this->field('datetime', '2026-10-22 17:30:00'),
+                'day' => [...$this->field('datetime', '2026-01-05 00:00:00'), 'date_only' => true],
+            ],
+            timezone: 'Pacific/Honolulu',
+        );
+
+        $this->assertSame('2026-10-22 07:30', $entry->date('when', 'Y-m-d H:i'));
+        $this->assertSame('5 January 2026', $entry->date('day'));
+    }
+
     public function test_date_uses_the_language_of_the_site()
     {
         $entry = $this->entry(['when' => $this->field('datetime', '2026-10-22 17:30:00')], locale: 'id');
@@ -237,7 +251,7 @@ class PresentedEntryTest extends TestCase
      * @param  array<string, PresentedFile>  $files
      * @param  array<string, list<PresentedLink>>  $links
      */
-    private function entry(array $fields, array $leave = [], array $files = [], array $links = [], string $locale = 'en'): PresentedEntry
+    private function entry(array $fields, array $leave = [], array $files = [], array $links = [], string $locale = 'en', string $timezone = 'UTC'): PresentedEntry
     {
         return new PresentedEntry(
             id: 7,
@@ -250,6 +264,7 @@ class PresentedEntryTest extends TestCase
             files: $files,
             links: $links,
             locale: $locale,
+            timezone: $timezone,
         );
     }
 

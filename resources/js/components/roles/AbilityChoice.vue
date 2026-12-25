@@ -42,11 +42,11 @@ const setReach = (level: unknown) =>
             </Label>
             <Label class="flex items-center gap-2 font-normal">
                 <RadioGroupItem value="own" :disabled="!ability.own.held" />
-                Their own entries
+                {{ ability.choices?.own ?? 'Their own entries' }}
             </Label>
             <Label class="flex items-center gap-2 font-normal">
                 <RadioGroupItem value="all" :disabled="!ability.held" />
-                Any entry
+                {{ ability.choices?.all ?? 'Any entry' }}
             </Label>
         </RadioGroup>
     </div>
@@ -62,6 +62,14 @@ const setReach = (level: unknown) =>
                     )
             "
         />
-        {{ ability.label }}
+        <span>
+            {{ ability.label }}
+            <span
+                v-if="ability.hint"
+                class="mt-1 block max-w-prose text-muted-foreground"
+            >
+                {{ ability.hint }}
+            </span>
+        </span>
     </Label>
 </template>

@@ -5,18 +5,23 @@ namespace Tests\Feature\Admin;
 use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\Operations\AddField;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\ManagesTestModels;
 use Tests\Concerns\UsesStarDust;
@@ -304,6 +309,7 @@ class ModelBuilderTest extends TestCase
         $user = User::factory()->create();
         $model = $this->seedModel();
         $flaky = $this->swapStarDust(failOn: 2);
+        Exceptions::fake();
 
         $schema = app(SchemaManager::class)->export($model);
         $schema['fields'][] = $this->newField('excerpt');
@@ -313,8 +319,9 @@ class ModelBuilderTest extends TestCase
             ->post($this->url('admin.models.builder.save', ['model' => $model->id]), ['schema' => $schema, 'rev' => $model->schema_rev])
             ->assertInertia(fn (Assert $page) => $page
                 ->where('saved', false)
-                ->where('unfinished.error', fn (string $error) => str_contains($error, 'StarDust went away'))
+                ->where('unfinished.error', 'The change could not be applied. The error log has the details.')
             );
+        Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'StarDust went away');
 
         $this->actingAs($user)
             ->get($this->url('admin.models.builder', ['model' => $model->id]))
@@ -341,6 +348,72 @@ class ModelBuilderTest extends TestCase
                 ->where('unfinished', null)
                 ->has('schema.fields', 5)
             );
+    }
+
+    public function test_a_save_the_server_cut_off_can_be_finished_from_the_builder()
+    {
+        $user = User::factory()->create();
+        $model = $this->seedModel();
+
+        foreach ([SchemaChange::PENDING, SchemaChange::BLOCKED] as $i => $status) {
+            $uuid = (string) Str::uuid();
+            $column = ['key' => "extra_{$i}", 'label' => "Extra {$i}", 'type' => 'text', 'settings' => [], 'helper' => null, 'required' => false, 'filterable' => false, 'shown_in_list' => false, 'layout_slot' => null, 'position' => 3 + $i];
+            SchemaChange::create(['batch' => (string) Str::uuid(), 'model_id' => $model->id, 'op' => 'add', 'field_id' => $uuid, 'payload' => (new AddField($uuid, $column, 'string'))->payload(), 'status' => $status]);
+
+            $lock = Cache::lock(SchemaManager::SAVE_LOCK.$model->id, 120);
+            $this->assertTrue($lock->get());
+            $this->assertNull(app(SchemaManager::class)->unfinished($model));
+            $lock->release();
+
+            $this->actingAs($user)
+                ->get($this->url('admin.models.builder', ['model' => $model->id]))
+                ->assertInertia(fn (Assert $page) => $page->where('unfinished.error', 'The server stopped before the save finished.'));
+            $this->assertStringContainsString('did not finish', (string) app(SchemaManager::class)->save($model, ModelSchema::fromModel($model))->error());
+
+            $this->actingAs($user)
+                ->post($this->url('admin.models.builder.retry', ['model' => $model->id]))
+                ->assertInertiaFlash('toast.message', 'The last save finished.');
+            $this->assertTrue($model->fields()->where('key', "extra_{$i}")->exists());
+        }
+    }
+
+    public function test_the_rest_of_a_save_that_cannot_finish_can_be_dropped()
+    {
+        $user = User::factory()->create();
+        $model = $this->seedModel();
+        $flaky = $this->swapStarDust(failOn: 3);
+
+        $schema = app(SchemaManager::class)->export($model);
+        $schema['fields'][1]['key'] = 'teaser';
+        $schema['fields'][] = ['filterable' => true] + $this->newField('excerpt');
+        $schema['fields'][] = $this->newField('byline');
+        $save = fn (array $schema) => $this->actingAs($user)
+            ->post($this->url('admin.models.builder.save', ['model' => $model->id]), ['schema' => $schema, 'rev' => $model->refresh()->schema_rev]);
+
+        $save($schema)->assertInertia(fn (Assert $page) => $page->where('saved', false));
+
+        $this->actingAs($this->member([], ['article' => [Ability::ENTRIES_VIEW]]))
+            ->post($this->url('admin.models.builder.abandon', ['model' => $model->id]))
+            ->assertForbidden();
+
+        // Still failing while it is dropped.
+        $flaky->calls = 0;
+        $flaky->failOn = 1;
+        $this->actingAs($user)
+            ->post($this->url('admin.models.builder.abandon', ['model' => $model->id]))
+            ->assertInertiaFlash('toast.message', 'The rest of that save was dropped.');
+
+        $this->assertNull(app(SchemaManager::class)->unfinished($model));
+        $this->assertEqualsCanonicalizing(['done', 'dropped'], SchemaChange::query()->where('model_id', $model->id)->whereIn('status', ['done', 'dropped', 'failed', 'blocked', 'pending'])->pluck('status')->unique()->values()->all());
+        $known = $model->fields()->pluck('stardust_field_id')->all();
+        foreach (app(StarDustService::class)->describeModel($model->stardust_model_id)->fields as $field) {
+            $this->assertTrue(in_array($field->fieldId, $known, true) || str_starts_with($field->name, '_'), $field->name);
+        }
+
+        $flaky->failOn = null;
+        $schema = app(SchemaManager::class)->export($model->refresh());
+        $schema['fields'][] = $this->newField('byline');
+        $save($schema)->assertInertia(fn (Assert $page) => $page->where('saved', true));
     }
 
     public function test_a_save_returns_the_field_badges_it_set_working()
@@ -512,6 +585,38 @@ class ModelBuilderTest extends TestCase
             ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
             ->assertInertia(fn (Assert $page) => $page->where('saved', true));
         $this->assertSame('Stories', $posts->refresh()->label);
+    }
+
+    public function test_naming_linked_entries_by_another_field_needs_view_access()
+    {
+        $authors = $this->create('authors', 'Authors');
+        $posts = $this->create('posts', 'Posts');
+        $schema = app(SchemaManager::class)->export($posts);
+        $schema['fields'][] = $this->relationField($authors);
+        $this->actingAs(User::factory()->create())
+            ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
+            ->assertInertia(fn (Assert $page) => $page->where('saved', true));
+        $posts->refresh();
+
+        $builder = $this->member([], ['posts' => [Ability::MODELS_UPDATE]]);
+        $schema = app(SchemaManager::class)->export($posts);
+        $stored = $schema['fields'][2]['settings']['link']['label_field'];
+        $schema['fields'][2]['settings']['link']['label_field'] = $authors->fields()->where('key', 'body')->value('id');
+
+        $this->actingAs($builder)
+            ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('saved', false)
+                ->where('preview.errors.0.message', '"Author": your role can\'t view Authors entries, so it can\'t link to them.')
+            );
+        $this->assertSame($stored, $posts->fields()->where('key', 'author')->firstOrFail()->settings['link']['label_field']);
+
+        $schema['fields'][2]['settings']['link']['label_field'] = $stored;
+        $schema['fields'][0]['label'] = 'Headline';
+
+        $this->actingAs($builder)
+            ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
+            ->assertInertia(fn (Assert $page) => $page->where('saved', true));
     }
 
     public function test_the_builder_lists_models_the_person_can_view()

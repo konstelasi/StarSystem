@@ -123,6 +123,20 @@ class ReleaseBuilderTest extends TestCase
         }
     }
 
+    public function test_it_records_the_shipped_files_an_owner_may_edit(): void
+    {
+        $zip = new ZipArchive;
+        $zip->open(self::$release['zip']);
+        $manifest = json_decode((string) $zip->getFromName('starsystem/bootstrap/shipped.json'), true);
+        $zip->close();
+
+        foreach (['.htaccess', 'public/robots.txt', 'themes/default'] as $unit) {
+            $this->assertArrayHasKey($unit, $manifest);
+        }
+
+        $this->assertArrayNotHasKey('public/index.php', $manifest);
+    }
+
     public function test_development_files_stay_out(): void
     {
         foreach ([

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\InvalidSchemaException;
 use App\Schema\ModelSchema;
+use App\Schema\SaveResult;
 use App\Schema\SchemaException;
 use App\Schema\SchemaManager;
 use Illuminate\Http\RedirectResponse;
@@ -44,6 +45,7 @@ class ModelBuilderController extends Controller
 
         // Closures, so the builder's poll for `states` builds only that.
         return Inertia::render('admin/models/Builder', [
+            'fieldComponents' => fn () => (object) $this->fieldTypes->components(),
             'model' => fn () => ['id' => $model->id, 'schema_rev' => $model->schema_rev],
             'fieldTypes' => fn () => $this->fieldTypes->toArray(),
             'schema' => fn () => $this->schema->export($model),
@@ -63,6 +65,7 @@ class ModelBuilderController extends Controller
     public function preview(Request $request, SchemaModel $model): Response
     {
         return Inertia::render('admin/models/Builder', [
+            'fieldComponents' => fn () => (object) $this->fieldTypes->components(),
             'preview' => $this->schema->preview($model, $this->desiredSchema($request), $this->openedRev($request), $request->user()),
         ]);
     }
@@ -80,6 +83,7 @@ class ModelBuilderController extends Controller
         $result = $this->schema->save($model, $this->desiredSchema($request), $this->openedRev($request), $request->user());
 
         return Inertia::render('admin/models/Builder', [
+            'fieldComponents' => fn () => (object) $this->fieldTypes->components(),
             'saved' => $result->succeeded(),
             'preview' => $result->preview,
             'rev' => $result->model->schema_rev ?? $model->schema_rev,
@@ -103,6 +107,22 @@ class ModelBuilderController extends Controller
 
             Inertia::flash('toast', $result->succeeded()
                 ? ['type' => 'success', 'message' => SchemaException::text('The last save finished.')]
+                : ['type' => 'error', 'message' => (string) $result->error()]);
+        }
+
+        return to_route('admin.models.builder', $model);
+    }
+
+    /**
+     * Drops the rest of a save that can't finish, keeping what was applied.
+     */
+    public function abandon(SchemaModel $model): RedirectResponse
+    {
+        $result = $this->schema->abandon($model);
+
+        if ($result->status !== SaveResult::UNCHANGED) {
+            Inertia::flash('toast', $result->succeeded()
+                ? ['type' => 'success', 'message' => SchemaException::text('The rest of that save was dropped.')]
                 : ['type' => 'error', 'message' => (string) $result->error()]);
         }
 

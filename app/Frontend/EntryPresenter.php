@@ -10,6 +10,7 @@ use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicEntries;
 use App\PublicAccess\PublicModel;
 use App\Schema\FieldTypes\Core\RelationType;
+use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\OptionsSource;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
@@ -43,6 +44,7 @@ class EntryPresenter
         private readonly PublicAccess $access,
         private readonly PublicEntries $public,
         private readonly CurrentSite $site,
+        private readonly FieldTypeRegistry $types,
     ) {}
 
     public function present(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
@@ -55,6 +57,8 @@ class EntryPresenter
                 'type' => $field->type,
                 'value' => $entry->fields[$field->key] ?? null,
                 'labels' => $this->optionLabels($field),
+                'date_only' => (bool) ($field->settings['date_only'] ?? false),
+                'text' => $this->types->moduleText($field->type, $entry->fields[$field->key] ?? null, $field->settings),
             ];
         }
 
@@ -74,6 +78,7 @@ class EntryPresenter
             files: $this->files($entry, $model),
             links: $this->links($entry, $model),
             locale: $this->site->get()->locale ?: config()->string('app.locale'),
+            timezone: $this->site->get()->timezone,
         );
     }
 

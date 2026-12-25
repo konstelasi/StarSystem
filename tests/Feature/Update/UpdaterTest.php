@@ -2,15 +2,23 @@
 
 namespace Tests\Feature\Update;
 
+use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
+use App\Update\MigrationRunner;
+use App\Update\OwnerFiles;
 use App\Update\Release;
 use App\Update\UpdateException;
 use App\Update\Updater;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Foundation\Events\MaintenanceModeEnabled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -71,6 +79,12 @@ class UpdaterTest extends TestCase
         }
 
         $this->removeDir($this->base);
+
+        // Making a table ends the test's transaction, so these two would
+        // outlast it.
+        DB::prohibitDestructiveCommands(false);
+        Schema::dropIfExists('ss_update_probe');
+        DB::table('migrations')->where('migration', '2026_12_31_000000_create_ss_update_probe_table')->delete();
 
         parent::tearDown();
     }
@@ -166,6 +180,222 @@ class UpdaterTest extends TestCase
         $this->assertFalse(app()->isDownForMaintenance());
         $this->assertFalse(app(TickPause::class)->active());
         $this->assertDirectoryDoesNotExist("{$this->work}/backup");
+    }
+
+    public function test_a_pause_cut_after_the_site_went_down_still_brings_it_up(): void
+    {
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'pause');
+
+        // What a request killed right after `down` leaves behind.
+        $state = $updater->state();
+        $state['was_down'] = false;
+        $state['secret'] = 'a-secret-from-the-first-try';
+        file_put_contents("{$this->work}/state.json", json_encode($state));
+        Artisan::call('down', ['--secret' => $state['secret']]);
+
+        $this->drive($updater);
+
+        $this->assertSame('done', $updater->state()['status']);
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_the_pause_is_on_disk_before_the_site_goes_down(): void
+    {
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'pause');
+
+        $saved = null;
+        Event::listen(MaintenanceModeEnabled::class, function () use ($updater, &$saved) {
+            $saved = $updater->state();
+        });
+
+        $updater->step();
+
+        $this->assertFalse($saved['was_down']);
+        $this->assertSame(40, strlen((string) $saved['secret']));
+    }
+
+    public function test_an_update_that_fails_after_migrating_is_undone_in_production(): void
+    {
+        DB::prohibitDestructiveCommands(true);
+
+        $migrations = "{$this->base}/migrations";
+        $this->write($migrations, '2026_12_31_000000_create_ss_update_probe_table.php', <<<'PHP'
+            <?php
+
+            use Illuminate\Database\Migrations\Migration;
+            use Illuminate\Support\Facades\Schema;
+
+            return new class extends Migration
+            {
+                public function up(): void
+                {
+                    Schema::create('ss_update_probe', fn ($table) => $table->id());
+                }
+
+                public function down(): void
+                {
+                    Schema::dropIfExists('ss_update_probe');
+                }
+            };
+            PHP);
+        app('migrator')->path($migrations);
+
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'bootstrap');
+
+        $this->mock(StarDustService::class)->shouldReceive('bootstrap')->andThrow(new RuntimeException('No room left.'));
+        $this->drive($updater);
+
+        $final = $updater->state();
+        $this->assertSame('rolled_back', $final['status']);
+        $this->assertTrue($final['database_changed']);
+        $this->assertSame('<?php // old', file_get_contents("{$this->root}/app/App.php"));
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertFalse(app(TickPause::class)->active());
+        $this->assertTrue(Schema::hasTable('ss_update_probe'));
+    }
+
+    public function test_a_failed_swap_is_undone_in_the_same_request(): void
+    {
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'swap');
+        $this->write($this->work, 'backup/public/index.php', 'stale');
+
+        $updater->step();
+
+        $this->assertSame('rollback', $updater->state()['mode']);
+        $this->assertSame('<?php // old', file_get_contents("{$this->root}/app/App.php"));
+        $this->assertSame('<?php // old front controller', file_get_contents("{$this->root}/public/index.php"));
+        $this->assertFileDoesNotExist("{$this->work}/swap.json");
+    }
+
+    public function test_files_the_owner_changed_are_kept_and_reported(): void
+    {
+        $theme = '{"name":"Default","version":"1.0.0","requires":{"starsystem":"^1.0"}}';
+        $zip = $this->ownerZip();
+        $this->install($theme, shipped: $theme);
+        $this->write($this->root, 'public/robots.txt', 'mine');
+        $this->write($this->root, 'themes/default/views/home.blade.php', 'mine');
+        Http::fake(['https://example.com/*' => Http::response($zip)]);
+
+        $updater = $this->updater();
+        $updater->start(new Release('1.1.0', 'https://example.com/starsystem-1.1.0.zip', hash('sha256', $zip)));
+        $this->drive($updater);
+
+        $state = $updater->state();
+        $this->assertSame('done', $state['status']);
+        $this->assertSame(['public/robots.txt', 'themes/default'], $state['kept']);
+        $this->assertSame('mine', file_get_contents("{$this->root}/public/robots.txt"));
+        $this->assertSame('mine', file_get_contents("{$this->root}/themes/default/views/home.blade.php"));
+        $this->assertSame('new icon', file_get_contents("{$this->root}/public/favicon.svg"));
+        $this->assertSame('new robots', file_get_contents("{$this->work}/new/public/robots.txt"));
+        $this->assertSame('new home', file_get_contents("{$this->work}/new/themes/default/views/home.blade.php"));
+    }
+
+    public function test_the_hosts_htaccess_block_survives(): void
+    {
+        $block = "# BEGIN cPanel\nAddHandler ea-php83 .php\n# END cPanel";
+        $path = "{$this->base}/htaccess.zip";
+        file_put_contents($path, $this->releaseZip('1.1.0'));
+        $archive = new ZipArchive;
+        $archive->open($path);
+        $archive->addFromString('starsystem/.htaccess', "new rules\n");
+        $archive->close();
+        $zip = (string) file_get_contents($path);
+
+        $this->write($this->root, '.htaccess', "old rules\n");
+        $this->write($this->root, OwnerFiles::MANIFEST, (string) json_encode(OwnerFiles::manifest($this->root)));
+        $this->write($this->root, '.htaccess', "old rules\n\n{$block}\n");
+        Http::fake(['https://example.com/*' => Http::response($zip)]);
+
+        $updater = $this->updater();
+        $updater->start(new Release('1.1.0', 'https://example.com/starsystem-1.1.0.zip', hash('sha256', $zip)));
+        $this->drive($updater);
+
+        $this->assertSame('done', $updater->state()['status']);
+        $this->assertSame("new rules\n\n{$block}\n", file_get_contents("{$this->root}/.htaccess"));
+    }
+
+    public function test_a_changed_default_theme_that_is_too_old_is_set_aside(): void
+    {
+        $zip = $this->ownerZip();
+        $this->install('{"name":"Mine","version":"1.0.0","requires":{"starsystem":"~1.0.0"}}', shipped: 'something else');
+        Http::fake(['https://example.com/*' => Http::response($zip)]);
+
+        $updater = $this->updater();
+        $updater->start(new Release('1.1.0', 'https://example.com/starsystem-1.1.0.zip', hash('sha256', $zip)));
+        $this->drive($updater);
+
+        $state = $updater->state();
+        $this->assertSame(['themes/default' => 'themes/default-before-1-1-0'], $state['set_aside']);
+        $this->assertSame([], $state['kept']);
+        $this->assertStringContainsString('^1.0', (string) file_get_contents("{$this->root}/themes/default/theme.json"));
+        $this->assertStringContainsString('Mine', (string) file_get_contents("{$this->root}/themes/default-before-1-1-0/theme.json"));
+    }
+
+    /**
+     * An installed 1.0.0 with the files an owner may edit, and the manifest
+     * its release would have recorded for them.
+     */
+    private function install(string $theme, string $shipped): void
+    {
+        foreach (['public/robots.txt' => 'old robots', 'public/favicon.svg' => 'old icon', 'themes/default/theme.json' => $shipped, 'themes/default/views/home.blade.php' => 'old home'] as $file => $content) {
+            $this->write($this->root, $file, $content);
+        }
+
+        $this->write($this->root, OwnerFiles::MANIFEST, (string) json_encode(OwnerFiles::manifest($this->root)));
+        $this->write($this->root, 'themes/default/theme.json', $theme);
+    }
+
+    private function ownerZip(): string
+    {
+        $path = "{$this->base}/owner.zip";
+        file_put_contents($path, $this->releaseZip('1.1.0'));
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $zip->addFromString('starsystem/public/robots.txt', 'new robots');
+        $zip->addFromString('starsystem/public/favicon.svg', 'new icon');
+        $zip->addFromString('starsystem/themes/default/theme.json', '{"name":"Default","version":"1.0.0","requires":{"starsystem":"^1.0"}}');
+        $zip->addFromString('starsystem/themes/default/views/home.blade.php', 'new home');
+        $zip->close();
+
+        return (string) file_get_contents($path);
+    }
+
+    public function test_the_pause_waits_for_a_running_queued_job(): void
+    {
+        config(['queue.default' => 'database']);
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'pause');
+        $job = DB::table('jobs')->insertGetId(['queue' => 'default', 'payload' => '{}', 'attempts' => 1, 'reserved_at' => time(), 'available_at' => time(), 'created_at' => time()]);
+
+        $updater->step();
+
+        $this->assertSame('pause', $updater->state()['step']);
+        $this->assertFalse(app()->isDownForMaintenance());
+
+        // Left by a worker that died long ago.
+        DB::table('jobs')->where('id', $job)->update(['reserved_at' => time() - 3600]);
+        $updater->step();
+
+        $this->assertSame('swap', $updater->state()['step']);
     }
 
     public function test_starting_an_older_or_equal_version_is_refused(): void
@@ -355,6 +585,15 @@ class UpdaterTest extends TestCase
         $this->assertSame("1.0.0\n", file_get_contents("{$this->root}/VERSION"));
     }
 
+    private function stepUntil(Updater $updater, string $step): void
+    {
+        for ($i = 0; $i < 50 && $updater->state()['step'] !== $step; $i++) {
+            $updater->step();
+        }
+
+        $this->assertSame($step, $updater->state()['step']);
+    }
+
     private function drive(Updater $updater, int $max = 50): void
     {
         for ($i = 0; $i < $max; $i++) {
@@ -372,7 +611,7 @@ class UpdaterTest extends TestCase
 
     private function updater(float $slice = 30.0, int $chunk = Updater::DOWNLOAD_CHUNK): Updater
     {
-        return new Updater($this->root, $this->work, app(TickPause::class), sliceSeconds: $slice, chunkBytes: $chunk);
+        return new Updater($this->root, $this->work, app(TickPause::class), app(MigrationRunner::class), sliceSeconds: $slice, chunkBytes: $chunk);
     }
 
     private function release(string $version): Release

@@ -10,16 +10,21 @@ use App\Models\Site;
 use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\ModelSchema;
+use App\Schema\ModelToCheck;
 use App\Schema\SaveResult;
 use App\Schema\SchemaException;
+use App\Schema\SchemaGuard;
+use App\Schema\SchemaGuards;
 use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
+use RuntimeException;
 use StarDust\Schema\FieldDescription;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
@@ -51,6 +56,29 @@ class SchemaManagerTest extends TestCase
     private const HEADLINE = '10000000-0000-4000-8000-00000000000a';
 
     private const RATING = '10000000-0000-4000-8000-00000000000b';
+
+    public function test_a_guard_can_refuse_a_new_model_before_anything_reaches_stardust()
+    {
+        app(SchemaGuards::class)->add('refuse', new class implements SchemaGuard
+        {
+            public function errors(ModelToCheck $change): array
+            {
+                return $change->current === null ? [['field_uuid' => null, 'message' => 'No new models.']] : [];
+            }
+
+            public function deleteProblem(SchemaModel $model): ?string
+            {
+                return null;
+            }
+        });
+        $this->mock(StarDustService::class, fn (MockInterface $mock) => $mock->shouldNotReceive('createModel'));
+
+        $result = app(SchemaManager::class)->createModel(new ModelSchema('posts', 'Posts'));
+
+        $this->assertSame(SaveResult::INVALID, $result->status);
+        $this->assertSame('No new models.', $result->error());
+        $this->assertSame(0, SchemaModel::count());
+    }
 
     public function test_creating_a_model_registers_every_field_with_stardust()
     {
@@ -196,6 +224,7 @@ class SchemaManagerTest extends TestCase
         $desired = $this->withField($this->change($model, [self::TITLE => ['key' => 'headline']]), new FieldSpec(self::EXTRA, 'summary', 'Summary', 'textarea'));
         $desired = $this->withField($desired, new FieldSpec(self::MORE, 'rating', 'Rating', 'number'));
 
+        Exceptions::fake();
         $result = $this->manager()->save($model, $desired);
 
         $this->assertSame(SaveResult::FAILED, $result->status);
@@ -203,7 +232,8 @@ class SchemaManagerTest extends TestCase
             [['rename', 'done'], ['add', 'failed'], ['add', 'blocked']],
             $result->changes->map(fn (SchemaChange $c) => [$c->op, $c->status])->all(),
         );
-        $this->assertStringContainsString('StarDust went away', (string) $result->error());
+        $this->assertSame('The change could not be applied. The error log has the details.', $result->error());
+        Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'StarDust went away');
 
         // ss_fields matches what was applied: the rename, and neither add.
         $this->assertSame('headline', SchemaField::findOrFail(self::TITLE)->key);
@@ -226,6 +256,24 @@ class SchemaManagerTest extends TestCase
         $this->assertSame(['headline', 'body', 'count', 'summary', 'rating'], $model->fields()->pluck('key')->all());
         $this->assertSame([], $this->manager()->preview($model, $desired)['operations']);
         $this->assertSame(['title', 'body', 'count', 'summary', 'rating'], $this->stardustNames($model), 'The rename drains on the tick; the adds are there.');
+    }
+
+    public function test_a_save_raises_the_revision_once_for_what_it_applied()
+    {
+        $model = $this->create();
+        $flaky = $this->swapStarDust(failOn: 2);
+        $rev = $model->schema_rev;
+
+        $desired = $this->withField($this->change($model, []), new FieldSpec(self::EXTRA, 'summary', 'Summary', 'textarea'));
+        $desired = $this->withField($desired, new FieldSpec(self::MORE, 'rating', 'Rating', 'number'));
+        $result = $this->manager()->save($model, $desired);
+
+        $this->assertSame($rev + 1, $model->refresh()->schema_rev);
+
+        $flaky->failOn = null;
+        $this->manager()->retry((string) $result->batch);
+
+        $this->assertSame($rev + 2, $model->refresh()->schema_rev);
     }
 
     public function test_the_retry_command_finishes_unfinished_batches()
@@ -435,6 +483,63 @@ class SchemaManagerTest extends TestCase
         foreach ($states as $state) {
             $this->assertContains($state, ['ready', 'indexing', 'renaming', 'retyping', 'deleting', 'waiting']);
         }
+    }
+
+    public function test_creating_importing_and_copying_a_model_ask_the_guards()
+    {
+        $model = $this->create();
+        app(SchemaGuards::class)->add('refuses_new_models', new class implements SchemaGuard
+        {
+            public function errors(ModelToCheck $change): array
+            {
+                return $change->current === null ? [['field_uuid' => null, 'message' => 'No new models.']] : [];
+            }
+
+            public function deleteProblem(SchemaModel $model): ?string
+            {
+                return null;
+            }
+        });
+
+        $results = [
+            $this->manager()->createModel(new ModelSchema('notes', 'Notes')),
+            $this->manager()->import($this->manager()->export($model), 'imported', 'Imported'),
+            $this->manager()->duplicate($model, 'copied', 'Copied'),
+        ];
+
+        foreach ($results as $result) {
+            $this->assertSame(SaveResult::INVALID, $result->status);
+            $this->assertSame('No new models.', $result->error());
+        }
+
+        $this->assertSame(1, SchemaModel::query()->count());
+    }
+
+    public function test_a_field_id_another_model_holds_is_refused_before_stardust_is_called()
+    {
+        $model = $this->create();
+        $other = Site::create(['name' => 'Other', 'domains' => [Str::lower(Str::random(12)).'.test']]);
+        $foreign = (string) Str::uuid();
+        $this->asSite($other);
+        $theirs = SchemaModel::create(['stardust_model_id' => 999999, 'slug' => 'theirs', 'label' => 'Theirs', 'layout' => []]);
+        SchemaField::create(['id' => $foreign, 'model_id' => $theirs->id, 'key' => 'x', 'label' => 'X', 'type' => 'text', 'position' => 0, 'stardust_field_id' => 999999]);
+        $this->asSite($this->site);
+        $result = $this->manager()->createModel(new ModelSchema('notes', 'Notes'));
+        $notes = $result->model;
+        $flaky = $this->swapStarDust();
+
+        foreach ([self::TITLE, $foreign] as $uuid) {
+            $refused = $this->manager()->save($notes, $this->withField($this->change($notes, []), new FieldSpec($uuid, 'summary', 'Summary', 'textarea')));
+
+            $this->assertSame(SaveResult::INVALID, $refused->status);
+            $this->assertStringContainsString('has the id of a field in another model', (string) $refused->error());
+        }
+
+        $this->assertSame(0, SchemaChange::query()->where('model_id', $notes->id)->count());
+        $this->assertSame(0, $flaky->calls);
+
+        $saved = $this->manager()->save($notes, $this->withField($this->change($notes, []), new FieldSpec(self::EXTRA, 'summary', 'Summary', 'textarea')));
+        $this->assertSame(SaveResult::DONE, $saved->status, (string) $saved->error());
     }
 
     public function test_a_save_is_refused_while_another_save_of_the_model_runs()

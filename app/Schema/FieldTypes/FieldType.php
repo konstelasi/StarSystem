@@ -83,6 +83,35 @@ abstract class FieldType
     }
 
     /**
+     * The built script, inside the module's assets folder, that draws this
+     * type in a form. Null for StarSystem's own types, which the admin
+     * already holds. A module's type has to name one.
+     */
+    public function script(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * The name the script exports the form component under.
+     */
+    public function component(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * A value as one line of plain text, for a list of entries and for a
+     * theme with no template for the type.
+     *
+     * @param  array<string, mixed>  $settings  Resolved settings.
+     */
+    public function text(mixed $value, array $settings): string
+    {
+        return implode(', ', array_filter(is_array($value) ? $value : [$value], is_scalar(...)));
+    }
+
+    /**
      * The palette entry: what the builder shows before a field exists.
      *
      * @return array{key: string, label: string, icon: string, category: string}

@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, PauseCircle } from '@lucide/vue';
 import { computed } from 'vue';
+import KeepingTimeForm from '@/components/KeepingTimeForm.vue';
 import { toast } from 'vue-sonner';
 import TickSecretController from '@/actions/App/Http/Controllers/Admin/TickSecretController';
 import PageBody from '@/components/PageBody.vue';
@@ -16,7 +17,9 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { useAbilities } from '@/composables/useAbilities';
 import { health } from '@/routes/admin';
+import { trash } from '@/routes/admin/health';
 
 type TickRun = {
     id: number;
@@ -56,9 +59,13 @@ const props = defineProps<{
     };
     paths: { name: string; path: string; writable: boolean; public: boolean }[];
     tickUrlEnabled: boolean;
+    /** Days trashed entries and deleted files are kept. */
+    trashDays: number;
     /** Null for anyone but the install owner. */
     schedule: { cron: string; tickUrl: string | null } | null;
 }>();
+
+const { installOwner } = useAbilities();
 
 defineOptions({
     layout: {
@@ -393,6 +400,26 @@ function renew() {
                                 }}
                             </dd>
                         </dl>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Trash</CardTitle>
+                        <CardDescription>
+                            Trashed entries and deleted files are removed for
+                            good after {{ trashDays }}
+                            {{ trashDays === 1 ? 'day' : 'days' }}, on every
+                            site.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent v-if="installOwner">
+                        <KeepingTimeForm
+                            id="trash-days"
+                            :days="trashDays"
+                            :min="1"
+                            :url="trash().url"
+                        />
                     </CardContent>
                 </Card>
 

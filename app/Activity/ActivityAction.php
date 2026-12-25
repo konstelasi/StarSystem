@@ -61,7 +61,29 @@ final class ActivityAction
 
     public const TWO_FACTOR_REQUIREMENT_CHANGED = 'role.two_factor_changed';
 
+    public const KEY_CREATED = 'api_key.created';
+
+    public const KEY_UPDATED = 'api_key.updated';
+
+    public const KEY_ROTATED = 'api_key.rotated';
+
+    public const KEY_REVOKED = 'api_key.revoked';
+
+    public const AI_APPS_SWITCHED_ON = 'ai_apps.switched_on';
+
+    public const AI_APPS_SWITCHED_OFF = 'ai_apps.switched_off';
+
+    public const AI_APP_CONNECTED = 'ai_app.connected';
+
+    public const AI_APP_RENEWED = 'ai_app.renewed';
+
     public const SITE_UPDATED = 'site.updated';
+
+    public const MODEL_CREATED = 'model.created';
+
+    public const MODEL_UPDATED = 'model.updated';
+
+    public const MODEL_DELETED = 'model.deleted';
 
     public const HISTORY_UPDATED = 'site.history_updated';
 
@@ -117,6 +139,8 @@ final class ActivityAction
 
     public const INSTALL_TICK_RENEWED = 'install.tick_renewed';
 
+    public const INSTALL_KEEPING_CHANGED = 'install.keeping_changed';
+
     /**
      * The install log's actions, with their labels. A site's Activity page
      * never lists them.
@@ -141,6 +165,7 @@ final class ActivityAction
             self::INSTALL_RESET_LINK => 'Made a password reset link for an account',
             self::INSTALL_TWO_FACTOR_REMOVED => 'Turned off two-factor sign-in for an account',
             self::INSTALL_TICK_RENEWED => 'Renewed the secret address for background work',
+            self::INSTALL_KEEPING_CHANGED => 'Changed how long records are kept',
         ];
     }
 
@@ -183,14 +208,31 @@ final class ActivityAction
                 self::ROLE_DUPLICATED => 'Copied a role',
                 self::TWO_FACTOR_REQUIREMENT_CHANGED => 'Changed which roles must use two-factor sign-in',
             ],
+            'API keys' => [
+                self::KEY_CREATED => 'Created an API key',
+                self::KEY_UPDATED => 'Changed an API key',
+                self::KEY_ROTATED => 'Gave an API key a new secret',
+                self::KEY_REVOKED => 'Revoked an API key',
+            ],
+            'AI apps' => [
+                self::AI_APPS_SWITCHED_ON => 'Let AI apps connect to the site',
+                self::AI_APPS_SWITCHED_OFF => 'Stopped AI apps from connecting',
+                self::AI_APP_CONNECTED => 'Connected an AI app',
+                self::AI_APP_RENEWED => 'Renewed the connection of an AI app',
+            ],
             'Site' => [
-                self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
+                self::SITE_UPDATED => 'Changed the site\'s settings',
                 self::HISTORY_UPDATED => 'Changed how long old versions of entries are kept',
                 self::MODEL_MADE_PUBLIC => 'Opened a model to everyone',
                 self::MODEL_MADE_PRIVATE => 'Made a model private',
                 self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
                 self::AI_CONNECTED => 'Set up AI help',
                 self::AI_REMOVED => 'Turned off AI help',
+            ],
+            'Models' => [
+                self::MODEL_CREATED => 'Created a model',
+                self::MODEL_UPDATED => 'Changed a model',
+                self::MODEL_DELETED => 'Deleted a model',
             ],
             'Import' => [
                 self::IMPORT_STARTED => 'Started an import from WordPress',

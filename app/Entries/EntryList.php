@@ -195,7 +195,7 @@ final class EntryList
             return (int) ($end === 'from' ? ceil((float) $bound) : floor((float) $bound));
         }
 
-        return $bound + 0;
+        return (float) $bound;
     }
 
     /**

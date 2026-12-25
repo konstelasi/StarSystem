@@ -9,6 +9,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use StarDust\Exception\EntryNotFoundException;
+use StarDust\Exception\UncoercibleSlotValueException;
 use StarDust\Filter\Ast\FilterNode;
 use StarDust\Read\Cursor;
 use StarDust\Read\Entry;
@@ -25,6 +26,8 @@ use StarDust\Support\ServerEngine;
 use StarDust\Support\ServerEngineDetector;
 use StarDust\Write\EntryPayload;
 use StarDust\Write\EntryWriteResult;
+use StarDust\Write\LiveSlotMap;
+use StarDust\Write\PayloadSplitter;
 use Throwable;
 
 /**
@@ -365,12 +368,39 @@ class StarDustService
      *
      * @throws EntryNotFoundException when the entry
      *                                doesn't exist, belongs to another site, or is already deleted
+     * @throws UncoercibleSlotValueException when a value no longer fits its field
      */
     public function updateEntry(int $modelId, int $entryId, array $fields): EntryWriteResult
     {
         $this->owned($modelId);
 
         return $this->engine()->updateEntry($this->site->tenantId(), $entryId, $fields);
+    }
+
+    /**
+     * The names whose values StarDust would refuse to write, because they no
+     * longer convert to the type their field is indexed as. A type change
+     * leaves such values in the entry.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return list<string>
+     */
+    public function unfit(int $modelId, array $fields): array
+    {
+        $this->owned($modelId);
+
+        $map = LiveSlotMap::loadFor($this->engine()->pdo(), $modelId);
+        $unfit = [];
+
+        foreach ($fields as $name => $value) {
+            try {
+                PayloadSplitter::split($map, $map->canonicalise([$name => $value]));
+            } catch (UncoercibleSlotValueException) {
+                $unfit[] = (string) $name;
+            }
+        }
+
+        return $unfit;
     }
 
     /**

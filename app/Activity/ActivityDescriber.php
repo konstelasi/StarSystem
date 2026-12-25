@@ -3,7 +3,9 @@
 namespace App\Activity;
 
 use App\Access\AbilityRegistry;
+use App\Access\KeyAbility;
 use App\Models\Activity;
+use Carbon\CarbonInterval;
 
 /**
  * Puts the details stored with a log row into short phrases for the
@@ -32,7 +34,15 @@ final class ActivityDescriber
             ActivityAction::ROLE_UPDATED => self::updated($with),
             ActivityAction::ROLE_DUPLICATED => self::copied($with),
             ActivityAction::TWO_FACTOR_REQUIREMENT_CHANGED => self::twoFactor($with),
+            ActivityAction::KEY_CREATED,
+            ActivityAction::KEY_UPDATED => self::key($with),
+            ActivityAction::KEY_ROTATED => self::rotated($with),
+            ActivityAction::AI_APP_CONNECTED,
+            ActivityAction::AI_APP_RENEWED => self::aiApp($with),
             ActivityAction::SITE_UPDATED => self::site($with),
+            ActivityAction::INSTALL_KEEPING_CHANGED => self::keeping($with),
+            ActivityAction::MODEL_CREATED,
+            ActivityAction::MODEL_UPDATED => self::strings($with, 'changes'),
             ActivityAction::HISTORY_UPDATED => self::history($with),
             ActivityAction::MODEL_MADE_PUBLIC,
             ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
@@ -51,6 +61,39 @@ final class ActivityDescriber
     }
 
     /**
+     * The host name, since an app can give itself any name.
+     *
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function aiApp(array $with): array
+    {
+        $host = self::string($with, 'host');
+
+        return $host === null ? [] : ["from {$host}"];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function keeping(array $with): array
+    {
+        $what = self::string($with, 'what');
+        $days = $with['days'] ?? null;
+
+        if ($what === null || ! is_int($days)) {
+            return [];
+        }
+
+        return [match ($days) {
+            0 => "{$what} kept for good",
+            1 => "{$what} kept for 1 day",
+            default => "{$what} kept for {$days} days",
+        }];
+    }
+
+    /**
      * @param  array<string, mixed>  $with
      * @return list<string>
      */
@@ -58,8 +101,16 @@ final class ActivityDescriber
     {
         $theme = self::string($with, 'theme');
         $addresses = self::strings($with, 'addresses');
+        $name = self::string($with, 'name');
+        $main = self::string($with, 'main_domain');
+        $domains = self::strings($with, 'domains');
+        $timezone = self::string($with, 'timezone');
 
         return [
+            ...($name === null ? [] : ["name set to {$name}"]),
+            ...($main === null ? [] : ["main domain set to {$main}"]),
+            ...($domains === [] ? [] : ['domains set to '.implode(', ', $domains)]),
+            ...($timezone === null ? [] : ["time zone set to {$timezone}"]),
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
@@ -179,6 +230,40 @@ final class ActivityDescriber
     }
 
     /**
+     * A new key lists its permissions as a change does, since there is no
+     * other place that keeps what it started with.
+     *
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function key(array $with): array
+    {
+        $lines = self::updated(['added' => $with['abilities'] ?? $with['added'] ?? [], ...$with]);
+        $expires = self::string($with, 'expires');
+
+        if ($expires !== null) {
+            $lines[] = $expires === 'never' ? 'no longer expires' : "expires {$expires}";
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function rotated(array $with): array
+    {
+        $minutes = $with['overlap_minutes'] ?? null;
+
+        if (! is_int($minutes)) {
+            return [];
+        }
+
+        return [$minutes === 0 ? 'the old secret stopped at once' : 'the old secret works for another '.CarbonInterval::minutes($minutes)->cascade()->locale('en')->forHumans()];
+    }
+
+    /**
      * @param  array<string, mixed>  $with
      * @return list<string>
      */
@@ -259,7 +344,7 @@ final class ActivityDescriber
 
     private static function abilityLabel(string $ability): string
     {
-        return app(AbilityRegistry::class)->label($ability);
+        return $ability === KeyAbility::ENTRIES_VIEW_PUBLISHED ? (string) KeyAbility::label($ability) : app(AbilityRegistry::class)->label($ability);
     }
 
     /**

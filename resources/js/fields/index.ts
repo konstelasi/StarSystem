@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/vue3';
 import type { Component } from 'vue';
 import CheckboxField from '@/fields/checkbox.vue';
 import CheckboxesField from '@/fields/checkboxes.vue';
@@ -17,6 +18,7 @@ import SelectField from '@/fields/select.vue';
 import TextField from '@/fields/text.vue';
 import TextareaField from '@/fields/textarea.vue';
 import UrlField from '@/fields/url.vue';
+import { moduleComponent } from '@/lib/moduleComponent';
 
 export type { FieldRendererProps } from '@/fields/support';
 export { formValue, initialValue } from '@/fields/values';
@@ -46,8 +48,20 @@ export const fieldRenderers: Record<string, Component> = {
     relation: RelationField,
 };
 
+/** Where a module type's component is, as the pages with fields send it. */
+type FieldComponents = Record<string, { src: string; component: string }>;
+
 export function rendererFor(type: string): Component {
-    return fieldRenderers[type] ?? UnknownField;
+    if (fieldRenderers[type]) {
+        return fieldRenderers[type];
+    }
+
+    const components = usePage().props.fieldComponents as
+        | FieldComponents
+        | undefined;
+    const added = components?.[type];
+
+    return added ? moduleComponent(added.src, added.component) : UnknownField;
 }
 
 export function hasRenderer(type: string): boolean {

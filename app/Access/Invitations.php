@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\SiteInvite;
 use App\Models\User;
 use App\Sites\CurrentSite;
+use App\Sites\SiteLinks;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
@@ -113,7 +114,7 @@ class Invitations
 
     private function link(string $token): string
     {
-        return route('invitations.show', $token);
+        return app(SiteLinks::class)->make(fn () => route('invitations.show', $token));
     }
 
     private function hash(string $token): string

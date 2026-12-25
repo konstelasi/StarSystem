@@ -3,9 +3,11 @@
 use App\Access\Ability;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
+use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InstallLogController;
 use App\Http\Controllers\Admin\InviteController;
+use App\Http\Controllers\Admin\KeepingTimeController;
 use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
@@ -13,6 +15,7 @@ use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\ReleaseNoticeController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
+use App\Http\Controllers\Admin\SiteSettingsController;
 use App\Http\Controllers\Admin\TickSecretController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
 use App\Http\Controllers\Admin\UpdateController;
@@ -51,6 +54,11 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::post('admin/health/tick-secret', TickSecretController::class)->middleware(['can:manage-install', RequirePassword::class, 'throttle:6,1'])->name('admin.health.tick-secret');
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
+    Route::get('admin/activity/export', [ActivityController::class, 'export'])->middleware(['can:'.Ability::ACTIVITY_VIEW, 'throttle:6,1'])->name('admin.activity.export');
+
+    // How long activity rows and trash are kept, for every site.
+    Route::put('admin/activity/keeping', [KeepingTimeController::class, 'activity'])->middleware('can:manage-install')->name('admin.activity.keeping');
+    Route::put('admin/health/trash', [KeepingTimeController::class, 'trash'])->middleware('can:manage-install')->name('admin.health.trash');
 
     // Which models anyone may read without signing in.
     Route::prefix('admin/public-access')->name('admin.public-access.')->controller(PublicAccessController::class)->group(function () {
@@ -62,6 +70,13 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:'.Ability::SITE_VIEW)->name('index');
+        Route::put('/', 'update')->middleware('can:'.Ability::SITE_UPDATE)->name('update');
+    });
+
+    // The site's name and domains. A domain ends up in emailed links, so
+    // changing them asks for the password again.
+    Route::middleware(RequirePassword::class)->prefix('admin/site-settings')->name('admin.site-settings.')->controller(SiteSettingsController::class)->group(function () {
+        Route::get('/', 'edit')->middleware('can:'.Ability::SITE_VIEW)->name('edit');
         Route::put('/', 'update')->middleware('can:'.Ability::SITE_UPDATE)->name('update');
     });
 
@@ -102,6 +117,22 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
             Route::put('{role}', 'update')->middleware('can:'.Ability::ROLES_UPDATE)->name('update');
             Route::delete('{role}', 'destroy')->middleware('can:'.Ability::ROLES_DELETE)->name('destroy');
             Route::post('{role}/duplicate', 'duplicate')->middleware('can:'.Ability::ROLES_CREATE)->name('duplicate');
+        });
+
+    // The keys outside programs use. A new secret is worth a password.
+    Route::middleware(RequirePassword::class)
+        ->prefix('admin/keys')
+        ->name('admin.keys.')
+        ->controller(ApiKeyController::class)
+        ->group(function () {
+            Route::get('/', 'index')->middleware('can:'.Ability::KEYS_VIEW)->name('index');
+            Route::get('create', 'create')->middleware('can:'.Ability::KEYS_CREATE)->name('create');
+            Route::post('/', 'store')->middleware('can:'.Ability::KEYS_CREATE)->name('store');
+            Route::get('{key}', 'show')->middleware('can:'.Ability::KEYS_VIEW)->name('show')->whereNumber('key');
+            Route::get('{key}/edit', 'edit')->middleware('can:'.Ability::KEYS_UPDATE)->name('edit')->whereNumber('key');
+            Route::put('{key}', 'update')->middleware('can:'.Ability::KEYS_UPDATE)->name('update')->whereNumber('key');
+            Route::post('{key}/rotate', 'rotate')->middleware('can:'.Ability::KEYS_UPDATE)->name('rotate')->whereNumber('key');
+            Route::delete('{key}', 'revoke')->middleware('can:'.Ability::KEYS_REVOKE)->name('revoke')->whereNumber('key');
         });
 
     // One mail server serves every site, so it is the install owner's.

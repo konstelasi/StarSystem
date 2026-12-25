@@ -10,6 +10,10 @@ Each model then gets its **entries**, the content itself. Editors create and edi
 
 A site shows its entries to visitors through a **theme**, a folder in `themes/` with Blade templates, a stylesheet and a `theme.json`. A plain default theme ships with StarSystem. On the Site page you pick the theme and say which models are public and at which address. A model at `blog` has its entries at `/blog/their-address` and can list them at `/blog`, and a model with no address sits at the root, so an About page is `/about`. The Public access page lists every model and can open one to everyone without giving it an address, for a site whose entries are read by an app. An entry is public unless it is in the trash or, when you name a checkbox field as the published switch, that box is not ticked. Making a model public shows every field of its public entries. Rich text is cleaned of scripts before a visitor gets it, and public pages start no session and set no cookie. A theme is PHP, so themes are copied into the folder over FTP rather than installed from a page, and `STARSYSTEM_THEMES_PATH` moves that folder. An update leaves the modules and themes you added where they are.
 
+Apps read and change content over HTTP through the **content API**, without a key for what is public and with a key for the rest. The [content API guide](docs/content-api.md) shows how, with examples to copy.
+
+An AI app such as Claude or ChatGPT can connect to a site and write drafts there for a person to publish. The [AI apps guide](docs/ai-apps.md) shows a site owner how.
+
 Access is set per site. Each site has its own roles, each made of abilities such as seeing the media library or deleting entries for good, and a person holds one role on each site they belong to. Administrator, Editor and Viewer come built in, and you can add your own. An ability can apply to every model or only to chosen ones, and editing and deleting entries can be limited to a person's own. Administrators invite people by email, pause or remove them, and can require two-factor sign-in for a role. An Activity page records sign-ins, role changes and invitations, and drops rows after 365 days, which `STARSYSTEM_ACTIVITY_KEEP_DAYS` changes.
 
 Around them sit the other parts of the admin.
@@ -88,7 +92,7 @@ A module whose pages are built with Vite can use the plugin in `resources/js/mod
 
 ## Sending mail
 
-Mail is optional. Invitations, password-reset links and email changes use it when it's set up, and a host with no outgoing mail still works. Without it, the invitation dialog shows the link so you can pass it on yourself, and an email change takes effect at once instead of waiting for a confirmation link. StarSystem counts mail as set up once `MAIL_MAILER` is anything other than `log` or `array`. With mail set up, an account whose address was never confirmed has to open a link sent to it before it can use the admin, which only happens to an address changed while mail was off. Without mail nobody is asked to confirm.
+Mail is optional. Invitations, password-reset links and email changes use it when it's set up, and a host with no outgoing mail still works. Without it, the invitation dialog shows the link so you can pass it on yourself, and an email change takes effect at once instead of waiting for a confirmation link. StarSystem counts mail as set up once `MAIL_MAILER` is anything other than `log` or `array`. With mail set up, an account whose address was never confirmed has to open a link sent to it before it can use the admin, which only happens to an address changed while mail was off. The install owner is let in without it, since they are the one who can fix mail that doesn't arrive. Without mail nobody is asked to confirm.
 
 Set these in `.env` to send through an SMTP server.
 
@@ -104,6 +108,8 @@ MAIL_FROM_NAME="${APP_NAME}"
 ```
 
 `MAIL_SCHEME=smtps` goes with port 465, where the connection is encrypted from the first byte. A host on port 587 that upgrades the connection itself takes `MAIL_SCHEME=null`. Use the login address as `MAIL_FROM_ADDRESS`, because many hosts refuse mail sent from any other.
+
+If you forget the owner's password on an install without mail, use the owner recovery link on the "Forgot password" page. It asks you to put a file in `storage/app` on the host.
 
 ## Testing and checks
 

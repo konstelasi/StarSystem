@@ -2,9 +2,12 @@
 
 namespace App\Files;
 
+use App\Settings\KeepingTimes;
+use Throwable;
+
 /**
- * Removes the bytes of files deleted more than files.trash_days ago, for
- * every site at once. Deleting only hides a file, so without this a shared
+ * Removes the bytes of files deleted longer ago than the trash keeping time,
+ * for every site at once. Deleting only hides a file, so without this a shared
  * host's disk quota would fill with files nobody can see.
  *
  * Works in small batches so a daily run inside schedule:run stays short
@@ -12,24 +15,50 @@ namespace App\Files;
  */
 class TrashPurger
 {
-    public function __construct(private readonly FileStore $store) {}
+    public function __construct(
+        private readonly FileStore $store,
+        private readonly KeepingTimes $keeping,
+    ) {}
 
     /**
+     * A file that can't be removed is reported and left for the next run.
+     * The run goes on past it, and ends after $limit purged or $limit
+     * failed.
+     *
      * @return int how many files were purged
      */
     public function purge(int $limit = 200): int
     {
-        $files = File::withoutGlobalScope('site')
-            ->onlyTrashed()
-            ->where('deleted_at', '<', now()->subDays(config()->integer('files.trash_days')))
-            ->orderBy('id')
-            ->limit($limit)
-            ->get();
+        $purged = 0;
+        $failed = 0;
+        $last = 0;
 
-        foreach ($files as $file) {
-            $this->store->purge($file);
+        while ($purged < $limit && $failed < $limit) {
+            $files = File::withoutGlobalScope('site')
+                ->onlyTrashed()
+                ->where('deleted_at', '<', now()->subDays($this->keeping->fileTrashDays()))
+                ->where('id', '>', $last)
+                ->orderBy('id')
+                ->limit(min(50, $limit - $purged))
+                ->get();
+
+            if ($files->isEmpty()) {
+                break;
+            }
+
+            foreach ($files as $file) {
+                $last = $file->id;
+
+                try {
+                    $this->store->purge($file);
+                    $purged++;
+                } catch (Throwable $e) {
+                    report($e);
+                    $failed++;
+                }
+            }
         }
 
-        return $files->count();
+        return $purged;
     }
 }

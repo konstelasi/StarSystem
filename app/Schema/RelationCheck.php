@@ -127,7 +127,10 @@ final class RelationCheck
             return "\"{$name}\": {$namer['label']} can't name entries. Pick a text, number or single choice field.";
         }
 
-        $moved = $old === null || $old->type !== 'relation' || RelationType::link($old->settings)['model'] !== $link['model'];
+        // A new label field prints other values of the linked entries, so
+        // it needs the same permission as a new link.
+        $was = $old !== null && $old->type === 'relation' ? RelationType::link($old->settings) : null;
+        $moved = $was === null || $was['model'] !== $link['model'] || $was['label_field'] !== $link['label_field'];
 
         if ($by !== null && $moved && ! $this->access->allows($by, Ability::ENTRIES_VIEW, $target->id)) {
             return "\"{$name}\": your role can't view {$title} entries, so it can't link to them.";

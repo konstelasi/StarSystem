@@ -38,6 +38,8 @@ export type VersionDetail = EntryNames & {
     /** What it held in fields the model no longer has. */
     removed: { label: string; type: string; value: unknown }[];
     may_restore: boolean;
+    /** Why this published entry can't be restored by this account. */
+    refused: string | null;
     kept: Record<string, KeptReason>;
 };
 

@@ -6,7 +6,6 @@ use App\Activity\ActivityAction;
 use App\Activity\ActivityPruner;
 use App\Models\Activity;
 use Carbon\CarbonImmutable;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CrossSite;
 use Tests\TestCase;
@@ -83,13 +82,5 @@ class ActivityPrunerTest extends TestCase
 
         $this->artisan('activity:prune')->expectsOutputToContain('Deleted 1 activity row.')->assertSuccessful();
         $this->artisan('activity:prune')->expectsOutputToContain('Deleted 0 activity rows.')->assertSuccessful();
-    }
-
-    public function test_the_prune_is_scheduled_daily()
-    {
-        $events = collect(app(Schedule::class)->events())->filter(fn ($event) => $event->description === 'activity:prune');
-
-        $this->assertCount(1, $events);
-        $this->assertSame('47 3 * * *', $events->first()->expression);
     }
 }

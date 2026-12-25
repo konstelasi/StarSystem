@@ -82,7 +82,7 @@ class ActivityControllerTest extends TestCase
                 ->where('rows.1.label', 'Signed in')
                 ->where('rows.1.ip', '10.0.0.4')
                 ->where('nextCursor', null)
-                ->where('groups', ['Sign-in', 'People', 'Roles', 'Site', 'Import', 'Account'])
+                ->where('groups', ['Sign-in', 'People', 'Roles', 'API keys', 'AI apps', 'Site', 'Models', 'Import', 'Account'])
             );
     }
 

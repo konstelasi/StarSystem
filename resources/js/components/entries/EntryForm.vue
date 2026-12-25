@@ -19,12 +19,14 @@ const props = withDefaults(
         values: Record<string, unknown>;
         errors: Record<string, string>;
         disabled?: boolean;
+        /** The published box, when this person may not publish. It is shown switched off. */
+        publishLocked?: string | null;
         /** Where to add fields, for the message a fieldless model shows. */
         builderHref?: string;
         /** How the entries this one links to read, by field key, then entry id. */
         links?: Record<string, Record<string, LinkLabel>>;
     }>(),
-    { links: () => ({}) },
+    { links: () => ({}), publishLocked: null },
 );
 
 // Tells relation fields they sit in a real form, and what to call the
@@ -37,6 +39,11 @@ const fieldsIn = (slotId: string | null) =>
     props.schema.fields.filter((field) => field.layout_slot === slotId);
 
 const topLevel = computed(() => fieldsIn(null));
+const lockedLabel = computed(
+    () =>
+        props.schema.fields.find((field) => field.key === props.publishLocked)
+            ?.label,
+);
 const isEmpty = computed(() => props.schema.fields.length === 0);
 
 function update(field: FieldSpecJson, value: unknown) {
@@ -107,13 +114,18 @@ watch(
     </p>
 
     <div v-else class="@container grid max-w-2xl gap-6">
+        <p v-if="lockedLabel" class="text-sm text-muted-foreground">
+            You can save entries of this model but not publish them, so "{{
+                lockedLabel
+            }}" stays as it is.
+        </p>
         <template v-for="field in topLevel" :key="field.uuid">
             <component
                 :is="rendererFor(field.type)"
                 :field="field"
                 :model-value="values[field.key]"
                 :error="errors[field.key]"
-                :disabled="disabled"
+                :disabled="disabled || field.key === publishLocked"
                 @update:model-value="update(field, $event)"
             />
         </template>
@@ -137,7 +149,7 @@ watch(
                         :field="field"
                         :model-value="values[field.key]"
                         :error="errors[field.key]"
-                        :disabled="disabled"
+                        :disabled="disabled || field.key === publishLocked"
                         @update:model-value="update(field, $event)"
                     />
                 </template>
@@ -196,7 +208,7 @@ watch(
                             :field="field"
                             :model-value="values[field.key]"
                             :error="errors[field.key]"
-                            :disabled="disabled"
+                            :disabled="disabled || field.key === publishLocked"
                             @update:model-value="update(field, $event)"
                         />
                     </template>
@@ -221,7 +233,7 @@ watch(
                             :field="field"
                             :model-value="values[field.key]"
                             :error="errors[field.key]"
-                            :disabled="disabled"
+                            :disabled="disabled || field.key === publishLocked"
                             @update:model-value="update(field, $event)"
                         />
                     </template>

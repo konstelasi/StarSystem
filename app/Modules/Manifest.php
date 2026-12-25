@@ -11,6 +11,7 @@ use JsonException;
  * PHP runs.
  *
  *     {
+ *         "manifest": 1,                     // optional, the version of this format
  *         "name": "Example",                 // folder name, StudlyCase
  *         "slug": "example",                 // identity in URLs, the database and hook names
  *         "version": "1.0.0",
@@ -23,8 +24,12 @@ use JsonException;
  *         "abilities": {                     // optional, what a role can be given for this module
  *             "view": "See submissions"      // becomes the ability "example.view"
  *         },
+ *         "points": ["entry_check"],         // optional, the extension points the module attaches to
+ *         "field_types": {                   // optional, the field types the module adds
+ *             "rating": "Rating"             // becomes the type "example.rating"
+ *         },
  *         "bundled": false,                  // optional, true in a module that ships with StarSystem
- *         "ui": 1,                           // required with "pages", the UI contract they were built for
+ *         "ui": 1,                           // the UI contract its scripts were built for
  *         "pages": [{                        // optional, admin pages at /admin/pages/example/…
  *             "key": "submissions",
  *             "title": "Submissions",
@@ -38,17 +43,35 @@ use JsonException;
  *         }]
  *     }
  *
+ * "ui" and "assets" are required with "pages", "field_types" or the point
+ * "view_slot", which all put the module's scripts on a page. A key nobody
+ * reads is ignored, and the Modules page says so.
+ *
  * Classes under the namespace load from the module's src/ folder.
  */
 final class Manifest
 {
     public const FILE = 'module.json';
 
+    /** The newest version of the module.json format this StarSystem reads. */
+    public const CURRENT = 1;
+
+    /** The extension points a module can attach to, by their names in "points". */
+    public const POINTS = ['entry_written', 'entry_check', 'model_guard', 'view_slot'];
+
+    /** The keys that are read. Any other is ignored and named to the owner. */
+    private const KEYS = ['$schema', 'manifest', 'name', 'slug', 'version', 'description', 'author', 'requires', 'namespace', 'provider', 'assets', 'abilities', 'points', 'field_types', 'ui', 'pages', 'bundled'];
+
+    private const PAGE_KEYS = ['key', 'title', 'icon', 'group', 'ability', 'script', 'style', 'component', 'props'];
+
     /** Root namespaces a module can't claim, so it can't pose as core code. */
     private const RESERVED_NAMESPACES = ['App', 'Database', 'Tests', 'Illuminate', 'Laravel', 'StarDust', 'Inertia'];
 
     /** Most abilities one module may add, so a role's page stays readable. */
     private const MOST_ABILITIES = 20;
+
+    /** Most field types one module may add, so the builder's list stays readable. */
+    private const MOST_FIELD_TYPES = 20;
 
     /** Most admin pages one module may add, so the sidebar stays usable. */
     private const MOST_PAGES = 10;
@@ -61,8 +84,11 @@ final class Manifest
 
     /**
      * @param  array<string, string>  $abilities  The abilities the module adds, by short name, each with the label the Roles page shows.
-     * @param  int  $ui  The version of the UI contract the pages were built for, 0 when there are no pages.
+     * @param  list<string>  $points  The extension points the module says it attaches to.
+     * @param  array<string, string>  $fieldTypes  The field types the module adds, by short name, each with its label.
+     * @param  int  $ui  The version of the UI contract its scripts were built for, 0 when it puts none on a page.
      * @param  list<ModulePage>  $pages  The module's admin pages.
+     * @param  list<string>  $ignored  Keys in the file that nothing reads.
      */
     private function __construct(
         public readonly string $name,
@@ -75,9 +101,12 @@ final class Manifest
         public readonly string $provider,
         public readonly ?string $assets,
         public readonly array $abilities,
+        public readonly array $points,
+        public readonly array $fieldTypes,
         public readonly int $ui,
         public readonly array $pages,
         public readonly bool $bundled,
+        public readonly array $ignored,
         public readonly string $path,
     ) {}
 
@@ -122,6 +151,9 @@ final class Manifest
      */
     public static function fromArray(array $data, string $directory): self
     {
+        // Before anything else, since a newer format may differ anywhere.
+        self::format($data['manifest'] ?? 1);
+
         $name = self::string($data, 'name');
         $slug = self::string($data, 'slug');
         $version = self::string($data, 'version');
@@ -169,10 +201,17 @@ final class Manifest
         }
 
         $pages = self::pages($data['pages'] ?? [], $abilities, $namespace, $assets !== null);
+        $points = self::points($data['points'] ?? []);
+        $fieldTypes = self::fieldTypes($data['field_types'] ?? []);
         $ui = $data['ui'] ?? null;
+        $scripted = $pages !== [] || $fieldTypes !== [] || in_array('view_slot', $points, true);
 
-        if ($pages !== [] && (! is_int($ui) || $ui < 1)) {
-            throw new InvalidManifest('"ui" must be a whole number from 1 in a module with pages. It says which version of the UI contract they were built for.');
+        if ($scripted && $assets === null) {
+            throw new InvalidManifest('A module with field types or the point view_slot needs "assets", the folder their scripts are in.');
+        }
+
+        if ($scripted && (! is_int($ui) || $ui < 1)) {
+            throw new InvalidManifest('"ui" must be a whole number from 1 in a module with pages, field types or the point view_slot. It says which version of the UI contract its scripts were built for.');
         }
 
         $bundled = $data['bundled'] ?? false;
@@ -192,9 +231,12 @@ final class Manifest
             provider: $provider,
             assets: $assets === null ? null : trim($assets, '/'),
             abilities: $abilities,
-            ui: $pages === [] ? 0 : $ui,
+            points: $points,
+            fieldTypes: $fieldTypes,
+            ui: $scripted ? $ui : 0,
             pages: $pages,
             bundled: $bundled,
+            ignored: self::ignored($data),
             path: $directory,
         );
     }
@@ -241,6 +283,106 @@ final class Manifest
     public function assetsPath(): ?string
     {
         return $this->assets === null ? null : $this->path.DIRECTORY_SEPARATOR.$this->assets;
+    }
+
+    /**
+     * @throws InvalidManifest
+     */
+    private static function format(mixed $format): void
+    {
+        if (! is_int($format) || $format < 1) {
+            throw new InvalidManifest('"manifest" must be a whole number, the version of module.json the file follows.');
+        }
+
+        if ($format > self::CURRENT) {
+            throw new InvalidManifest("\"manifest\" is {$format}, which needs a newer StarSystem.");
+        }
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @throws InvalidManifest
+     */
+    private static function points(mixed $declared): array
+    {
+        if ($declared === [] || $declared === null) {
+            return [];
+        }
+
+        $wrong = new InvalidManifest('"points" can hold entry_written, entry_check, model_guard and view_slot, each once.');
+
+        if (! is_array($declared) || ! array_is_list($declared)) {
+            throw $wrong;
+        }
+
+        $points = [];
+
+        foreach ($declared as $point) {
+            if (! is_string($point) || ! in_array($point, self::POINTS, true) || in_array($point, $points, true)) {
+                throw $wrong;
+            }
+
+            $points[] = $point;
+        }
+
+        return $points;
+    }
+
+    /**
+     * @return array<string, string>
+     *
+     * @throws InvalidManifest
+     */
+    private static function fieldTypes(mixed $declared): array
+    {
+        if ($declared === [] || $declared === null) {
+            return [];
+        }
+
+        if (! is_array($declared) || array_is_list($declared)) {
+            throw new InvalidManifest('"field_types" must be an object of short names and labels, like {"date_range": "Date range"}.');
+        }
+
+        if (count($declared) > self::MOST_FIELD_TYPES) {
+            throw new InvalidManifest('"field_types" can hold at most '.self::MOST_FIELD_TYPES.'.');
+        }
+
+        $types = [];
+
+        foreach ($declared as $name => $label) {
+            if (! is_string($name) || ! preg_match('/^[a-z][a-z0-9_]{0,31}$/', $name)) {
+                throw new InvalidManifest('A field type name must be lowercase letters, digits and underscores, like "rating" or "date_range".');
+            }
+
+            if (! is_string($label) || trim($label) === '' || mb_strlen($label) > 120) {
+                throw new InvalidManifest("The field type \"{$name}\" needs a label of up to 120 characters for the model builder.");
+            }
+
+            $types[$name] = trim($label);
+        }
+
+        return $types;
+    }
+
+    /**
+     * The keys nothing reads, a page's named as "pages.{key}.{name}", so a
+     * misspelt one doesn't go unnoticed. Runs after the file passed its checks.
+     *
+     * @param  array<mixed>  $data
+     * @return list<string>
+     */
+    private static function ignored(array $data): array
+    {
+        $ignored = array_map(strval(...), array_keys(array_diff_key($data, array_flip(self::KEYS))));
+
+        foreach ($data['pages'] ?? [] as $page) {
+            foreach (array_keys(array_diff_key($page, array_flip(self::PAGE_KEYS))) as $name) {
+                $ignored[] = "pages.{$page['key']}.{$name}";
+            }
+        }
+
+        return $ignored;
     }
 
     /**

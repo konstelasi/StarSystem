@@ -42,6 +42,9 @@ class SchemaChange extends Model
     /** Not attempted, because an earlier operation of its batch failed. */
     public const BLOCKED = 'blocked';
 
+    /** Given up on, so the model can be saved again. */
+    public const DROPPED = 'dropped';
+
     /** Statuses a retry picks up. */
     public const UNFINISHED = [self::PENDING, self::FAILED, self::BLOCKED];
 

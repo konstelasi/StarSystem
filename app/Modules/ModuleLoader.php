@@ -3,6 +3,7 @@
 namespace App\Modules;
 
 use App\Hooks\HookRegistry;
+use App\Hooks\Owner;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Collection;
 use Illuminate\Support\ServiceProvider;
@@ -47,7 +48,7 @@ class ModuleLoader
                 $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
 
                 $provider = $this->makeProvider($manifest);
-                $this->hooks->asOwner($manifest->slug, fn () => $this->register($provider));
+                $this->hooks->asOwner($this->owner($manifest), fn () => $this->register($provider));
             } catch (Throwable $e) {
                 $this->fail($manifest, 'Its provider failed while registering: '.SafeMode::describe($e), $e);
 
@@ -60,9 +61,9 @@ class ModuleLoader
 
     public function bootLoaded(): void
     {
-        foreach ($this->loaded as $slug => ['manifest' => $manifest, 'provider' => $provider]) {
+        foreach ($this->loaded as ['manifest' => $manifest, 'provider' => $provider]) {
             try {
-                $this->hooks->asOwner($slug, fn () => $this->boot($provider));
+                $this->hooks->asOwner($this->owner($manifest), fn () => $this->boot($provider));
             } catch (Throwable $e) {
                 $this->fail($manifest, 'Its provider failed while booting: '.SafeMode::describe($e), $e);
             }
@@ -125,7 +126,7 @@ class ModuleLoader
 
     /**
      * Takes back what a failing module added, as far as that's possible:
-     * its hooks and its classes. Container bindings and routes it already
+     * its hooks, what it attached and its classes. Container bindings and routes it already
      * added stay for this request; from the next one it isn't loaded.
      */
     private function fail(Manifest $manifest, string $why, Throwable $e): void
@@ -135,6 +136,11 @@ class ModuleLoader
         unset($this->loaded[$manifest->slug]);
 
         $this->safeMode->switchOff($manifest->slug, $why, $e);
+    }
+
+    private function owner(Manifest $manifest): Owner
+    {
+        return new Owner($manifest->slug, $manifest->name, $manifest->points, array_keys($manifest->fieldTypes));
     }
 
     private function makeProvider(Manifest $manifest): ServiceProvider

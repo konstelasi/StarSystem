@@ -8,6 +8,8 @@ use App\Models\SchemaModel;
 use App\Models\Site;
 use App\Sites\CurrentSite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Tests\Concerns\UsesStarDust;
 use Tests\TestCase;
@@ -79,6 +81,22 @@ class TrashPurgerTest extends TestCase
         $this->assertSame(2, app(TrashPurger::class)->purge(limit: 2));
         $this->assertSame(1, app(TrashPurger::class)->purge(limit: 2));
         $this->assertSame(0, app(TrashPurger::class)->purge(limit: 2));
+    }
+
+    public function test_an_entry_somebody_is_writing_is_left_for_the_next_run()
+    {
+        $model = $this->indexedModel('articles');
+        $held = $this->trashed($model, daysAgo: 31);
+        $free = $this->trashed($model, daysAgo: 32);
+        $lock = Cache::lock("entry-write:{$held}", 60);
+        $this->assertTrue($lock->get());
+        Sleep::fake(syncWithCarbon: true);
+
+        $this->assertSame(1, app(TrashPurger::class)->purge());
+        $this->assertNotNull($this->entries()->get($model, $held));
+        $this->assertNull($this->entries()->get($model, $free));
+
+        $lock->release();
     }
 
     public function test_the_command_runs_the_purge()

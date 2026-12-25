@@ -20,7 +20,7 @@ use Throwable;
 final class PresentedEntry
 {
     /**
-     * @param  array<string, array{label: string, type: string, value: mixed, labels: array<string, string>}>  $fields  Every field of the model by key, in order. $labels maps a choice field's stored value to the label to show.
+     * @param  array<string, array{label: string, type: string, value: mixed, labels: array<string, string>, date_only?: bool, text?: ?string}>  $fields  Every field of the model by key, in order. $labels maps a choice field's stored value to the label to show, and $text is what a module's field type shows.
      * @param  list<string>  $leave  Keys that fields() leaves out, because the page shows them itself.
      * @param  array<string, PresentedFile>  $files  The files the entry names, by lowercase uuid.
      * @param  array<string, list<PresentedLink>>  $links  The entries each relation field links to, by field key.
@@ -36,6 +36,7 @@ final class PresentedEntry
         private readonly array $files = [],
         private readonly array $links = [],
         private readonly string $locale = 'en',
+        private readonly string $timezone = 'UTC',
     ) {}
 
     /**
@@ -74,6 +75,10 @@ final class PresentedEntry
             return '';
         }
 
+        if (isset($field['text'])) {
+            return $field['text'];
+        }
+
         if ($field['type'] === 'file') {
             return implode(', ', array_map(fn (PresentedFile $file) => $file->name, $this->files($key)));
         }
@@ -110,7 +115,8 @@ final class PresentedEntry
 
     /**
      * A date or datetime field written out with the given PHP date format,
-     * in the site's language. Empty when the field has no date.
+     * in the site's language and time zone. A date with no time is the same
+     * day everywhere. Empty when the field has no date.
      */
     public function date(string $key, string $format = 'j F Y'): string
     {
@@ -128,7 +134,9 @@ final class PresentedEntry
             return '';
         }
 
-        return $this->write($date, $format);
+        $moment = ! ($this->fields[$key]['date_only'] ?? false) && (! is_string($value) || strlen($value) > 10);
+
+        return $this->write($moment ? $date->setTimezone($this->timezone) : $date, $format);
     }
 
     /**
@@ -136,7 +144,7 @@ final class PresentedEntry
      */
     public function created(string $format = 'j F Y'): string
     {
-        return $this->write($this->createdAt, $format);
+        return $this->write($this->createdAt->setTimezone($this->timezone), $format);
     }
 
     public function file(string $key): ?PresentedFile

@@ -3,6 +3,7 @@
 namespace Build;
 
 use App\Update\FeedSignature;
+use App\Update\OwnerFiles;
 use Closure;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
@@ -104,6 +105,7 @@ final class ReleaseBuilder
             ($this->installVendor)($app);
             $this->assertNoDevPackages($app);
             $this->resetRuntimeDirs($app);
+            $this->recordShippedFiles($app);
 
             if (! is_dir($outDir) && ! mkdir($outDir, 0775, true) && ! is_dir($outDir)) {
                 throw new RuntimeException("Can't create the output folder [{$outDir}].");
@@ -264,6 +266,14 @@ final class ReleaseBuilder
                 }
             }
         }
+    }
+
+    /**
+     * The next update tells the owner's changes apart by comparing with this.
+     */
+    private function recordShippedFiles(string $app): void
+    {
+        file_put_contents($app.'/'.OwnerFiles::MANIFEST, json_encode(OwnerFiles::manifest($app), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
     }
 
     private function commitTime(): int

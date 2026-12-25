@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Install\Http\RedirectToInstaller;
 use App\Install\Installation;
 use App\StarDust\TickPause;
+use App\Update\Http\ConfirmNewVersion;
+use App\Update\MigrationRunner;
 use App\Update\ReleaseFeed;
 use App\Update\Updater;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -24,7 +26,17 @@ class DistributionServiceProvider extends ServiceProvider
             base_path(),
             storage_path('app/update'),
             $app->make(TickPause::class),
+            $app->make(MigrationRunner::class),
         ));
+
+        // The note is outside the work folder, because every update empties
+        // that and a cut migration must still be known to the next one.
+        $this->app->bind(MigrationRunner::class, fn ($app) => new MigrationRunner(
+            $app->make('migrator'),
+            storage_path('app/migrating.json'),
+        ));
+
+        $this->app->bind(ConfirmNewVersion::class, fn () => new ConfirmNewVersion(storage_path('app/update/trial')));
 
         // Beside the updater's work folder and not in it, because every
         // update empties that.
@@ -38,5 +50,8 @@ class DistributionServiceProvider extends ServiceProvider
         // Global, ahead of the web group, whose cookie middleware throws
         // before anything else can run while APP_KEY is empty.
         $this->app->make(HttpKernel::class)->prependMiddleware(RedirectToInstaller::class);
+
+        // Outermost, so it sees the status of whatever the request ended as.
+        $this->app->make(HttpKernel::class)->prependMiddleware(ConfirmNewVersion::class);
     }
 }

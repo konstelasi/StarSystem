@@ -14,20 +14,27 @@ type Values = Record<string, unknown>;
  * Leaving with unsaved changes asks first.
  *
  * `stored` is an existing entry's values as the server keeps them; without
- * it every field starts as a new entry's would. `version` is the version
- * they belong to. The server refuses a save made from an older one, and
- * `conflict` then stays true until keepMine() or takeTheirs() settles it.
+ * it every field starts as a new entry's would, except that a published box
+ * this person may not tick (`publishLocked`) starts unticked whatever its
+ * default. `version` is the version they belong to. The server refuses a save
+ * made from an older one, and `conflict` then stays true until keepMine() or
+ * takeTheirs() settles it.
  */
 export function useEntryForm(
     schema: ModelSchemaJson,
     stored?: Values,
     version?: number,
+    publishLocked: string | null = null,
 ) {
     const toForm = (from?: Values): Values =>
         Object.fromEntries(
             schema.fields.map((field) => [
                 field.key,
-                from ? formValue(field, from[field.key]) : initialValue(field),
+                from
+                    ? formValue(field, from[field.key])
+                    : field.key === publishLocked
+                      ? false
+                      : initialValue(field),
             ]),
         );
 

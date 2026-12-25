@@ -2,18 +2,22 @@
 
 namespace App\Entries;
 
-use App\Hooks\Hook;
+use App\Hooks\HookRegistry;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Modules\SafeMode;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\StarDust\StarDustService;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use StarDust\Exception\EntryNotFoundException;
 use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
+use StarDust\Exception\RetypeInProgressException;
+use StarDust\Exception\UncoercibleSlotValueException;
 use StarDust\Filter\Ast\AndNode;
 use StarDust\Filter\Ast\FilterNode;
 use StarDust\Filter\Ast\LeafNode;
@@ -68,12 +72,25 @@ class EntryManager
     public const SAVED_AT_FIELD = '_saved_at';
 
     /**
+     * Values a trashed entry carries outside their fields, by field id,
+     * because StarDust no longer accepts them there. It is never registered
+     * as a field, so StarDust keeps it in the entry as it is.
+     */
+    public const SET_ASIDE_FIELD = '_set_aside';
+
+    /**
      * Seconds a save may hold its entry before another one goes ahead. A
      * waiting save waits as long, so one that died never makes it fail.
      */
     private const LOCK_SECONDS = 10;
 
     public const PAGE_SIZE = 50;
+
+    /** How many announced writes may sit inside one another's listeners. */
+    private const MOST_NESTED = 5;
+
+    /** How many listeners' writes the current one is inside. */
+    private static int $nesting = 0;
 
     public function __construct(
         private readonly StarDustService $stardust,
@@ -101,16 +118,34 @@ class EntryManager
             ...$this->savedNow($userId, $keyId),
         ]);
 
-        $this->stardust->ensureTrashField($model->stardust_model_id);
+        $this->index(fn () => $this->stardust->ensureTrashField($model->stardust_model_id));
 
         // Filterable, so a list can ask for the entries one person made.
         if ($userId !== null) {
-            $this->stardust->ensureReservedIntField($model->stardust_model_id, self::CREATED_BY_FIELD);
+            $this->index(fn () => $this->stardust->ensureReservedIntField($model->stardust_model_id, self::CREATED_BY_FIELD));
         }
 
         $this->announce(new EntryWritten($model, $entryId, EntryChange::Created, $userId));
 
         return $entryId;
+    }
+
+    /**
+     * Makes a reserved field filterable after an entry was written. A failure
+     * must not fail the request, or the person saves the same entry twice.
+     * The next entry tries again, and the value is in this one already.
+     *
+     * @param  Closure(): void  $work
+     */
+    private function index(Closure $work): void
+    {
+        try {
+            $work();
+        } catch (RetypeInProgressException) {
+            // Another request is doing it.
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     public function get(SchemaModel $model, int $entryId): ?Entry
@@ -268,57 +303,180 @@ class EntryManager
      */
     public function trash(SchemaModel $model, Entry $entry, ?int $by = null): void
     {
-        $this->setTrashed($model, $entry, CarbonImmutable::now()->getTimestamp());
+        $this->alone($entry->id, fn () => $this->putInTrash($model, $entry));
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Trashed, $by));
     }
 
     /**
-     * Takes an entry back out of the trash.
+     * Takes an entry back out of the trash. A value its field no longer
+     * accepts is left out, and stays in the entry's history.
+     *
+     * @param  array<string, mixed>  $instead  Values to come back with in place of the old ones, by field key.
+     * @param  int|null  $keyId  The API key doing it.
+     * @return array<string, string> What was left out, as text, by field label.
      */
-    public function restore(SchemaModel $model, Entry $entry, ?int $by = null): void
+    public function restore(SchemaModel $model, Entry $entry, ?int $by = null, array $instead = [], ?int $keyId = null): array
     {
-        $this->setTrashed($model, $entry, 0);
+        $left = $this->alone($entry->id, fn () => $this->takeFromTrash($model, $entry, $by, $instead, $keyId));
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Restored, $by));
+
+        return $left;
     }
 
     /**
-     * Deletes an entry for good: StarDust's delete has no restore. Callers
-     * only offer it for entries already in the trash. Its versions go too.
+     * The values as a restore would put them back: those set aside return to
+     * their fields, under the keys the fields have now. One whose field is
+     * gone is dropped.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
      */
-    public function delete(SchemaModel $model, Entry $entry, ?int $by = null): void
+    public function withSetAside(SchemaModel $model, array $fields): array
     {
-        $this->alone($entry->id, function () use ($model, $entry) {
-            $this->stardust->deleteEntry($model->stardust_model_id, $entry->id);
-            $this->versions->forget($entry->id);
-        });
+        $aside = (array) ($fields[self::SET_ASIDE_FIELD] ?? []);
+        unset($fields[self::SET_ASIDE_FIELD]);
 
-        $this->announce(new EntryWritten($model, $entry->id, EntryChange::Deleted, $by));
+        foreach ($aside as $id => $value) {
+            $field = $model->fields->firstWhere('id', $id) ?? $model->fields->firstWhere('key', $id);
+
+            if ($field !== null) {
+                $fields[$field->key] = $value;
+            }
+        }
+
+        return $fields;
     }
 
     /**
      * Read again before it is written back, so a save that landed after the
      * caller read the entry isn't undone.
      */
-    private function setTrashed(SchemaModel $model, Entry $entry, int $trashedAt): void
+    private function putInTrash(SchemaModel $model, Entry $entry): void
     {
-        $this->alone($entry->id, fn () => $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
-            ...($this->get($model, $entry->id) ?? $entry)->fields,
-            self::TRASH_FIELD => $trashedAt,
-        ]));
+        $fields = ($this->get($model, $entry->id) ?? $entry)->fields;
+        $fields[self::TRASH_FIELD] = CarbonImmutable::now()->getTimestamp();
+
+        try {
+            $this->stardust->updateEntry($model->stardust_model_id, $entry->id, $fields);
+        } catch (UncoercibleSlotValueException $e) {
+            $unfit = $this->stardust->unfit($model->stardust_model_id, $fields) ?: throw $e;
+
+            foreach ($unfit as $name) {
+                $id = $model->fields->firstWhere('key', $name)->id ?? $name;
+                $fields[self::SET_ASIDE_FIELD][$id] = $fields[$name];
+                unset($fields[$name]);
+            }
+
+            $this->stardust->updateEntry($model->stardust_model_id, $entry->id, $fields);
+        }
     }
 
     /**
-     * The entry is stored by now, so a listener that throws is reported and
-     * doesn't turn a good save into an error.
+     * @param  array<string, mixed>  $instead
+     * @return array<string, string>
+     */
+    private function takeFromTrash(SchemaModel $model, Entry $entry, ?int $by, array $instead, ?int $keyId): array
+    {
+        $existing = $this->get($model, $entry->id) ?? $entry;
+        $old = [...$this->withSetAside($model, $existing->fields), self::TRASH_FIELD => 0];
+        $fields = [...$old, ...$instead];
+
+        if ($instead === []) {
+            try {
+                $this->stardust->updateEntry($model->stardust_model_id, $entry->id, $fields);
+
+                return [];
+            } catch (UncoercibleSlotValueException $e) {
+                $unfit = $this->stardust->unfit($model->stardust_model_id, $fields) ?: throw $e;
+            }
+        } else {
+            $unfit = $this->stardust->unfit($model->stardust_model_id, $fields);
+        }
+
+        $version = $this->version($existing);
+        $this->versions->keep($model, $entry->id, $version, $old, array_values(array_unique([...$unfit, ...array_keys($instead)])), $this->updatedBy($existing), $this->updatedByKey($existing), $this->savedAt($existing)?->getTimestamp());
+
+        $left = [];
+        foreach ($unfit as $name) {
+            $value = $fields[$name];
+            $text = is_array($value) ? implode(', ', array_filter($value, is_scalar(...))) : (string) $value;
+            $left[$model->fields->firstWhere('key', $name)->label ?? $name] = mb_substr($text, 0, 80);
+            unset($fields[$name]);
+        }
+
+        unset($fields[self::UPDATED_BY_KEY_FIELD]);
+        $this->stardust->updateEntry($model->stardust_model_id, $entry->id, [
+            ...$fields,
+            self::VERSION_FIELD => $version + 1,
+            ...$this->savedNow($by, $keyId),
+        ]);
+
+        return $left;
+    }
+
+    /**
+     * Deletes a trashed entry for good: StarDust's delete has no restore.
+     * Its versions go too. The entry is read again first, so one that was
+     * restored since the caller read it stays.
+     *
+     * @return bool False when it was gone or no longer in the trash.
+     */
+    public function delete(SchemaModel $model, Entry $entry, ?int $by = null): bool
+    {
+        $deleted = $this->alone($entry->id, function () use ($model, $entry) {
+            $current = $this->get($model, $entry->id);
+
+            if ($current === null || ! $this->isTrashed($current)) {
+                return false;
+            }
+
+            $this->stardust->deleteEntry($model->stardust_model_id, $entry->id);
+            $this->versions->forget($entry->id);
+
+            return true;
+        });
+
+        if ($deleted) {
+            $this->announce(new EntryWritten($model, $entry->id, EntryChange::Deleted, $by));
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * The entry is stored by now, so a listener that throws is noted and
+     * doesn't turn a good save into an error. A listener may save entries
+     * itself, so announcing stops at a depth, or two modules could keep each
+     * other busy forever.
      */
     private function announce(EntryWritten $event): void
     {
+        if (self::$nesting > self::MOST_NESTED) {
+            Log::warning('An entry write was not announced, because '.self::MOST_NESTED.' others were nested around it.', ['model' => $event->model->id, 'entry' => $event->entryId]);
+
+            return;
+        }
+
+        self::$nesting++;
+
         try {
-            Hook::doAction(EntryWritten::class, $event);
-        } catch (Throwable $e) {
-            report($e);
+            foreach (app(HookRegistry::class)->extensions(EntryWritten::class) as $added) {
+                try {
+                    /** @var Closure(EntryWritten): mixed $listener */
+                    $listener = $added->extension;
+                    $listener($event);
+                } catch (Throwable $e) {
+                    if ($added->owner === null) {
+                        report($e);
+                    } else {
+                        app(SafeMode::class)->note($added->owner->slug, 'Its listener for saved entries failed: '.SafeMode::describe($e), $e);
+                    }
+                }
+            }
+        } finally {
+            self::$nesting--;
         }
     }
 
@@ -397,7 +555,8 @@ class EntryManager
      * removed are dropped here, so a page can come back short; the cursor
      * still moves on correctly. $createdBy asks for one person's entries.
      * $match is more filters the caller already knows StarDust can run, all
-     * of which must hold. $pageSize defaults to PAGE_SIZE.
+     * of which must hold. $pageSize defaults to PAGE_SIZE and $sort to newest
+     * first. A cursor only works with the sort it was made under.
      *
      * @param  FilterNode|list<FilterNode>|null  $match
      *
@@ -405,7 +564,7 @@ class EntryManager
      * @throws FieldNotFilterableException when $match names a field that has no slot yet
      * @throws FieldNotIndexedException when $match names a field that is still filling its slot
      */
-    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, FilterNode|array|null $match = null, ?int $pageSize = null): EntryPage
+    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, FilterNode|array|null $match = null, ?int $pageSize = null, ?SortSpec $sort = null): EntryPage
     {
         $indexed = $this->trashIndexed($model);
         $authorIndexed = $createdBy === null || $this->createdByIndexed($model);
@@ -423,7 +582,7 @@ class EntryManager
                 1 => $filters[0],
                 default => new AndNode($filters),
             },
-            sort: SortSpec::byId(SortDirection::Desc),
+            sort: $sort ?? SortSpec::byId(SortDirection::Desc),
             pageSize: $pageSize ?? self::PAGE_SIZE,
             cursor: $cursor === null ? null : new Cursor($cursor),
         );
@@ -495,7 +654,8 @@ class EntryManager
 
     /**
      * Laravel validation rules for a model's fields, keyed by field key
-     * (and "key.*" for list-shaped fields).
+     * (and "key.*" for list-shaped fields). A field whose type isn't
+     * installed, as when its module is off, has none.
      *
      * @return array<string, list<mixed>>
      */
@@ -504,7 +664,12 @@ class EntryManager
         $rules = [];
 
         foreach ($model->fields as $field) {
-            $type = $this->types->get($field->type);
+            $type = $this->types->find($field->type);
+
+            if ($type === null) {
+                continue;
+            }
+
             $settings = $type->resolveSettings($field->settings ?? []);
 
             foreach ($type->rules($settings, $field->required) as $suffix => $fieldRules) {
@@ -517,7 +682,8 @@ class EntryManager
 
     /**
      * The submitted values in the shape StarDust stores, dropping any key
-     * that isn't one of the model's fields.
+     * that isn't one of the model's fields. A value of a field whose type
+     * isn't installed passes unchanged, so writing it back keeps it.
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
@@ -531,10 +697,11 @@ class EntryManager
                 continue;
             }
 
-            $type = $this->types->get($field->type);
-            $settings = $type->resolveSettings($field->settings ?? []);
+            $type = $this->types->find($field->type);
 
-            $fields[$field->key] = $type->normalize($input[$field->key], $settings);
+            $fields[$field->key] = $type === null
+                ? $input[$field->key]
+                : $type->normalize($input[$field->key], $type->resolveSettings($field->settings ?? []));
         }
 
         return $fields;

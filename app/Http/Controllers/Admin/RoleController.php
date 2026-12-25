@@ -69,8 +69,12 @@ class RoleController extends Controller
             // Which roles must sign in with two-factor, and whether this
             // account may change that and has two-factor on itself.
             'twoFactor' => [
-                'roles' => $this->twoFactor->roleIds(),
+                // A role deleted since is still listed, and sending it back
+                // would have every save refused.
+                'roles' => array_values(array_intersect($this->twoFactor->roleIds(), $roles->modelKeys())),
                 'editable' => $actor->can(Ability::ROLES_UPDATE),
+                // Only a role this account could give may be added or lifted.
+                'changeable' => $roles->filter(fn (Role $role) => $this->access->canAssign($actor, $role))->pluck('id')->values(),
                 'yours' => $actor->hasEnabledTwoFactorAuthentication(),
             ],
         ]);
@@ -91,7 +95,7 @@ class RoleController extends Controller
 
         $this->activity->record(ActivityAction::ROLE_CREATED, $role, array_filter([
             'abilities' => $data['abilities'],
-            'models' => $this->modelChanges([], $role->modelAbilities()),
+            'models' => Role::modelChanges([], $role->modelAbilities()),
         ], fn ($value) => $value !== []));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$role->name} was created."]);
@@ -132,7 +136,7 @@ class RoleController extends Controller
         $added = array_values(array_diff($data['abilities'], $before));
         $removed = array_values(array_diff($before, $data['abilities']));
 
-        $models = $this->modelChanges($modelsBefore, $role->modelAbilities());
+        $models = Role::modelChanges($modelsBefore, $role->modelAbilities());
 
         if ($added !== [] || $removed !== [] || $models !== [] || $oldName !== $role->name) {
             $this->activity->record(ActivityAction::ROLE_UPDATED, $role, array_filter([
@@ -153,15 +157,20 @@ class RoleController extends Controller
         abort_unless($this->mayChange($this->actor($request), $role), 403);
 
         $inUse = SiteUser::withoutGlobalScopes()->where('role_id', $role->id)->exists()
-            || SiteInvite::withoutGlobalScopes()->where('role_id', $role->id)->exists();
+            || SiteInvite::withoutGlobalScopes()->where('role_id', $role->id)->whereNull('accepted_at')->exists();
 
         if ($inUse) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => "{$role->name} is still given to someone, or to an invitation. Change that first."]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => "{$role->name} is still given to someone, or to an open invitation. Change that first."]);
 
             return to_route('admin.roles.index');
         }
 
-        $role->delete();
+        // An invitation that was taken up is only a record, but it still
+        // points at the role.
+        DB::transaction(function () use ($role) {
+            SiteInvite::withoutGlobalScopes()->where('role_id', $role->id)->whereNotNull('accepted_at')->delete();
+            $role->delete();
+        });
 
         $this->activity->record(ActivityAction::ROLE_DELETED, $role);
 
@@ -367,37 +376,6 @@ class RoleController extends Controller
         }
 
         return $grants;
-    }
-
-    /**
-     * What changed between two sets of grants, by the model's label, for the
-     * activity log: the abilities added and removed on each model.
-     *
-     * @param  array<int, list<string>>  $before
-     * @param  array<int, list<string>>  $after
-     * @return array<string, array{added?: list<string>, removed?: list<string>}>
-     */
-    private function modelChanges(array $before, array $after): array
-    {
-        $ids = array_values(array_unique([...array_keys($before), ...array_keys($after)]));
-
-        if ($ids === []) {
-            return [];
-        }
-
-        $labels = SchemaModel::query()->whereIn('id', $ids)->pluck('label', 'id');
-        $changes = [];
-
-        foreach ($ids as $id) {
-            $added = array_values(array_diff($after[$id] ?? [], $before[$id] ?? []));
-            $removed = array_values(array_diff($before[$id] ?? [], $after[$id] ?? []));
-
-            if ($added !== [] || $removed !== []) {
-                $changes[(string) ($labels[$id] ?? "Model {$id}")] = array_filter(['added' => $added, 'removed' => $removed]);
-            }
-        }
-
-        return $changes;
     }
 
     /**

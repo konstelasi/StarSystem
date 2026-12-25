@@ -17,13 +17,24 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { useModelBuilder } from '@/composables/useModelBuilder';
 import type { FieldStates } from '@/lib/modelSchema';
 import { builder as builderPage, index } from '@/routes/admin/models';
-import { retry as retryRoute } from '@/routes/admin/models/builder';
+import {
+    abandon as abandonRoute,
+    retry as retryRoute,
+} from '@/routes/admin/models/builder';
 import type {
     BuilderModel,
     FieldTypeDescriptor,
@@ -104,6 +115,24 @@ const tab = ref('build');
 const saveDialogOpen = ref(false);
 
 const retrying = ref(false);
+const dropDialogOpen = ref(false);
+const dropping = ref(false);
+
+function dropRest() {
+    router.post(
+        abandonRoute(props.model.id).url,
+        {},
+        {
+            onStart: () => {
+                dropping.value = true;
+            },
+            onFinish: () => {
+                dropping.value = false;
+                dropDialogOpen.value = false;
+            },
+        },
+    );
+}
 
 /**
  * Runs the rest of the stopped save. The server redirects back here, so
@@ -172,8 +201,38 @@ function finishSave() {
                     <Spinner v-if="retrying" />
                     Finish the save
                 </Button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class="mt-2"
+                    :disabled="retrying || dropping"
+                    @click="dropDialogOpen = true"
+                >
+                    Drop the rest
+                </Button>
             </AlertDescription>
         </Alert>
+
+        <Dialog v-model:open="dropDialogOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Drop the rest of this save?</DialogTitle>
+                    <DialogDescription>
+                        What was already applied stays. The rest of that save is
+                        dropped, and you can make those changes again.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="secondary" @click="dropDialogOpen = false">
+                        Cancel
+                    </Button>
+                    <Button :disabled="dropping" @click="dropRest">
+                        <Spinner v-if="dropping" />
+                        Drop the rest
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <Tabs v-model="tab" class="gap-4">
             <TabsList>

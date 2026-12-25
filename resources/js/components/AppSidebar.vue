@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     Activity,
     Blocks,
+    Bot,
     Download,
     Eye,
     FileInput,
@@ -15,6 +16,7 @@ import {
     Mail,
     Puzzle,
     ScrollText,
+    Settings,
     ShieldCheck,
     Sparkles,
     Users,
@@ -45,13 +47,16 @@ import {
     updates,
 } from '@/routes/admin';
 import { show as aiHelp } from '@/routes/admin/ai';
+import { index as aiApps } from '@/routes/admin/ai-apps';
 import { index as imports } from '@/routes/admin/import';
+import { index as keys } from '@/routes/admin/keys';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
 import { index as publicAccess } from '@/routes/admin/public-access';
 import { index as roles } from '@/routes/admin/roles';
 import { index as site } from '@/routes/admin/site';
+import { edit as siteSettings } from '@/routes/admin/site-settings';
 import { index as users } from '@/routes/admin/users';
 import type { ModulePageNav, NavGroup, NavItem } from '@/types';
 
@@ -162,6 +167,12 @@ const groups = computed<NavGroup[]>(() => {
                     matchPrefix: true,
                 },
                 {
+                    title: 'Site settings',
+                    href: siteSettings(),
+                    icon: Settings,
+                    ability: 'site.view',
+                },
+                {
                     title: 'Users',
                     href: users(),
                     icon: Users,
@@ -173,6 +184,19 @@ const groups = computed<NavGroup[]>(() => {
                     icon: ShieldCheck,
                     ability: 'roles.view',
                     matchPrefix: true,
+                },
+                {
+                    title: 'API keys',
+                    href: keys(),
+                    icon: KeyRound,
+                    ability: 'keys.view',
+                    matchPrefix: true,
+                },
+                {
+                    title: 'AI apps',
+                    href: aiApps(),
+                    icon: Bot,
+                    ability: 'keys.view',
                 },
                 {
                     title: 'AI help',

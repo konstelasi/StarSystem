@@ -6,10 +6,13 @@ use App\Hooks\Hook;
 use App\Models\Module;
 use App\Models\User;
 use App\Modules\ModuleManager;
+use App\Modules\SafeMode;
+use App\Schema\FieldTypes\FieldTypes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\InteractsWithModules;
 use Tests\TestCase;
 
@@ -55,8 +58,9 @@ class SafeModeTest extends TestCase
         $this->assertStringStartsWith($error, (string) $faulty->last_error);
         $this->assertNotNull($faulty->last_error_at);
 
-        // The hook it added before throwing is gone; the example's stays.
-        $this->assertSame(['example_rating'], array_keys(Hook::applyFilters('schema.field_types', [])));
+        // What it added before throwing is gone, and the example's stays.
+        $this->assertFalse(Hook::hasFilter('schema.field_types'));
+        $this->assertSame(['example.rating'], array_keys(app(FieldTypes::class)->types()));
     }
 
     public function test_the_app_keeps_serving_and_the_owner_sees_a_notice()
@@ -83,6 +87,24 @@ class SafeModeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('moduleNotices', null));
     }
 
+    public function test_a_noted_error_is_shown_while_the_module_stays_on()
+    {
+        app(SafeMode::class)->note('example', 'Its entry check failed: broken.', new RuntimeException('broken'));
+
+        $owner = User::factory()->installOwner()->create();
+        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()]);
+
+        $this->assertTrue(Module::where('slug', 'example')->sole()->enabled);
+        $this->get(route('admin.modules.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('modules.0.enabled', true)
+            ->where('modules.0.lastError', 'Its entry check failed: broken.')
+        );
+
+        $this->post(route('admin.modules.dismiss', 'example'))->assertRedirect();
+
+        $this->assertNull(Module::where('slug', 'example')->sole()->last_error);
+    }
+
     public function test_a_module_whose_files_are_gone_is_switched_off()
     {
         File::deleteDirectory($this->modulesPath.'/Faulty');
@@ -104,7 +126,7 @@ class SafeModeTest extends TestCase
         config(['modules.safe_mode' => true]);
 
         $this->assertSame([], $this->bootModules()->loaded());
-        $this->assertFalse(Hook::hasFilter('schema.field_types'));
+        $this->assertSame([], app(FieldTypes::class)->types());
 
         // Nothing is switched off: the modules come back with safe mode off.
         $this->assertSame(2, Module::where('enabled', true)->count());

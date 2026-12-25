@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Mail\MailSetup;
 use App\Security\TwoFactorRequirement;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,6 +22,12 @@ class RequireTwoFactor
      */
     private const OPEN = ['security.*', 'two-factor.*', 'password.confirm', 'password.confirm.store', 'password.confirmation', 'logout'];
 
+    /**
+     * Route names an account without a confirmed address may reach too: the
+     * confirm pages, and the profile, where a mistyped address is corrected.
+     */
+    private const UNCONFIRMED = ['verification.*', 'profile.edit', 'profile.update', 'profile.email.confirm'];
+
     public function __construct(private readonly TwoFactorRequirement $requirement) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -29,6 +36,12 @@ class RequireTwoFactor
 
         // No route means a 404 is coming, which there is nothing to hold back.
         if ($user === null || $request->route() === null || $request->routeIs(...self::OPEN)) {
+            return $next($request);
+        }
+
+        // The security page asks for a confirmed address first, so an account
+        // without one has to be able to confirm or correct it.
+        if (MailSetup::configured() && ! $user->hasVerifiedEmail() && $request->routeIs(...self::UNCONFIRMED)) {
             return $next($request);
         }
 

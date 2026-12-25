@@ -38,9 +38,19 @@ test('a stored date-only value keeps just the date', () => {
     ).toBe('2026-10-14');
 });
 
-test('a missing value starts empty, as in a new entry', () => {
+test('a missing value is shown empty', () => {
     expect(formValue(field('text'), undefined)).toBe('');
     expect(formValue(field('checkboxes'), null)).toEqual([]);
+});
+
+test('a default fills a new entry and never a stored one', () => {
+    const title = field('text', { default: 'Untitled' });
+    const published = field('checkbox', { default: true });
+
+    expect(initialValue(title)).toBe('Untitled');
+    expect(initialValue(published)).toBe(true);
+    expect(formValue(title, null)).toBe('');
+    expect(formValue(published, undefined)).toBe(false);
 });
 
 test('a relation starts empty as one id or a list, by its setting', () => {
@@ -58,6 +68,24 @@ test('a lone id becomes a list once a relation allows several', () => {
         3, 7,
     ]);
     expect(formValue(field('relation'), 12)).toBe(12);
+});
+
+test('a single text becomes a list once a field allows several', () => {
+    for (const several of [
+        field('checkboxes'),
+        field('select', { multiple: true }),
+        field('file', { multiple: true }),
+    ]) {
+        expect(formValue(several, 'a')).toEqual(['a']);
+        expect(formValue(several, '')).toEqual([]);
+        expect(formValue(several, ['a', 'b'])).toEqual(['a', 'b']);
+    }
+});
+
+test('a list of one becomes its item once a field takes one', () => {
+    expect(formValue(field('select'), ['a'])).toBe('a');
+    expect(formValue(field('file'), ['a'])).toBe('a');
+    expect(formValue(field('select'), ['a', 'b'])).toEqual(['a', 'b']);
 });
 
 test('other values pass through unchanged', () => {

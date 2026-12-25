@@ -10,7 +10,7 @@ class PurgeTrashCommand extends Command
     protected $signature = 'entries:purge-trash
         {--limit=500 : Most entries to delete in this run}';
 
-    protected $description = 'Delete entries trashed longer ago than starsystem.entries.trash_days';
+    protected $description = 'Delete entries trashed longer ago than the trash keeping time';
 
     public function handle(TrashPurger $purger): int
     {

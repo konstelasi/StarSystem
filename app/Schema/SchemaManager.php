@@ -2,12 +2,16 @@
 
 namespace App\Schema;
 
+use App\Activity\ActivityAction;
+use App\Activity\ActivityLog;
 use App\Models\SchemaChange;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\Operations\Operation;
+use App\Schema\Operations\RenameField;
+use App\Schema\Operations\RetypeField;
 use App\StarDust\StarDustService;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -35,6 +39,7 @@ class SchemaManager
         private readonly SchemaApplier $applier,
         private readonly RelationCheck $relations,
         private readonly SchemaGuards $guards,
+        private readonly ActivityLog $activity,
     ) {}
 
     /**
@@ -55,7 +60,9 @@ class SchemaManager
             $plan = $plan->withError(null, $taken);
         }
 
-        foreach ($this->relations->errors(null, $schema, $by) as $error) {
+        $errors = [...$this->takenIds(null, $schema), ...$this->relations->errors(null, $schema, $by), ...$this->guards->errors(null, $schema)];
+
+        foreach ($errors as $error) {
             $plan = $plan->withError($error['field_uuid'], $error['message']);
         }
 
@@ -77,12 +84,19 @@ class SchemaManager
         ]);
 
         if ($plan->isEmpty()) {
+            $this->log(ActivityAction::MODEL_CREATED, $model);
+
             return new SaveResult(SaveResult::DONE, $model, $plan->toPreview());
         }
 
-        $batch = $this->applier->apply($model, $plan->operations);
+        // Under the lock, so the new model's builder doesn't take this run
+        // for one the server cut off.
+        return $this->locked($model, function () use ($model, $plan) {
+            $batch = $this->applier->apply($model, $plan->operations);
+            $this->log(ActivityAction::MODEL_CREATED, $model, $plan);
 
-        return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
+            return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
+        });
     }
 
     /**
@@ -125,6 +139,7 @@ class SchemaManager
             }
 
             $batch = $this->applier->apply($model, $plan->operations);
+            $this->log(ActivityAction::MODEL_UPDATED, $model, $plan);
 
             return SaveResult::fromBatch($model, $plan, $batch, $this->applier->changes($batch));
         });
@@ -152,24 +167,94 @@ class SchemaManager
     }
 
     /**
+     * Gives up on the model's unfinished save, keeping what was applied.
+     * The way out of a save that fails the same way every time.
+     */
+    public function abandon(SchemaModel $model): SaveResult
+    {
+        $unfinished = $this->unfinished($model);
+
+        if ($unfinished === null) {
+            return new SaveResult(SaveResult::UNCHANGED, $model, (new DiffResult([], []))->toPreview());
+        }
+
+        return $this->locked($model, function () use ($model, $unfinished) {
+            $this->applier->abandon($model, $unfinished['batch']);
+
+            return new SaveResult(SaveResult::DONE, $model, (new DiffResult([], []))->toPreview());
+        });
+    }
+
+    /**
      * The model's save that stopped partway, if there is one: the batch to
      * retry, and the error that stopped it. Saving the model is refused
      * until it finishes (see plan()).
+     *
+     * A request the server killed leaves no failed operation, only ones
+     * still pending or blocked. Those count once no save holds the lock.
      *
      * @return array{batch: string, error: string}|null
      */
     public function unfinished(SchemaModel $model): ?array
     {
-        $failed = SchemaChange::query()
-            ->where('model_id', $model->id)
-            ->where('status', SchemaChange::FAILED)
-            ->latest('id')
-            ->first();
+        $rows = fn () => SchemaChange::query()->where('model_id', $model->id);
+        $failed = $rows()->where('status', SchemaChange::FAILED)->latest('id')->first();
 
-        return $failed === null ? null : [
-            'batch' => (string) $failed->batch,
-            'error' => (string) $failed->error,
-        ];
+        if ($failed !== null) {
+            return ['batch' => (string) $failed->batch, 'error' => (string) $failed->error];
+        }
+
+        $stranded = $rows()->whereIn('status', SchemaChange::UNFINISHED)->oldest('id')->first();
+
+        if ($stranded === null) {
+            return null;
+        }
+
+        // Taking the lock is the test. With the database cache store
+        // isLocked() is also true for the expired lock of a killed request.
+        $lock = Cache::lock(self::SAVE_LOCK.$model->id, 120);
+
+        if (! $lock->get()) {
+            return null;
+        }
+
+        $lock->release();
+
+        return ['batch' => (string) $stranded->batch, 'error' => SchemaException::text('The server stopped before the save finished.')];
+    }
+
+    /**
+     * Whether StarDust holds a rename or a type change that ss_fields doesn't
+     * record yet. An entry saved in between would lose that field's value,
+     * since the form is built from ss_fields and a save replaces the entry.
+     */
+    public function outOfStep(SchemaModel $model): bool
+    {
+        $changes = SchemaChange::query()
+            ->where('model_id', $model->id)
+            ->whereIn('status', SchemaChange::UNFINISHED)
+            ->whereIn('op', ['rename', 'retype'])
+            ->get();
+
+        if ($changes->isEmpty()) {
+            return false;
+        }
+
+        $described = collect($this->stardust->describeModel($model->stardust_model_id)->fields ?? [])->keyBy('fieldId');
+
+        return $changes->contains(function (SchemaChange $change) use ($model, $described) {
+            $operation = Operation::restore($change->op, $change->payload ?? []);
+            $field = $model->fields()->find($change->field_id);
+
+            return match (true) {
+                $field === null => false,
+                $operation instanceof RenameField => $described->get($operation->stardustFieldId)?->name === $operation->to
+                    && $field->key !== $operation->to,
+                $operation instanceof RetypeField => $described->get($operation->stardustFieldId)?->declaredType === $operation->toDeclared
+                    && ($field->type !== $operation->type || $field->settings != $operation->settings),
+                default => false,
+            };
+        });
     }
 
     /**
@@ -272,6 +357,8 @@ class SchemaManager
             $model->fields()->delete();
             $model->update(['status' => SchemaModel::DELETING]);
         });
+
+        $this->log(ActivityAction::MODEL_DELETED, $model);
     }
 
     /**
@@ -372,7 +459,8 @@ class SchemaManager
 
         $unfinished = SchemaChange::query()
             ->where('model_id', $model->id)
-            ->whereIn('status', [SchemaChange::FAILED, SchemaChange::BLOCKED])
+            // save() holds the lock here, so a pending row is a leftover.
+            ->whereIn('status', SchemaChange::UNFINISHED)
             ->exists();
 
         if ($unfinished) {
@@ -405,11 +493,55 @@ class SchemaManager
             $plan = $plan->withError(null, $taken);
         }
 
-        foreach ([...$this->relations->errors($model, $desired, $by), ...$this->guards->errors($model, $desired)] as $error) {
+        $errors = [...$this->takenIds($model, $desired), ...$this->relations->errors($model, $desired, $by), ...$this->guards->errors($model, $desired)];
+
+        foreach ($errors as $error) {
             $plan = $plan->withError($error['field_uuid'], $error['message']);
         }
 
         return $plan;
+    }
+
+    /**
+     * Notes a change to a model in the activity log, with what each
+     * operation did. A save that stopped partway is noted too, since part
+     * of it applied.
+     */
+    private function log(string $action, SchemaModel $model, ?DiffResult $plan = null): void
+    {
+        $changes = array_column($plan?->toPreview()['operations'] ?? [], 'summary');
+
+        // A first save of a large model would otherwise fill the row.
+        if (count($changes) > 20) {
+            $changes = [...array_slice($changes, 0, 20), 'and '.(count($changes) - 20).' more'];
+        }
+
+        $this->activity->record($action, $model, $changes === [] ? [] : ['changes' => $changes]);
+    }
+
+    /**
+     * The fields whose id another model already holds, on this site or
+     * another. A field id is unique across the install, so saving one
+     * would fail after StarDust had taken the field.
+     *
+     * @return list<array{field_uuid: string, message: string}>
+     */
+    private function takenIds(?SchemaModel $model, ModelSchema $desired): array
+    {
+        $taken = SchemaField::withoutGlobalScopes()
+            ->whereIn('id', array_map(fn (FieldSpec $field) => $field->uuid, $desired->fields))
+            ->when($model !== null, fn ($query) => $query->where('model_id', '!=', $model->id))
+            ->pluck('id')
+            ->flip();
+
+        $errors = [];
+        foreach ($desired->fields as $field) {
+            if ($taken->has($field->uuid)) {
+                $errors[] = ['field_uuid' => $field->uuid, 'message' => SchemaException::text('":label" has the id of a field in another model. Remove its uuid line in the JSON tab to add it as a new field.', ['label' => $field->label])];
+            }
+        }
+
+        return $errors;
     }
 
     public function slugProblem(string $slug): ?string

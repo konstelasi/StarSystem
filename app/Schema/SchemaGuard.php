@@ -12,12 +12,12 @@ interface SchemaGuard
 {
     /**
      * What the new schema would break. A field's uuid puts the message on
-     * that field, and null puts it on the model.
+     * that field, and null puts it on the model. Asked for a new model too,
+     * which an import or a copy also makes.
      *
-     * @param  SchemaModel|null  $current  The model as it is saved, or null for one being created.
      * @return list<array{field_uuid: ?string, message: string}>
      */
-    public function errors(?SchemaModel $current, ModelSchema $desired): array;
+    public function errors(ModelToCheck $change): array;
 
     /**
      * Why the model can't be deleted, or null when it can.

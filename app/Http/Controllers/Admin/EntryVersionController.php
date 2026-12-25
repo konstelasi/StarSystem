@@ -14,11 +14,14 @@ use App\Entries\VersionLimits;
 use App\Entries\VersionRestorer;
 use App\Files\File;
 use App\Http\Controllers\Controller;
+use App\Models\ApiKey;
 use App\Models\EntryVersion;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\PublicAccess\PublishRule;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +45,7 @@ class EntryVersionController extends Controller
         private readonly VersionLimits $limits,
         private readonly EntryLinks $links,
         private readonly SiteAccess $access,
+        private readonly PublishRule $publishing,
     ) {}
 
     /**
@@ -62,6 +66,9 @@ class EntryVersionController extends Controller
 
         $names = User::query()->whereIn('id', $list->pluck('user_id')->filter()->unique())->pluck('name', 'id')->all();
 
+        // A revoked key keeps its row, so what it wrote still has a name.
+        $keys = ApiKey::query()->whereIn('id', $list->pluck('key_id')->filter()->unique())->pluck('name', 'id')->all();
+
         // What a version changed is kept with the one before it.
         $changes = $rows->keyBy('version');
 
@@ -69,7 +76,7 @@ class EntryVersionController extends Controller
             'data' => $list->map(fn (array $item) => [
                 'version' => $item['version'],
                 'saved_at' => $item['saved_at']?->format(DATE_ATOM),
-                'saved_by' => $this->author($item, $names),
+                'saved_by' => $this->author($item, $names, $keys),
                 'changed' => array_values($changes->get($item['version'] - 1)->changed_fields ?? []),
                 'latest' => $item['version'] === $this->entries->version($current),
             ])->values(),
@@ -98,8 +105,10 @@ class EntryVersionController extends Controller
         $removed = $row === null ? [] : array_diff_key($row->fields, $model->fields->keyBy('id')->all());
         $removed = array_filter($removed, fn (array $field) => ! in_array($field['value'] ?? null, [null, '', []], true));
 
-        $mayRestore = $row !== null
+        $mayEdit = $row !== null
             && $this->access->mayOnEntry($user, Ability::ENTRIES_UPDATE, $this->entries->createdBy($current), $model->id);
+        $refused = $mayEdit ? $this->refusal($model, $current, $user) : null;
+        $mayRestore = $mayEdit && $refused === null;
 
         $named = array_map(
             fn (array $values) => new Entry($current->id, $current->tenantId, $current->modelId, $values, $current->createdAt, null),
@@ -119,6 +128,8 @@ class EntryVersionController extends Controller
                 $this->links->labels($model->fields->where('type', 'relation'), $named, $user, null),
             ),
             'may_restore' => $mayRestore,
+            // Why not, when it is published and this account may not publish.
+            'refused' => $refused,
             'kept' => (object) ($mayRestore ? $this->restorer->plan($model, $current, $row, $user)['kept'] : []),
         ]);
     }
@@ -134,10 +145,22 @@ class EntryVersionController extends Controller
         abort_unless($this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($current), $model->id), 403);
 
         $row = $this->versions->find($model, $entry, $version) ?? abort(404);
+        $refused = $this->refusal($model, $current, $this->user($request));
+
+        if ($refused !== null) {
+            return $this->back($model, $entry, 'error', "Nothing was restored. {$refused}");
+        }
+
         $plan = $this->restorer->plan($model, $current, $row, $this->user($request));
+
+        if ($plan['refusal'] !== null) {
+            return $this->back($model, $entry, 'error', "Can't restore it. {$plan['refusal']}");
+        }
 
         try {
             $latest = $this->entries->update($model, $entry, $plan['fields'], $this->user($request)->id, (int) $input['current']);
+        } catch (LockTimeoutException) {
+            return $this->back($model, $entry, 'error', 'Someone else is saving this entry. Try again in a moment.');
         } catch (EntryChangedException) {
             return $this->back($model, $entry, 'error', 'Somebody saved this entry in the meantime, so nothing was restored. Open its history again.');
         }
@@ -171,6 +194,16 @@ class EntryVersionController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'History settings saved.']);
 
         return back();
+    }
+
+    /**
+     * Why publishing keeps this account from changing the entry, if it does.
+     * A restore leaves the published box alone, so the entry as it is now
+     * decides.
+     */
+    private function refusal(SchemaModel $model, Entry $current, User $user): ?string
+    {
+        return $this->publishing->problems($model, $current->fields, $current, $user)[''][0] ?? null;
     }
 
     private function back(SchemaModel $model, int $entry, string $type, string $message): RedirectResponse
@@ -216,12 +249,13 @@ class EntryVersionController extends Controller
      *
      * @param  array{version: int, user_id: int|null, key_id: int|null, saved_at: CarbonImmutable|null}  $item
      * @param  array<int, string>  $names
+     * @param  array<int, string>  $keys  The names of API keys by id.
      * @return array{kind: 'person'|'former'|'key'|'system'|'unknown', name: string|null}
      */
-    private function author(array $item, array $names): array
+    private function author(array $item, array $names, array $keys): array
     {
         return match (true) {
-            $item['key_id'] !== null => ['kind' => 'key', 'name' => null],
+            $item['key_id'] !== null => ['kind' => 'key', 'name' => $keys[$item['key_id']] ?? null],
             $item['user_id'] !== null && isset($names[$item['user_id']]) => ['kind' => 'person', 'name' => $names[$item['user_id']]],
             $item['user_id'] !== null => ['kind' => 'former', 'name' => null],
             $item['saved_at'] === null => ['kind' => 'unknown', 'name' => null],

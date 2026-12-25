@@ -15,6 +15,10 @@ use Throwable;
  * loader switches that module off, records why in ss_modules.last_error,
  * and the request carries on without it. Admins see a notice.
  *
+ * What a module gets wrong while it runs, such as a check that throws, is
+ * only noted (see note()), since switching it off would quietly remove what
+ * it checks.
+ *
  * Manual: with STARSYSTEM_SAFE_MODE=true in .env, or a file named
  * `safe-mode` in storage/, no module loads at all. That covers what can't
  * be caught, like a fatal error or a module that exhausts memory.
@@ -79,6 +83,27 @@ class SafeMode
                 'updated_at' => now(),
             ]);
         } catch (Throwable) {
+        }
+    }
+
+    /**
+     * Records what a running module got wrong, and leaves it on. The same
+     * text isn't written twice, or a part that breaks on every page would
+     * write on every page.
+     */
+    public function note(string $slug, string $why, Throwable $e): void
+    {
+        report($e);
+
+        $why = mb_substr($why, 0, 60000);
+
+        try {
+            $this->container->make('db')->table('ss_modules')
+                ->where('slug', $slug)
+                ->where(fn ($query) => $query->whereNull('last_error')->orWhere('last_error', '!=', $why))
+                ->update(['last_error' => $why, 'last_error_at' => now(), 'updated_at' => now()]);
+        } catch (Throwable $failed) {
+            report($failed);
         }
     }
 

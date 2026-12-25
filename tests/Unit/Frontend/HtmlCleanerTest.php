@@ -87,6 +87,41 @@ class HtmlCleanerTest extends TestCase
         }
     }
 
+    /**
+     * Each of these is what the text editor in the admin writes for one of
+     * its buttons, so a visitor has to get it whole.
+     */
+    #[DataProvider('editorOutput')]
+    public function test_html_keeps_what_the_text_editor_writes(string $written, ?string $cleaned = null)
+    {
+        $this->assertSame($cleaned ?? $written, (new HtmlCleaner)->clean($written));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1?: string}>
+     */
+    public static function editorOutput(): array
+    {
+        return [
+            'headings' => ['<h2>Two</h2><h3>Three</h3><h4>Four</h4>'],
+            'marks' => ['<p><strong>b</strong><em>i</em><u>u</u><s>s</s><code>c</code></p>'],
+            'nested lists' => ['<ul><li>a<ul><li>b</li></ul></li></ul><ol start="3"><li>c</li></ol>'],
+            'a list with letters' => ['<ol type="a"><li>a</li></ol>'],
+            'a quote' => ['<blockquote><p>q</p></blockquote>'],
+            'a code block' => ["<pre><code>if (a &lt; b) {\n    c\n}</code></pre>"],
+            'a line' => ['<p>a</p><hr><p>b</p>', '<p>a</p><hr /><p>b</p>'],
+            'a table' => ['<table><thead><tr><th>H</th><th>I</th></tr></thead><tbody><tr><td colspan="2">a</td></tr><tr><td></td><td><p>b</p><p>c</p></td></tr></tbody></table>'],
+            'links' => [
+                '<p><a href="https://x.test/a">a</a><a href="/about#menu">b</a></p>',
+                '<p><a href="https://x.test/a" rel="noopener">a</a><a href="/about#menu" rel="noopener">b</a></p>',
+            ],
+            'a picture' => [
+                '<p><img src="/files/0c5e1f7a/roti%20sobek.jpg" alt="Bread"></p>',
+                '<p><img src="/files/0c5e1f7a/roti%20sobek.jpg" alt="Bread" loading="lazy" /></p>',
+            ],
+        ];
+    }
+
     public function test_html_keeps_the_text_inside_wrappers_that_only_group_it()
     {
         $this->assertSame('<p>a</p>bc d', (new HtmlCleaner)->clean('<p>a</p><div>b</div><span class="x">c</span> <section>d</section>'));

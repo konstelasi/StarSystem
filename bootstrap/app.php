@@ -1,5 +1,7 @@
 <?php
 
+use App\Api\Http\IdentifyApiCaller;
+use App\Api\Http\RefuseApiErrors;
 use App\Http\Middleware\EndOutdatedSessions;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
@@ -15,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,9 +34,33 @@ return Application::configure(basePath: dirname(__DIR__))
         // it carries its own signature.
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'laravel_maintenance']);
 
+        // The owner has to be able to sign in and finish an update from any
+        // browser, since the bypass cookie only reaches the one that started
+        // it. These routes keep their own checks. One address per line.
+        $middleware->preventRequestsDuringMaintenance(except: [
+            'admin/updates',
+            'admin/updates/*',
+            'login',
+            'two-factor-challenge',
+            'user/confirm-password',
+            'user/confirmed-password-status',
+        ]);
+
+        // The content API stores what an app sends as it was sent.
+        $api = fn (Request $request) => $request->is('api/*');
+        $middleware->trimStrings(except: [$api]);
+        $middleware->convertEmptyStringsToNull(except: [$api]);
+
         $middleware->alias([
+            'api.caller' => IdentifyApiCaller::class,
             'site.member' => EnsureSiteMember::class,
             'verified' => EnsureEmailIsVerified::class,
+        ]);
+
+        // No session, cookies or CSRF here. Each request says who it is.
+        $middleware->api(prepend: [
+            ResolveSite::class,
+            IdentifyApiCaller::class,
         ]);
 
         $middleware->web(prepend: [
@@ -54,14 +81,21 @@ return Application::configure(basePath: dirname(__DIR__))
         // A signed-in account that follows a link its role doesn't allow gets a
         // page inside the admin, not the framework's bare error screen.
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
-            if ($response->getStatusCode() === 403 && ! $request->expectsJson() && $request->user() !== null) {
+            if ($response->getStatusCode() === 403 && ! $request->is('api/*') && ! $request->expectsJson() && $request->user() !== null) {
                 return Inertia::render('errors/Forbidden')->toResponse($request)->setStatusCode(403);
             }
 
             return $response;
         });
 
+        $exceptions->render(fn (Throwable $e, Request $request) => app(RefuseApiErrors::class)($e, $request));
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // The confirm page says the email could not be sent, not an error page.
+        $exceptions->render(fn (TransportExceptionInterface $e, Request $request) => $request->routeIs('verification.send')
+            ? back()->with('status', 'verification-link-failed')
+            : null);
     })->create();

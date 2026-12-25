@@ -2,7 +2,8 @@
 
 namespace App\Schema\FieldTypes;
 
-use App\Hooks\Hook;
+use App\Modules\ModuleLoader;
+use App\Modules\SafeMode;
 use App\Schema\FieldTypes\Core\CheckboxesType;
 use App\Schema\FieldTypes\Core\CheckboxType;
 use App\Schema\FieldTypes\Core\CodeType;
@@ -21,22 +22,25 @@ use App\Schema\FieldTypes\Core\TextareaType;
 use App\Schema\FieldTypes\Core\TextType;
 use App\Schema\FieldTypes\Core\UrlType;
 use InvalidArgumentException;
+use Throwable;
 
 /**
- * Every field type the builder offers, in palette order. A singleton, so
- * modules can register their own types when they boot, through the
- * `schema.field_types` filter (see HookRegistry's class doc comment).
+ * Every field type the builder offers, in palette order. A singleton, built
+ * after modules boot, so it holds the types they added to FieldTypes.
  */
 class FieldTypeRegistry
 {
     /**
-     * Keys held for a type that arrives later: a repeater of nested fields.
-     * Nothing else may take it in the meantime.
+     * Keys held for types that arrive later: a repeater of nested fields and
+     * a field of blocks. Nothing else may take them in the meantime.
      */
-    public const RESERVED = ['repeater'];
+    public const RESERVED = ['repeater', 'blocks'];
 
     /** @var array<string, FieldType> */
     private array $types = [];
+
+    /** @var array<string, string> The slug of the module each added type comes from, by key. */
+    private array $modules = [];
 
     public static function withCoreTypes(): self
     {
@@ -59,33 +63,67 @@ class FieldTypeRegistry
     }
 
     /**
-     * Lets a module add its own field types through the `schema.field_types`
-     * filter: it receives the types registered so far, keyed by key(), and
-     * returns the array with its own added.
-     *
-     * A type whose key collides with one already registered, or that uses
-     * a reserved key, is dropped rather than failing the whole request, the
-     * same way a misbehaving module is kept from taking down a page
-     * elsewhere.
+     * A module's key starts with its slug and a dot, so it can't collide
+     * with a type of StarSystem's own.
      */
     private function collectModuleTypes(): void
     {
-        $withModules = Hook::applyFilters('schema.field_types', $this->types);
-
-        if (! is_array($withModules)) {
-            return;
-        }
-
-        foreach ($withModules as $type) {
-            if (! $type instanceof FieldType) {
+        foreach (app(FieldTypes::class)->types() as $key => ['type' => $type, 'module' => $module]) {
+            if (isset($this->types[$key]) || in_array($key, self::RESERVED, true)) {
                 continue;
             }
 
-            $key = $type->key();
+            $this->types[$key] = $type;
 
-            if (! isset($this->types[$key]) && ! in_array($key, self::RESERVED, true)) {
-                $this->types[$key] = $type;
+            if ($module !== null) {
+                $this->modules[$key] = $module;
             }
+        }
+    }
+
+    /**
+     * The script and export of each module type's form component, by key, as
+     * the admin loads them.
+     *
+     * @return array<string, array{src: string, component: string}>
+     */
+    public function components(): array
+    {
+        $loaded = app(ModuleLoader::class)->loaded();
+        $components = [];
+
+        foreach ($this->modules as $key => $slug) {
+            $manifest = $loaded[$slug] ?? null;
+            $type = $this->types[$key];
+
+            if ($manifest !== null) {
+                $components[$key] = ['src' => $manifest->assetUrl((string) $type->script()), 'component' => (string) $type->component()];
+            }
+        }
+
+        return $components;
+    }
+
+    /**
+     * A value of a module's type as plain text, or null for any other type.
+     * A type that throws is noted against its module and shows nothing.
+     *
+     * @param  array<array-key, mixed>|null  $settings  As stored on the field.
+     */
+    public function moduleText(string $key, mixed $value, ?array $settings): ?string
+    {
+        $slug = $this->modules[$key] ?? null;
+
+        if ($slug === null || $value === null) {
+            return null;
+        }
+
+        try {
+            return $this->types[$key]->text($value, $this->types[$key]->resolveSettings($settings ?? []));
+        } catch (Throwable $e) {
+            app(SafeMode::class)->note($slug, "Its field type {$key} failed: ".SafeMode::describe($e), $e);
+
+            return '';
         }
     }
 

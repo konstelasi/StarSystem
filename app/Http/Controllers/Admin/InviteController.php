@@ -11,11 +11,9 @@ use App\Models\Role;
 use App\Models\SiteInvite;
 use App\Models\SiteUser;
 use App\Models\User;
-use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -35,7 +33,6 @@ class InviteController extends Controller
     public function __construct(
         private readonly Invitations $invitations,
         private readonly SiteAccess $access,
-        private readonly CurrentSite $site,
         private readonly ActivityLog $activity,
     ) {}
 
@@ -49,9 +46,7 @@ class InviteController extends Controller
 
         $request->validate([
             'email' => ['required', 'string', 'max:5000'],
-            'role_id' => ['required', 'integer', Rule::exists('ss_roles', 'id')->where(
-                fn ($query) => $query->whereNull('tenant_id')->orWhere('tenant_id', $this->site->tenantId()),
-            )],
+            'role_id' => ['required', 'integer', Role::existsHere()],
         ]);
 
         $emails = $this->addresses($request->string('email')->toString());
@@ -61,12 +56,23 @@ class InviteController extends Controller
 
         $invited = [];
         $skipped = 0;
+        $held = 0;
 
         foreach ($emails as $email) {
             $existing = User::query()->where('email', $email)->first();
 
             if ($existing !== null && ($existing->is_install_owner || SiteUser::query()->where('user_id', $existing->id)->exists())) {
                 $skipped++;
+
+                continue;
+            }
+
+            // Inviting again replaces the waiting invitation, so it takes
+            // what withdrawing it would.
+            $waiting = SiteInvite::query()->with('role')->where('email', $email)->whereNull('accepted_at')->first();
+
+            if ($waiting !== null && ! $this->access->canAssign($actor, $waiting->role)) {
+                $held++;
 
                 continue;
             }
@@ -84,7 +90,12 @@ class InviteController extends Controller
         }
 
         if ($invited === []) {
-            throw ValidationException::withMessages(['email' => count($emails) === 1 ? 'This person already has access to the site.' : 'Everyone listed already has access to the site.']);
+            throw ValidationException::withMessages(['email' => match (true) {
+                $held > 0 && count($emails) === 1 => "{$emails[0]} already has an invitation to a role you can't give. Ask an Administrator to withdraw it first.",
+                $held > 0 => "Nobody was invited. Everyone listed already has access, or an invitation to a role you can't give.",
+                count($emails) === 1 => 'This person already has access to the site.',
+                default => 'Everyone listed already has access to the site.',
+            }]);
         }
 
         if (count($invited) === 1 && count($emails) === 1) {
@@ -106,6 +117,10 @@ class InviteController extends Controller
 
         if ($skipped > 0) {
             $message .= $skipped === 1 ? ' 1 already had access.' : " {$skipped} already had access.";
+        }
+
+        if ($held > 0) {
+            $message .= $held === 1 ? " 1 has an invitation to a role you can't give." : " {$held} have an invitation to a role you can't give.";
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);

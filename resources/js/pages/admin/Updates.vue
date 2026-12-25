@@ -33,6 +33,9 @@ type UpdateState = {
     rollback_error: string | null;
     started_at: string;
     finished_at: string | null;
+    database_changed?: boolean;
+    kept?: string[];
+    set_aside?: Record<string, string>;
 };
 
 const props = defineProps<{
@@ -64,7 +67,6 @@ const labels: Record<string, string> = {
     bootstrap: 'Update the content engine',
     caches: 'Clear caches',
     finish: 'Bring the site back',
-    unmigrate: 'Undo the database changes',
     restore: 'Put the previous files back',
 };
 
@@ -185,6 +187,31 @@ const updateError = computed(
                 }}<template v-if="state.finished_at">
                     on {{ formatTime(state.finished_at) }}</template
                 >.
+                <template v-if="state.kept?.length">
+                    <p>
+                        You changed these files, so the update left yours in
+                        place.
+                    </p>
+                    <ul class="font-mono text-xs break-all">
+                        <li v-for="unit in state.kept" :key="unit">
+                            {{ unit }}
+                        </li>
+                    </ul>
+                    <p>
+                        The new version's copies are in storage/app/update/new
+                        until the next update starts. Compare them with yours
+                        when you can.
+                    </p>
+                    <p v-if="state.kept.includes('.htaccess')">
+                        Look at .htaccess first. It keeps private files such as
+                        .env from being opened in a browser.
+                    </p>
+                </template>
+                <p v-for="(target, unit) in state.set_aside" :key="unit">
+                    You changed the default theme, and your copy doesn't support
+                    this version. The site now shows the new default theme, and
+                    yours is kept in {{ target }}.
+                </p>
             </AlertDescription>
         </Alert>
 
@@ -197,9 +224,15 @@ const updateError = computed(
             <AlertTitle>The update to {{ state.to }} was undone</AlertTitle>
             <AlertDescription>
                 <p>
-                    A step failed, so StarSystem put version
-                    {{ state.from }} back and your site is running as before.
+                    A step failed, so StarSystem put the files of version
+                    {{ state.from }} back and your site is running again.
                 </p>
+                <p v-if="state.database_changed">
+                    The database keeps what the new version added to it. Version
+                    {{ state.from }} doesn't use those additions, and the next
+                    update carries on from them.
+                </p>
+                <p v-else>The database was not changed.</p>
                 <p class="font-mono text-xs break-all">{{ state.error }}</p>
             </AlertDescription>
         </Alert>
@@ -379,8 +412,9 @@ const updateError = computed(
                 </Alert>
                 <p v-if="available" class="text-sm text-muted-foreground">
                     Back up your database before updating. If a step fails,
-                    StarSystem puts the current version back by itself, but a
-                    backup covers what it can't.
+                    StarSystem puts the current version's files back by itself.
+                    It doesn't undo changes to the database, so your backup is
+                    the way back if the data itself is wrong.
                 </p>
                 <div class="flex flex-wrap gap-2">
                     <Button

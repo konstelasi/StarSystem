@@ -8,6 +8,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 /**
  * A named set of abilities. The built-in roles (Administrator, Editor,
@@ -18,10 +20,14 @@ use Illuminate\Support\Facades\DB;
  * visible on every site. Use available() to list what the current site may
  * pick from.
  *
+ * An API key keeps its permissions in a row here too. That row belongs to
+ * the key alone, so available() leaves it out.
+ *
  * @property int $id
  * @property int|null $tenant_id
  * @property string $name
  * @property bool $system
+ * @property bool $is_api_key
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -39,7 +45,7 @@ class Role extends Model
 
     protected function casts(): array
     {
-        return ['system' => 'boolean'];
+        return ['system' => 'boolean', 'is_api_key' => 'boolean'];
     }
 
     /**
@@ -50,9 +56,19 @@ class Role extends Model
      */
     public function scopeAvailable(Builder $query): Builder
     {
-        return $query->where(fn (Builder $q) => $q
+        return $query->where('is_api_key', false)->where(fn (Builder $q) => $q
             ->whereNull('tenant_id')
             ->orWhere('tenant_id', app(CurrentSite::class)->tenantId()));
+    }
+
+    /**
+     * The validation rule for a role someone on the current site may be given.
+     */
+    public static function existsHere(): Exists
+    {
+        return Rule::exists('ss_roles', 'id')
+            ->where('is_api_key', false)
+            ->where(fn ($query) => $query->whereNull('tenant_id')->orWhere('tenant_id', app(CurrentSite::class)->tenantId()));
     }
 
     /**
@@ -116,6 +132,37 @@ class Role extends Model
         }
 
         return $grants;
+    }
+
+    /**
+     * What changed between two sets of grants, by the model's label, for the
+     * activity log: the abilities added and removed on each model.
+     *
+     * @param  array<int, list<string>>  $before
+     * @param  array<int, list<string>>  $after
+     * @return array<string, array{added?: list<string>, removed?: list<string>}>
+     */
+    public static function modelChanges(array $before, array $after): array
+    {
+        $ids = array_values(array_unique([...array_keys($before), ...array_keys($after)]));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $labels = SchemaModel::query()->whereIn('id', $ids)->pluck('label', 'id');
+        $changes = [];
+
+        foreach ($ids as $id) {
+            $added = array_values(array_diff($after[$id] ?? [], $before[$id] ?? []));
+            $removed = array_values(array_diff($before[$id] ?? [], $after[$id] ?? []));
+
+            if ($added !== [] || $removed !== []) {
+                $changes[(string) ($labels[$id] ?? "Model {$id}")] = array_filter(['added' => $added, 'removed' => $removed]);
+            }
+        }
+
+        return $changes;
     }
 
     /**

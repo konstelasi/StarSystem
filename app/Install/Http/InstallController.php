@@ -7,6 +7,7 @@ use App\Install\DatabaseCredentials;
 use App\Install\DatabaseProbe;
 use App\Install\Installer;
 use App\Install\Requirements;
+use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -89,6 +90,15 @@ class InstallController extends Controller
             return $this->databasePage($request, ['connection' => [$result['message']]]);
         }
 
+        // A new owner on an old database would get the old site's content.
+        // Details saved earlier in this install were checked then, and a run
+        // cut off since may have made its account already.
+        if (! $saved?->sameAs($credentials) && $probe->holdsAccounts($credentials)) {
+            return $this->databasePage($request, ['connection' => [
+                'This database already holds a StarSystem with its accounts, so nothing was changed. Choose another database. To keep using that site, put its old settings file (.env) back instead of installing again.',
+            ]]);
+        }
+
         $token = $this->installer->saveDatabase($credentials, $request->root());
 
         return redirect()->route('install.setup')->withCookie($this->ownerCookie($request, $token));
@@ -113,6 +123,10 @@ class InstallController extends Controller
         return $this->runTask($request, 'stardust', function () {
             if (! $this->installer->migrated()) {
                 $this->installer->migrate();
+
+                if (! $this->installer->migrated()) {
+                    return;
+                }
             }
 
             $this->installer->bootstrapStarDust();
@@ -148,10 +162,13 @@ class InstallController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
+            'timezone' => ['nullable', 'timezone:all_with_bc'],
+            'site_kind' => ['nullable', 'in:website,headless'],
         ], [], [
             'site_name' => 'site name',
             'app_url' => 'site address',
             'name' => 'your name',
+            'timezone' => 'time zone',
         ]);
 
         if ($validator->fails()) {
@@ -160,12 +177,20 @@ class InstallController extends Controller
 
         $input = $validator->validated();
 
+        if ($this->installer->hasAccountOtherThan(strtolower($input['email']))) {
+            return $this->adminPage($request, ['email' => [
+                'This install already made an account with another email. Enter that email to finish.',
+            ]]);
+        }
+
         $done = $this->installer->finish(
             siteName: $input['site_name'],
             appUrl: $input['app_url'],
             name: $input['name'],
             email: strtolower($input['email']),
             password: $input['password'],
+            timezone: $input['timezone'] ?? 'UTC',
+            publicPages: ($input['site_kind'] ?? 'website') === 'website',
         );
 
         // Rendered here rather than redirected to: from now on /install is
@@ -245,6 +270,7 @@ class InstallController extends Controller
                 'site_name' => 'My StarSystem site',
                 'app_url' => $request->root(),
             ],
+            'timezones' => DateTimeZone::listIdentifiers(),
             'errors' => $this->firstErrors($errors),
         ]);
     }

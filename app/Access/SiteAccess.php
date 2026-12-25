@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Models\ApiKey;
 use App\Models\Role;
 use App\Models\SiteInvite;
 use App\Models\SiteUser;
@@ -15,6 +16,9 @@ use App\Sites\CurrentSite;
  * abilities of the role their membership of the current site gives them, and
  * none at all on a site they don't belong to.
  *
+ * The account an API key acts as holds what its key may do, but is no member
+ * and never signs in.
+ *
  * A role holds an ability for every model, or for particular models only.
  * Asked about one model, the account holds it if it holds it for every model
  * or for that one. Asked about no model in particular, as a route is, it
@@ -27,7 +31,7 @@ use App\Sites\CurrentSite;
  */
 class SiteAccess
 {
-    /** @var array<string, array{role: Role|null, abilities: list<string>, models: array<int, list<string>>, suspended: bool}> */
+    /** @var array<string, array{role: Role|null, grants: Grants, suspended: bool}> */
     private array $remembered = [];
 
     public function __construct(
@@ -43,29 +47,7 @@ class SiteAccess
      */
     public function allows(User $user, string $ability, ?int $modelId = null): bool
     {
-        if ($user->is_install_owner) {
-            return true;
-        }
-
-        $forms = array_filter([$ability, Ability::OWN[$ability] ?? null]);
-
-        if (array_intersect($forms, $this->abilities($user)) !== []) {
-            return true;
-        }
-
-        $scoped = $this->modelAbilities($user);
-
-        if ($modelId !== null) {
-            return array_intersect($forms, $scoped[$modelId] ?? []) !== [];
-        }
-
-        foreach ($scoped as $abilities) {
-            if (array_intersect($forms, $abilities) !== []) {
-                return true;
-            }
-        }
-
-        return false;
+        return $user->is_install_owner || $this->lookup($user)['grants']->allows($ability, $modelId);
     }
 
     /**
@@ -76,22 +58,7 @@ class SiteAccess
      */
     public function mayOnEntry(User $user, string $ability, ?int $authorId, ?int $modelId = null): bool
     {
-        if ($user->is_install_owner) {
-            return true;
-        }
-
-        $held = $this->heldOn($user, $modelId);
-
-        if (in_array($ability, $held, true)) {
-            return true;
-        }
-
-        $own = Ability::OWN[$ability] ?? null;
-
-        return $own !== null
-            && $authorId !== null
-            && $authorId === $user->id
-            && in_array($own, $held, true);
+        return $user->is_install_owner || $this->lookup($user)['grants']->allowsOnEntry($ability, $authorId, $user->id, $modelId);
     }
 
     /**
@@ -104,15 +71,7 @@ class SiteAccess
      */
     public function effective(User $user, ?int $modelId = null): array
     {
-        $abilities = $this->heldOn($user, $modelId);
-
-        foreach (Ability::OWN as $full => $own) {
-            if (in_array($full, $abilities, true)) {
-                $abilities[] = $own;
-            }
-        }
-
-        return array_values(array_unique($abilities));
+        return $this->grants($user)->effective($modelId);
     }
 
     /**
@@ -135,11 +94,7 @@ class SiteAccess
      */
     public function abilities(User $user): array
     {
-        if ($user->is_install_owner) {
-            return $this->registry->all();
-        }
-
-        return $this->lookup($user)['abilities'];
+        return $this->grants($user)->abilities;
     }
 
     /**
@@ -151,7 +106,16 @@ class SiteAccess
      */
     public function modelAbilities(User $user): array
     {
-        return $user->is_install_owner ? [] : $this->lookup($user)['models'];
+        return $this->grants($user)->models;
+    }
+
+    /**
+     * Everything the account holds on the current site. The install owner
+     * holds every ability for every model.
+     */
+    public function grants(User $user): Grants
+    {
+        return $user->is_install_owner ? new Grants($this->registry->all()) : $this->lookup($user)['grants'];
     }
 
     /**
@@ -167,12 +131,30 @@ class SiteAccess
      * Whether $actor may hand out $role: only a role whose every ability
      * the actor holds too, for every model and for each model it names.
      * Without this, someone allowed to change roles could make themselves,
-     * or a friend, an administrator.
+     * or a friend, an administrator. Only an Administrator or the install
+     * owner hands out the Administrator role, which holds abilities added
+     * later too.
      */
     public function canAssign(User $actor, Role $role): bool
     {
-        // Only abilities that exist now count. A role may still hold one of a
-        // module that is switched off, which nobody can use and so nobody lacks.
+        $own = $this->role($actor);
+
+        if ($actor->is_install_owner || $own?->isAdministrator()) {
+            return true;
+        }
+
+        if ($role->isAdministrator()) {
+            return false;
+        }
+
+        // The abilities of a switched off module count as if it were on, or
+        // switching it on would reveal that more was given than the giver had.
+        $dormant = array_diff($role->abilities(), $this->registry->all());
+
+        if (array_diff($dormant, $own?->abilities() ?? []) !== []) {
+            return false;
+        }
+
         if ($this->lacks($actor, $this->registry->known($role->abilities())) !== []) {
             return false;
         }
@@ -231,11 +213,14 @@ class SiteAccess
 
     /**
      * Whether the account may sign in on the current site: it belongs here,
-     * or it holds an invitation here, for an email it confirmed, that it has
-     * yet to accept.
+     * or it holds an invitation here that it has yet to accept.
      */
     public function maySignIn(User $user): bool
     {
+        if ($user->is_api_key) {
+            return false;
+        }
+
         if ($this->isMember($user)) {
             return true;
         }
@@ -245,9 +230,9 @@ class SiteAccess
             return false;
         }
 
-        // A profile email can be changed without being confirmed, so an invitation
-        // only opens the door for an address the account has confirmed.
-        return $user->email_verified_at !== null && $this->site->has() && SiteInvite::query()
+        // Signing in opens nothing but the invitation. Accepting it still asks
+        // for a confirmed address.
+        return $this->site->has() && SiteInvite::query()
             ->where('email', $user->email)
             ->whereNull('accepted_at')
             ->where('expires_at', '>', now())
@@ -260,24 +245,7 @@ class SiteAccess
     }
 
     /**
-     * What the account holds for every model, plus what it holds for this
-     * one when a model is given.
-     *
-     * @return list<string>
-     */
-    private function heldOn(User $user, ?int $modelId): array
-    {
-        $held = $this->abilities($user);
-
-        if ($modelId === null) {
-            return $held;
-        }
-
-        return array_values(array_unique([...$held, ...($this->modelAbilities($user)[$modelId] ?? [])]));
-    }
-
-    /**
-     * @return array{role: Role|null, abilities: list<string>, models: array<int, list<string>>, suspended: bool}
+     * @return array{role: Role|null, grants: Grants, suspended: bool}
      */
     private function lookup(User $user): array
     {
@@ -291,10 +259,16 @@ class SiteAccess
     }
 
     /**
-     * @return array{role: Role|null, abilities: list<string>, models: array<int, list<string>>, suspended: bool}
+     * @return array{role: Role|null, grants: Grants, suspended: bool}
      */
     private function load(User $user): array
     {
+        if ($user->is_api_key) {
+            $key = ApiKey::query()->with('role')->where('user_id', $user->id)->first();
+
+            return [...$this->nothing(), 'grants' => $key?->grants() ?? new Grants];
+        }
+
         $membership = SiteUser::query()->with('role')->where('user_id', $user->id)->first();
 
         if ($membership === null) {
@@ -308,21 +282,23 @@ class SiteAccess
 
         return [
             'role' => $membership->role,
-            'abilities' => $this->registry->known($membership->role->abilities()),
-            // Only what can be given per model counts, whatever the table holds.
-            'models' => array_map(
-                fn (array $abilities) => array_values(array_intersect($this->registry->known($abilities), Ability::modelScoped())),
-                $membership->role->modelAbilities(),
+            'grants' => new Grants(
+                $this->registry->known($membership->role->abilities()),
+                // Only what can be given per model counts, whatever the table holds.
+                array_map(
+                    fn (array $abilities) => array_values(array_intersect($this->registry->known($abilities), Ability::modelScoped())),
+                    $membership->role->modelAbilities(),
+                ),
             ),
             'suspended' => false,
         ];
     }
 
     /**
-     * @return array{role: null, abilities: list<string>, models: array<int, list<string>>, suspended: false}
+     * @return array{role: null, grants: Grants, suspended: false}
      */
     private function nothing(): array
     {
-        return ['role' => null, 'abilities' => [], 'models' => [], 'suspended' => false];
+        return ['role' => null, 'grants' => new Grants, 'suspended' => false];
     }
 }

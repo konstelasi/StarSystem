@@ -37,12 +37,13 @@ final class VersionRestorer
         private readonly EntryManager $entries,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
         private readonly PublicAccess $access,
     ) {}
 
     /**
-     * @return array{fields: array<string, mixed>, kept: array<string, string>} The values to save by field key, and why each field that differs from the version keeps its value.
+     * @return array{fields: array<string, mixed>, kept: array<string, string>, refusal: ?string} The values to save by field key, why each field that differs from the version keeps its value, and why nothing may be restored.
      */
     public function plan(SchemaModel $model, Entry $current, EntryVersion $version, User $user): array
     {
@@ -53,6 +54,12 @@ final class VersionRestorer
         $kept = [];
 
         foreach ($model->fields as $field) {
+            // A value of a type that isn't installed can't be checked, so
+            // it stays as it is.
+            if ($this->types->find($field->type) === null) {
+                continue;
+            }
+
             ['known' => $known, 'value' => $value] = $version->held($field);
 
             $reason = match (true) {
@@ -76,8 +83,9 @@ final class VersionRestorer
 
         $fields = [...$now, ...$this->entries->normalizeFields($model, $old)];
 
-        // These two look at the entry as a whole, so they come last.
-        $problems = [...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current)];
+        // These look at the entry as a whole, so they come last.
+        $checked = $this->checks->problems($model, $fields, $current, $user);
+        $problems = [...$this->files->check($model, $fields, $current), ...$this->links->check($model, $fields, $current), ...EntryChecks::formErrors($checked)];
 
         foreach (array_keys($problems) as $name) {
             $key = explode('.', $name)[1] ?? '';
@@ -90,14 +98,15 @@ final class VersionRestorer
 
         // A field that holds the same now as it did then has nothing to say.
         foreach ($model->fields as $field) {
-            $then = $this->entries->normalizeFields($model, [$field->key => $version->held($field)['value']])[$field->key];
+            $then = $this->entries->normalizeFields($model, [$field->key => $version->held($field)['value']])[$field->key] ?? null;
 
             if (($now[$field->key] ?? null) === $then) {
                 unset($kept[$field->key]);
             }
         }
 
-        return ['fields' => $fields, 'kept' => $kept];
+        // A sentence about the whole entry can't be met by keeping one field.
+        return ['fields' => $fields, 'kept' => $kept, 'refusal' => $checked[''][0] ?? null];
     }
 
     /**

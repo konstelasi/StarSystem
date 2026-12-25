@@ -3,11 +3,13 @@
 namespace App\Hooks;
 
 use App\Models\Site;
+use App\Modules\Manifest;
 use App\Sites\CurrentSite;
 use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Events\Dispatcher as EventDispatcher;
+use InvalidArgumentException;
 use ReflectionFunction;
 use UnexpectedValueException;
 
@@ -48,6 +50,9 @@ use UnexpectedValueException;
  * Callbacks are remembered with the module that added them (see
  * asOwner()), so a failing module's callbacks can be dropped and hooks can
  * later be switched on or off per site.
+ *
+ * The classes attached to extension points are kept here as well, each under
+ * a key that nothing else in the same point may take.
  */
 class HookRegistry
 {
@@ -60,7 +65,10 @@ class HookRegistry
     /** @var array<string, true> Action names that already have a dispatcher listener. */
     private array $bridged = [];
 
-    private ?string $owner = null;
+    private ?Owner $owner = null;
+
+    /** @var array<class-string|string, array<string, Added>> Attached classes, by extension point and then by key. */
+    private array $extensions = [];
 
     public function __construct(private readonly Container $container) {}
 
@@ -202,15 +210,15 @@ class HookRegistry
     }
 
     /**
-     * Runs $callback with every hook it adds attributed to $owner, a
-     * module's slug. The module loader wraps each module's provider in this.
+     * Runs $callback with everything it adds attributed to $owner, a module.
+     * The module loader wraps each module's provider in this.
      *
      * @template T
      *
      * @param  callable(): T  $callback
      * @return T
      */
-    public function asOwner(string $owner, callable $callback): mixed
+    public function asOwner(Owner $owner, callable $callback): mixed
     {
         $previous = $this->owner;
         $this->owner = $owner;
@@ -223,13 +231,84 @@ class HookRegistry
     }
 
     /**
-     * Drops every callback $owner added, e.g. when its module fails to
-     * boot and is switched off for the rest of the request.
+     * The module that is loading, or null while StarSystem adds its own.
      */
-    public function removeOwnedBy(string $owner): void
+    public function owner(): ?Owner
     {
-        $this->actions = $this->without($this->actions, $owner);
-        $this->filters = $this->without($this->filters, $owner);
+        return $this->owner;
+    }
+
+    /**
+     * Attaches a class or an object to an extension point. A module's key
+     * starts with its slug, so two modules can't meet on one key.
+     *
+     * @throws InvalidArgumentException when the key is taken or a module's key doesn't start with its slug
+     */
+    public function extend(string $point, string $key, object|string $extension, int $order = 10): void
+    {
+        $taken = $this->extensions[$point][$key] ?? null;
+
+        if ($taken !== null) {
+            $by = $taken->owner->name ?? 'StarSystem';
+
+            throw new InvalidArgumentException("[{$key}] is already taken by {$by}.");
+        }
+
+        $slug = $this->owner?->slug;
+
+        if ($slug !== null && preg_match('/^'.preg_quote($slug, '/').'\.[a-z][a-z0-9_]*$/D', $key) !== 1) {
+            throw new InvalidArgumentException("[{$key}] must start with \"{$slug}.\", as in \"{$slug}.check\".");
+        }
+
+        $this->extensions[$point][$key] = new Added($key, $this->owner, $extension, $order);
+    }
+
+    /**
+     * What is attached to an extension point, lower numbers first and then in
+     * the order it was added.
+     *
+     * @return list<Added>
+     */
+    public function extensions(string $point): array
+    {
+        $added = array_values($this->extensions[$point] ?? []);
+
+        usort($added, fn (Added $a, Added $b) => $a->order <=> $b->order);
+
+        return $added;
+    }
+
+    /**
+     * Refuses a module that attaches somewhere its module.json doesn't say,
+     * so what the owner reads there is true. StarSystem needs no listing.
+     *
+     * @param  string  $point  The name in the manifest, such as "entry_check".
+     *
+     * @throws InvalidArgumentException
+     */
+    public function requirePoint(string $point): void
+    {
+        if (! in_array($point, Manifest::POINTS, true)) {
+            throw new InvalidArgumentException("There is no extension point [{$point}].");
+        }
+
+        if ($this->owner !== null && ! in_array($point, $this->owner->points, true)) {
+            throw new InvalidArgumentException("{$this->owner->name} attaches to {$point}, which its module.json doesn't list under \"points\".");
+        }
+    }
+
+    /**
+     * Drops everything a module added, e.g. when it fails to boot and is
+     * switched off for the rest of the request.
+     */
+    public function removeOwnedBy(string $slug): void
+    {
+        $this->actions = $this->without($this->actions, $slug);
+        $this->filters = $this->without($this->filters, $slug);
+
+        foreach ($this->extensions as $point => $added) {
+            $this->extensions[$point] = array_filter($added, fn (Added $one) => $one->owner?->slug !== $slug);
+        }
     }
 
     /**
@@ -276,7 +355,7 @@ class HookRegistry
     {
         $hooks[$name][$priority][] = [
             'callback' => $callback,
-            'owner' => $this->owner,
+            'owner' => $this->owner?->slug,
             'arity' => $this->arity($callback),
         ];
 

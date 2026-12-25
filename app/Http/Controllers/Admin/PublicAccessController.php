@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
-use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
 use App\Http\Controllers\Controller;
@@ -12,6 +11,7 @@ use App\Models\SchemaModel;
 use App\Models\User;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicModel;
+use App\PublicAccess\PublishRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +26,7 @@ class PublicAccessController extends Controller
 {
     public function __construct(
         private readonly PublicAccess $public,
-        private readonly SiteAccess $access,
+        private readonly PublishRule $publishing,
         private readonly ActivityLog $activity,
     ) {}
 
@@ -54,7 +54,7 @@ class PublicAccessController extends Controller
                     'label' => $field->label,
                     'problem' => $this->public->problems(new PublicModel($model->id, $field->id))[0] ?? null,
                 ])->values()->all(),
-                'may_open' => $this->mayOpen($user, $model),
+                'may_open' => $this->publishing->mayOpen($user, $model->id),
             ])->values(),
             'editable' => $user->can(Ability::PUBLIC_ACCESS_UPDATE),
         ]);
@@ -63,8 +63,7 @@ class PublicAccessController extends Controller
     /**
      * Makes the model public, or changes which checkbox publishes its
      * entries. Either can show entries to everyone, so it also takes the
-     * right to view the model's entries. Nobody gives away what they can't
-     * see themselves.
+     * right to view and publish the model's entries.
      */
     public function update(Request $request, SchemaModel $model): RedirectResponse
     {
@@ -73,8 +72,8 @@ class PublicAccessController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        if (! $this->mayOpen($user, $model)) {
-            throw ValidationException::withMessages(['published_field' => "You need View entries on {$model->label} to make it public."]);
+        if (! $this->publishing->mayOpen($user, $model->id)) {
+            throw ValidationException::withMessages(['published_field' => "You need to be able to view and publish entries of {$model->label} to make it public."]);
         }
 
         $row = PublicModel::fromArray(['model_id' => $model->id, 'published_field' => $request->input('published_field')]);
@@ -118,10 +117,5 @@ class PublicAccessController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$model->label} is private."]);
 
         return to_route('admin.public-access.index');
-    }
-
-    private function mayOpen(User $user, SchemaModel $model): bool
-    {
-        return $this->access->allows($user, Ability::ENTRIES_VIEW, $model->id);
     }
 }

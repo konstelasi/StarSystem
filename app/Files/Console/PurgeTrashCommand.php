@@ -10,7 +10,7 @@ class PurgeTrashCommand extends Command
     protected $signature = 'files:purge-trash
         {--limit=200 : Most files to purge in this run}';
 
-    protected $description = 'Remove the bytes of files deleted longer ago than files.trash_days';
+    protected $description = 'Remove the bytes of files deleted longer ago than the trash keeping time';
 
     public function handle(TrashPurger $purger): int
     {

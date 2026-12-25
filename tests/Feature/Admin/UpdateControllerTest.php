@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\User;
 use App\StarDust\TickPause;
+use App\Update\MigrationRunner;
 use App\Update\ReleaseFeed;
 use App\Update\Updater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +39,7 @@ class UpdateControllerTest extends TestCase
             $this->base.'/root',
             $this->base.'/work',
             app(TickPause::class),
+            app(MigrationRunner::class),
         ));
     }
 
@@ -242,6 +244,7 @@ class UpdateControllerTest extends TestCase
             $this->base.'/root',
             $this->base.'/work',
             app(TickPause::class),
+            app(MigrationRunner::class),
             sliceSeconds: 0.0,
         ));
 
@@ -265,6 +268,17 @@ class UpdateControllerTest extends TestCase
             ->assertJsonPath('state.step', 'download')
             ->assertJsonPath('state.downloaded', 2)
             ->assertJsonPath('state.download_size', 6);
+    }
+
+    public function test_the_owner_can_sign_in_and_finish_while_the_site_is_down(): void
+    {
+        // Another browser than the one that started the update, so no bypass cookie.
+        Artisan::call('down');
+
+        $this->get('/')->assertStatus(503);
+        $this->get(route('login'))->assertOk();
+        $this->asConfirmedUser()->get(route('admin.updates'))->assertOk();
+        $this->post(route('admin.updates.step'))->assertOk();
     }
 
     private function asConfirmedUser(): static

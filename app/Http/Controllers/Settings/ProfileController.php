@@ -10,8 +10,12 @@ use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Mail\ConfirmEmailChange;
 use App\Mail\EmailChangeNotice;
 use App\Mail\MailSetup;
+use App\Models\Role;
+use App\Models\Site;
+use App\Models\SiteUser;
 use App\Models\User;
 use App\Sites\CurrentSite;
+use App\Sites\SiteLinks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -27,6 +31,7 @@ class ProfileController extends Controller
     public function __construct(
         private readonly ActivityLog $activity,
         private readonly CurrentSite $site,
+        private readonly SiteLinks $links,
     ) {}
 
     /**
@@ -101,6 +106,14 @@ class ProfileController extends Controller
             return back();
         }
 
+        $sites = $this->lastAdministratorOf($user);
+
+        if ($sites !== []) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'You are the last Administrator of '.Arr::join($sites, ', ', ' and ').'. Give someone else that role there before you delete your account.']);
+
+            return back();
+        }
+
         // Before the account goes, while the row can still name it.
         $this->activity->record(ActivityAction::ACCOUNT_DELETED, null, [], $user);
 
@@ -115,6 +128,28 @@ class ProfileController extends Controller
     }
 
     /**
+     * The sites that would be left with no Administrator of their own. The
+     * install owner isn't counted, and neither is a paused one.
+     *
+     * @return list<string> Their names.
+     */
+    private function lastAdministratorOf(User $user): array
+    {
+        $role = Role::builtIn(Role::ADMINISTRATOR)->id;
+        $active = fn () => SiteUser::withoutGlobalScopes()->where('role_id', $role)->whereNull('suspended_at');
+
+        $mine = $active()->where('user_id', $user->id)->pluck('tenant_id');
+        $covered = $active()
+            ->where('user_id', '!=', $user->id)
+            ->whereNotIn('user_id', User::query()->where('is_install_owner', true)->select('id'))
+            ->whereIn('tenant_id', $mine)
+            ->pluck('tenant_id');
+
+        /** @var list<string> */
+        return Site::query()->whereIn('id', $mine->diff($covered))->orderBy('name')->pluck('name')->all();
+    }
+
+    /**
      * Keeps the new address aside and mails it a link, which makes the change.
      * The current address is told too, in case someone else asked. If the
      * link can't be sent nothing is kept, so there is no half-made change.
@@ -125,11 +160,11 @@ class ProfileController extends Controller
     {
         $user->forceFill(['pending_email' => $newEmail])->save();
 
-        $link = URL::temporarySignedRoute(
+        $link = $this->links->make(fn () => URL::temporarySignedRoute(
             'profile.email.confirm',
             now()->addMinutes(ConfirmEmailChange::LIFETIME_MINUTES),
             ['user' => $user->id, 'hash' => ConfirmEmailChangeController::hash($newEmail)],
-        );
+        ));
         $site = $this->site->get()->name;
 
         try {

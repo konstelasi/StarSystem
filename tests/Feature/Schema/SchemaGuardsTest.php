@@ -3,11 +3,14 @@
 namespace Tests\Feature\Schema;
 
 use App\Hooks\HookRegistry;
+use App\Hooks\Owner;
 use App\Models\SchemaModel;
 use App\Schema\ModelSchema;
+use App\Schema\ModelToCheck;
 use App\Schema\SchemaGuard;
 use App\Schema\SchemaGuards;
 use InvalidArgumentException;
+use RuntimeException;
 use stdClass;
 use Tests\TestCase;
 
@@ -45,12 +48,39 @@ class SchemaGuardsTest extends TestCase
         $this->assertSame('The first reason.', $this->guards->deleteProblem(new SchemaModel));
     }
 
+    public function test_a_module_guard_that_throws_refuses_the_save_and_the_delete()
+    {
+        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop', ['model_guard']), fn () => $this->guards->add('shop.orders', $this->broken()));
+
+        $this->assertSame(
+            [['field_uuid' => null, 'message' => 'The module Shop could not check this, so nothing was saved.']],
+            $this->guards->errors(null, new ModelSchema('posts', 'Posts')),
+        );
+        $this->assertSame('The module Shop could not check this, so nothing was deleted.', $this->guards->deleteProblem(new SchemaModel));
+    }
+
     public function test_something_that_is_not_a_guard_is_refused()
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('[shop.stock]');
 
         $this->guards->add('shop.stock', stdClass::class);
+    }
+
+    private function broken(): SchemaGuard
+    {
+        return new class implements SchemaGuard
+        {
+            public function errors(ModelToCheck $change): array
+            {
+                return ['Not a pair.'];
+            }
+
+            public function deleteProblem(SchemaModel $model): ?string
+            {
+                throw new RuntimeException('The guard broke.');
+            }
+        };
     }
 
     /**
@@ -65,7 +95,7 @@ class SchemaGuardsTest extends TestCase
              */
             public function __construct(private readonly array $errors, private readonly ?string $deleteProblem) {}
 
-            public function errors(?SchemaModel $current, ModelSchema $desired): array
+            public function errors(ModelToCheck $change): array
             {
                 return array_map(fn (string $message) => ['field_uuid' => null, 'message' => $message], $this->errors);
             }

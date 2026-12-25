@@ -3,7 +3,7 @@
 namespace App\Files;
 
 use App\Files\Console\PurgeTrashCommand;
-use Illuminate\Console\Scheduling\Schedule;
+use App\StarDust\DailyJobs;
 use Illuminate\Support\ServiceProvider;
 
 class FilesServiceProvider extends ServiceProvider
@@ -36,16 +36,13 @@ class FilesServiceProvider extends ServiceProvider
         // can never shadow /files.
         $this->loadRoutesFrom(base_path('routes/files.php'));
 
+        $this->callAfterResolving(DailyJobs::class, fn (DailyJobs $jobs) => $jobs->add(
+            'files:purge-trash',
+            fn () => app(TrashPurger::class)->purge(),
+        ));
+
         if ($this->app->runningInConsole()) {
             $this->commands([PurgeTrashCommand::class]);
-
-            // A closure, not Schedule::command(): that starts a child process
-            // through proc_open, which many shared hosts disable.
-            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
-                $schedule->call(fn (TrashPurger $purger) => $purger->purge())
-                    ->name('files:purge-trash')
-                    ->dailyAt('03:17');
-            });
         }
     }
 }
