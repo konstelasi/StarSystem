@@ -85,6 +85,13 @@ const unsaved = computed(
 
 watch(unsaved, (value) => emit('unsaved', value));
 
+/** Whether nothing is left to do with any of the pages. */
+const settled = computed(() =>
+    taken.value.every(
+        (page) => page.state === 'saved' || page.state === 'left',
+    ),
+);
+
 const progress = computed(() => {
     const at = taken.value.findIndex((page) => page.state === 'writing');
 
@@ -92,7 +99,7 @@ const progress = computed(() => {
         return `Writing ${taken.value[at].title}, ${at + 1} of ${taken.value.length}`;
     }
 
-    return taken.value.some((page) => page.state === 'waiting')
+    return settled.value || taken.value.some((page) => page.state === 'waiting')
         ? ''
         : 'Writing is finished. Read each page before you save it.';
 });
@@ -401,14 +408,7 @@ const link = { textDecoration: 'underline' };
                     </div>
                 </template>
             </article>
-            <div
-                v-if="
-                    taken.every(
-                        (page) =>
-                            page.state === 'saved' || page.state === 'left',
-                    )
-                "
-            >
+            <div v-if="settled">
                 <Button variant="outline" @click="startOver">
                     Propose more pages
                 </Button>
