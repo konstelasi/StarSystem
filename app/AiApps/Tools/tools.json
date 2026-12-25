@@ -1,496 +1,456 @@
 {
-  "$comment": "The tools of the Connect AI apps contract, version 1, in the order and wording that tools/list gives them. A key sees only the ones it can use.",
-  "tools": [
-    {
-      "name": "describe_site",
-      "title": "Describe the site",
-      "description": "Lists the kinds of content on this website, called models, with their fields and what this connection may do with each. Use this first, because the other tools need the names it returns. It also gives the site's time zone and the current time there. Without arguments it lists every model with its field names. With \"models\" it describes those models in full, including field types, options and which fields are required.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "models": {
-            "type": "array",
-            "items": {
-              "type": "string"
+    "$comment": "The tools of the Connect AI apps contract, version 1, in the order and wording that tools/list gives them. A key sees only the ones it can use.",
+    "tools": [
+        {
+            "name": "describe_site",
+            "title": "Describe the site",
+            "description": "Lists the kinds of content on this website, called models, with their fields and what this connection may do with each. Use this first, because the other tools need the names it returns. It also gives the site's time zone and the current time there. Without arguments it lists every model with its field names. With \"models\" it describes those models in full, including field types, options and which fields are required.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "models": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "minItems": 1,
+                        "maxItems": 5,
+                        "description": "Names of up to 5 models to describe in full."
+                    }
+                },
+                "additionalProperties": false
             },
-            "minItems": 1,
-            "maxItems": 5,
-            "description": "Names of up to 5 models to describe in full."
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Describe the site",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "find_entries",
-      "title": "Find entries",
-      "description": "Lists or searches the entries of one model, newest first unless \"sort\" says otherwise. Use this to find an entry when you do not know its id. Long texts are shortened, and read_entry gives them whole. A page can hold few or no entries and still have a next_cursor, which means there is more to look through.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
-          },
-          "text": {
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 200,
-            "description": "Words to look for in the texts of an entry. Every word has to occur, in any order. Upper and lower case count as the same."
-          },
-          "where": {
-            "type": "array",
-            "maxItems": 20,
-            "description": "Conditions that all have to hold. Only fields that describe_site marks filterable can be used.",
-            "items": {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string",
-                  "description": "The name of the field."
-                },
-                "operator": {
-                  "type": "string",
-                  "enum": [
-                    "eq",
-                    "not",
-                    "gt",
-                    "gte",
-                    "lt",
-                    "lte",
-                    "in",
-                    "not_in",
-                    "starts_with",
-                    "empty"
-                  ],
-                  "description": "\"in\" and \"not_in\" take a list. \"empty\" takes true or false."
-                },
-                "value": {
-                  "description": "The value to compare with, written as describe_site shows for the field type."
-                }
-              },
-              "required": [
-                "field",
-                "operator",
-                "value"
-              ],
-              "additionalProperties": false
+            "annotations": {
+                "title": "Describe the site",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
             }
-          },
-          "sort": {
-            "type": "string",
-            "description": "\"created_at\" or the name of a filterable field. A \"-\" in front turns the order around. Can not be used together with \"text\"."
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "type": "string"
+        },
+        {
+            "name": "find_entries",
+            "title": "Find entries",
+            "description": "Lists or searches the entries of one model, newest first unless \"sort\" says otherwise. Use this to find an entry when you do not know its id. Long texts are shortened, and read_entry gives them whole. A page can hold few or no entries and still have a next_cursor, which means there is more to look through.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "text": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 200,
+                        "description": "Words to look for in the texts of an entry. Every word has to occur, in any order. Upper and lower case count as the same."
+                    },
+                    "where": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "description": "Conditions that all have to hold. Only fields that describe_site marks filterable can be used.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "field": {
+                                    "type": "string",
+                                    "description": "The name of the field."
+                                },
+                                "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                        "eq",
+                                        "not",
+                                        "gt",
+                                        "gte",
+                                        "lt",
+                                        "lte",
+                                        "in",
+                                        "not_in",
+                                        "starts_with",
+                                        "empty"
+                                    ],
+                                    "description": "\"in\" and \"not_in\" take a list. \"empty\" takes true or false."
+                                },
+                                "value": {
+                                    "description": "The value to compare with, written as describe_site shows for the field type."
+                                }
+                            },
+                            "required": ["field", "operator", "value"],
+                            "additionalProperties": false
+                        }
+                    },
+                    "sort": {
+                        "type": "string",
+                        "description": "\"created_at\" or the name of a filterable field. A \"-\" in front turns the order around. Can not be used together with \"text\"."
+                    },
+                    "fields": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "minItems": 1,
+                        "description": "Names of the fields to return. All of them when left out."
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 25,
+                        "default": 10,
+                        "description": "How many entries to return."
+                    },
+                    "cursor": {
+                        "type": "string",
+                        "description": "The next_cursor of the previous answer, sent back unchanged with the same other arguments."
+                    }
+                },
+                "required": ["model"],
+                "additionalProperties": false
             },
-            "minItems": 1,
-            "description": "Names of the fields to return. All of them when left out."
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 25,
-            "default": 10,
-            "description": "How many entries to return."
-          },
-          "cursor": {
-            "type": "string",
-            "description": "The next_cursor of the previous answer, sent back unchanged with the same other arguments."
-          }
-        },
-        "required": [
-          "model"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Find entries",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "read_entry",
-      "title": "Read an entry",
-      "description": "Returns one entry with its fields and its version, which update_entry, set_published and trash_entry need. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\".",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
-          },
-          "id": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The id of the entry."
-          },
-          "field": {
-            "type": "string",
-            "description": "Return only this field. Needed together with \"from\"."
-          },
-          "from": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "The position in the text of \"field\" to start from."
-          }
-        },
-        "required": [
-          "model",
-          "id"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Read an entry",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "create_entry",
-      "title": "Create a draft entry",
-      "description": "Creates an entry and saves it as a draft that visitors do not see. The answer gives its id and a review_url, the page where a person can check and publish it. Rich text is written as simple HTML. A date with a time needs its offset, such as \"2026-12-31T17:00:00+07:00\". A relation takes the id of an entry of the linked model, and a file takes the id from find_files.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
-          },
-          "fields": {
-            "type": "object",
-            "description": "Values by field name. Required fields have to be present, except one with fill_from in its settings, which is made from that field when it is left out."
-          }
-        },
-        "required": [
-          "model",
-          "fields"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Create a draft entry",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": true
-      }
-    },
-    {
-      "name": "update_entry",
-      "title": "Change an entry",
-      "description": "Changes the fields that are sent and leaves the others as they are. Read the entry first to get its version. For a small change inside a long text use \"replace\", which changes one passage without sending the whole text. If the entry is published, visitors see the change at once, and the connection needs the permission to publish.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
-          },
-          "id": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The id of the entry."
-          },
-          "version": {
-            "type": "integer",
-            "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
-          },
-          "fields": {
-            "type": "object",
-            "description": "New values by field name. null empties a field that is not required. A list replaces the stored list."
-          },
-          "replace": {
-            "type": "array",
-            "maxItems": 20,
-            "description": "Passages to change inside text fields, applied in order. A field can not be in both \"fields\" and \"replace\".",
-            "items": {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string",
-                  "description": "The name of a text or rich text field."
-                },
-                "find": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The exact passage as read_entry returned it, HTML tags included. It has to occur exactly once."
-                },
-                "with": {
-                  "type": "string",
-                  "description": "What to put in its place. Empty removes the passage."
-                }
-              },
-              "required": [
-                "field",
-                "find",
-                "with"
-              ],
-              "additionalProperties": false
+            "annotations": {
+                "title": "Find entries",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
             }
-          }
         },
-        "required": [
-          "model",
-          "id",
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Change an entry",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      }
-    },
-    {
-      "name": "propose_change",
-      "title": "Suggest a change",
-      "description": "Suggests a change to an entry for a person to accept. Nothing changes until they do. Use it when the entry is published and this connection may not publish, or when the person should decide first. Read the entry first to get its version. A new suggestion for the same entry replaces the last one this connection made.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
-          },
-          "id": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The id of the entry."
-          },
-          "version": {
-            "type": "integer",
-            "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
-          },
-          "fields": {
-            "type": "object",
-            "description": "New values by field name. null empties a field that is not required. A list replaces the stored list."
-          },
-          "replace": {
-            "type": "array",
-            "maxItems": 20,
-            "description": "Passages to change inside text fields, applied in order. A field can not be in both \"fields\" and \"replace\".",
-            "items": {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string",
-                  "description": "The name of a text or rich text field."
+        {
+            "name": "read_entry",
+            "title": "Read an entry",
+            "description": "Returns one entry with its fields and its version, which update_entry, set_published and trash_entry need. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\".",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The id of the entry."
+                    },
+                    "field": {
+                        "type": "string",
+                        "description": "Return only this field. Needed together with \"from\"."
+                    },
+                    "from": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "The position in the text of \"field\" to start from."
+                    }
                 },
-                "find": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The exact passage as read_entry returned it, HTML tags included. It has to occur exactly once."
-                },
-                "with": {
-                  "type": "string",
-                  "description": "What to put in its place. Empty removes the passage."
-                }
-              },
-              "required": [
-                "field",
-                "find",
-                "with"
-              ],
-              "additionalProperties": false
+                "required": ["model", "id"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Read an entry",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
             }
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 300,
-            "description": "One sentence for the person who decides, saying what changes and why."
-          }
         },
-        "required": [
-          "model",
-          "id",
-          "version",
-          "reason"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Suggest a change",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "set_published",
-      "title": "Publish or unpublish an entry",
-      "description": "Puts an entry online for everyone, or takes it offline. Use this when the person asked for it to be public.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
-          },
-          "id": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The id of the entry."
-          },
-          "version": {
-            "type": "integer",
-            "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
-          },
-          "published": {
-            "type": "boolean",
-            "description": "true puts it online, false takes it offline."
-          }
+        {
+            "name": "create_entry",
+            "title": "Create a draft entry",
+            "description": "Creates an entry and saves it as a draft that visitors do not see. The answer gives its id and a review_url, the page where a person can check and publish it. Rich text is written as simple HTML. A date with a time needs its offset, such as \"2026-12-31T17:00:00+07:00\". A relation takes the id of an entry of the linked model, and a file takes the id from find_files.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "fields": {
+                        "type": "object",
+                        "description": "Values by field name. Required fields have to be present, except one with fill_from in its settings, which is made from that field when it is left out."
+                    }
+                },
+                "required": ["model", "fields"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Create a draft entry",
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": false,
+                "openWorldHint": true
+            }
         },
-        "required": [
-          "model",
-          "id",
-          "version",
-          "published"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Publish or unpublish an entry",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      }
-    },
-    {
-      "name": "trash_entry",
-      "title": "Move an entry to the trash",
-      "description": "Moves an entry to the trash, which also takes it offline. A person can restore it from there in the admin.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The name of a model, as describe_site gives it, such as \"posts\"."
-          },
-          "id": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The id of the entry."
-          },
-          "version": {
-            "type": "integer",
-            "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
-          }
+        {
+            "name": "update_entry",
+            "title": "Change an entry",
+            "description": "Changes the fields that are sent and leaves the others as they are. Read the entry first to get its version. For a small change inside a long text use \"replace\", which changes one passage without sending the whole text. If the entry is published, visitors see the change at once, and the connection needs the permission to publish.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The id of the entry."
+                    },
+                    "version": {
+                        "type": "integer",
+                        "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
+                    },
+                    "fields": {
+                        "type": "object",
+                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list."
+                    },
+                    "replace": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "description": "Passages to change inside text fields, applied in order. A field can not be in both \"fields\" and \"replace\".",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "field": {
+                                    "type": "string",
+                                    "description": "The name of a text or rich text field."
+                                },
+                                "find": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The exact passage as read_entry returned it, HTML tags included. It has to occur exactly once."
+                                },
+                                "with": {
+                                    "type": "string",
+                                    "description": "What to put in its place. Empty removes the passage."
+                                }
+                            },
+                            "required": ["field", "find", "with"],
+                            "additionalProperties": false
+                        }
+                    }
+                },
+                "required": ["model", "id", "version"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Change an entry",
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": false,
+                "openWorldHint": true
+            }
         },
-        "required": [
-          "model",
-          "id",
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Move an entry to the trash",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "find_files",
-      "title": "Find files",
-      "description": "Lists or searches the pictures and other files stored on the site, newest first. The id of a file is what a file field takes.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 200,
-            "description": "Part of the file's name or of its description."
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "image",
-              "video",
-              "audio",
-              "document",
-              "archive"
-            ]
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 50,
-            "default": 20
-          },
-          "cursor": {
-            "type": "string",
-            "description": "The next_cursor of the previous answer, sent back unchanged with the same other arguments."
-          }
+        {
+            "name": "propose_change",
+            "title": "Suggest a change",
+            "description": "Suggests a change to an entry for a person to accept. Nothing changes until they do. Use it when the entry is published and this connection may not publish, or when the person should decide first. Read the entry first to get its version. A new suggestion for the same entry replaces the last one this connection made.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The id of the entry."
+                    },
+                    "version": {
+                        "type": "integer",
+                        "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
+                    },
+                    "fields": {
+                        "type": "object",
+                        "description": "New values by field name. null empties a field that is not required. A list replaces the stored list."
+                    },
+                    "replace": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "description": "Passages to change inside text fields, applied in order. A field can not be in both \"fields\" and \"replace\".",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "field": {
+                                    "type": "string",
+                                    "description": "The name of a text or rich text field."
+                                },
+                                "find": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The exact passage as read_entry returned it, HTML tags included. It has to occur exactly once."
+                                },
+                                "with": {
+                                    "type": "string",
+                                    "description": "What to put in its place. Empty removes the passage."
+                                }
+                            },
+                            "required": ["field", "find", "with"],
+                            "additionalProperties": false
+                        }
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "description": "One sentence for the person who decides, saying what changes and why."
+                    }
+                },
+                "required": ["model", "id", "version", "reason"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Suggest a change",
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
         },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Find files",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "add_file_from_address",
-      "title": "Add a file from a web address",
-      "description": "Copies one file from a public https address into the site's files. Use this only with an address the person gave or chose. The site downloads the file itself, so the address can not need a sign-in.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": "string",
-            "maxLength": 2000,
-            "description": "The https address of the file itself, not of a page that shows it."
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 200,
-            "description": "A file name with its extension. Taken from the address when left out."
-          },
-          "alt": {
-            "type": "string",
-            "maxLength": 500,
-            "description": "What a picture shows, for people who can not see it."
-          }
+        {
+            "name": "set_published",
+            "title": "Publish or unpublish an entry",
+            "description": "Puts an entry online for everyone, or takes it offline. Use this when the person asked for it to be public.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The id of the entry."
+                    },
+                    "version": {
+                        "type": "integer",
+                        "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
+                    },
+                    "published": {
+                        "type": "boolean",
+                        "description": "true puts it online, false takes it offline."
+                    }
+                },
+                "required": ["model", "id", "version", "published"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Publish or unpublish an entry",
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": false,
+                "openWorldHint": true
+            }
         },
-        "required": [
-          "address"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "title": "Add a file from a web address",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": true
-      }
-    }
-  ]
+        {
+            "name": "trash_entry",
+            "title": "Move an entry to the trash",
+            "description": "Moves an entry to the trash, which also takes it offline. A person can restore it from there in the admin.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "model": {
+                        "type": "string",
+                        "description": "The name of a model, as describe_site gives it, such as \"posts\"."
+                    },
+                    "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The id of the entry."
+                    },
+                    "version": {
+                        "type": "integer",
+                        "description": "The version you last received for this entry. The change is refused if somebody saved the entry since."
+                    }
+                },
+                "required": ["model", "id", "version"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Move an entry to the trash",
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": false,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "find_files",
+            "title": "Find files",
+            "description": "Lists or searches the pictures and other files stored on the site, newest first. The id of a file is what a file field takes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 200,
+                        "description": "Part of the file's name or of its description."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "image",
+                            "video",
+                            "audio",
+                            "document",
+                            "archive"
+                        ]
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50,
+                        "default": 20
+                    },
+                    "cursor": {
+                        "type": "string",
+                        "description": "The next_cursor of the previous answer, sent back unchanged with the same other arguments."
+                    }
+                },
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Find files",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "add_file_from_address",
+            "title": "Add a file from a web address",
+            "description": "Copies one file from a public https address into the site's files. Use this only with an address the person gave or chose. The site downloads the file itself, so the address can not need a sign-in.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "address": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "description": "The https address of the file itself, not of a page that shows it."
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "description": "A file name with its extension. Taken from the address when left out."
+                    },
+                    "alt": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "What a picture shows, for people who can not see it."
+                    }
+                },
+                "required": ["address"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Add a file from a web address",
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": false,
+                "openWorldHint": true
+            }
+        }
+    ]
 }

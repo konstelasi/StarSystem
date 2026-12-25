@@ -172,11 +172,11 @@ Administrators see the page at once. Any other role needs **See the notes**, whi
 
 `module.json` also takes these keys. StarSystem reads them before any of your PHP runs, so the owner can see what a module does.
 
-| Key | What it holds |
-| :-- | :-- |
-| `manifest` | The version of this format, `1` when you leave it out. |
-| `points` | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard` and `view_slot`, each once. |
-| `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`. |
+| Key           | What it holds                                                                                                      |
+| :------------ | :----------------------------------------------------------------------------------------------------------------- |
+| `manifest`    | The version of this format, `1` when you leave it out.                                                             |
+| `points`      | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard` and `view_slot`, each once. |
+| `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`.                       |
 
 A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as one with `pages` does. A key StarSystem doesn't know is ignored, and the Modules page names it, so check there if something you wrote has no effect.
 
@@ -209,13 +209,13 @@ class TitleCheck implements EntryCheck
 $this->app->make(EntryChecks::class)->add('notes.title', TitleCheck::class);
 ```
 
-| Property | What it holds |
-| :-- | :-- |
-| `model` | The entry's model, with `id`, `slug`, `label`, `tenant_id` (its site) and `fields`. |
-| `fields` | The values to be saved, by field key. |
-| `entryId` | The entry's id, or `null` for a new one. |
-| `stored` | The values as they stand, or `null` for a new entry. |
-| `by` | The id of the account saving it, or `null` when no account is. |
+| Property  | What it holds                                                                       |
+| :-------- | :---------------------------------------------------------------------------------- |
+| `model`   | The entry's model, with `id`, `slug`, `label`, `tenant_id` (its site) and `fields`. |
+| `fields`  | The values to be saved, by field key.                                               |
+| `entryId` | The entry's id, or `null` for a new one.                                            |
+| `stored`  | The values as they stand, or `null` for a new entry.                                |
+| `by`      | The id of the account saving it, or `null` when no account is.                      |
 
 Answer with a list of sentences under each field's key, and under `''` for the whole entry. An empty array lets the save through. If your check throws or answers in another shape, nothing is saved and the person reads that your module could not check it.
 
@@ -269,11 +269,11 @@ $this->app->make(SchemaGuards::class)->add('notes.kept', NotesGuard::class);
 
 List `view_slot` under `points` and set `assets` and `ui`. There are three places.
 
-| Class in `App\Slots` | Where the part shows | What the slot holds |
-| :-- | :-- | :-- |
-| `DashboardSlot` | On the dashboard | nothing |
-| `EntryListSlot` | Above a model's list of entries, not in its trash | `model` |
-| `EntryFormSlot` | Beside the form of an entry | `model` and `entryId`, which is `null` for a new entry |
+| Class in `App\Slots` | Where the part shows                              | What the slot holds                                    |
+| :------------------- | :------------------------------------------------ | :----------------------------------------------------- |
+| `DashboardSlot`      | On the dashboard                                  | nothing                                                |
+| `EntryListSlot`      | Above a model's list of entries, not in its trash | `model`                                                |
+| `EntryFormSlot`      | Beside the form of an entry                       | `model` and `entryId`, which is `null` for a new entry |
 
 ```php
 use App\Models\User;
@@ -317,10 +317,10 @@ $this->app->make(FieldTypes::class)->add('notes.rating', RatingType::class);
 
 The class extends `App\Schema\FieldTypes\FieldType`. It answers `key()`, `label()`, `icon()`, `category()` and `storage()`, and these three as well.
 
-| Method | Answers |
-| :-- | :-- |
-| `script()` | The built `.js` file in your assets folder that draws the field. |
-| `component()` | The name that file exports the component under. |
+| Method                    | Answers                                                                      |
+| :------------------------ | :--------------------------------------------------------------------------- |
+| `script()`                | The built `.js` file in your assets folder that draws the field.             |
+| `component()`             | The name that file exports the component under.                              |
 | `text($value, $settings)` | The value as one line of plain text, for the list of entries and for themes. |
 
 The component receives `field`, `modelValue`, `error` and `disabled`, and emits `update:modelValue`. A new entry starts it at the field's `default` setting or `null`. A type that throws, or names no script or component, is left out, and the Modules page shows why.
@@ -371,14 +371,14 @@ On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.e
 
 ## When something is wrong
 
-| What you see | Where to look |
-| :-- | :-- |
-| The Modules page shows a problem beside Notes | The message names the key in `module.json` or the class that is wrong. |
-| The module switched itself off | Its provider threw an error. The Modules page shows it. |
-| The page says it could not load its data | `NotesProps` threw an error, which is in `storage/logs`. |
-| The page says it could not be loaded | The script failed. The browser's console shows why. |
-| A change to `notes.js` or `notes.css` doesn't show | The address of each file changes when the file does, so reload the page. If it still shows the old one, check that the file on the server is the new one. |
-| The whole admin fails | Create an empty file named `safe-mode` in `storage/`. Only the modules that ship with StarSystem load until you delete it. Write `all` into the file to stop those too. `STARSYSTEM_SAFE_MODE=true` and `STARSYSTEM_SAFE_MODE=all` in `.env` do the same. |
+| What you see                                       | Where to look                                                                                                                                                                                                                                             |
+| :------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Modules page shows a problem beside Notes      | The message names the key in `module.json` or the class that is wrong.                                                                                                                                                                                    |
+| The module switched itself off                     | Its provider threw an error. The Modules page shows it.                                                                                                                                                                                                   |
+| The page says it could not load its data           | `NotesProps` threw an error, which is in `storage/logs`.                                                                                                                                                                                                  |
+| The page says it could not be loaded               | The script failed. The browser's console shows why.                                                                                                                                                                                                       |
+| A change to `notes.js` or `notes.css` doesn't show | The address of each file changes when the file does, so reload the page. If it still shows the old one, check that the file on the server is the new one.                                                                                                 |
+| The whole admin fails                              | Create an empty file named `safe-mode` in `storage/`. Only the modules that ship with StarSystem load until you delete it. Write `all` into the file to stop those too. `STARSYSTEM_SAFE_MODE=true` and `STARSYSTEM_SAFE_MODE=all` in `.env` do the same. |
 
 ## Building with Vite
 

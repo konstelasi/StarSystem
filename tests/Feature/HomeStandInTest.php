@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\HomeController;
-use App\Http\Middleware\ResolveSite;
 use App\Models\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Router;

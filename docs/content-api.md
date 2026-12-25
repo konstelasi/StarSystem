@@ -12,29 +12,29 @@ curl "http://localhost:8000/api/v1/entries/posts?limit=2&fields=title,price"
 
 ```json
 {
-  "data": [
-    {
-      "id": 4,
-      "model": "posts",
-      "published": true,
-      "created_at": "2026-12-25T00:30:18Z",
-      "updated_at": "2026-12-25T00:30:18Z",
-      "trashed_at": null,
-      "version": 1,
-      "fields": { "title": "Hello", "price": 12.5 }
-    },
-    {
-      "id": 3,
-      "model": "posts",
-      "published": true,
-      "created_at": "2026-12-25T00:30:18Z",
-      "updated_at": "2026-12-25T00:30:18Z",
-      "trashed_at": null,
-      "version": 1,
-      "fields": { "title": "Rye bread", "price": 6 }
-    }
-  ],
-  "next_cursor": "eyJwIjoiZGpJNmV5SnJJam9pSkdsa0lpd2laQ0k2SW1SbGMyTWlMQ0pwWkNJNk0zMCIsInEiOiIwYzYzMmM1NTU2MDFmNzhmNTQ3YzcxNjBmM2RhM2EzMiJ9"
+    "data": [
+        {
+            "id": 4,
+            "model": "posts",
+            "published": true,
+            "created_at": "2026-12-25T00:30:18Z",
+            "updated_at": "2026-12-25T00:30:18Z",
+            "trashed_at": null,
+            "version": 1,
+            "fields": { "title": "Hello", "price": 12.5 }
+        },
+        {
+            "id": 3,
+            "model": "posts",
+            "published": true,
+            "created_at": "2026-12-25T00:30:18Z",
+            "updated_at": "2026-12-25T00:30:18Z",
+            "trashed_at": null,
+            "version": 1,
+            "fields": { "title": "Rye bread", "price": 6 }
+        }
+    ],
+    "next_cursor": "eyJwIjoiZGpJNmV5SnJJam9pSkdsa0lpd2laQ0k2SW1SbGMyTWlMQ0pwWkNJNk0zMCIsInEiOiIwYzYzMmM1NTU2MDFmNzhmNTQ3YzcxNjBmM2RhM2EzMiJ9"
 }
 ```
 
@@ -52,14 +52,14 @@ curl -g "http://localhost:8000/api/v1/entries/posts?filter[price][lte]=10&sort=-
 
 `-g` stops curl from reading the square brackets as a pattern of its own.
 
-| Write | To find entries whose field |
-| :-- | :-- |
-| `filter[title]=Hello` | equals the value |
-| `filter[title][not]=Hello` | is filled in with anything else |
-| `filter[price][gte]=10` | is at least the value (`gt`, `lt` and `lte` work the same way) |
-| `filter[title][in][]=Hello&filter[title][in][]=Sourdough` | is one of a list (`not_in` turns it around) |
-| `filter[title][starts_with]=He` | begins with the text |
-| `filter[price][empty]=true` | holds nothing |
+| Write                                                     | To find entries whose field                                    |
+| :-------------------------------------------------------- | :------------------------------------------------------------- |
+| `filter[title]=Hello`                                     | equals the value                                               |
+| `filter[title][not]=Hello`                                | is filled in with anything else                                |
+| `filter[price][gte]=10`                                   | is at least the value (`gt`, `lt` and `lte` work the same way) |
+| `filter[title][in][]=Hello&filter[title][in][]=Sourdough` | is one of a list (`not_in` turns it around)                    |
+| `filter[title][starts_with]=He`                           | begins with the text                                           |
+| `filter[price][empty]=true`                               | holds nothing                                                  |
 
 Only a field marked `filterable` in the model's description can be filtered or sorted by. The site's owner switches that on in the model builder.
 
@@ -146,15 +146,18 @@ Every refusal has the same four names.
 
 ```json
 {
-  "code": "validation_failed",
-  "message": "Price must be a number.",
-  "pointer": "/body/fields/price",
-  "details": {
-    "errors": [
-      { "pointer": "/body/fields/price", "message": "Price must be a number." },
-      { "pointer": "/body/fields/title", "message": "Title is required." }
-    ]
-  }
+    "code": "validation_failed",
+    "message": "Price must be a number.",
+    "pointer": "/body/fields/price",
+    "details": {
+        "errors": [
+            {
+                "pointer": "/body/fields/price",
+                "message": "Price must be a number."
+            },
+            { "pointer": "/body/fields/title", "message": "Title is required." }
+        ]
+    }
 }
 ```
 
@@ -170,13 +173,13 @@ A website that is built ahead of time can't see that an editor corrected a price
 
 ```json
 {
-  "event": "content.changed",
-  "site": "https://bakery.example",
-  "sent_at": "2026-12-25T10:00:00Z",
-  "changes": [
-    { "model": "posts", "entry": 42, "change": "updated", "public": true }
-  ],
-  "more": false
+    "event": "content.changed",
+    "site": "https://bakery.example",
+    "sent_at": "2026-12-25T10:00:00Z",
+    "changes": [
+        { "model": "posts", "entry": 42, "change": "updated", "public": true }
+    ],
+    "more": false
 }
 ```
 
@@ -202,9 +205,12 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // body is the raw text of the request, before any parsing.
 function genuine(body, header, secret) {
-    const [, time, code] = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? '') ?? [];
+    const [, time, code] =
+        /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? '') ?? [];
     if (!code || Math.abs(Date.now() / 1000 - Number(time)) > 300) return false;
-    const expected = createHmac('sha256', secret).update(`${time}.${body}`).digest();
+    const expected = createHmac('sha256', secret)
+        .update(`${time}.${body}`)
+        .digest();
     return timingSafeEqual(expected, Buffer.from(code, 'hex'));
 }
 ```
