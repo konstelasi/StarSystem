@@ -309,6 +309,22 @@ class SchemaDiffTest extends TestCase
         $this->assertRefused($this->diff($this->current(), $this->change(self::BODY, ['type' => 'repeater'])), self::BODY, 'not available yet');
     }
 
+    public function test_only_rich_text_can_become_blocks_and_blocks_stay_blocks()
+    {
+        $body = fn (string $type) => $this->change(self::BODY, ['type' => $type, 'settings' => []]);
+
+        $result = $this->diff($this->current(), $body('blocks'));
+        $this->assertSame([], $result->errors);
+        $this->assertSame(['metadata'], $this->kinds($result));
+
+        foreach ([['blocks', 'rich_text', 'holds blocks'], ['file', 'blocks', 'Only a rich text field'], ['textarea', 'blocks', 'Only a rich text field']] as [$from, $to, $message]) {
+            $result = $this->diff($body($from), $body($to));
+            $this->assertRefused($result, self::BODY, $message);
+            $this->assertCount(1, $result->errors);
+            $this->assertSame([], $result->operations);
+        }
+    }
+
     public function test_a_field_whose_module_is_off_keeps_its_type_and_settings()
     {
         $dates = new FieldSpec(self::NEW, 'dates', 'Dates', 'events.date_range', ['nights' => 2], required: true);

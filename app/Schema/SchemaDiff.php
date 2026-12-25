@@ -143,6 +143,16 @@ final class SchemaDiff
                 continue;
             }
 
+            // Every other change from or to blocks would lose what the field
+            // holds, or draw an empty page. Rich text reads as one text block.
+            if ($old->type !== $field->type && ($old->type === 'blocks' || ($field->type === 'blocks' && $old->type !== 'rich_text'))) {
+                $fail($field->uuid, $old->type === 'blocks'
+                    ? "\"{$old->label}\" holds blocks, and no other type can hold them. Add a new field of the type you want, copy the texts over, then delete this one."
+                    : "Only a rich text field can become a blocks field. Add a new blocks field instead of changing \"{$old->label}\".");
+
+                continue;
+            }
+
             $oldSettings = $oldType->resolveSettings($old->settings);
             $oldDeclared = $oldType->declaredType($oldSettings);
 
