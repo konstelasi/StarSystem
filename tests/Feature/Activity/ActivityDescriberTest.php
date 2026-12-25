@@ -73,6 +73,7 @@ class ActivityDescriberTest extends TestCase
         $this->assertSame(['no models published'], $this->details(ActivityAction::SITE_UPDATED, ['addresses' => []]));
         $this->assertSame(['theme set to studio', 'addresses set to /blog'], $this->details(ActivityAction::SITE_UPDATED, ['theme' => 'studio', 'addresses' => ['/blog']]));
         $this->assertSame([], $this->details(ActivityAction::SITE_UPDATED, []));
+        $this->assertSame(['small-model at models.example.com'], $this->details(ActivityAction::AI_CONNECTED, ['model' => 'small-model', 'provider' => 'models.example.com']));
     }
 
     public function test_a_change_of_public_access_says_what_is_shown()

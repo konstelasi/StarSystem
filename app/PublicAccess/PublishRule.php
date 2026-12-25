@@ -114,6 +114,17 @@ final class PublishRule
     }
 
     /**
+     * Whether this account's hold on the model's entries is enough to make
+     * them public, or to change which box publishes them. One click there can
+     * put every entry online, so it takes seeing and publishing them.
+     */
+    public function mayOpen(User $by, int $modelId): bool
+    {
+        return $this->access->allows($by, Ability::ENTRIES_VIEW, $modelId)
+            && $this->access->allows($by, Ability::ENTRIES_PUBLISH, $modelId);
+    }
+
+    /**
      * Whether anyone can read this entry now.
      */
     public function isPublished(SchemaModel $model, Entry $entry): bool

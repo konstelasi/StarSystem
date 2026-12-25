@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { AlertTriangle, Save } from '@lucide/vue';
+import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryForm from '@/components/entries/EntryForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -18,6 +19,8 @@ const props = defineProps<{
     publishLocked: string | null;
     refused: string | null;
 }>();
+
+provideWritingHelp(props.model.id);
 
 setLayoutProps({
     breadcrumbs: [

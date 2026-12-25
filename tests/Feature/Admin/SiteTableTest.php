@@ -108,7 +108,7 @@ class SiteTableTest extends TestCase
         $this->actingAs($this->memberWith(['site.view', 'site.update', 'entries.view']));
         $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [[...$row, 'path' => 'news']]])->assertSessionHasNoErrors();
         $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [[...$row, 'published_field' => null]]])
-            ->assertSessionHasErrors(['routes.0' => 'To publish it like this you need to be able to change public access and to view the entries of this model.']);
+            ->assertSessionHasErrors(['routes.0' => 'To publish it like this you need to be able to change public access and to view and publish the entries of this model.']);
         $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => []])->assertSessionHasNoErrors();
         $this->assertCount(1, $this->site->refresh()->settings['public_access']['models']);
 

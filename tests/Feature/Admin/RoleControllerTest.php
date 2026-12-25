@@ -79,7 +79,7 @@ class RoleControllerTest extends TestCase
                 ->where('roles.0.mine', true)
                 ->where('roles.0.editable', false)
                 ->where('roles.1.people', 1)
-                ->where('roles.1.abilities', 10)
+                ->where('roles.1.abilities', 12)
                 ->where('roles.3.name', 'Proofreader')
                 ->where('roles.3.editable', true)
             );
@@ -230,7 +230,7 @@ class RoleControllerTest extends TestCase
         $this->actingConfirmed($admin)->put(route('admin.roles.update', $editor), ['name' => 'Editor', 'abilities' => []])->assertForbidden();
         $this->actingConfirmed($admin)->delete(route('admin.roles.destroy', $editor))->assertForbidden();
 
-        $this->assertCount(10, $editor->abilities());
+        $this->assertCount(12, $editor->abilities());
     }
 
     public function test_the_page_of_a_locked_role_is_read_only()
@@ -241,7 +241,7 @@ class RoleControllerTest extends TestCase
                 ->component('admin/roles/Form')
                 ->where('readonly', true)
                 ->where('role.system', true)
-                ->has('selected', 10)
+                ->has('selected', 12)
             );
     }
 

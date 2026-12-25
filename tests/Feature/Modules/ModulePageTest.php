@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature\Modules;
+
+use App\Access\AbilityRegistry;
+use App\Access\SiteAccess;
+use App\Models\Role;
+use App\Models\SiteUser;
+use App\Models\User;
+use App\Modules\ModuleManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\CrossSite;
+use Tests\Concerns\InteractsWithModules;
+use Tests\TestCase;
+
+class ModulePageTest extends TestCase
+{
+    use CrossSite, InteractsWithModules, RefreshDatabase;
+
+    private const URL = '/admin/pages/screens/overview';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->asSite($this->defaultSite());
+        $this->useTemporaryModulesFolder();
+        $this->addFixtureModule('Screens');
+    }
+
+    private function run_screens(): void
+    {
+        app(ModuleManager::class)->enable('screens');
+        $this->bootModules();
+        app(AbilityRegistry::class)->defineGates();
+        app(SiteAccess::class)->forget();
+    }
+
+    private function memberAs(string $role): User
+    {
+        $user = User::factory()->create();
+        SiteUser::query()->where('user_id', $user->id)->update(['role_id' => Role::builtIn($role)->id]);
+        app(SiteAccess::class)->forget();
+
+        return $user;
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function changeManifest(array $changes): void
+    {
+        $file = $this->modulesPath.'/Screens/module.json';
+        File::put($file, json_encode([...json_decode(File::get($file), true), ...$changes]));
+    }
+
+    public function test_the_host_hands_a_page_to_an_account_that_holds_its_ability()
+    {
+        $this->run_screens();
+        $admin = $this->memberAs(Role::ADMINISTRATOR);
+
+        $this->actingAs($admin)->get(self::URL)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('admin/modules/Page')
+            ->where('module.slug', 'screens')
+            ->where('page.title', 'Overview')
+            ->where('src', url('_modules/screens/page.js').'?v=1.2.0')
+            ->where('stylesheet', url('_modules/screens/page.css').'?v=1.2.0')
+            ->where('component', 'Overview')
+            ->where('props.greeting', 'Hello, '.$admin->name)
+            ->where('problem', null)
+            ->where('modulePages.0.href', self::URL)
+            ->where('modulePages.0.icon', 'images')
+            ->where('modulePages.0.group', 'Content')
+        );
+    }
+
+    public function test_an_account_without_the_ability_is_refused_and_sees_no_item()
+    {
+        $this->run_screens();
+        $viewer = $this->memberAs(Role::VIEWER);
+
+        $this->actingAs($viewer)->get(self::URL)->assertForbidden();
+        $this->actingAs($viewer)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('modulePages', []));
+    }
+
+    public function test_a_guest_is_sent_to_sign_in()
+    {
+        $this->run_screens();
+
+        $this->get(self::URL)->assertRedirect(route('login'));
+    }
+
+    public function test_a_page_that_is_not_listed_or_whose_module_is_off_is_not_found()
+    {
+        $admin = $this->memberAs(Role::ADMINISTRATOR);
+
+        $this->actingAs($admin)->get(self::URL)->assertNotFound();
+
+        $this->run_screens();
+
+        $this->actingAs($admin)->get('/admin/pages/screens/other')->assertNotFound();
+        $this->actingAs($admin)->get('/admin/pages/other/overview')->assertNotFound();
+    }
+
+    public function test_safe_mode_has_no_pages()
+    {
+        app(ModuleManager::class)->enable('screens');
+        config(['modules.safe_mode' => true]);
+        $this->bootModules();
+
+        $this->actingAs($this->memberAs(Role::ADMINISTRATOR))->get(self::URL)->assertNotFound();
+    }
+
+    public function test_a_page_built_for_a_newer_ui_is_not_loaded()
+    {
+        $this->changeManifest(['ui' => 2]);
+        $this->run_screens();
+
+        $this->actingAs($this->memberAs(Role::ADMINISTRATOR))->get(self::URL)->assertInertia(fn (Assert $page) => $page
+            ->where('src', null)
+            ->where('stylesheet', null)
+            ->where('problem', 'The Screens module needs a newer StarSystem.')
+        );
+    }
+
+    public function test_data_that_fails_to_load_is_reported_and_the_script_is_not_loaded()
+    {
+        $this->run_screens();
+
+        $this->actingAs($this->memberAs(Role::ADMINISTRATOR))->get(self::URL.'?fail=1')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('src', null)
+            ->where('problem', 'This page could not load its data. It comes from the Screens module.')
+        );
+    }
+}

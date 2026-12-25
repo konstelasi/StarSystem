@@ -23,7 +23,7 @@ export class FileApiError extends Error {
 }
 
 /** Laravel's encrypted CSRF cookie, which it accepts as X-XSRF-TOKEN. */
-function xsrfToken(): string {
+export function xsrfToken(): string {
     const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
 
     return match ? decodeURIComponent(match[1]) : '';

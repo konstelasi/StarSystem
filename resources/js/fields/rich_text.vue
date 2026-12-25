@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WritingHelp from '@/components/ai/WritingHelp.vue';
 import RichTextEditor from '@/fields/editors/RichTextEditor.vue';
 import FieldShell from '@/fields/parts/FieldShell.vue';
 import { asString } from '@/fields/support';
@@ -21,6 +22,12 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
             :invalid="invalid"
             :described-by="describedBy"
             @update:model-value="emit('update:modelValue', $event)"
+        />
+        <WritingHelp
+            :field="field"
+            :text="asString(modelValue)"
+            :disabled="disabled"
+            @accept="emit('update:modelValue', $event)"
         />
     </FieldShell>
 </template>
