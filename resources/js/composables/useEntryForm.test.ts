@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vite-plus/test';
+import { nextTick } from 'vue';
 import { useEntryForm } from '@/composables/useEntryForm';
 import type { ModelSchemaJson } from '@/types/schema';
 
@@ -30,6 +31,47 @@ test('a refused save keeps what was typed and shows why', () => {
     expect(errors.value).toEqual({ website: 'Enter a full address.' });
 });
 
+const shop = {
+    ...schema,
+    fields: [
+        { uuid: 'a', key: 'title', type: 'text', settings: {} },
+        { uuid: 'b', key: 'slug', type: 'text', settings: { fill_from: 'a' } },
+    ],
+} as unknown as ModelSchemaJson;
+
+test('an address follows the title until somebody changes it', () => {
+    const { values, updateValue } = useEntryForm(shop);
+
+    updateValue('title', 'Roti');
+    updateValue('title', 'Roti sobek');
+    expect(values.value.slug).toBe('roti-sobek');
+
+    updateValue('slug', 'bread');
+    updateValue('title', 'Roti tawar');
+    expect(values.value.slug).toBe('bread');
+
+    updateValue('slug', '');
+    updateValue('title', 'Roti manis');
+    expect(values.value.slug).toBe('roti-manis');
+});
+
+test('an address that is stored never follows a new title', () => {
+    const stored = { title: 'Roti', slug: 'roti' };
+    const { values, updateValue, takeTheirs } = useEntryForm(shop, stored, 1);
+
+    updateValue('title', 'Bread');
+    expect(values.value.slug).toBe('roti');
+
+    takeTheirs({ title: 'Roti' }, 2);
+    updateValue('title', 'Roti sobek');
+    expect(values.value.slug).toBe('roti-sobek');
+
+    // Saved with that address, which others may use from now on.
+    takeTheirs({ title: 'Roti sobek', slug: 'roti-sobek' }, 3);
+    updateValue('title', 'Bread');
+    expect(values.value.slug).toBe('roti-sobek');
+});
+
 const article = {
     ...schema,
     fields: ['title', 'body'].map((key) => ({
@@ -51,6 +93,25 @@ function refused() {
 
     return form;
 }
+
+test('a page that stays open hears of a save after it has the new entry', async () => {
+    visit.mockClear();
+
+    const { submit } = useEntryForm(article, { title: 'One' }, 1);
+    const saved = vi.fn();
+
+    submit('/entries/1', 'put', saved);
+
+    const options = visit.mock.calls[0][1];
+
+    expect(options.preserveState).toBe(true);
+
+    options.onSuccess();
+    expect(saved).not.toHaveBeenCalled();
+
+    await nextTick();
+    expect(saved).toHaveBeenCalledOnce();
+});
 
 const theirs = { title: 'Theirs', body: 'Second' };
 

@@ -3,6 +3,7 @@
 namespace App\Api\Content;
 
 use App\Api\Refusal;
+use App\Entries\AddressFill;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
 use App\Entries\EntryManager;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\PublicAccess\PublishRefusal;
 use App\PublicAccess\PublishRule;
 use App\Schema\FieldTypes\Core\RelationType;
+use App\Schema\FieldTypes\FieldTypeRegistry;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use StarDust\Read\Entry;
@@ -51,6 +53,7 @@ final class EntryInput
         private readonly EntryChecks $checks,
         private readonly EntryFiles $files,
         private readonly PublishRule $publishing,
+        private readonly FieldTypeRegistry $types,
     ) {}
 
     /**
@@ -78,6 +81,13 @@ final class EntryInput
                 continue;
             }
 
+            // Nothing can check it without the module that adds the type.
+            if (! $this->types->has($field->type) && $value != ($stored?->fields[$field->key] ?? null)) {
+                $errors[] = self::error([$field->key], "{$field->label} comes from a module that is switched off, so it can't be changed.");
+
+                continue;
+            }
+
             [$read, $wrong] = $this->values->in($field, $value);
 
             if ($wrong === []) {
@@ -99,6 +109,10 @@ final class EntryInput
                 $wrongKeys[] = $field->key;
                 unset($given[$field->key]);
             }
+        }
+
+        if ($stored === null) {
+            $given = AddressFill::fill($model, $given);
         }
 
         // A new entry is checked whole, so an empty required field is found. A

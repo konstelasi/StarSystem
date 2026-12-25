@@ -1,24 +1,36 @@
 <script setup lang="ts">
-import { Puzzle } from '@lucide/vue';
+import { computed } from 'vue';
+import { valueText } from '@/fields/display';
 import FieldShell from '@/fields/parts/FieldShell.vue';
 import type { FieldRendererProps } from '@/fields/support';
+import { neededModule } from '@/lib/missingModules';
 
-// Fallback for types without a renderer, e.g. a module that isn't loaded.
-defineProps<FieldRendererProps>();
+/**
+ * A field whose type isn't there, as when its module is switched off. The
+ * value is shown as text, and saving the entry leaves it as it is.
+ */
+const props = defineProps<FieldRendererProps>();
 defineEmits<{ 'update:modelValue': [value: unknown] }>();
+
+const text = computed(() => valueText(props.field, props.modelValue));
 </script>
 
 <template>
-    <FieldShell v-slot="{ id }" :field="field" :error="error">
-        <div
+    <FieldShell
+        v-slot="{ id }"
+        :field="field"
+        :error="error"
+        label-mode="group"
+    >
+        <p
+            v-if="text"
             :id="id"
-            class="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground"
+            class="rounded-md border bg-muted/50 px-3 py-2 text-sm break-words whitespace-pre-line"
         >
-            <Puzzle class="size-4 shrink-0" aria-hidden="true" />
-            <p>
-                “{{ field.type }}” fields can't be shown here. The module that
-                provides them may be turned off.
-            </p>
-        </div>
+            {{ text }}
+        </p>
+        <p class="text-sm text-muted-foreground">
+            {{ neededModule(field.type) }} is needed to change this.
+        </p>
     </FieldShell>
 </template>

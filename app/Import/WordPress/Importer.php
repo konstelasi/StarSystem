@@ -4,6 +4,7 @@ namespace App\Import\WordPress;
 
 use App\Access\AbilityRegistry;
 use App\Access\SiteAccess;
+use App\Entries\AddressFill;
 use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
 use App\Files\File;
@@ -386,6 +387,8 @@ final class Importer
         if ($slugKey !== null && isset($input[$slugKey])) {
             $input[$slugKey] = $this->unique($model, $slugKey, $row, $input);
         }
+
+        $input = AddressFill::fill($model, $input);
 
         if ($model->fields->contains(fn ($field) => $field->required && ($input[$field->key] ?? null) === null)) {
             $notes[] = 'Some required fields are empty. Fill them in when you next edit it.';

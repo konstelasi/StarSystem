@@ -40,13 +40,16 @@ final class ModelPlanner
     public function create(string $slug, string $label, ?User $by): SaveResult
     {
         $fields = [];
+        $title = (string) Str::uuid();
 
         foreach (self::SOURCES as $key => $source) {
             $fields[] = new FieldSpec(
-                uuid: (string) Str::uuid(),
+                uuid: $key === 'title' ? $title : (string) Str::uuid(),
                 key: $key,
                 label: $source['label'],
                 type: $source['type'],
+                // For the entries written by hand after the import.
+                settings: $key === 'slug' ? ['fill_from' => $title] : [],
                 filterable: $source['filterable'],
                 shownInList: in_array($key, ['title', 'date', 'published'], true),
             );

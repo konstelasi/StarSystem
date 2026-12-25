@@ -83,6 +83,9 @@ class ImportRunnerTest extends TestCase
         $this->assertNotNull($pages);
         $models = ['post' => $posts, 'page' => $pages];
 
+        // For whoever writes the next post by hand.
+        $this->assertSame($posts->fields->firstWhere('key', 'title')?->id, $posts->fields->firstWhere('key', 'slug')?->settings['fill_from'] ?? null);
+
         $import = $this->scanned();
         $this->begin($import, $models, ['old.example.com']);
 

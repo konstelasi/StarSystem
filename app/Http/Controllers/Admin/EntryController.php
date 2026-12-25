@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\AddressFill;
 use App\Entries\CheckedRestore;
 use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
+use App\Entries\EntryFormProps;
 use App\Entries\EntryLinks;
 use App\Entries\EntryList;
 use App\Entries\EntryManager;
@@ -299,7 +301,7 @@ class EntryController extends Controller
         ]);
     }
 
-    public function create(Request $request, SchemaModel $model): Response
+    public function create(Request $request, SchemaModel $model, EntryFormProps $form): Response
     {
         return Inertia::render('admin/entries/Create', [
             'model' => ['id' => $model->id, 'label' => $model->label],
@@ -307,7 +309,7 @@ class EntryController extends Controller
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
             // Why nothing can be created here, on a model where all is public.
             'refused' => $this->publishing->problems($model, [], null, $this->user($request))[''][0] ?? null,
-            'fieldComponents' => (object) $this->types->components(),
+            ...$form->for($model),
             'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, null), $request)],
         ]);
     }
@@ -315,14 +317,14 @@ class EntryController extends Controller
     public function store(Request $request, SchemaModel $model): RedirectResponse
     {
         try {
-            $this->writes->run($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
+            $entry = $this->writes->run($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
         } catch (LockTimeoutException) {
             throw ValidationException::withMessages(['form' => 'Someone else is saving entries of this model. Try again in a moment.']);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry created.']);
 
-        return to_route('admin.models.entries.index', $model);
+        return to_route('admin.models.entries.edit', ['model' => $model, 'entry' => $entry]);
     }
 
     /**
@@ -330,7 +332,7 @@ class EntryController extends Controller
      * form turns them into what each input expects (see formValue() in
      * resources/js/fields).
      */
-    public function edit(Request $request, SchemaModel $model, int $entry): Response|RedirectResponse
+    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form): Response|RedirectResponse
     {
         $found = $this->entryOr404($model, $entry);
 
@@ -346,7 +348,7 @@ class EntryController extends Controller
         return Inertia::render('admin/entries/Edit', [
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
-            'fieldComponents' => (object) $this->types->components(),
+            ...$form->for($model),
             'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, $found->id), $request)],
             'entry' => [
                 'id' => $found->id,
@@ -355,6 +357,7 @@ class EntryController extends Controller
                 'version' => $this->entries->version($found),
                 'created_at' => $found->createdAt->format(DATE_ATOM),
                 'author' => $this->author($this->entries->createdBy($found), $names),
+                'saved_at' => $this->entries->savedAt($found)?->format(DATE_ATOM),
                 'saved_by' => $savedBy === null ? null : ($names[$savedBy] ?? null),
                 // Whether this account may save changes to this entry.
                 'can_update' => $mayEdit && $refused === null,
@@ -403,7 +406,7 @@ class EntryController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry saved.']);
 
-        return to_route('admin.models.entries.index', $model);
+        return to_route('admin.models.entries.edit', ['model' => $model, 'entry' => $entry]);
     }
 
     /**
@@ -563,6 +566,10 @@ class EntryController extends Controller
 
         foreach ($kept as $key) {
             Arr::forget($input, "fields.{$key}");
+        }
+
+        if ($stored === null && is_array($input['fields'] ?? null)) {
+            $input['fields'] = AddressFill::fill($model, $input['fields']);
         }
 
         $validated = Validator::make($input, $rules)->validate();

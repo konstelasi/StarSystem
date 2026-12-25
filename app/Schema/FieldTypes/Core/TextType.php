@@ -39,7 +39,20 @@ class TextType extends FieldType
             Setting::text('placeholder', 'Placeholder'),
             Setting::text('default', 'Default value'),
             Setting::number('max_length', 'Maximum length', null, 'Leave empty to allow up to 4096 characters.', ['nullable', 'integer', 'min:1', 'max:'.self::MAX_LENGTH]),
+            Setting::field('fill_from', 'Fill in from', 'While this field is empty, it takes the text of the other field in the form of an address, such as roti-sobek.'),
         ];
+    }
+
+    /**
+     * The id of the field a text field fills itself in from, or null.
+     *
+     * @param  array<array-key, mixed>|null  $settings  As stored on the field.
+     */
+    public static function fillFrom(?array $settings): ?string
+    {
+        $from = $settings['fill_from'] ?? null;
+
+        return is_string($from) && $from !== '' ? strtolower($from) : null;
     }
 
     public function storage(array $settings): array
