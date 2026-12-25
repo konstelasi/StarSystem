@@ -226,6 +226,7 @@ const saveState = computed(() => {
             :at="keptText.at"
             :saved-since="keptText.savedSince"
             :labels="keptText.labels"
+            :more="keptText.more"
             :disabled="processing"
             @put-back="answerKept(true)"
             @discard="answerKept(false)"

@@ -80,7 +80,7 @@ export function useEntryForm(
     });
     useLeaveGuard(dirty, LEAVE_MESSAGE, keeper.left);
 
-    /** What an earlier visit typed and never saved, until it is answered. */
+    /** What earlier visits typed and never saved, one at a time until answered. */
     const keptText = computed(() => {
         const text = keeper.found.value;
 
@@ -93,6 +93,7 @@ export function useEntryForm(
                   labels: schema.fields
                       .filter((field) => field.key in text.fields)
                       .map((field) => field.label),
+                  more: keeper.more.value,
               };
     });
 

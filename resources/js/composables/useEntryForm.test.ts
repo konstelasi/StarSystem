@@ -426,6 +426,43 @@ test('a save leaves earlier text nobody answered about', async () => {
     });
 });
 
+test('typing before answering keeps the earlier text beside the new', async () => {
+    const stored = { title: 'Roti', slug: 'roti' };
+    left({ slug: 'old' }, 1);
+    open(stored, 1).updateValue('slug', 'new');
+    await wait();
+
+    // The tab is dropped here, and the next visit asks about both.
+    const later = open(stored, 1);
+
+    expect(later.keptText.value?.more).toBe(true);
+    later.putBack();
+    expect(later.values.value.slug).toBe('new');
+    expect(later.keptText.value?.more).toBe(false);
+    later.putBack();
+    expect(later.values.value.slug).toBe('old');
+    expect(later.keptText.value).toBeNull();
+});
+
+test('each of two kept texts is thrown away on its own', async () => {
+    const stored = { title: 'Roti', slug: 'roti' };
+    left({ slug: 'old' }, 1);
+    open(stored, 1).updateValue('title', 'Bread');
+    await wait();
+
+    const later = open(stored, 1);
+
+    later.discardKept();
+    expect(later.keptText.value).not.toBeNull();
+    expect(kept(KEY)?.fields).toEqual({
+        slug: { type: 'text', value: 'old' },
+    });
+
+    later.discardKept();
+    expect(later.keptText.value).toBeNull();
+    expect(kept(KEY)).toBeNull();
+});
+
 test('a tab put away keeps the last keystrokes at once', async () => {
     const { updateValue } = open();
 

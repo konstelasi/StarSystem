@@ -151,6 +151,7 @@ function save() {
             v-if="keptText"
             :at="keptText.at"
             :saved-since="false"
+            :more="keptText.more"
             :disabled="processing"
             @put-back="answerKept(true)"
             @discard="answerKept(false)"

@@ -1,5 +1,11 @@
 import { useEventListener } from '@vueuse/core';
-import { getCurrentScope, onScopeDispose, shallowRef, watch } from 'vue';
+import {
+    computed,
+    getCurrentScope,
+    onScopeDispose,
+    shallowRef,
+    watch,
+} from 'vue';
 import type { Ref } from 'vue';
 import { clearedSince, forget, forgetOld, keep, kept } from '@/lib/keptText';
 import type { KeptText } from '@/lib/keptText';
@@ -28,12 +34,16 @@ const same = (one: unknown, other: unknown) =>
     JSON.stringify(one) === JSON.stringify(other);
 
 /**
- * Keeps what a form holds and the server doesn't, and offers what an earlier
- * visit left. Without `keeping` it does nothing.
+ * Keeps what a form holds and the server doesn't, and offers what earlier
+ * visits left. Text stays until somebody answers about it, so what is typed
+ * meanwhile is kept beside it. Without `keeping` it does nothing.
  */
 export function useKeptText(keeping: Keeping | undefined, form: Form) {
     const openedAt = Date.now();
+    // What nobody has answered about, newest first, and the one asked about now.
+    const waiting = shallowRef<KeptText[]>([]);
     const found = shallowRef<KeptText | null>(null);
+    const more = computed(() => waiting.value.length > 1);
     let timer: ReturnType<typeof setTimeout> | null = null;
     // Whether the store holds what is in this form.
     let wrote = false;
@@ -63,6 +73,25 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         }
     }
 
+    /** Puts this form's text, if any, over the texts still waiting. */
+    function store(own: KeptText | null) {
+        if (keeping === undefined) {
+            return;
+        }
+
+        const [newest, ...earlier] =
+            own === null ? waiting.value : [own, ...waiting.value];
+
+        if (newest === undefined || clearedSince(openedAt)) {
+            forget(keeping.key);
+        } else {
+            keep(keeping.key, {
+                ...newest,
+                earlier: earlier.length > 0 ? earlier : undefined,
+            });
+        }
+    }
+
     function write() {
         cancel();
 
@@ -77,7 +106,8 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
             return;
         }
 
-        keep(keeping.key, {
+        store({
+            v: 1,
             at: Date.now(),
             version: form.version.value ?? null,
             fields,
@@ -92,27 +122,11 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         }
     }
 
-    function drop() {
-        cancel();
-
-        if (keeping !== undefined) {
-            forget(keeping.key);
-        }
-
-        wrote = false;
-    }
-
-    /** Removes what this form kept. Earlier text nobody answered about stays. */
+    /** Removes what this form kept. Text nobody answered about stays. */
     function dropOwn() {
-        drop();
-
-        if (
-            keeping !== undefined &&
-            found.value !== null &&
-            !clearedSince(openedAt)
-        ) {
-            keep(keeping.key, found.value);
-        }
+        cancel();
+        store(null);
+        wrote = false;
     }
 
     /**
@@ -132,6 +146,18 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         );
     }
 
+    /** Asks about the first of these that still has something to put back. */
+    function offer(texts: KeptText[]) {
+        waiting.value = texts.filter(
+            (text) => Object.keys(usable(text)).length > 0,
+        );
+
+        const [text] = waiting.value;
+
+        found.value =
+            text === undefined ? null : { ...text, fields: usable(text) };
+    }
+
     if (keeping !== undefined) {
         forgetOld();
 
@@ -139,11 +165,11 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         const text = kept(keeping.key);
 
         if (text !== null) {
-            const fields = usable(text);
+            const { earlier = [], ...newest } = text;
 
-            if (Object.keys(fields).length > 0) {
-                found.value = { ...text, fields };
-            } else {
+            offer([newest, ...earlier]);
+
+            if (found.value === null) {
                 forget(keeping.key);
             }
         }
@@ -192,17 +218,17 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
             form.values.value[key] = value;
         }
 
-        found.value = null;
+        offer(waiting.value.slice(1));
         // It is in the store and now in the form.
         wrote = true;
 
         return { keys: Object.keys(fields), extra: text.extra };
     }
 
-    /** Removes the earlier text. What is typed now is still kept. */
+    /** Removes the text asked about. What is typed now is still kept. */
     function discard() {
-        found.value = null;
-        drop();
+        offer(waiting.value.slice(1));
+        dropOwn();
         write();
     }
 
@@ -225,5 +251,5 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         cancel();
     }
 
-    return { found, write, putBack, discard, saved, left, stop };
+    return { found, more, write, putBack, discard, saved, left, stop };
 }

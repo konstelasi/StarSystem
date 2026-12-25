@@ -17,6 +17,8 @@ export type KeptText = {
     fields: Record<string, { type: string; value: unknown }>;
     /** What goes with a save beside the fields. */
     extra: Record<string, unknown>;
+    /** Older text of the same place that nobody has answered about, newest first. */
+    earlier?: KeptText[];
 };
 
 const PREFIX = 'starsystem.kept.';
@@ -76,7 +78,18 @@ export function kept(key: string): KeptText | null {
         const text: unknown = JSON.parse(stored);
 
         if (readable(text)) {
-            return text;
+            const { earlier: all, ...newest } = text;
+            const before = Array.isArray(all) ? all : [];
+            const earlier = before.filter(readable);
+            const left =
+                earlier.length > 0 ? { ...newest, earlier } : { ...newest };
+
+            // Each has its own seven days, so newer text holds none back.
+            if (earlier.length < before.length) {
+                keep(key, left);
+            }
+
+            return left;
         }
     } catch {
         // Not text this can read.

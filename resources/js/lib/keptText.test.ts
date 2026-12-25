@@ -43,6 +43,17 @@ test('text is kept for seven days', () => {
     expect(localStorage.length).toBe(0);
 });
 
+test('newer text does not keep older text past its seven days', () => {
+    const older = { v: 1 as const, ...text, at: text.at - 86400000 };
+
+    keep(KEY, { ...text, earlier: [older] });
+    expect(kept(KEY)?.earlier).toEqual([older]);
+
+    vi.advanceTimersByTime(6 * 86400000);
+    expect(kept(KEY)).toEqual({ v: 1, ...text });
+    expect(localStorage.getItem(KEY)).not.toContain('earlier');
+});
+
 test('old text goes even when its form is never opened again', () => {
     keep(KEY, { ...text, at: text.at - 8 * 24 * 60 * 60 * 1000 });
     keep(keptKey(3, 7, 'new'), text);
