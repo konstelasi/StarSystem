@@ -20,6 +20,7 @@ final class FrontendRoute
      * @param  bool  $list  Whether the address itself lists the model's entries.
      * @param  string|null  $descriptionField  The uuid of the field that describes an entry to search engines and in shared links. Null takes the start of its text.
      * @param  string|null  $imageField  The uuid of the file field that holds its picture there. Null takes the first picture it has.
+     * @param  string|null  $menuField  The uuid of the checkbox that puts a page at the root address in the menu. Null puts none there.
      */
     public function __construct(
         public readonly int $modelId,
@@ -31,6 +32,7 @@ final class FrontendRoute
         public readonly string $label,
         public readonly ?string $descriptionField = null,
         public readonly ?string $imageField = null,
+        public readonly ?string $menuField = null,
     ) {}
 
     /**
@@ -54,11 +56,12 @@ final class FrontendRoute
             label: $text('label'),
             descriptionField: $optional('description_field'),
             imageField: $optional('image_field'),
+            menuField: $optional('menu_field'),
         );
     }
 
     /**
-     * @return array{model_id: int, path: string, slug_field: string, title_field: string, list: bool, home_slug: string|null, label: string, description_field: string|null, image_field: string|null}
+     * @return array{model_id: int, path: string, slug_field: string, title_field: string, list: bool, home_slug: string|null, label: string, description_field: string|null, image_field: string|null, menu_field: string|null}
      */
     public function toArray(): array
     {
@@ -72,15 +75,16 @@ final class FrontendRoute
             'label' => $this->label,
             'description_field' => $this->descriptionField,
             'image_field' => $this->imageField,
+            'menu_field' => $this->menuField,
         ];
     }
 
     /**
-     * The same row with other fields for the description and the picture.
+     * The same row with other fields for the choices that may be left empty.
      */
-    public function describedBy(?string $descriptionField, ?string $imageField): self
+    public function withOptionalFields(?string $descriptionField, ?string $imageField, ?string $menuField): self
     {
-        return new self($this->modelId, $this->path, $this->slugField, $this->titleField, $this->list, $this->homeSlug, $this->label, $descriptionField, $imageField);
+        return new self($this->modelId, $this->path, $this->slugField, $this->titleField, $this->list, $this->homeSlug, $this->label, $descriptionField, $imageField, $menuField);
     }
 
     public function isRoot(): bool

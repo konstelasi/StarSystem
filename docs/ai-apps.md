@@ -41,6 +41,14 @@ Your site asks before it lets the app in. The page names the address the app com
 
 An app can never delete anything for good or empty the trash. It can't change people, roles, models or settings either.
 
+## Change something that is already online
+
+An app that may edit but not publish can't change a published entry, because visitors would see the change at once. It suggests the change instead. Ask it to "correct our closing time wherever it says 9", and it hands in one suggestion for each page that is wrong.
+
+The dashboard lists them under "Waiting for you". On the entry you see the difference and the app's reason, and you choose **Accept and save** or **Dismiss**. Accepting is your own save, so it passes the same checks as typing the change yourself. A suggestion can't be accepted once somebody has changed one of its fields. One that nobody decides on is deleted after 90 days, and one app can have 50 waiting.
+
+Read the difference before you accept it. A sentence hidden in a page could steer what an app suggests, and accepting puts it online under your name.
+
 ## Good to know
 
 What the app reads goes to the company that runs it. If a model holds things such as customers' addresses, leave it unticked.

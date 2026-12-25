@@ -6,6 +6,7 @@ import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryConflict from '@/components/entries/EntryConflict.vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
 import EntryPageBody from '@/components/entries/EntryPageBody.vue';
+import EntryProposals from '@/components/entries/EntryProposals.vue';
 import EntryHistory from '@/components/entries/EntryHistory.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -41,6 +42,8 @@ const props = defineProps<{
     };
     values: Record<string, unknown>;
     publishLocked: string | null;
+    /** Changes to this entry that wait for a person, oldest first. */
+    proposals: InstanceType<typeof EntryProposals>['$props']['proposals'];
     /** The names of the files these values point at, by uuid. */
     files: Record<string, string>;
     /** How the entries this one links to read, by field key, then entry id. */
@@ -176,6 +179,17 @@ const saveState = computed(() => {
         <p v-else-if="entry.published" class="text-sm text-muted-foreground">
             This entry is published, so what you save is public at once.
         </p>
+
+        <EntryProposals
+            :proposals="proposals"
+            :schema="schema"
+            :names="names"
+            :model-id="model.id"
+            :entry-id="entry.id"
+            :published="entry.published"
+            :may-dismiss="canUpdate || entry.refused !== null"
+            :unsaved="dirty"
+        />
 
         <EntryConflict
             v-if="conflict"

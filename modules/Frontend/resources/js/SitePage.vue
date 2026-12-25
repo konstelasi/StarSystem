@@ -26,7 +26,9 @@ import {
     addressFields,
     descriptionFields,
     entryAddress,
+    forSaving,
     imageFields,
+    menuFields,
     newRoute,
     titleFields,
     withModel,
@@ -150,7 +152,10 @@ function mark(field: SiteField): string {
 }
 
 function save() {
-    form.put(props.save_url, { preserveScroll: true });
+    form.transform((data) => ({
+        ...data,
+        routes: data.routes.map(forSaving),
+    })).put(props.save_url, { preserveScroll: true });
 }
 </script>
 
@@ -581,6 +586,49 @@ function save() {
                                             : String(value))
                             "
                         />
+                    </div>
+
+                    <div v-if="route.path === ''" class="frontend-field">
+                        <Label :for="`menu-${position}`"
+                            >Box that puts a page in the menu (optional)</Label
+                        >
+                        <Select
+                            v-if="
+                                menuFields(modelOf(route.model_id)).length > 0
+                            "
+                            :model-value="route.menu_field ?? AUTOMATIC"
+                            @update:model-value="
+                                (value) => (route.menu_field = picked(value))
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`menu-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="AUTOMATIC">
+                                    None
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="field in menuFields(
+                                        modelOf(route.model_id),
+                                    )"
+                                    :key="field.uuid"
+                                    :value="field.uuid"
+                                >
+                                    {{ mark(field) }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p class="frontend-note">
+                            {{
+                                menuFields(modelOf(route.model_id)).length > 0
+                                    ? 'Pages with this box ticked are listed in the menu, oldest first, up to 8.'
+                                    : 'Add a tick box to the model and make it filterable to use this.'
+                            }}
+                        </p>
                     </div>
 
                     <InputError :message="form.errors[`routes.${position}`]" />

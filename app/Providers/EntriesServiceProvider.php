@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Entries\Console\PruneVersionsCommand;
 use App\Entries\Console\PurgeTrashCommand;
+use App\Entries\EntryProposals;
 use App\Entries\HtmlCleaner;
 use App\Entries\TrashPurger;
 use App\Entries\VersionPruner;
@@ -20,7 +21,7 @@ class EntriesServiceProvider extends ServiceProvider
 
     /**
      * Load the entries admin's routes into the web group, and empty the
-     * trash and remove old versions daily.
+     * trash and remove old versions and proposals daily.
      */
     public function boot(): void
     {
@@ -32,6 +33,11 @@ class EntriesServiceProvider extends ServiceProvider
         $this->callAfterResolving(DailyJobs::class, fn (DailyJobs $jobs) => $jobs->add(
             'entries:prune-versions',
             fn () => app(VersionPruner::class)->prune(),
+        ));
+
+        $this->callAfterResolving(DailyJobs::class, fn (DailyJobs $jobs) => $jobs->add(
+            'entries:prune-proposals',
+            fn () => app(EntryProposals::class)->prune(),
         ));
 
         if ($this->app->runningInConsole()) {
