@@ -8,6 +8,7 @@ use App\Api\Content\CallerView;
 use App\Api\Content\ContentFiles;
 use App\Api\Content\ContentReader;
 use App\Api\Refusal;
+use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Sites\CurrentSite;
 
@@ -135,7 +136,7 @@ final class ReadingTools
         }
 
         $model = $this->model($name);
-        $rich = $model->fields->where('type', 'rich_text')->pluck('key')->all();
+        $rich = $model->fields->where('type', 'rich_text')->map(fn (SchemaField $field) => $field->key)->all();
         $this->mustHave($model, $fields);
 
         $found = [];
@@ -149,7 +150,7 @@ final class ReadingTools
             foreach ($page['data'] as $entry) {
                 $values = (array) $entry['fields'];
 
-                if (self::holds($values, $rich, $words)) {
+                if (self::holds($values, array_values($rich), $words)) {
                     $found[] = $fields === null ? $entry : [...$entry, 'fields' => (object) array_intersect_key($values, array_flip($fields))];
                 }
             }

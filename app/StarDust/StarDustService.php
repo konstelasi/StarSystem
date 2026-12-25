@@ -368,6 +368,7 @@ class StarDustService
      *
      * @throws EntryNotFoundException when the entry
      *                                doesn't exist, belongs to another site, or is already deleted
+     * @throws UncoercibleSlotValueException when a value no longer fits its field
      */
     public function updateEntry(int $modelId, int $entryId, array $fields): EntryWriteResult
     {

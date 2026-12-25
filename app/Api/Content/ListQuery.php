@@ -290,10 +290,10 @@ final class ListQuery
     public function indexed(SchemaModel $model): array
     {
         // Asked once for a query that names several fields.
-        return $this->remembered[$model->id] ??= array_values(array_map(
+        return $this->remembered[$model->id] ??= array_map(
             fn ($field) => $field->name,
             $this->stardust->describeModel($model->stardust_model_id)?->indexedFields() ?? [],
-        ));
+        );
     }
 
     /** @var array<int, list<string>> */

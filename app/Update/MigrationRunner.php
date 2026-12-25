@@ -92,6 +92,7 @@ class MigrationRunner
      */
     private function recover(): void
     {
+        /** @var array{migration: string, tables: array<string, array{columns: list<string>, indexes: list<string>, foreign: list<string>}|null>}|null $note What write() stored. */
         $note = json_decode((string) @file_get_contents($this->notePath), true);
 
         if (! is_array($note)) {
@@ -132,7 +133,7 @@ class MigrationRunner
     private function shape(string $table): array
     {
         return [
-            'columns' => Schema::getColumnListing($table),
+            'columns' => array_values(Schema::getColumnListing($table)),
             'indexes' => array_column(Schema::getIndexes($table), 'name'),
             'foreign' => array_column(Schema::getForeignKeys($table), 'name'),
         ];

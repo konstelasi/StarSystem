@@ -56,7 +56,7 @@ class OwnerRecoveryController extends Controller
             'folder' => 'storage/app',
             'minutes' => self::MINUTES,
             'email' => $owner?->email,
-            'passwordRules' => Password::defaults()?->toPasswordRulesString(),
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
     }
 

@@ -115,6 +115,6 @@ class UrlGuard
             }
         }
 
-        return array_values($ips);
+        return $ips;
     }
 }

@@ -6,6 +6,7 @@ use App\Models\SchemaModel;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * Lets one request of a model at a time go from its entry checks to its
@@ -26,6 +27,7 @@ final class CheckedWrites
      * @return T
      *
      * @throws LockTimeoutException when others keep it for 10 seconds.
+     * @throws Throwable what the work throws.
      */
     public function run(SchemaModel $model, Closure $work): mixed
     {

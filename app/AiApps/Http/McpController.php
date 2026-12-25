@@ -49,10 +49,11 @@ final class McpController
             return $this->refuse($e->getStatusCode(), (array) $e->render()->getData(), $e->getHeaders(), $address, $sentKey);
         }
 
-        $message = null;
+        $id = null;
 
         try {
             $message = Message::read($this->body($request));
+            $id = $message->id;
 
             if ($message->isNotification()) {
                 return new Response('', 202);
@@ -60,15 +61,15 @@ final class McpController
 
             $tools = app()->make(SiteTools::class, ['caller' => $caller, 'address' => $address]);
 
-            return $this->json(['jsonrpc' => '2.0', 'id' => $message->id, 'result' => $this->server->answer($message, $request->headers, $tools)]);
+            return $this->json(['jsonrpc' => '2.0', 'id' => $id, 'result' => $this->server->answer($message, $request->headers, $tools)]);
         } catch (Refusal $e) {
             return $this->refuse($e->status, $e->body(), $e->headers, $address, $sentKey);
         } catch (RpcError $e) {
-            return $this->json($e->toArray($message?->id), $e->status);
+            return $this->json($e->toArray($id), $e->status);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->json((new RpcError(RpcError::INTERNAL, 'Something failed in StarSystem. The error log of the site says what.', 500))->toArray($message?->id), 500);
+            return $this->json((new RpcError(RpcError::INTERNAL, 'Something failed in StarSystem. The error log of the site says what.', 500))->toArray($id), 500);
         }
     }
 

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\KeyAbility;
-use App\Access\SiteAccess;
 use App\AiApps\SignIn\ClientDocument;
 use App\AiApps\Tools\SaveLog;
 use App\Api\ApiKeys;
@@ -50,7 +49,6 @@ class ApiKeyController extends Controller
         private readonly ApiKeys $keys,
         private readonly KeyChoices $choices,
         private readonly SaveLog $saves,
-        private readonly SiteAccess $access,
         private readonly CurrentSite $site,
     ) {}
 
