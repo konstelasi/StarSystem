@@ -2,15 +2,13 @@ import { booleanSetting } from '@/fields/support';
 import type { FieldSpecJson } from '@/types/schema';
 
 /**
- * The value a new, empty entry starts with: the field's `default` setting
- * where the type has one, otherwise the type's empty value.
+ * The value of a field nothing has been entered in: unticked, no choice,
+ * or no text.
  */
-export function initialValue(field: FieldSpecJson): unknown {
-    const fallback = field.settings.default;
-
+function emptyValue(field: FieldSpecJson): unknown {
     switch (field.type) {
         case 'checkbox':
-            return fallback === true;
+            return false;
         case 'checkboxes':
             return [];
         case 'select':
@@ -23,13 +21,29 @@ export function initialValue(field: FieldSpecJson): unknown {
         case 'datetime':
             return null;
         default:
-            return typeof fallback === 'string' ? fallback : '';
+            return '';
     }
 }
 
 /**
+ * The value a new entry starts with: the field's `default` setting where
+ * the type has one, otherwise the type's empty value.
+ */
+export function initialValue(field: FieldSpecJson): unknown {
+    const fallback = field.settings.default;
+    const empty = emptyValue(field);
+
+    if (field.type === 'checkbox') {
+        return fallback === true;
+    }
+
+    return empty === '' && typeof fallback === 'string' ? fallback : empty;
+}
+
+/**
  * A stored value in the shape the field's input expects, for editing an
- * existing entry. A missing value starts as a new entry's would.
+ * existing entry. A missing value is shown empty, so that saving doesn't fill
+ * it with a default nobody chose.
  *
  * Three types are stored differently from how their inputs speak:
  * - checkbox: stored `1` or `0`, the input wants `true` or `false`.
@@ -41,7 +55,7 @@ export function initialValue(field: FieldSpecJson): unknown {
  */
 export function formValue(field: FieldSpecJson, stored: unknown): unknown {
     if (stored === null || stored === undefined) {
-        return initialValue(field);
+        return emptyValue(field);
     }
 
     switch (field.type) {

@@ -38,9 +38,19 @@ test('a stored date-only value keeps just the date', () => {
     ).toBe('2026-10-14');
 });
 
-test('a missing value starts empty, as in a new entry', () => {
+test('a missing value is shown empty', () => {
     expect(formValue(field('text'), undefined)).toBe('');
     expect(formValue(field('checkboxes'), null)).toEqual([]);
+});
+
+test('a default fills a new entry and never a stored one', () => {
+    const title = field('text', { default: 'Untitled' });
+    const published = field('checkbox', { default: true });
+
+    expect(initialValue(title)).toBe('Untitled');
+    expect(initialValue(published)).toBe(true);
+    expect(formValue(title, null)).toBe('');
+    expect(formValue(published, undefined)).toBe(false);
 });
 
 test('a relation starts empty as one id or a list, by its setting', () => {
