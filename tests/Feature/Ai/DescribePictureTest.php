@@ -99,6 +99,26 @@ class DescribePictureTest extends TestCase
         $this->assertLessThan(strlen($png), strlen($sent));
     }
 
+    public function test_a_picture_too_large_for_the_memory_is_refused_before_it_is_read()
+    {
+        $file = app(FileStore::class)->store($this->png(), '');
+        $file->forceFill(['size' => 10 * 1024 ** 3])->save();
+        $this->connectAi();
+        Http::fake(['*' => $this->anthropicAnswer(['text' => 'A red door.'])]);
+
+        // The answer must not depend on the limit of whoever runs the tests.
+        $limit = (string) ini_set('memory_limit', (string) (memory_get_usage(true) + 512 * 1024 ** 2));
+
+        try {
+            $response = $this->ask($file);
+        } finally {
+            ini_set('memory_limit', $limit);
+        }
+
+        $response->assertUnprocessable()->assertJsonPath('message', 'This picture is too large to send, and this server can\'t make it smaller. Upload a smaller copy to have it described.');
+        Http::assertNothingSent();
+    }
+
     public function test_only_a_picture_that_is_there_is_sent()
     {
         $pdf = app(FileStore::class)->store($this->pdf(), '');

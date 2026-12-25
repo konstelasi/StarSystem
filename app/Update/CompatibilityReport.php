@@ -24,9 +24,10 @@ final class CompatibilityReport
     ) {}
 
     /**
+     * @param  bool  $updatesItself  False when the update has to be done with Composer.
      * @return list<array{kind: 'module'|'theme', folder: string, name: string, version: string, requires: string, effect: string}>
      */
-    public function for(string $version): array
+    public function for(string $version, bool $updatesItself = true): array
     {
         // A pre-release counts as the version it leads to, as it does once
         // installed.
@@ -36,7 +37,7 @@ final class CompatibilityReport
             return [];
         }
 
-        return [...$this->modulesRefusing($version), ...$this->themesRefusing($version)];
+        return [...$this->modulesRefusing($version), ...$this->themesRefusing($version, $updatesItself)];
     }
 
     /**
@@ -73,7 +74,7 @@ final class CompatibilityReport
     /**
      * @return list<array{kind: 'theme', folder: string, name: string, version: string, requires: string, effect: string}>
      */
-    private function themesRefusing(string $version): array
+    private function themesRefusing(string $version, bool $updatesItself): array
     {
         $path = rtrim(config()->string('starsystem.themes.path'), '/\\');
         $default = config()->string('starsystem.themes.default');
@@ -114,8 +115,8 @@ final class CompatibilityReport
                 'version' => $manifest->version,
                 'requires' => $manifest->requires,
                 'effect' => match (true) {
-                    $folder === $default && $inside => 'This is your changed copy of the default theme. The update moves it aside and uses the new default theme.',
-                    $folder === $default => "This is the default theme, and the update doesn't replace it. Sites that show it can't show pages afterwards, so add a version that accepts {$version} before you update.",
+                    $folder === $default && $inside && $updatesItself => 'This is your changed copy of the default theme. The update moves it aside and uses the new default theme.',
+                    $folder === $default => "This is the default theme. Sites that show it can't show pages on a version it doesn't accept, so add a version of it that accepts {$version} before you update.",
                     Site::query()->where('theme', $folder)->exists() => "Sites that chose it show the default theme after the update, until you add a version of it that accepts {$version}.",
                     default => "No site uses it. It can't be chosen after the update until you add a version of it that accepts {$version}.",
                 },

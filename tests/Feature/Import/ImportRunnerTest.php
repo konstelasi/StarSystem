@@ -4,11 +4,16 @@ namespace Tests\Feature\Import;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\EntryCheck;
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
+use App\Entries\EntryToCheck;
 use App\Files\File;
 use App\Import\WordPress\ImportRunner;
 use App\Import\WordPress\ModelPlanner;
 use App\Models\Role;
+use App\Models\SchemaChange;
+use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
@@ -16,16 +21,23 @@ use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
 use App\Net\UrlGuard;
+use App\Schema\Operations\RenameField;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
+use Modules\Frontend\FrontendRoute;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\UsesStarDust;
+use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 class ImportRunnerTest extends TestCase
 {
-    use FakeUploads, RefreshDatabase, UsesStarDust;
+    use FakeUploads, RefreshDatabase, UsesStarDust, WithWebsiteModule;
 
     private function scanned(): WordPressImport
     {
@@ -134,6 +146,93 @@ class ImportRunnerTest extends TestCase
         $this->assertSame([], $entries->page($posts)->rows);
         $this->assertCount(2, $entries->page($posts, trashed: true)->rows);
         $this->assertSame(1, File::query()->count());
+    }
+
+    public function test_a_request_that_died_leaves_one_entry_where_addresses_are_checked()
+    {
+        $this->loadWebsiteModule();
+        $posts = app(ModelPlanner::class)->create('posts', 'Posts', null)->model;
+        $this->assertNotNull($posts);
+        $this->drain();
+
+        $field = fn (string $key) => SchemaField::query()->where('model_id', $posts->id)->where('key', $key)->firstOrFail()->id;
+        $rows = [[
+            ...(new FrontendRoute($posts->id, 'blog', $field('slug'), $field('title'), false, null, $posts->label))->toArray(),
+            'published_field' => $field('published'),
+        ]];
+        $this->site->update(['settings' => ['frontend' => ['routes' => $rows], 'public_access' => ['models' => $rows]]]);
+
+        $import = $this->scanned();
+        $this->begin($import, ['post' => $posts]);
+        $this->drain();
+
+        $entries = app(EntryManager::class);
+        $slugs = fn () => collect($entries->page($posts)->rows)->pluck('fields.slug')->sort()->values()->all();
+        $this->assertSame(['hello-world', 'hello-world-11'], $slugs());
+
+        // The request died between writing the entry and noting its id.
+        $link = WordPressImportLink::query()->where('wp_id', 10)->sole();
+        $entryId = $link->entry_id;
+        $link->update(['entry_id' => null]);
+        $import->rows()->where('wp_id', 10)->update(['state' => WordPressImportRow::WAITING, 'attempts' => 1]);
+        $import->update(['status' => WordPressImport::IMPORTING]);
+        $this->run_($import);
+
+        $this->assertSame(['hello-world', 'hello-world-11'], $slugs());
+        $this->assertSame($entryId, $link->refresh()->entry_id);
+    }
+
+    public function test_posts_wait_for_a_rename_that_was_only_half_recorded()
+    {
+        $posts = app(ModelPlanner::class)->create('posts', 'Posts', null)->model;
+        $this->assertNotNull($posts);
+        $this->drain();
+
+        $content = $posts->fields()->where('key', 'content')->firstOrFail();
+        $rename = new RenameField($content->id, $content->stardust_field_id, 'Content', 'content', 'text');
+        SchemaChange::create(['batch' => (string) Str::uuid(), 'model_id' => $posts->id, 'op' => 'rename', 'field_id' => $content->id, 'payload' => $rename->payload(), 'status' => SchemaChange::FAILED]);
+        app(StarDustService::class)->renameField($posts->stardust_model_id, $content->stardust_field_id, 'text');
+        $this->drain();
+
+        $import = $this->scanned();
+        $this->begin($import, ['post' => $posts]);
+
+        $failed = $import->rows()->where('state', WordPressImportRow::FAILED)->get();
+        $this->assertCount(2, $failed);
+        $this->assertStringContainsString('model builder', $failed[0]->notes[0]);
+        $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
+    }
+
+    public function test_a_post_waits_while_another_save_of_its_model_is_checked()
+    {
+        $posts = app(ModelPlanner::class)->create('posts', 'Posts', null)->model;
+        $this->assertNotNull($posts);
+        app(EntryChecks::class)->add('nothing', new class implements EntryCheck
+        {
+            public function problems(EntryToCheck $entry): array
+            {
+                return [];
+            }
+        });
+        $lock = Cache::lock("entry-checks:{$posts->id}", 60);
+        $this->assertTrue($lock->get());
+        Sleep::fake(syncWithCarbon: true);
+
+        $import = $this->scanned();
+        $import->rows()->where('kind', WordPressImportRow::MEDIA)->update(['state' => WordPressImportRow::IGNORED]);
+        $import->update(['status' => WordPressImport::IMPORTING, 'options' => [
+            'types' => ['post' => ['model_id' => $posts->id, 'mapping' => ModelPlanner::ownMapping()]], 'hosts' => [],
+        ]]);
+        app(ImportRunner::class)->step($import, 0);
+
+        $row = $import->rows()->where('wp_id', 10)->sole();
+        $this->assertSame([WordPressImportRow::WAITING, 0], [$row->state, $row->attempts]);
+        $this->assertSame([], app(EntryManager::class)->page($posts)->rows);
+
+        $lock->release();
+        $this->run_($import);
+
+        $this->assertCount(2, app(EntryManager::class)->page($posts)->rows);
     }
 
     public function test_someone_who_may_not_publish_brings_nothing_into_a_model_where_all_is_public()
