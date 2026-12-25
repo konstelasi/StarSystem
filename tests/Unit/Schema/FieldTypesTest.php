@@ -6,6 +6,7 @@ use App\Hooks\HookRegistry;
 use App\Hooks\Owner;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\Core\TextType;
+use App\Schema\FieldTypes\Core\UrlType;
 use App\Schema\FieldTypes\FieldType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\FieldTypes\FieldTypes;
@@ -153,6 +154,25 @@ class FieldTypesTest extends TestCase
         ];
     }
 
+    public function test_the_subject_of_a_mail_link_is_stored_encoded()
+    {
+        $store = fn (string $typed) => $this->registry()->get('url')->normalize($typed, ['own_site' => true]);
+        $stored = 'mailto:a@example.com?subject=Caf%C3%A9%20%26%20roti%2B';
+
+        $this->assertSame($stored, $store('mailto:a@example.com?Subject=Café %26 roti+'));
+        // Saving again changes nothing.
+        $this->assertSame($stored, $store($stored));
+    }
+
+    public function test_a_page_links_only_to_a_subject_that_is_encoded()
+    {
+        $this->assertTrue(UrlType::isLink('mailto:a@example.com?subject=Table%20booking'));
+
+        foreach (['subject=Table booking', 'subject=a"b', 'subject=%0A', 'subject=%7F', 'subject=a&bcc=b@example.com', 'cc=b@example.com'] as $query) {
+            $this->assertFalse(UrlType::isLink("mailto:a@example.com?{$query}"), $query);
+        }
+    }
+
     /**
      * @return array<string, array{string, array<string, mixed>, bool, mixed, bool}>
      */
@@ -191,6 +211,14 @@ class FieldTypesTest extends TestCase
             'a mail link with no address' => ['url', ['own_site' => true], false, 'mailto:hello', false],
             'a mail link that adds a copy' => ['url', ['own_site' => true], false, 'mailto:a@example.com?bcc=b@example.com', false],
             'a mail link to two people' => ['url', ['own_site' => true], false, 'mailto:a@example.com,b@example.com', false],
+            'a mail link with a subject' => ['url', ['own_site' => true], false, 'mailto:a@example.com?subject=Table%20booking', true],
+            'a subject typed with spaces' => ['url', ['own_site' => true], false, 'mailto:a@example.com?subject=Table for two?', true],
+            'a subject and a copy' => ['url', ['own_site' => true], false, 'mailto:a@example.com?subject=Hi&bcc=b@example.com', false],
+            'a mail link with a body' => ['url', ['own_site' => true], false, 'mailto:a@example.com?body=Hi', false],
+            'a subject with a place in it' => ['url', ['own_site' => true], false, 'mailto:a@example.com?subject=Hi#there', false],
+            'a subject with a line break' => ['url', ['own_site' => true], false, 'mailto:a@example.com?subject=Hi%0D%0ABcc:b@example.com', false],
+            'a subject with a lone percent sign' => ['url', ['own_site' => true], false, 'mailto:a@example.com?subject=50% off', false],
+            'a subject too long once encoded' => ['url', ['own_site' => true], false, 'mailto:a@example.com?subject='.str_repeat('é', 400), false],
             'colour' => ['color', [], false, '#aabbcc', true],
             'not a colour' => ['color', [], false, 'red', false],
             'radio in options' => ['radio', $colours, false, 'red', true],
