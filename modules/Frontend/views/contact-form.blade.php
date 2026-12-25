@@ -34,7 +34,11 @@
                 <label for="contact-website">Website</label>
                 <input id="contact-website" name="website" type="text" tabindex="-1" autocomplete="off">
             </div>
-            <p><button type="submit">{{ __('Send', [], $locale) }}</button></p>
+            <p><button type="submit"@if ($closed) disabled @endif>{{ __('Send', [], $locale) }}</button></p>
+            @if ($closed)
+                {{-- Only someone signed in to the admin meets this, which is in English. --}}
+                <p class="contact-form-note" lang="en">This form works once the page is published.</p>
+            @endif
         </form>
     @endif
     @if ($note !== '')

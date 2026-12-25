@@ -118,6 +118,21 @@ class FrontendSettings
         return ['page' => $text('page'), 'email' => $text('email'), 'note' => $text('note')];
     }
 
+    /**
+     * Gives the contact form's page its new address, unless another page has
+     * been chosen meanwhile.
+     */
+    public function moveContactPage(string $from, string $to): void
+    {
+        $this->site->changeSettings(function (array $settings) use ($from, $to) {
+            if (($settings['frontend']['contact']['page'] ?? null) === $from) {
+                $settings['frontend']['contact']['page'] = $to;
+            }
+
+            return $settings;
+        });
+    }
+
     public function business(): Business
     {
         return Business::fromStored($this->saved()['business'] ?? null);
