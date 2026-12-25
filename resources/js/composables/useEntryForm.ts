@@ -193,6 +193,9 @@ export function useEntryForm(
             }
         }
 
+        // What the store holds follows the blocks hidden above.
+        keeper.write();
+
         return { keys, extra };
     }
 

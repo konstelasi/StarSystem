@@ -216,17 +216,20 @@ async function wait(milliseconds = 1000) {
 
 /** Text an earlier visit left. */
 function left(fields: Record<string, unknown>, version: number | null = null) {
-    keep(KEY, {
-        at: Date.now(),
-        version,
-        fields: Object.fromEntries(
-            Object.entries(fields).map(([key, value]) => [
-                key,
-                { type: 'text', value },
-            ]),
-        ),
-        extra: {},
-    });
+    keep(KEY, [
+        {
+            id: 'earlier',
+            at: Date.now(),
+            version,
+            fields: Object.fromEntries(
+                Object.entries(fields).map(([key, value]) => [
+                    key,
+                    { type: 'text', value },
+                ]),
+            ),
+            extra: {},
+        },
+    ]);
 }
 
 beforeEach(() => {
@@ -242,22 +245,22 @@ test('nothing is kept on opening, and only the changed fields after a second', a
     const { updateValue, keptText } = open({ title: 'Roti', slug: 'roti' }, 4);
 
     await wait();
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
     expect(keptText.value).toBeNull();
 
     updateValue('title', 'Bread');
     await wait(999);
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 
     await wait(1);
-    expect(kept(KEY)?.version).toBe(4);
-    expect(kept(KEY)?.fields).toEqual({
+    expect(kept(KEY)[0]?.version).toBe(4);
+    expect(kept(KEY)[0]?.fields).toEqual({
         title: { type: 'text', value: 'Bread' },
     });
 
     updateValue('title', 'Roti');
     await wait();
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 });
 
 test('earlier text waits for an answer and is put back as typed', async () => {
@@ -291,20 +294,23 @@ test('text the entry holds by now is not offered', () => {
     left({ title: 'Roti' }, 1);
 
     expect(open({ title: 'Roti' }, 2).keptText.value).toBeNull();
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 });
 
 test('a field that changed type or is locked is left out', () => {
-    keep(KEY, {
-        at: Date.now(),
-        version: null,
-        fields: {
-            title: { type: 'number', value: 5 },
-            gone: { type: 'text', value: 'x' },
-            slug: { type: 'text', value: 'roti' },
+    keep(KEY, [
+        {
+            id: 'earlier',
+            at: Date.now(),
+            version: null,
+            fields: {
+                title: { type: 'number', value: 5 },
+                gone: { type: 'text', value: 'x' },
+                slug: { type: 'text', value: 'roti' },
+            },
+            extra: {},
         },
-        extra: {},
-    });
+    ]);
 
     const { values, putBack } = useEntryForm(
         shop,
@@ -336,11 +342,11 @@ test('earlier text stays until answered, and can be thrown away', async () => {
     await wait();
     updateValue('title', 'Roti');
     await wait();
-    expect(kept(KEY)?.fields.slug.value).toBe('old');
+    expect(kept(KEY)[0]?.fields.slug.value).toBe('old');
 
     discardKept();
     expect(keptText.value).toBeNull();
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 });
 
 test('throwing it away still keeps what is typed now', async () => {
@@ -355,7 +361,7 @@ test('throwing it away still keeps what is typed now', async () => {
     discardKept();
     await wait();
 
-    expect(Object.keys(kept(KEY)?.fields ?? {})).toEqual(['title']);
+    expect(Object.keys(kept(KEY)[0]?.fields ?? {})).toEqual(['title']);
 });
 
 test('a save clears it, and only when an entries page comes back', async () => {
@@ -365,11 +371,11 @@ test('a save clears it, and only when an entries page comes back', async () => {
     await nextTick();
     submit('/entries/1', 'put');
     // Kept before the request leaves, without waiting.
-    expect(kept(KEY)?.fields.title.value).toBe('Bread');
+    expect(kept(KEY)[0]?.fields.title.value).toBe('Bread');
 
     visit.mock.calls[0][1].onSuccess({ component: 'admin/entries/Edit' });
     await wait();
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 });
 
 test('a save that lands on the login page keeps the text', async () => {
@@ -384,14 +390,14 @@ test('a save that lands on the login page keeps the text', async () => {
     visit.mock.calls[0][1].onSuccess({ component: 'auth/Login' });
     await wait();
 
-    expect(kept(KEY)?.fields.title.value).toBe('Bread');
+    expect(kept(KEY)[0]?.fields.title.value).toBe('Bread');
 });
 
 test('leaving on purpose drops what was typed, not what waits', async () => {
     left({ slug: 'old' });
     open({ title: 'Roti', slug: 'roti' }, 1);
     guard.leave();
-    expect(kept(KEY)).not.toBeNull();
+    expect(kept(KEY)).not.toEqual([]);
 
     const { updateValue } = open({ title: 'Roti', slug: 'roti' }, 1);
 
@@ -399,7 +405,7 @@ test('leaving on purpose drops what was typed, not what waits', async () => {
     await wait();
     guard.leave();
     await wait();
-    expect(kept(KEY)?.fields).toEqual({
+    expect(kept(KEY)[0]?.fields).toEqual({
         slug: { type: 'text', value: 'old' },
     });
 });
@@ -421,7 +427,7 @@ test('a save leaves earlier text nobody answered about', async () => {
     await wait();
 
     expect(keptText.value?.savedSince).toBe(true);
-    expect(kept(KEY)?.fields).toEqual({
+    expect(kept(KEY)[0]?.fields).toEqual({
         slug: { type: 'text', value: 'old' },
     });
 });
@@ -454,13 +460,13 @@ test('each of two kept texts is thrown away on its own', async () => {
 
     later.discardKept();
     expect(later.keptText.value).not.toBeNull();
-    expect(kept(KEY)?.fields).toEqual({
+    expect(kept(KEY)[0]?.fields).toEqual({
         slug: { type: 'text', value: 'old' },
     });
 
     later.discardKept();
     expect(later.keptText.value).toBeNull();
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 });
 
 test('a tab put away keeps the last keystrokes at once', async () => {
@@ -470,7 +476,7 @@ test('a tab put away keeps the last keystrokes at once', async () => {
     await nextTick();
     window.dispatchEvent(new Event('pagehide'));
 
-    expect(kept(KEY)?.fields.title.value).toBe('Roti');
+    expect(kept(KEY)[0]?.fields.title.value).toBe('Roti');
 });
 
 test('nothing more is kept once somebody signed out in another tab', async () => {
@@ -483,7 +489,7 @@ test('nothing more is kept once somebody signed out in another tab', async () =>
     updateValue('title', 'Roti sobek');
     await wait();
 
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 });
 
 test('blocks come back with the form', async () => {
@@ -563,7 +569,7 @@ test('a copy keeps only what was changed, with where its blocks came from', asyn
 
     await wait();
     expect(first.dirty.value).toBe(true);
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
 
     const blocks = first.values.value.body as { id: string }[];
     first.updateValue('body', [{ ...blocks[0], data: { body: 'Ho' } }]);
@@ -578,4 +584,42 @@ test('a copy keeps only what was changed, with where its blocks came from', asyn
         blocks[0].id,
     );
     expect(second.values.value.title).toBe('Roti');
+});
+
+/** Everything the store holds for the place, as it stands. */
+const held = () => localStorage.getItem(KEY) ?? '';
+
+test('two tabs on one place keep their own text apart', async () => {
+    const stored = { title: 'Roti', slug: 'roti' };
+    const one = open(stored, 1);
+    const two = open(stored, 1);
+
+    one.updateValue('title', 'From one tab');
+    await wait();
+    two.updateValue('slug', 'from-two');
+    await wait();
+    expect(held()).toContain('From one tab');
+    expect(held()).toContain('from-two');
+
+    one.submit('/entries/1', 'put');
+    visit.mock.calls[0][1].onSuccess({ component: 'admin/entries/Edit' });
+
+    expect(held()).not.toContain('From one tab');
+    expect(held()).toContain('from-two');
+});
+
+test('a form left open across a sign out leaves newer text alone', async () => {
+    const before = open();
+    const leaveBefore = guard.leave;
+
+    before.updateValue('title', 'Before');
+    await wait();
+    forgetAll();
+    await wait(1);
+
+    open().updateValue('title', 'After signing in again');
+    await wait();
+    leaveBefore();
+
+    expect(held()).toContain('After signing in again');
 });

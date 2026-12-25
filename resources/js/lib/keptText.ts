@@ -8,7 +8,8 @@
  */
 
 export type KeptText = {
-    v: 1;
+    /** Told apart from the text other visits and tabs keep for the place. */
+    id: string;
     /** When it was kept, in milliseconds. */
     at: number;
     /** The version of the entry it was typed over, null for a new entry. */
@@ -17,8 +18,6 @@ export type KeptText = {
     fields: Record<string, { type: string; value: unknown }>;
     /** What goes with a save beside the fields. */
     extra: Record<string, unknown>;
-    /** Older text of the same place that nobody has answered about, newest first. */
-    earlier?: KeptText[];
 };
 
 const PREFIX = 'starsystem.kept.';
@@ -37,11 +36,18 @@ export function keptKey(
     return `${PREFIX}${userId}.${modelId}.${place}`;
 }
 
-export function keep(key: string, text: Omit<KeptText, 'v'>): void {
+/** Replaces everything kept under this key, and no texts remove it. */
+export function keep(key: string, texts: KeptText[]): void {
+    if (texts.length === 0) {
+        forget(key);
+
+        return;
+    }
+
     try {
-        localStorage.setItem(key, JSON.stringify({ v: 1, ...text }));
+        localStorage.setItem(key, JSON.stringify({ v: 1, texts }));
     } catch {
-        // The text is only in the form then, as it would be without this.
+        // What was there stays, and the new text is only in the form.
     }
 }
 
@@ -52,7 +58,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function readable(text: unknown): text is KeptText {
     return (
         isObject(text) &&
-        text.v === 1 &&
+        typeof text.id === 'string' &&
         typeof text.at === 'number' &&
         Date.now() - text.at < DAYS_KEPT * 24 * 60 * 60 * 1000 &&
         isObject(text.fields) &&
@@ -64,32 +70,27 @@ function readable(text: unknown): text is KeptText {
 }
 
 /**
- * What is kept under this key. Anything too old or unreadable counts as
- * nothing and is removed.
+ * The texts kept under this key. Each has its own seven days, and what is too
+ * old or unreadable counts as nothing and is removed.
  */
-export function kept(key: string): KeptText | null {
+export function kept(key: string): KeptText[] {
     try {
         const stored = localStorage.getItem(key);
 
         if (stored === null) {
-            return null;
+            return [];
         }
 
-        const text: unknown = JSON.parse(stored);
+        const found: unknown = JSON.parse(stored);
 
-        if (readable(text)) {
-            const { earlier: all, ...newest } = text;
-            const before = Array.isArray(all) ? all : [];
-            const earlier = before.filter(readable);
-            const left =
-                earlier.length > 0 ? { ...newest, earlier } : { ...newest };
+        if (isObject(found) && found.v === 1 && Array.isArray(found.texts)) {
+            const texts = found.texts.filter(readable);
 
-            // Each has its own seven days, so newer text holds none back.
-            if (earlier.length < before.length) {
-                keep(key, left);
+            if (texts.length === 0 || texts.length < found.texts.length) {
+                keep(key, texts);
             }
 
-            return left;
+            return texts;
         }
     } catch {
         // Not text this can read.
@@ -97,7 +98,7 @@ export function kept(key: string): KeptText | null {
 
     forget(key);
 
-    return null;
+    return [];
 }
 
 export function forget(key: string): void {
