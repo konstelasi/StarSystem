@@ -277,6 +277,52 @@ td {
     margin: 0;
 }
 
+@media (min-width: 40rem) {
+    .picture-text {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+        align-items: start;
+    }
+
+    .picture-text--right .picture-text-picture {
+        order: 1;
+    }
+}
+
+.picture-text img {
+    width: 100%;
+}
+
+.picture-text-words > :first-child {
+    margin-top: 0;
+}
+
+.block--quote blockquote {
+    font-size: 1.2rem;
+}
+
+/* Questions that follow each other read as one list. */
+.block--question {
+    margin-bottom: 0;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--line);
+}
+
+.block--question:not(:has(+ .block--question)) {
+    margin-bottom: 2.5rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.block--question summary {
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.block--question details > :nth-child(2) {
+    margin-top: 0.75rem;
+}
+
 figcaption {
     color: var(--muted);
     font-size: 0.9rem;

@@ -142,6 +142,31 @@ class BlocksPageTest extends TestCase
         $this->assertStringNotContainsString('**Content**', $markdown);
     }
 
+    public function test_a_picture_with_text_a_quote_and_a_question()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $blocks = [
+            ['id' => 'aaaaaaaa', 'type' => 'picture_text', 'data' => ['picture' => $photo->uuid, 'title' => 'Our oven', 'text' => '<p>Built in <strong>1998</strong>.</p>', 'side' => 'right']],
+            ['id' => 'bbbbbbbb', 'type' => 'quote', 'data' => ['text' => "Best <bread>.\n\nEvery day.", 'name' => 'Sari', 'about' => 'Neighbor']],
+            ['id' => 'cccccccc', 'type' => 'question', 'data' => ['question' => 'Do you deliver?', 'answer' => '<p>On Saturday.</p>']],
+            ['id' => 'dddddddd', 'type' => 'picture_text', 'data' => ['picture' => $photo->uuid, 'text' => '<p>Left.</p>']],
+        ];
+        $html = $this->page($blocks);
+
+        $this->assertSame(1, substr_count($html, 'picture-text--right'));
+        $this->assertStringContainsString('<h2>Our oven</h2>', $html);
+        $this->assertLessThan(strpos($html, '<h2>Our oven</h2>'), strpos($html, '<img'), 'The picture comes before its text on either side.');
+        $this->assertStringContainsString('Best &lt;bread&gt;.', $html);
+        $this->assertStringContainsString('<figcaption>Sari, Neighbor</figcaption>', $html);
+        $this->assertStringContainsString('<summary>Do you deliver?</summary>', $html);
+        $this->assertStringContainsString('<p>On Saturday.</p>', $html);
+
+        $markdown = app(PageRenderer::class)->markdown($this->match($blocks));
+
+        $this->assertStringContainsString("## Our oven\n\nBuilt in **1998**.\n\n> Best \\<bread>.\n> \n> Every day.\n\nSari, Neighbor\n\n## Do you deliver?\n\nOn Saturday.", $markdown);
+        $this->assertStringNotContainsString('stands on the', $markdown);
+    }
+
     public function test_two_fields_never_give_the_page_the_same_id()
     {
         $footnote = (new SchemaField)->forceFill(['id' => (string) Str::uuid(), 'key' => 'footnote', 'label' => 'Footnote', 'type' => 'blocks', 'settings' => []]);

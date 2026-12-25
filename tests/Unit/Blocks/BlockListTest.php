@@ -10,9 +10,9 @@ use Tests\TestCase;
 
 class BlockListTest extends TestCase
 {
-    public function test_the_core_brings_four_types()
+    public function test_the_core_brings_seven_types()
     {
-        $this->assertSame(['hero', 'text', 'picture', 'gallery'], array_keys(app(BlockTypeRegistry::class)->all()));
+        $this->assertSame(['hero', 'text', 'picture', 'picture_text', 'gallery', 'quote', 'question'], array_keys(app(BlockTypeRegistry::class)->all()));
         $this->assertSame('button_text', app(BlockTypeRegistry::class)->find('hero')?->value('button_link')?->linkText);
     }
 

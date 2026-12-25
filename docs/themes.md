@@ -127,12 +127,15 @@ A hero at the top of a page is told so by `leads`, and its title has to be the `
 @endif
 ```
 
-| Type      | Values                                                   |
-| :-------- | :------------------------------------------------------- |
-| `hero`    | `title`, `text`, `picture`, `button_text`, `button_link` |
-| `text`    | `body`, which is rich text                               |
-| `picture` | `picture`, `caption`                                     |
-| `gallery` | `pictures`, which holds several, and `caption`           |
+| Type           | Values                                                                                                     |
+| :------------- | :--------------------------------------------------------------------------------------------------------- |
+| `hero`         | `title`, `text`, `picture`, `button_text`, `button_link`                                                   |
+| `text`         | `body`, which is rich text                                                                                 |
+| `picture`      | `picture`, `caption`                                                                                       |
+| `picture_text` | `picture`, `title`, `text`, which is rich text, and `side`, which is `left`, `right` or empty for the left |
+| `gallery`      | `pictures`, which holds several, and `caption`                                                             |
+| `quote`        | `text`, `name`, `about`                                                                                    |
+| `question`     | `question`, and `answer`, which is rich text                                                               |
 
 ## Styles, scripts and pictures
 

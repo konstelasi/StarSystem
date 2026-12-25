@@ -5,6 +5,9 @@ namespace App\Blocks;
 use App\Blocks\Core\GalleryBlock;
 use App\Blocks\Core\HeroBlock;
 use App\Blocks\Core\PictureBlock;
+use App\Blocks\Core\PictureTextBlock;
+use App\Blocks\Core\QuestionBlock;
+use App\Blocks\Core\QuoteBlock;
 use App\Blocks\Core\TextBlock;
 
 /**
@@ -19,7 +22,7 @@ final class BlockTypeRegistry
     {
         $registry = new self;
 
-        foreach ([new HeroBlock, new TextBlock, new PictureBlock, new GalleryBlock] as $type) {
+        foreach ([new HeroBlock, new TextBlock, new PictureBlock, new PictureTextBlock, new GalleryBlock, new QuoteBlock, new QuestionBlock] as $type) {
             $registry->types[$type->key()] = $type;
         }
 

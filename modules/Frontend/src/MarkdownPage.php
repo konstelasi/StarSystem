@@ -125,18 +125,22 @@ final class MarkdownPage
 
     private function block(PresentedBlock $block): string
     {
+        if ($block->type === 'quote') {
+            return $this->quote($block);
+        }
+
         $parts = [];
 
         foreach ($block->fields() as $field) {
             $key = $field['key'];
 
-            if (! $block->has($key) || $block->isLinkText($key)) {
+            if (! $block->has($key) || $block->isLinkText($key) || ($block->type === 'picture_text' && $key === 'side')) {
                 continue;
             }
 
             $parts[] = match (true) {
                 $field['type'] === 'url' && $block->href($key) !== '' => $this->link($block->href($key), $block->linkText($key)),
-                $field['type'] === 'text' && $key === 'title' => '## '.Markdown::inline(PlainText::oneLine($block->text($key))),
+                $field['type'] === 'text' && ($key === 'title' || ($block->type === 'question' && $key === 'question')) => '## '.Markdown::inline(PlainText::oneLine($block->text($key))),
                 $field['type'] === 'rich_text' => $this->html->convert((string) $block->html($key)),
                 $field['type'] === 'textarea' => Markdown::paragraphs($block->text($key)),
                 $field['type'] === 'file' => implode("\n", array_map($this->file(...), $block->files($key))),
@@ -145,6 +149,18 @@ final class MarkdownPage
         }
 
         return implode("\n\n", array_filter($parts, fn (string $part) => $part !== ''));
+    }
+
+    private function quote(PresentedBlock $block): string
+    {
+        $words = Markdown::paragraphs($block->text('text'));
+        $name = implode(', ', array_filter([$block->text('name'), $block->text('about')], fn (string $part) => $part !== ''));
+
+        if ($words === '') {
+            return '';
+        }
+
+        return preg_replace('/^/m', '> ', $words).($name === '' ? '' : "\n\n".Markdown::text($name));
     }
 
     private function file(PresentedFile $file): string
