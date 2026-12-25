@@ -6,6 +6,7 @@ use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
+use App\Entries\EntryFiles;
 use App\Entries\EntryLinks;
 use App\Entries\EntryManager;
 use App\Files\File;
@@ -41,6 +42,7 @@ class EntryController extends Controller
         private readonly SiteAccess $access,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
     ) {}
 
@@ -470,7 +472,11 @@ class EntryController extends Controller
             }
         }
 
-        $errors = array_merge_recursive($this->links->check($model, $fields, $stored), $this->checks->problems($model, $fields, $stored));
+        $errors = array_merge_recursive(
+            $this->files->check($model, $fields, $stored),
+            $this->links->check($model, $fields, $stored),
+            $this->checks->problems($model, $fields, $stored),
+        );
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);

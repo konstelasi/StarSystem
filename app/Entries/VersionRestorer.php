@@ -37,6 +37,7 @@ final class VersionRestorer
         private readonly EntryManager $entries,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
         private readonly PublicAccess $access,
     ) {}
@@ -83,7 +84,7 @@ final class VersionRestorer
         $fields = [...$now, ...$this->entries->normalizeFields($model, $old)];
 
         // These two look at the entry as a whole, so they come last.
-        $problems = [...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current)];
+        $problems = [...$this->files->check($model, $fields, $current), ...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current)];
 
         foreach (array_keys($problems) as $name) {
             $key = explode('.', $name)[1] ?? '';

@@ -271,6 +271,24 @@ class EntryControllerTest extends TestCase
         $this->assertNull($body());
     }
 
+    public function test_an_entry_whose_file_was_deleted_can_still_be_saved()
+    {
+        Storage::fake('files');
+        $result = $this->manager()->createModel(new ModelSchema('articles', 'Articles', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'cover', 'Cover', 'file'),
+        ]));
+        $model = $result->model;
+        $file = app(FileStore::class)->store($this->upload('a.pdf', $this->pdfBytes()));
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'cover' => $file->uuid]);
+        app(FileStore::class)->delete($file);
+
+        $this->actingAs(User::factory()->create())
+            ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => ['title' => 'Changed', 'cover' => $file->uuid]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Changed', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
+    }
+
     public function test_an_entry_of_another_model_or_site_is_not_found()
     {
         $model = $this->create('articles', 'Articles');
