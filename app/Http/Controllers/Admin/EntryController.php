@@ -16,6 +16,7 @@ use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
+use App\Settings\KeepingTimes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -215,7 +216,7 @@ class EntryController extends Controller
             ])->values()),
             'mine' => $mine,
             'nextCursor' => $page->nextCursor?->opaque,
-            'trashDays' => config()->integer('starsystem.entries.trash_days'),
+            'trashDays' => app(KeepingTimes::class)->entryTrashDays(),
         ]);
     }
 

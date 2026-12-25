@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\SiteUser;
 use App\Models\User;
+use App\Settings\KeepingTimes;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,7 +26,7 @@ class ActivityController extends Controller
 {
     private const PAGE_SIZE = 50;
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, KeepingTimes $keeping): Response
     {
         $filters = ActivityFilters::from($request);
         $cursor = $request->integer('cursor') ?: null;
@@ -45,6 +46,7 @@ class ActivityController extends Controller
             'filters' => $filters->toArray(),
             'people' => $this->people(),
             'groups' => array_keys(ActivityAction::groups()),
+            'keepDays' => $keeping->activityDays(),
         ]);
     }
 

@@ -10,7 +10,7 @@ class PruneActivityCommand extends Command
     protected $signature = 'activity:prune
         {--limit=5000 : Most rows to delete in this run}';
 
-    protected $description = 'Delete activity log rows older than starsystem.activity.keep_days';
+    protected $description = 'Delete activity log rows older than the keeping time';
 
     public function handle(ActivityPruner $pruner): int
     {

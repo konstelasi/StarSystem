@@ -3,11 +3,11 @@
 namespace App\Activity;
 
 use App\Models\Activity;
+use App\Settings\KeepingTimes;
 use Carbon\CarbonImmutable;
 
 /**
- * Deletes log rows older than starsystem.activity.keep_days, for every
- * site. Zero keeps rows for good.
+ * Deletes log rows older than the keeping time, for every site. Zero keeps rows for good.
  *
  * The limit keeps one run inside schedule:run's minute on shared hosting.
  * Whatever is left goes on the next run.
@@ -19,12 +19,14 @@ class ActivityPruner
      */
     private const BATCH = 1000;
 
+    public function __construct(private readonly KeepingTimes $keeping) {}
+
     /**
      * @return int how many rows were deleted
      */
     public function prune(int $limit = 5000): int
     {
-        $days = config()->integer('starsystem.activity.keep_days');
+        $days = $this->keeping->activityDays();
 
         if ($days <= 0) {
             return 0;

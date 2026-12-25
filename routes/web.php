@@ -4,6 +4,7 @@ use App\Access\Ability;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InviteController;
+use App\Http\Controllers\Admin\KeepingTimeController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
 use App\Http\Controllers\Admin\RoleController;
@@ -33,6 +34,10 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
     Route::get('admin/activity/export', [ActivityController::class, 'export'])->middleware(['can:'.Ability::ACTIVITY_VIEW, 'throttle:6,1'])->name('admin.activity.export');
+
+    // How long activity rows and trash are kept, for every site.
+    Route::put('admin/activity/keeping', [KeepingTimeController::class, 'activity'])->middleware('can:manage-install')->name('admin.activity.keeping');
+    Route::put('admin/health/trash', [KeepingTimeController::class, 'trash'])->middleware('can:manage-install')->name('admin.health.trash');
 
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {

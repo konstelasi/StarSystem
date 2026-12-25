@@ -2,6 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, PauseCircle } from '@lucide/vue';
 import { computed } from 'vue';
+import KeepingTimeForm from '@/components/KeepingTimeForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,7 +14,9 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { useAbilities } from '@/composables/useAbilities';
 import { health } from '@/routes/admin';
+import { trash } from '@/routes/admin/health';
 
 type TickRun = {
     id: number;
@@ -53,7 +56,11 @@ const props = defineProps<{
     };
     paths: { name: string; path: string; writable: boolean; public: boolean }[];
     tickUrlEnabled: boolean;
+    /** Days trashed entries and deleted files are kept. */
+    trashDays: number;
 }>();
+
+const { installOwner } = useAbilities();
 
 defineOptions({
     layout: {
@@ -326,6 +333,26 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                                 }}
                             </dd>
                         </dl>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Trash</CardTitle>
+                        <CardDescription>
+                            Trashed entries and deleted files are removed for
+                            good after {{ trashDays }}
+                            {{ trashDays === 1 ? 'day' : 'days' }}, on every
+                            site.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent v-if="installOwner">
+                        <KeepingTimeForm
+                            id="trash-days"
+                            :days="trashDays"
+                            :min="1"
+                            :url="trash().url"
+                        />
                     </CardContent>
                 </Card>
 

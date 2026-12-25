@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Download, ScrollText } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import KeepingTimeForm from '@/components/KeepingTimeForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -20,8 +21,9 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useAbilities } from '@/composables/useAbilities';
 import { activity } from '@/routes/admin';
-import { exportMethod } from '@/routes/admin/activity';
+import { exportMethod, keeping } from '@/routes/admin/activity';
 
 type Row = {
     id: number;
@@ -48,8 +50,11 @@ const props = defineProps<{
     filters: Filters;
     people: { id: number; name: string }[];
     groups: string[];
+    /** Days a row is kept, or 0 for good. */
+    keepDays: number;
 }>();
 
+const { installOwner } = useAbilities();
 
 defineOptions({
     layout: {
@@ -352,5 +357,27 @@ const failed = (row: Row) =>
                 Load more
             </Button>
         </div>
+
+        <section class="grid gap-2 border-t pt-4 text-sm">
+            <p class="text-muted-foreground">
+                {{
+                    keepDays === 0
+                        ? 'Rows are kept for good.'
+                        : keepDays === 1
+                          ? 'Rows are deleted after 1 day.'
+                          : `Rows are deleted after ${keepDays} days.`
+                }}
+                <template v-if="installOwner">
+                    This counts for every site. Enter 0 to keep them for good.
+                </template>
+            </p>
+            <KeepingTimeForm
+                v-if="installOwner"
+                id="keep-days"
+                :days="keepDays"
+                :min="0"
+                :url="keeping().url"
+            />
+        </section>
     </PageBody>
 </template>
