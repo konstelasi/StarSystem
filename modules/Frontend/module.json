@@ -13,7 +13,8 @@
         "entry_written",
         "model_guard",
         "view_slot",
-        "block_type"
+        "block_type",
+        "page_check"
     ],
     "bundled": true,
     "assets": "dist",

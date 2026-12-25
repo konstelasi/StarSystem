@@ -16,6 +16,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\MakesApiKeys;
 use Tests\Concerns\SpeaksMcp;
+use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 /**
@@ -24,7 +25,7 @@ use Tests\TestCase;
  */
 class EndpointTest extends TestCase
 {
-    use CrossSite, MakesApiKeys, RefreshDatabase, SpeaksMcp;
+    use CrossSite, MakesApiKeys, RefreshDatabase, SpeaksMcp, WithWebsiteModule;
 
     private const INITIALIZE = '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"roots":{"listChanged":true},"sampling":{}},"clientInfo":{"name":"ExampleClient","title":"Example","version":"1.0.0"}}}';
 
@@ -52,6 +53,18 @@ class EndpointTest extends TestCase
         static $n = 0;
 
         return $this->token($this->rina, $files, [$this->posts->id => $abilities], 'App '.++$n);
+    }
+
+    /** Every tool is offered only once something checks pages. */
+    private function attachCheck(): void
+    {
+        app(PageChecks::class)->add('core', new class implements ChecksPage
+        {
+            public function problems(SchemaModel $model, int $entryId): ?array
+            {
+                return null;
+            }
+        });
     }
 
     private function assertRefusal(TestResponse $response, int $status, string $code): TestResponse
@@ -241,21 +254,24 @@ class EndpointTest extends TestCase
         $this->newest($reader, 'tools/call', ['name' => 'check_pages', 'arguments' => (object) ['model' => 'posts']])
             ->assertOk()->assertJsonPath('error.code', -32602)->assertJsonPath('error.message', 'Unknown tool: check_pages');
 
-        app(PageChecks::class)->add('core', new class implements ChecksPage
-        {
-            public function problems(SchemaModel $model, int $entryId): ?array
-            {
-                return null;
-            }
-        });
+        $this->attachCheck();
 
         $this->assertSame(['describe_site', 'find_entries', 'read_entry', 'check_pages'], $names($reader));
         $this->assertSame(['describe_site', 'create_entry'], $names($editor));
         $this->assertToolRefused($this->tool($editor, 'check_pages', ['model' => 'posts']), 'permission_denied');
     }
 
+    public function test_the_website_module_supplies_the_page_check()
+    {
+        $reader = $this->connected();
+        $this->loadWebsiteModule();
+
+        $this->assertContains('check_pages', array_column($this->newest($reader, 'tools/list')->json('result.tools'), 'name'));
+    }
+
     public function test_no_wording_names_a_tool_the_key_cannot_call()
     {
+        $this->attachCheck();
         $all = array_column(json_decode((string) file_get_contents(app_path('AiApps/Tools/tools.json')))->tools, 'name');
         $keys = [
             ...array_map(fn (string $ability) => $this->connected([$ability]), [

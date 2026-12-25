@@ -5,6 +5,7 @@ namespace Modules\Frontend;
 use App\Blocks\BlockTypes;
 use App\Entries\EntryChecks;
 use App\Entries\EntryWritten;
+use App\Entries\PageChecks;
 use App\Modules\ModuleServiceProvider;
 use App\Schema\SchemaGuards;
 use App\Slots\DashboardSlot;
@@ -59,6 +60,7 @@ class FrontendServiceProvider extends ModuleServiceProvider
         $this->app->make(BlockTypes::class)->add('frontend.themes', ThemeBlocks::class, 20);
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
+        $this->app->make(PageChecks::class)->add('frontend.page', PageCheckForApps::class);
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);
         DashboardSlot::add('frontend.messages', UnreadPart::class);
         DashboardSlot::add('frontend.start', StartPart::class);
