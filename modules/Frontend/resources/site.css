@@ -172,6 +172,11 @@
     gap: 0.5rem;
 }
 
+.frontend-refused {
+    color: var(--destructive);
+    font-size: 0.875rem;
+}
+
 .frontend-color {
     flex-wrap: nowrap;
     max-width: 16rem;
