@@ -45,7 +45,9 @@ vi.mock('@/components/UserInfo.vue', () => ({
 const KEY = 'starsystem.kept.1.1.new';
 
 test('kept text goes when signing out starts, not at the click', () => {
-    keep(KEY, { at: Date.now(), version: null, fields: {}, extra: {} });
+    keep(KEY, [
+        { id: 'one', at: Date.now(), version: null, fields: {}, extra: {} },
+    ]);
 
     const root = document.createElement('div');
     const app = createApp({
@@ -56,9 +58,9 @@ test('kept text goes when signing out starts, not at the click', () => {
     const button = root.querySelector('[data-test="logout-button"]')!;
 
     button.dispatchEvent(new MouseEvent('click'));
-    expect(kept(KEY)).not.toBeNull();
+    expect(kept(KEY)).toHaveLength(1);
 
     button.dispatchEvent(new MouseEvent('dblclick'));
-    expect(kept(KEY)).toBeNull();
+    expect(kept(KEY)).toEqual([]);
     app.unmount();
 });
