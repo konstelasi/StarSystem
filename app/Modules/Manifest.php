@@ -22,7 +22,20 @@ use JsonException;
  *         "assets": "dist",                  // optional, served at /_modules/example/…
  *         "abilities": {                     // optional, what a role can be given for this module
  *             "view": "See submissions"      // becomes the ability "example.view"
- *         }
+ *         },
+ *         "bundled": false,                  // optional, true in a module that ships with StarSystem
+ *         "ui": 1,                           // required with "pages", the UI contract they were built for
+ *         "pages": [{                        // optional, admin pages at /admin/pages/example/…
+ *             "key": "submissions",
+ *             "title": "Submissions",
+ *             "icon": "file-text",           // optional
+ *             "group": "Content",            // optional, the sidebar group
+ *             "ability": "view",             // one of "abilities"
+ *             "script": "page.js",           // a prebuilt ES module in "assets"
+ *             "style": "page.css",           // optional
+ *             "component": "Submissions",    // the script's named export
+ *             "props": "Modules\\Example\\SubmissionsProps"
+ *         }]
  *     }
  *
  * Classes under the namespace load from the module's src/ folder.
@@ -37,8 +50,19 @@ final class Manifest
     /** Most abilities one module may add, so a role's page stays readable. */
     private const MOST_ABILITIES = 20;
 
+    /** Most admin pages one module may add, so the sidebar stays usable. */
+    private const MOST_PAGES = 10;
+
+    /** The icons a page may name, mapped to components by the admin. */
+    public const PAGE_ICONS = ['globe', 'puzzle', 'file-text', 'layout-grid', 'settings', 'users', 'shield-check', 'images', 'blocks', 'activity'];
+
+    /** The sidebar groups a page may sit in. */
+    public const PAGE_GROUPS = ['Content', 'Build', 'System'];
+
     /**
      * @param  array<string, string>  $abilities  The abilities the module adds, by short name, each with the label the Roles page shows.
+     * @param  int  $ui  The version of the UI contract the pages were built for, 0 when there are no pages.
+     * @param  list<ModulePage>  $pages  The module's admin pages.
      */
     private function __construct(
         public readonly string $name,
@@ -51,6 +75,9 @@ final class Manifest
         public readonly string $provider,
         public readonly ?string $assets,
         public readonly array $abilities,
+        public readonly int $ui,
+        public readonly array $pages,
+        public readonly bool $bundled,
         public readonly string $path,
     ) {}
 
@@ -141,6 +168,19 @@ final class Manifest
             throw new InvalidManifest('"assets" must be a folder inside the module, like "dist".');
         }
 
+        $pages = self::pages($data['pages'] ?? [], $abilities, $namespace, $assets !== null);
+        $ui = $data['ui'] ?? null;
+
+        if ($pages !== [] && (! is_int($ui) || $ui < 1)) {
+            throw new InvalidManifest('"ui" must be a whole number from 1 in a module with pages. It says which version of the UI contract they were built for.');
+        }
+
+        $bundled = $data['bundled'] ?? false;
+
+        if (! is_bool($bundled)) {
+            throw new InvalidManifest('"bundled" must be true or false.');
+        }
+
         return new self(
             name: $name,
             slug: $slug,
@@ -152,6 +192,9 @@ final class Manifest
             provider: $provider,
             assets: $assets === null ? null : trim($assets, '/'),
             abilities: $abilities,
+            ui: $pages === [] ? 0 : $ui,
+            pages: $pages,
+            bundled: $bundled,
             path: $directory,
         );
     }
@@ -171,6 +214,15 @@ final class Manifest
         }
 
         return $qualified;
+    }
+
+    /**
+     * The public URL of a file in the module's assets folder. The version in
+     * it makes browsers fetch the file again after an update.
+     */
+    public function assetUrl(string $path): string
+    {
+        return url('_modules/'.$this->slug.'/'.ltrim($path, '/')).'?v='.rawurlencode($this->version);
     }
 
     public function sourcePath(): string
@@ -231,6 +283,119 @@ final class Manifest
         }
 
         return $abilities;
+    }
+
+    /**
+     * @param  array<string, string>  $abilities
+     * @return list<ModulePage>
+     *
+     * @throws InvalidManifest
+     */
+    private static function pages(mixed $declared, array $abilities, string $namespace, bool $hasAssets): array
+    {
+        if ($declared === [] || $declared === null) {
+            return [];
+        }
+
+        if (! is_array($declared) || ! array_is_list($declared)) {
+            throw new InvalidManifest('"pages" must be a list of pages.');
+        }
+
+        if (count($declared) > self::MOST_PAGES) {
+            throw new InvalidManifest('"pages" can hold at most '.self::MOST_PAGES.'.');
+        }
+
+        if (! $hasAssets) {
+            throw new InvalidManifest('A module with pages needs "assets", the folder their scripts are in.');
+        }
+
+        $pages = [];
+
+        foreach ($declared as $data) {
+            $page = self::page(is_array($data) ? $data : [], $abilities, $namespace);
+
+            if (isset($pages[$page->key])) {
+                throw new InvalidManifest("Two pages have the key \"{$page->key}\".");
+            }
+
+            $pages[$page->key] = $page;
+        }
+
+        return array_values($pages);
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     * @param  array<string, string>  $abilities
+     *
+     * @throws InvalidManifest
+     */
+    private static function page(array $data, array $abilities, string $namespace): ModulePage
+    {
+        $key = $data['key'] ?? null;
+        $title = $data['title'] ?? null;
+        $icon = $data['icon'] ?? 'puzzle';
+        $group = $data['group'] ?? 'Build';
+        $ability = $data['ability'] ?? null;
+        $script = $data['script'] ?? null;
+        $style = $data['style'] ?? null;
+        $component = $data['component'] ?? null;
+        $props = $data['props'] ?? null;
+
+        if (! is_string($key) || ! preg_match('/^[a-z]+(?:-[a-z]+)*$/D', $key) || strlen($key) > 32) {
+            throw new InvalidManifest('A page\'s "key" must be lowercase words joined by hyphens, up to 32 characters.');
+        }
+
+        if (! is_string($title) || trim($title) === '' || mb_strlen($title) > 60) {
+            throw new InvalidManifest("The page \"{$key}\" needs a \"title\" of up to 60 characters.");
+        }
+
+        if (! in_array($icon, self::PAGE_ICONS, true)) {
+            throw new InvalidManifest("The page \"{$key}\" has an unknown \"icon\". Use one of ".implode(', ', self::PAGE_ICONS).'.');
+        }
+
+        if (! in_array($group, self::PAGE_GROUPS, true)) {
+            throw new InvalidManifest("The page \"{$key}\" has an unknown \"group\". Use one of ".implode(', ', self::PAGE_GROUPS).'.');
+        }
+
+        // Without an ability the page would open to every member of the site,
+        // Viewers included.
+        if (! is_string($ability) || ! array_key_exists($ability, $abilities)) {
+            throw new InvalidManifest("The page \"{$key}\" needs an \"ability\", one the module declares under \"abilities\".");
+        }
+
+        if (! self::isAssetFile($script, 'js')) {
+            throw new InvalidManifest("The page \"{$key}\" needs a \"script\", a .js file inside the assets folder.");
+        }
+
+        if ($style !== null && ! self::isAssetFile($style, 'css')) {
+            throw new InvalidManifest("The \"style\" of the page \"{$key}\" must be a .css file inside the assets folder.");
+        }
+
+        if (! is_string($component) || ! preg_match('/^[A-Za-z_$][A-Za-z0-9_$]*$/D', $component)) {
+            throw new InvalidManifest("The page \"{$key}\" needs a \"component\", the name its script exports the page under.");
+        }
+
+        $props = is_string($props) ? ltrim($props, '\\') : '';
+
+        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D', $props) || ! str_starts_with($props, $namespace.'\\')) {
+            throw new InvalidManifest("The page \"{$key}\" needs \"props\", a class in the module's namespace, {$namespace}.");
+        }
+
+        /** @var class-string<ModulePageProps> $props */
+        return new ModulePage($key, trim($title), $icon, $group, $ability, $script, $style, $component, $props);
+    }
+
+    /**
+     * A plain relative path to a file of one type: no parent folders, hidden
+     * files, query strings or backslashes.
+     *
+     * @phpstan-assert-if-true string $path
+     */
+    private static function isAssetFile(mixed $path, string $extension): bool
+    {
+        return is_string($path)
+            && preg_match('#^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.'.$extension.'$#D', $path) === 1;
     }
 
     /**
