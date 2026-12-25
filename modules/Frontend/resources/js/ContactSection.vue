@@ -14,6 +14,8 @@ defineProps<{
     hasRoot: boolean;
     mail: boolean;
     mayChooseRecipient: boolean;
+    /** The chosen theme's name when it never prints the form. */
+    hiddenBy: string | null;
 }>();
 
 const contact = defineModel<ContactFields>({ required: true });
@@ -29,6 +31,11 @@ const contact = defineModel<ContactFields>({ required: true });
                 is deleted after a year.
             </p>
         </div>
+
+        <p v-if="hiddenBy" class="frontend-note" role="status">
+            The theme {{ hiddenBy }} doesn't show contact forms, so visitors
+            don't see it.
+        </p>
 
         <div class="frontend-field">
             <Label for="contact-page">Show a contact form on this page</Label>

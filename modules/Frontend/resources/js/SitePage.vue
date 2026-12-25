@@ -43,6 +43,7 @@ type ThemeRow = {
     version: string;
     description: string;
     author: string;
+    shows_contact_form: boolean;
 };
 
 const props = defineProps<{
@@ -107,6 +108,15 @@ const hasRoot = computed(() => form.routes.some((row) => row.path === ''));
 
 /** The theme shown as chosen: the default one while the site has none. */
 const chosen = computed(() => form.theme ?? props.defaultTheme);
+
+/** The chosen theme's name, when a page is to have the form and the theme never prints it. */
+const hidesForm = computed(() => {
+    const theme = props.themes.find((row) => row.name === chosen.value);
+
+    return form.contact.page && theme && !theme.shows_contact_form
+        ? theme.title
+        : null;
+});
 
 const modelOf = (id: number | null): SiteModel | undefined =>
     props.models.find((model) => model.id === id);
@@ -319,6 +329,7 @@ function save() {
                 :errors="form.errors"
                 :disabled="!editable"
                 :has-root="hasRoot"
+                :hidden-by="hidesForm"
                 :mail="mail"
                 :may-choose-recipient="may_choose_recipient"
             />

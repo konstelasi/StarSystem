@@ -62,6 +62,7 @@ class SiteControllerTest extends TestCase
                 ->where('props.themes.0.name', 'default')
                 ->where('props.themes.0.title', 'Default')
                 ->where('props.themes.0.version', '1.0.0')
+                ->where('props.themes.0.shows_contact_form', true)
                 ->where('props.themes.1.name', 'studio')
                 ->has('props.themes', 2)
                 ->where('props.broken.0.folder', 'bare')

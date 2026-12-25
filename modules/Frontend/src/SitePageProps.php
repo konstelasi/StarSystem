@@ -39,6 +39,7 @@ final class SitePageProps implements ModulePageProps
                 'version' => $theme->manifest->version,
                 'description' => $theme->manifest->description,
                 'author' => $theme->manifest->author,
+                'shows_contact_form' => $theme->prints('contact'),
             ])->values()->all(),
             'broken' => collect($this->themes->problems())->map(fn ($message, $folder) => ['folder' => $folder, 'message' => $message])->values()->all(),
             'theme' => $site->theme !== null && $this->themes->find($site->theme) !== null ? $site->theme : null,
