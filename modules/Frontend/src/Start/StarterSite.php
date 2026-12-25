@@ -245,7 +245,8 @@ final class StarterSite
     }
 
     /**
-     * Makes both models public and gives each its address.
+     * Makes both models public, gives each its address and puts the contact form on
+     * the Contact page.
      */
     private function publish(SchemaModel $pages, SchemaModel $news): void
     {
@@ -256,7 +257,9 @@ final class StarterSite
         $this->settings->save([
             (new FrontendRoute($pages->id, '', $this->field($pages, 'address'), $this->field($pages, 'title'), false, 'home', 'Pages', menuField: $this->field($pages, 'in_menu')))->toArray(),
             (new FrontendRoute($news->id, 'news', $this->field($news, 'address'), $this->field($news, 'title'), true, null, 'News'))->toArray(),
-        ]);
+            // The Contact page, once published, has the form. Messages are only listed
+            // in the admin until someone says where to email them.
+        ], ['contact' => [...$this->settings->contact(), 'page' => 'contact']]);
     }
 
     /**
