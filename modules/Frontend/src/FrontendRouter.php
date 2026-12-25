@@ -5,7 +5,6 @@ namespace Modules\Frontend;
 use App\Http\AddressConflicts;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
-use App\PublicAccess\PublicEntries;
 use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
@@ -35,9 +34,9 @@ class FrontendRouter
     public function __construct(
         private readonly FrontendSettings $settings,
         private readonly PublicAccess $access,
-        private readonly PublicEntries $public,
         private readonly AddressLookup $addresses,
         private readonly AddressConflicts $conflicts,
+        private readonly ListOrder $order,
     ) {}
 
     public function resolve(string $path, ?string $cursor = null): FrontendMatch
@@ -111,10 +110,10 @@ class FrontendRouter
         }
 
         try {
-            $page = $this->public->page($model, $public, $cursor, self::LIST_SIZE);
+            $page = $this->order->page($route, $model, $public, $cursor, self::LIST_SIZE);
         } catch (InvalidCursorException) {
-            // A bookmark from before the entries changed, or a made-up one:
-            // the first page is the answer.
+            // A bookmark from before the entries or their order changed, or
+            // a made-up one: the first page is the answer.
             return $this->list($route, $model, null);
         } catch (FieldNotIndexedException|FieldNotFilterableException $e) {
             report($e);

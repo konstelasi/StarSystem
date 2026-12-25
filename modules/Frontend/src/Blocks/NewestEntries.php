@@ -5,11 +5,11 @@ namespace Modules\Frontend\Blocks;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
-use App\PublicAccess\PublicEntries;
 use Modules\Frontend\EntryPresenter;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\ListOrder;
 use Modules\Frontend\OldAddress;
 use Modules\Frontend\PresentedEntry;
 use StarDust\Exception\FieldNotFilterableException;
@@ -17,8 +17,9 @@ use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Read\Entry;
 
 /**
- * The newest published entries at an address of the site, as anyone may see
- * them. One page reads each list once, however many blocks ask for it.
+ * The first published entries of the list at an address of the site, in that
+ * list's order, as anyone may see them. One page reads each list once,
+ * however many blocks ask for it.
  */
 final class NewestEntries
 {
@@ -34,7 +35,7 @@ final class NewestEntries
     public function __construct(
         private readonly FrontendSettings $settings,
         private readonly PublicAccess $access,
-        private readonly PublicEntries $public,
+        private readonly ListOrder $order,
         private readonly EntryPresenter $presenter,
         private readonly FrontendRouter $router,
     ) {}
@@ -115,7 +116,7 @@ final class NewestEntries
         }
 
         try {
-            $page = $this->public->page($model, $public, null, self::MOST);
+            $page = $this->order->page($route, $model, $public, null, self::MOST);
         } catch (FieldNotIndexedException|FieldNotFilterableException $e) {
             // As on the list's own page, nothing is shown rather than drafts.
             report($e);
