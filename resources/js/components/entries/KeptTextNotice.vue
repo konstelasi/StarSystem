@@ -13,10 +13,17 @@ const props = defineProps<{
     at: number;
     /** Whether the entry was saved after that. */
     savedSince: boolean;
+    /** The labels of the fields that putting the text back replaces. */
+    labels?: string[];
     disabled?: boolean;
 }>();
 
 const emit = defineEmits<{ putBack: []; discard: [] }>();
+
+const several = computed(() => (props.labels?.length ?? 0) > 1);
+const named = computed(() =>
+    new Intl.ListFormat('en').format(props.labels ?? []),
+);
 
 const when = computed(() =>
     new Date(props.at).toLocaleString(undefined, {
@@ -38,8 +45,10 @@ const when = computed(() =>
             <p>
                 It is from {{ when }}, and was kept in this browser.
                 <template v-if="savedSince">
-                    The entry has been saved since then, so look it over before
-                    you save.
+                    The entry has been saved since then. Putting this back
+                    replaces what {{ named }}
+                    {{ several ? 'hold' : 'holds' }} now, so look
+                    {{ several ? 'them' : 'it' }} over before you save.
                 </template>
             </p>
             <div class="flex flex-wrap gap-2 pt-2">

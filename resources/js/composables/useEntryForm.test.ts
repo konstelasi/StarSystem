@@ -466,6 +466,43 @@ test('blocks come back with the form', async () => {
     expect(second.values.value.body).toEqual(list);
 });
 
+test('a block hidden by a later save stays hidden when text is put back', async () => {
+    const fields = [
+        {
+            uuid: 'c',
+            key: 'body',
+            label: 'Content',
+            type: 'blocks',
+            settings: {},
+        },
+    ];
+    const page = { ...schema, fields } as unknown as ModelSchemaJson;
+    const block = { id: 'aaaa1111', type: 'text', data: { body: 'Hi' } };
+    const typed = { ...block, data: { body: 'Ho' } };
+    const hidden = { ...block, hidden: true };
+    const at = (value: unknown, version: number) =>
+        useEntryForm(page, { body: [value] }, version, null, keeping);
+
+    at(block, 1).updateValue('body', [typed]);
+    await wait();
+
+    const later = at(hidden, 2);
+
+    expect(later.keptText.value?.labels).toEqual(['Content']);
+    later.putBack();
+    expect(later.values.value.body).toEqual([{ ...typed, hidden: true }]);
+
+    // Nobody saved in between, so the person showed it again themselves.
+    localStorage.clear();
+    at(hidden, 1).updateValue('body', [typed]);
+    await wait();
+
+    const same = at(hidden, 1);
+
+    same.putBack();
+    expect(same.values.value.body).toEqual([typed]);
+});
+
 test('a copy keeps only what was changed, with where its blocks came from', async () => {
     const fields = [
         { uuid: 'a', key: 'title', type: 'text', settings: {} },

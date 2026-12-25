@@ -90,6 +90,9 @@ export function useEntryForm(
                   at: text.at,
                   savedSince:
                       text.version !== null && text.version !== basedOn.value,
+                  labels: schema.fields
+                      .filter((field) => field.key in text.fields)
+                      .map((field) => field.label),
               };
     });
 
@@ -141,11 +144,26 @@ export function useEntryForm(
         }
     }
 
+    /** The blocks of one field, with those hidden in `latest` hidden. */
+    function keepHidden(key: string, latest: unknown) {
+        const hidden = new Set(
+            readBlocks(latest)
+                .filter((block) => block.hidden)
+                .map((block) => block.id),
+        );
+
+        values.value[key] = readBlocks(values.value[key]).map((block) =>
+            hidden.has(block.id) ? { ...block, hidden: true } : block,
+        );
+    }
+
     /**
      * Fills in what an earlier visit left. An address that still follows its
      * title goes on following it.
      */
     function putBack() {
+        // Read first, since nothing is left to compare with afterwards.
+        const savedSince = keptText.value?.savedSince === true;
         const { keys, extra } = keeper.putBack();
 
         for (const field of schema.fields) {
@@ -157,6 +175,12 @@ export function useEntryForm(
             }
 
             filledIn.delete(field.key);
+
+            // Somebody may have hidden a block since, and old text must not
+            // put it online again.
+            if (savedSince && field.type === 'blocks') {
+                keepHidden(field.key, untouched.value[field.key]);
+            }
 
             if (
                 source !== undefined &&
