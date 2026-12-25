@@ -29,9 +29,10 @@ class RolesSchemaTest extends TestCase
         $editor = Role::builtIn(Role::EDITOR)->abilities();
         $viewer = Role::builtIn(Role::VIEWER)->abilities();
 
-        $this->assertCount(35, $administrator);
+        $this->assertCount(36, $administrator);
         $this->assertContains('roles.delete', $administrator);
         $this->assertContains('activity.view', $administrator);
+        $this->assertContains('import.run', $administrator);
         $this->assertContains('site.view', $administrator);
         $this->assertContains('site.update', $administrator);
         $this->assertContains('users.suspend', $administrator);
