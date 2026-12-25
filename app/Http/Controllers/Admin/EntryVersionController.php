@@ -6,6 +6,7 @@ use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
+use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryLinks;
 use App\Entries\EntryManager;
@@ -48,6 +49,7 @@ class EntryVersionController extends Controller
         private readonly SiteAccess $access,
         private readonly PublishRule $publishing,
         private readonly SchemaManager $schema,
+        private readonly CheckedWrites $writes,
     ) {}
 
     /**
@@ -154,33 +156,45 @@ class EntryVersionController extends Controller
             return $this->back($model, $entry, 'error', "The last change to this model didn't finish, so nothing was restored. Open the model builder and finish it, then try again.");
         }
 
-        $refused = $this->refusal($model, $current, $this->user($request));
-
-        if ($refused !== null) {
-            return $this->back($model, $entry, 'error', "Nothing was restored. {$refused}");
-        }
-
-        $plan = $this->restorer->plan($model, $current, $row, $this->user($request));
-
-        if ($plan['refusal'] !== null) {
-            return $this->back($model, $entry, 'error', "Can't restore it. {$plan['refusal']}");
-        }
-
         try {
-            $latest = $this->entries->update($model, $entry, $plan['fields'], $this->user($request)->id, (int) $input['current']);
+            return $this->writes->run($model, fn () => $this->putBack($model, $entry, $row, $this->user($request), (int) $input['current']));
         } catch (LockTimeoutException) {
             return $this->back($model, $entry, 'error', 'Someone else is saving this entry. Try again in a moment.');
         } catch (EntryChangedException) {
             return $this->back($model, $entry, 'error', 'Somebody saved this entry in the meantime, so nothing was restored. Open its history again.');
         }
+    }
 
-        if ($latest === (int) $input['current']) {
-            return $this->back($model, $entry, 'info', "There was nothing to restore from version {$version}.");
+    /**
+     * Run as one save of the model, so what the checks find free is still
+     * free when it is written.
+     *
+     * @throws EntryChangedException when the entry has moved on from $basedOn
+     * @throws LockTimeoutException
+     */
+    private function putBack(SchemaModel $model, int $entry, EntryVersion $row, User $user, int $basedOn): RedirectResponse
+    {
+        // Read again, so the checks see what the last holder wrote.
+        $current = $this->activeOr404($model, $entry);
+        $refused = $this->refusal($model, $current, $user);
+
+        if ($refused !== null) {
+            return $this->back($model, $entry, 'error', "Nothing was restored. {$refused}");
+        }
+
+        $plan = $this->restorer->plan($model, $current, $row, $user);
+
+        if ($plan['refusal'] !== null) {
+            return $this->back($model, $entry, 'error', "Can't restore it. {$plan['refusal']}");
+        }
+
+        if ($this->entries->update($model, $entry, $plan['fields'], $user->id, $basedOn) === $basedOn) {
+            return $this->back($model, $entry, 'info', "There was nothing to restore from version {$row->version}.");
         }
 
         $kept = $model->fields->whereIn('key', array_keys($plan['kept']))->pluck('label')->all();
 
-        return $this->back($model, $entry, 'success', "Version {$version} restored.".($kept === [] ? '' : ' Not changed: '.implode(', ', $kept).'.'));
+        return $this->back($model, $entry, 'success', "Version {$row->version} restored.".($kept === [] ? '' : ' Not changed: '.implode(', ', $kept).'.'));
     }
 
     /**

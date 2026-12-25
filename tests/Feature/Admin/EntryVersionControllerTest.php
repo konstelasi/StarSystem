@@ -5,7 +5,10 @@ namespace Tests\Feature\Admin;
 use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Api\ApiKeys;
+use App\Entries\EntryCheck;
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
+use App\Entries\EntryToCheck;
 use App\Entries\VersionLimits;
 use App\Models\Activity;
 use App\Models\EntryVersion;
@@ -22,6 +25,8 @@ use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\ManagesTestModels;
@@ -251,6 +256,34 @@ class EntryVersionControllerTest extends TestCase
             ->assertInertiaFlash('toast.type', 'success');
         $now = $entries->get($model->fresh(), $id);
         $this->assertSame(['One', 'World'], [$now->fields['title'], $now->fields['text']]);
+    }
+
+    public function test_a_restore_takes_its_turn_with_the_other_saves_of_a_model()
+    {
+        $model = $this->create('articles', 'Articles');
+        app(EntryChecks::class)->add('nothing', new class implements EntryCheck
+        {
+            public function problems(EntryToCheck $entry): array
+            {
+                return [];
+            }
+        });
+        $entries = app(EntryManager::class);
+        $rina = $this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]);
+        $id = $entries->create($model, ['title' => 'One']);
+        $entries->update($model, $id, ['title' => 'Two']);
+        $lock = Cache::lock("entry-checks:{$model->id}", 60);
+        $this->assertTrue($lock->get());
+        Sleep::fake(syncWithCarbon: true);
+        $restore = fn () => $this->actingAs($rina)->post($this->versionUrl('restore', $model, $id, ['version' => 1]), ['current' => 2]);
+
+        $restore()->assertInertiaFlash('toast.type', 'error');
+        $this->assertSame('Two', $entries->get($model, $id)->fields['title']);
+
+        $lock->release();
+
+        $restore()->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame('One', $entries->get($model, $id)->fields['title']);
     }
 
     /**
