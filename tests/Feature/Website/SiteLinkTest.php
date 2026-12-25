@@ -73,22 +73,23 @@ class SiteLinkTest extends TestCase
         $site = 'http://'.$this->site->domains[0];
         $this->actingAs(User::factory()->installOwner()->create());
 
-        $link = function (SchemaModel $model, int $entry) use ($site): ?string {
-            $found = null;
+        $parts = function (SchemaModel $model, int $entry) use ($site): array {
+            $found = [];
 
             $this->get($site.route('admin.models.entries.edit', ['model' => $model, 'entry' => $entry], absolute: false))
                 ->assertOk()
                 ->assertInertia(function (Assert $page) use (&$found) {
-                    $parts = $page->toArray()['props']['hookSlots']['entry_form'];
-                    $found = $parts[0]['props']['url'] ?? null;
+                    $found = $page->toArray()['props']['hookSlots']['entry_form'];
 
-                    if ($parts !== []) {
-                        $this->assertSame('frontend::SiteLink', $parts[0]['component']);
+                    if ($found !== []) {
+                        $this->assertSame('frontend::SiteLink', $found[0]['component']);
                     }
                 });
 
             return $found;
         };
+        $link = fn (SchemaModel $model, int $entry): ?string => $parts($model, $entry)[0]['props']['url'] ?? null;
+        $preview = fn (SchemaModel $model, int $entry): ?string => $parts($model, $entry)[0]['props']['preview_url'] ?? null;
 
         foreach ([
             [$pages, $home, $site],
@@ -102,6 +103,12 @@ class SiteLinkTest extends TestCase
         foreach ([[$pages, $list], [$pages, $login], [$pages, $build], [$pages, $odd], [$posts, $draft], [$notes, $note]] as [$model, $entry]) {
             $this->assertNull($link($model, $entry), "Entry {$entry} has no page.");
         }
+
+        // A draft can be previewed before it has a page, and a published entry too.
+        $this->assertStringEndsWith("/admin/pages/frontend/preview/{$posts->id}/{$draft}", (string) $preview($posts, $draft));
+        $this->assertStringEndsWith("/preview/{$posts->id}/{$hello}", (string) $preview($posts, $hello));
+        $this->assertNull($preview($notes, $note));
+        $this->assertNull($preview($pages, $odd));
 
         // The form of an entry in the trash can't be opened, and neither it nor a new entry has a link.
         $part = app(SiteLinkPart::class);
