@@ -59,3 +59,29 @@ export function errorsPerSlot(
 
     return counts;
 }
+
+/**
+ * Splits the server's refusal into messages the fields can show, keyed by
+ * field key, and one for the whole form. An item of a list, such as
+ * `fields.photos.0`, is shown on its field.
+ */
+export function sortErrors(
+    schema: ModelSchemaJson,
+    serverErrors: Record<string, string>,
+): { fields: Record<string, string>; form: string | null } {
+    const keys = new Set(schema.fields.map((field) => field.key));
+    const fields: Record<string, string> = {};
+    let form: string | null = null;
+
+    for (const [name, message] of Object.entries(serverErrors)) {
+        const [prefix, key] = name.split('.');
+
+        if (prefix === 'fields' && keys.has(key)) {
+            fields[key] ??= message;
+        } else {
+            form ??= message;
+        }
+    }
+
+    return { fields, form };
+}

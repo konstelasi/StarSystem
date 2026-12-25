@@ -38,6 +38,7 @@ final class ActivityDescriber
             ActivityAction::KEY_UPDATED => self::key($with),
             ActivityAction::KEY_ROTATED => self::rotated($with),
             ActivityAction::SITE_UPDATED => self::site($with),
+            ActivityAction::HISTORY_UPDATED => self::history($with),
             ActivityAction::MODEL_MADE_PUBLIC,
             ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
             ActivityAction::AI_CONNECTED => self::ai($with),
@@ -67,6 +68,18 @@ final class ActivityDescriber
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function history(array $with): array
+    {
+        $days = (int) ($with['days'] ?? 0);
+        $count = (int) ($with['count'] ?? 0);
+
+        return [$days === 0 ? 'for good' : 'for '.$days.($days === 1 ? ' day' : ' days'), "at most {$count} of each entry"];
     }
 
     /**
