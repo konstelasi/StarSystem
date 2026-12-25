@@ -45,7 +45,7 @@ class ModuleLoader
             }
 
             try {
-                $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
+                $this->autoloader->addModule($manifest);
 
                 $provider = $this->makeProvider($manifest);
                 $this->hooks->asOwner($this->owner($manifest), fn () => $this->register($provider));
@@ -101,7 +101,7 @@ class ModuleLoader
     private function manifestFor(string $slug, string $name): ?Manifest
     {
         try {
-            $manifest = $this->modules->read($name);
+            $manifest = $this->modules->locate($slug, $name);
         } catch (InvalidManifest $e) {
             $this->safeMode->switchOff($slug, "Its files can't be loaded: {$e->getMessage()}");
 
@@ -132,7 +132,7 @@ class ModuleLoader
     private function fail(Manifest $manifest, string $why, Throwable $e): void
     {
         $this->hooks->removeOwnedBy($manifest->slug);
-        $this->autoloader->remove($manifest->namespace);
+        $this->autoloader->removeModule($manifest);
         unset($this->loaded[$manifest->slug]);
 
         $this->safeMode->switchOff($manifest->slug, $why, $e);

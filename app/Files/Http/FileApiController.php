@@ -2,21 +2,27 @@
 
 namespace App\Files\Http;
 
+use App\Access\Ability;
 use App\Files\File;
 use App\Files\FileKind;
 use App\Files\FileRejected;
 use App\Files\FileStore;
+use App\Files\FileUses;
 use App\Files\FolderPath;
 use App\Files\Http\Rules\AllowedUpload;
 use App\Files\Http\Rules\Folder;
 use App\Files\UploadLimits;
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Settings\KeepingTimes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * The media library's JSON API, also used by <FilePicker>. Every query
@@ -32,6 +38,7 @@ class FileApiController extends Controller
      * files are uploaded. Without `folder` every folder is searched; with
      * `folder=` only the root. The first page also carries every folder
      * path and the upload limits, so one request fills the whole screen.
+     * `trashed=1` lists the trash instead, for whoever may delete.
      */
     public function index(Request $request, UploadLimits $limits): JsonResponse
     {
@@ -44,16 +51,24 @@ class FileApiController extends Controller
             'uuids.*' => ['uuid'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'cursor' => ['nullable', 'string'],
+            'trashed' => ['nullable', 'boolean'],
         ]);
 
         $query = File::query()->with('uploader:id,name')->orderByDesc('id');
+        $trashed = $request->boolean('trashed');
+
+        if ($trashed) {
+            Gate::authorize(Ability::MEDIA_DELETE);
+            $query->onlyTrashed();
+        }
 
         if ($request->has('folder') && empty($validated['uuids'])) {
             $query->where('folder', FolderPath::normalize($validated['folder'] ?? ''));
         }
 
         if (! empty($validated['q'])) {
-            $query->where('original_name', 'like', '%'.addcslashes($validated['q'], '\\%_').'%');
+            $like = '%'.addcslashes($validated['q'], '\\%_').'%';
+            $query->where(fn ($query) => $query->where('original_name', 'like', $like)->orWhere('alt', 'like', $like));
         }
 
         if (! empty($validated['kinds'])) {
@@ -72,7 +87,17 @@ class FileApiController extends Controller
             'nextCursor' => $page->nextCursor()?->encode(),
             'folders' => $first ? $this->folders() : null,
             'limits' => $first ? $limits->toArray() : null,
+            'trashDays' => $trashed ? app(KeepingTimes::class)->fileTrashDays() : null,
         ]);
+    }
+
+    /** The entries that use a file, and how long it would wait in the trash. */
+    public function uses(Request $request, FileUses $uses, KeepingTimes $keeping, string $uuid): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return response()->json([...$uses->of($this->find($uuid), $user), 'trashDays' => $keeping->fileTrashDays()]);
     }
 
     /**
@@ -105,9 +130,14 @@ class FileApiController extends Controller
             $stored[] = $file->setRelation('uploader', $user);
         }
 
-        return response()->json([
-            'data' => FileResource::collection($stored)->resolve($request),
-        ], 201);
+        // The same bytes twice are accepted, and the person is told.
+        $data = array_map(fn (File $file) => [
+            ...(new FileResource($file))->resolve($request),
+            'sameAs' => File::query()->where('sha256', $file->sha256)->where('id', '<', $file->id)->orderBy('id')->first()
+                ?->only(['original_name', 'folder']),
+        ], $stored);
+
+        return response()->json(['data' => $data], 201);
     }
 
     /**
@@ -146,6 +176,36 @@ class FileApiController extends Controller
         $this->store->delete($this->find($uuid));
 
         return response()->noContent();
+    }
+
+    /** Back at the same address, so every entry that held it is whole again. */
+    public function restore(Request $request, string $uuid): JsonResponse
+    {
+        $file = $this->findTrashed($uuid);
+        $file->restore();
+
+        return response()->json(['data' => (new FileResource($file->load('uploader:id,name')))->resolve($request)]);
+    }
+
+    /** Removes a file in the trash for good. */
+    public function purge(string $uuid): Response
+    {
+        $file = $this->findTrashed($uuid);
+
+        try {
+            $this->store->purge($file);
+        } catch (Throwable $e) {
+            report($e);
+
+            throw ValidationException::withMessages(['file' => 'The server couldn\'t remove this file. It stays in the trash, and the error log has details.']);
+        }
+
+        return response()->noContent();
+    }
+
+    private function findTrashed(string $uuid): File
+    {
+        return File::onlyTrashed()->where('uuid', strtolower($uuid))->firstOrFail();
     }
 
     private function find(string $uuid): File

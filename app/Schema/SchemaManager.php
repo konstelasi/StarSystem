@@ -434,7 +434,7 @@ class SchemaManager
             ->orderBy('position')
             ->orderBy('key')
             ->get()
-            ->filter(fn (SchemaField $field) => RelationType::link($field->settings)['model'] === $model->id);
+            ->filter(fn (SchemaField $field) => RelationType::target($field->settings)['model'] === $model->id);
 
         if ($fields->isEmpty()) {
             return [];

@@ -51,8 +51,8 @@ class EntryPresenterTest extends TestCase
         $notes = $this->model('notes', [
             ...$this->basics(),
             new FieldSpec((string) Str::uuid(), 'cover', 'Cover', 'file'),
-            new FieldSpec((string) Str::uuid(), 'related', 'Related', 'relation', ['link' => ['model' => $articles->id, 'label_field' => $this->field($articles, 'title')], 'multiple' => true]),
-            new FieldSpec((string) Str::uuid(), 'author', 'Author', 'relation', ['link' => ['model' => $people->id, 'label_field' => $this->field($people, 'name')]]),
+            new FieldSpec((string) Str::uuid(), 'related', 'Related', 'relation', ['target' => ['model' => $articles->id, 'label_field' => $this->field($articles, 'title')], 'multiple' => true]),
+            new FieldSpec((string) Str::uuid(), 'author', 'Author', 'relation', ['target' => ['model' => $people->id, 'label_field' => $this->field($people, 'name')]]),
             new FieldSpec((string) Str::uuid(), 'kind', 'Kind', 'select', ['options' => ['kind' => 'static', 'options' => [['value' => 'a', 'label' => 'Alpha'], ['value' => 'b', 'label' => 'Beta']]]]),
             new FieldSpec((string) Str::uuid(), 'secret', 'Secret', 'hidden'),
         ]);

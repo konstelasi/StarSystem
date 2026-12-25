@@ -89,24 +89,6 @@ export function toOptionsSource(value: unknown): OptionsSource {
 
     const source = value as Record<string, unknown>;
 
-    if (source.kind === 'model') {
-        return {
-            kind: 'model',
-            model: typeof source.model === 'string' ? source.model : '',
-            label_field:
-                typeof source.label_field === 'string'
-                    ? source.label_field
-                    : '',
-        };
-    }
-
-    if (source.kind === 'hook') {
-        return {
-            kind: 'hook',
-            name: typeof source.name === 'string' ? source.name : '',
-        };
-    }
-
     const options = Array.isArray(source.options) ? source.options : [];
 
     return {
@@ -125,17 +107,27 @@ export function toOptionsSource(value: unknown): OptionsSource {
     };
 }
 
-/**
- * The options a renderer can show right away. Options that come from another
- * model or from a module are only known at runtime, so they return null.
- */
-export function staticOptions(source: OptionsSource): Option[] | null {
-    if (source.kind !== 'static') {
-        return null;
-    }
-
+/** The choices a renderer can offer. */
+export function staticOptions(source: OptionsSource): Option[] {
     // Choice controls can't hold an empty value, so skip unfinished rows.
     return source.options.filter((option) => option.value !== '');
+}
+
+/**
+ * The options plus one for each value the entry holds that the list no longer
+ * has, so it stays visible and can be left or changed.
+ */
+export function withHeld(options: Option[], value: unknown): Option[] {
+    const listed = new Set(options.map((option) => option.value));
+    const held = Array.isArray(value) ? value : [value];
+
+    return [
+        ...options,
+        ...held
+            .map(asString)
+            .filter((item) => item !== '' && !listed.has(item))
+            .map((item) => ({ value: item, label: item })),
+    ];
 }
 
 export function asString(value: unknown): string {

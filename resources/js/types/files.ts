@@ -14,9 +14,14 @@ export type StoredFile = {
     alt: string | null;
     sha256: string;
     url: string;
+    /** A small copy of a picture, null for other files. */
+    thumbnail: string | null;
     uploadedBy: string | null;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string | null;
+    /** Only in the answer to an upload, when these bytes were there already. */
+    sameAs?: { original_name: string; folder: string } | null;
 };
 
 /** App\Files\UploadLimits::toArray(). */
@@ -37,6 +42,8 @@ export type FileListResponse = {
     folders: string[] | null;
     /** Only on the first page. */
     limits: UploadLimits | null;
+    /** How long the trash keeps a file, when it is the trash that is listed. */
+    trashDays: number | null;
 };
 
 export type FileListQuery = {
@@ -47,6 +54,15 @@ export type FileListQuery = {
     uuids?: string[];
     cursor?: string | null;
     perPage?: number;
+    trashed?: boolean;
+};
+
+/** The entries that use a file (App\Files\FileUses). */
+export type FileUses = {
+    total: number;
+    /** Those this person may see, up to 20. */
+    entries: { title: string; model: string; url: string }[];
+    trashDays: number;
 };
 
 export type FileChanges = {

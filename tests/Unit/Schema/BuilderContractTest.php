@@ -72,7 +72,7 @@ class BuilderContractTest extends TestCase
             'code' => ['language' => 'select'],
             'checkboxes' => ['options' => 'options_source'],
             'file' => ['multiple' => 'boolean', 'accept' => 'string_list'],
-            'relation' => ['link' => 'model_link', 'multiple' => 'boolean'],
+            'relation' => ['target' => 'model_link', 'multiple' => 'boolean'],
         ];
 
         $actual = [];
@@ -88,6 +88,14 @@ class BuilderContractTest extends TestCase
         $select = collect($this->encoded(app(FieldTypeRegistry::class)->toArray()))->firstWhere('key', 'select');
 
         $this->assertSame(['kind' => 'static', 'options' => []], $select['settings'][0]['default']);
+    }
+
+    public function test_a_model_file_from_before_the_setting_was_renamed_is_still_read()
+    {
+        $target = ['model' => 7, 'label_field' => '2d6c5f6a-9b3d-4e69-9b8a-3e4f5a6b7c8d'];
+        $field = FieldSpec::fromJson(['key' => 'author', 'label' => 'Author', 'type' => 'relation', 'settings' => ['link' => $target, 'multiple' => true]]);
+
+        $this->assertEquals(['target' => $target, 'multiple' => true], $field->settings);
     }
 
     public function test_model_schema_json_has_the_agreed_shape()

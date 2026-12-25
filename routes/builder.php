@@ -29,5 +29,6 @@ Route::middleware(['auth', 'site.member', 'verified'])
         });
 
         Route::get('{model}/export', [ModelTransferController::class, 'export'])->middleware('can:'.Ability::MODELS_EXPORT.',model')->name('export')->whereNumber('model');
-        Route::post('{model}/duplicate', [ModelTransferController::class, 'duplicate'])->middleware('can:'.Ability::MODELS_CREATE)->name('duplicate')->whereNumber('model');
+        // A copy shows everything an export does, so it needs that ability too.
+        Route::post('{model}/duplicate', [ModelTransferController::class, 'duplicate'])->middleware(['can:'.Ability::MODELS_CREATE, 'can:'.Ability::MODELS_EXPORT.',model'])->name('duplicate')->whereNumber('model');
     });

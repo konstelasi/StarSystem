@@ -7,6 +7,7 @@ use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Modules\SafeMode;
 use App\Schema\FieldTypes\FieldTypeRegistry;
+use App\Schema\OptionsSource;
 use App\StarDust\StarDustService;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -668,9 +669,13 @@ class EntryManager
      * (and "key.*" for list-shaped fields). A field whose type isn't
      * installed, as when its module is off, has none.
      *
+     * $held is what the entry holds already. A choice that was since removed
+     * from the list stays allowed there, so it never blocks another edit.
+     *
+     * @param  array<array-key, mixed>  $held
      * @return array<string, list<mixed>>
      */
-    public function rulesFor(SchemaModel $model): array
+    public function rulesFor(SchemaModel $model, array $held = []): array
     {
         $rules = [];
 
@@ -682,6 +687,10 @@ class EntryManager
             }
 
             $settings = $type->resolveSettings($field->settings ?? []);
+
+            if (isset($settings['options'])) {
+                $settings['options'] = OptionsSource::withHeld($settings['options'], $held[$field->key] ?? null);
+            }
 
             foreach ($type->rules($settings, $field->required) as $suffix => $fieldRules) {
                 $rules[$field->key.$suffix] = $fieldRules;

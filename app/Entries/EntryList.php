@@ -142,7 +142,7 @@ final class EntryList
         }
 
         if ($field->type === 'relation') {
-            $link = RelationType::link($field->settings);
+            $link = RelationType::target($field->settings);
 
             return $link['model'] !== null && $link['label_field'] !== null ? 'link' : null;
         }
@@ -278,7 +278,7 @@ final class EntryList
      */
     private function link(SchemaField $field, mixed $chosen): array
     {
-        $link = RelationType::link($field->settings);
+        $link = RelationType::target($field->settings);
         $text = null;
 
         if (is_string($chosen)) {

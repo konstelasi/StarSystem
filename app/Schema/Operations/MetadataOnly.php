@@ -42,6 +42,13 @@ final class MetadataOnly extends Operation
         return 'Update '.implode(', ', $this->changes).'.';
     }
 
+    public function note(): ?string
+    {
+        return $this->renamesModel()
+            ? 'Apps that use the content API have to change to the new address name.'
+            : null;
+    }
+
     public function payload(): array
     {
         return [

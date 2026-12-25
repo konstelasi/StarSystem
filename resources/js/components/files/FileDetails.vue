@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import { Copy, ExternalLink, Trash2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -19,12 +20,13 @@ import { Label } from '@/components/ui/label';
 import {
     deleteFile,
     FileApiError,
+    fileUses,
     formatSize,
     normalizeFolder,
     updateFile,
 } from '@/lib/files';
 import { useAbilities } from '@/composables/useAbilities';
-import type { FileChanges, StoredFile } from '@/types/files';
+import type { FileChanges, FileUses, StoredFile } from '@/types/files';
 
 /**
  * The selected file: preview, the fields people change (name, alt text,
@@ -53,6 +55,27 @@ const saving = ref(false);
 const errors = ref<Record<string, string>>({});
 const confirmingDelete = ref(false);
 const deleting = ref(false);
+const uses = ref<FileUses | null>(null);
+const usesFailed = ref(false);
+
+watch(
+    () => props.file.uuid,
+    async (uuid) => {
+        uses.value = null;
+        usesFailed.value = false;
+
+        try {
+            const found = await fileUses(uuid);
+
+            if (uuid === props.file.uuid) {
+                uses.value = found;
+            }
+        } catch {
+            usesFailed.value = uuid === props.file.uuid;
+        }
+    },
+    { immediate: true },
+);
 
 watch(
     () => props.file,
@@ -275,6 +298,29 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
             </dd>
         </dl>
 
+        <div class="grid gap-1.5 text-sm">
+            <h3 class="text-muted-foreground">Used by</h3>
+            <p v-if="usesFailed">The entries could not be looked up.</p>
+            <p v-else-if="!uses" class="text-muted-foreground">Looking…</p>
+            <p v-else-if="uses.total === 0">No entry uses this file.</p>
+            <ul v-else class="grid gap-1">
+                <li v-for="entry in uses.entries" :key="entry.url">
+                    <Link :href="entry.url" class="underline">{{
+                        entry.title
+                    }}</Link>
+                    <span class="text-muted-foreground">
+                        in {{ entry.model }}</span
+                    >
+                </li>
+                <li
+                    v-if="uses.total > uses.entries.length"
+                    class="text-muted-foreground"
+                >
+                    {{ uses.total - uses.entries.length }} more not listed
+                </li>
+            </ul>
+        </div>
+
         <div class="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" @click="copyUrl">
                 <Copy /> Copy link
@@ -301,11 +347,34 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
                 <DialogHeader>
                     <DialogTitle>Delete "{{ file.name }}"?</DialogTitle>
                     <DialogDescription>
-                        Pages that link to or show this file will show a broken
-                        link or image. Deleted files are removed for good after
-                        a while.
+                        Its address stops working at once. It waits in the trash
+                        <template v-if="uses">
+                            for {{ uses.trashDays }} days</template
+                        >, where it can be restored, and is then removed for
+                        good.
                     </DialogDescription>
                 </DialogHeader>
+                <div v-if="uses && uses.total > 0" class="text-sm">
+                    <p class="font-medium">
+                        {{
+                            uses.total === 1
+                                ? '1 entry uses this file.'
+                                : `${uses.total} entries use this file.`
+                        }}
+                    </p>
+                    <ul class="list-disc pl-5">
+                        <li
+                            v-for="entry in uses.entries.slice(0, 3)"
+                            :key="entry.url"
+                        >
+                            {{ entry.title }} in {{ entry.model }}
+                        </li>
+                    </ul>
+                    <p v-if="uses.total > Math.min(uses.entries.length, 3)">
+                        And {{ uses.total - Math.min(uses.entries.length, 3) }}
+                        more.
+                    </p>
+                </div>
                 <DialogFooter class="gap-2">
                     <DialogClose as-child>
                         <Button variant="secondary">Cancel</Button>

@@ -100,7 +100,7 @@ final class EntryInput
         }
 
         $wrongKeys = array_diff(array_map(strval(...), array_keys($sent)), array_keys($given));
-        $view->prepare(array_values(array_filter($model->fields->where('type', 'relation')->map(fn (SchemaField $field) => RelationType::link($field->settings)['model'])->all())));
+        $view->prepare(array_values(array_filter($model->fields->where('type', 'relation')->map(fn (SchemaField $field) => RelationType::target($field->settings)['model'])->all())));
         $hidden = $this->hiddenLinks($view, $model);
 
         if ($stored === null) {
@@ -118,7 +118,7 @@ final class EntryInput
         // A new entry is checked whole, so an empty required field is found. A
         // change is only checked where it changes something.
         $asked = array_diff($stored === null ? $model->fields->pluck('key')->all() : array_keys($given), $wrongKeys);
-        $errors = [...$errors, ...$this->broken($model, $given, array_values($asked))];
+        $errors = [...$errors, ...$this->broken($model, $given, array_values($asked), $stored->fields ?? [])];
 
         $new = $this->entries->normalizeFields($model, Arr::except($given, array_map(fn (array $error) => $error['field'], $errors)));
         $fields = [...$kept, ...$new];
@@ -185,11 +185,12 @@ final class EntryInput
     /**
      * @param  array<string, mixed>  $given
      * @param  list<string>  $keys  The fields to check.
+     * @param  array<array-key, mixed>  $held  What the entry holds already.
      * @return list<array{field: string, pointer: string, message: string}>
      */
-    private function broken(SchemaModel $model, array $given, array $keys): array
+    private function broken(SchemaModel $model, array $given, array $keys, array $held): array
     {
-        $rules = array_filter($this->entries->rulesFor($model), fn (string $path) => in_array(explode('.', $path)[0], $keys, true), ARRAY_FILTER_USE_KEY);
+        $rules = array_filter($this->entries->rulesFor($model, $held), fn (string $path) => in_array(explode('.', $path)[0], $keys, true), ARRAY_FILTER_USE_KEY);
         $labels = $model->fields->pluck('label', 'key')->all();
 
         // An item of a list is called by the name of its field.
@@ -211,7 +212,7 @@ final class EntryInput
     private function hiddenLinks(CallerView $view, SchemaModel $model): array
     {
         return array_values($model->fields->where('type', 'relation')->filter(function (SchemaField $field) use ($view) {
-            $id = RelationType::link($field->settings)['model'];
+            $id = RelationType::target($field->settings)['model'];
 
             return $id === null || (! $view->caller->sees($id) && ! $view->caller->seesDrafts($id));
         })->pluck('key')->all());
@@ -233,7 +234,7 @@ final class EntryInput
 
         foreach ($model->fields->where('type', 'relation')->whereIn('key', array_keys($new)) as $field) {
             $ids = array_values(array_diff(RelationType::ids($new[$field->key]), RelationType::ids($kept[$field->key] ?? null)));
-            $target = RelationType::link($field->settings)['model'];
+            $target = RelationType::target($field->settings)['model'];
 
             if ($ids !== []) {
                 $fresh[] = [$field, $target, $ids];

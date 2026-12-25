@@ -10,6 +10,7 @@ export type UploadItem = {
     progress: number;
     status: 'queued' | 'uploading' | 'done' | 'error';
     error: string | null;
+    notice: string | null;
     abort: (() => void) | null;
 };
 
@@ -43,6 +44,7 @@ export function useFileUploads(
                 progress: 0,
                 status: 'queued',
                 error: null,
+                notice: null,
                 abort: null,
             };
 
@@ -83,7 +85,14 @@ export function useFileUploads(
             item.abort = upload.abort;
 
             try {
-                onUploaded(await upload.promise);
+                const stored = await upload.promise;
+
+                if (stored.sameAs) {
+                    const { original_name, folder } = stored.sameAs;
+                    item.notice = `The same file is already there as "${original_name}"${folder === '' ? '' : ` in ${folder}`}.`;
+                }
+
+                onUploaded(stored);
                 item.status = 'done';
             } catch (error) {
                 item.status = 'error';

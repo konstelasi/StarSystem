@@ -115,9 +115,10 @@ function format(
         case 'radio':
         case 'checkboxes': {
             const labels = new Map(
-                (staticOptions(optionsSourceSetting(field)) ?? []).map(
-                    (option) => [option.value, option.label],
-                ),
+                staticOptions(optionsSourceSetting(field)).map((option) => [
+                    option.value,
+                    option.label,
+                ]),
             );
 
             return asStringList(value)

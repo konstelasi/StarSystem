@@ -32,6 +32,15 @@ abstract class Operation
     abstract public function payload(): array;
 
     /**
+     * What the person has to know before confirming, beyond the summary.
+     * The activity log keeps the summary only.
+     */
+    public function note(): ?string
+    {
+        return null;
+    }
+
+    /**
      * Whether stored entries change, so the builder asks before saving.
      */
     public function affectsExistingData(): bool
@@ -69,7 +78,7 @@ abstract class Operation
     /**
      * The entry in SavePreview.operations.
      *
-     * @return array{op: string, field_uuid: ?string, summary: string, affects_existing_data: bool, destructive: bool}
+     * @return array{op: string, field_uuid: ?string, summary: string, note: ?string, affects_existing_data: bool, destructive: bool}
      */
     public function toPreview(): array
     {
@@ -77,6 +86,7 @@ abstract class Operation
             'op' => $this->kind(),
             'field_uuid' => $this->fieldUuid(),
             'summary' => $this->summary(),
+            'note' => $this->note(),
             'affects_existing_data' => $this->affectsExistingData(),
             'destructive' => $this->destructive(),
         ];
