@@ -14,7 +14,8 @@
     "ui": 1,
     "abilities": {
         "view": "See the site's theme and addresses",
-        "update": "Change the site's theme and addresses"
+        "update": "Change the site's theme and addresses",
+        "messages": "Read and delete messages from visitors"
     },
     "pages": [
         {
@@ -27,6 +28,17 @@
             "style": "site.css",
             "component": "SitePage",
             "props": "Modules\\Frontend\\SitePageProps"
+        },
+        {
+            "key": "messages",
+            "title": "Messages",
+            "icon": "file-text",
+            "group": "Content",
+            "ability": "messages",
+            "script": "messages.js",
+            "style": "site.css",
+            "component": "MessagesPage",
+            "props": "Modules\\Frontend\\Contact\\MessagesProps"
         }
     ]
 }
