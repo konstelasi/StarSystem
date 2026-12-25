@@ -20,8 +20,10 @@ use App\StarDust\StarDustService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
+use RuntimeException;
 use StarDust\Schema\FieldDescription;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
@@ -198,6 +200,7 @@ class SchemaManagerTest extends TestCase
         $desired = $this->withField($this->change($model, [self::TITLE => ['key' => 'headline']]), new FieldSpec(self::EXTRA, 'summary', 'Summary', 'textarea'));
         $desired = $this->withField($desired, new FieldSpec(self::MORE, 'rating', 'Rating', 'number'));
 
+        Exceptions::fake();
         $result = $this->manager()->save($model, $desired);
 
         $this->assertSame(SaveResult::FAILED, $result->status);
@@ -205,7 +208,8 @@ class SchemaManagerTest extends TestCase
             [['rename', 'done'], ['add', 'failed'], ['add', 'blocked']],
             $result->changes->map(fn (SchemaChange $c) => [$c->op, $c->status])->all(),
         );
-        $this->assertStringContainsString('StarDust went away', (string) $result->error());
+        $this->assertSame('The change could not be applied. The error log has the details.', $result->error());
+        Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'StarDust went away');
 
         // ss_fields matches what was applied: the rename, and neither add.
         $this->assertSame('headline', SchemaField::findOrFail(self::TITLE)->key);

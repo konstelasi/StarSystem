@@ -166,7 +166,7 @@ class SchemaApplier
             try {
                 $this->applyOne($model, Operation::restore($change->op, $change->payload ?? []));
             } catch (Throwable $e) {
-                if (! SchemaException::isExpected($e)) {
+                if (! SchemaException::isExpected($e) || ! SchemaException::isDescribed($e)) {
                     report($e);
                 }
 

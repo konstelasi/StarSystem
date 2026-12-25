@@ -30,6 +30,21 @@ class SchemaException extends RuntimeException
      */
     public static function describe(Throwable $e): string
     {
+        // Never the exception's own message, which can hold SQL and values.
+        return self::known($e) ?? self::text('The change could not be applied. The error log has the details.');
+    }
+
+    /**
+     * Whether describe() says what went wrong. When it doesn't, the error
+     * log has to.
+     */
+    public static function isDescribed(Throwable $e): bool
+    {
+        return self::known($e) !== null;
+    }
+
+    private static function known(Throwable $e): ?string
+    {
         return match (true) {
             $e instanceof self => $e->getMessage(),
             $e instanceof FieldNameConflictException => self::text('Another field of this model already uses that key, or it is still being cleared from a renamed field.'),
@@ -43,7 +58,7 @@ class SchemaException extends RuntimeException
             $e instanceof EntryNotFoundException => self::text('This entry no longer exists.'),
             $e instanceof FieldConflictException => self::text('StarDust already has a field named :key with a different type. Choose another key.', ['key' => $e->fieldName]),
             $e instanceof NotOwnedException => self::text('This model does not belong to the current site.'),
-            default => self::text('The change could not be applied: :message', ['message' => $e->getMessage()]),
+            default => null,
         };
     }
 

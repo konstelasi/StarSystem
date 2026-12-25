@@ -18,8 +18,10 @@ use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\ManagesTestModels;
 use Tests\Concerns\UsesStarDust;
@@ -307,6 +309,7 @@ class ModelBuilderTest extends TestCase
         $user = User::factory()->create();
         $model = $this->seedModel();
         $flaky = $this->swapStarDust(failOn: 2);
+        Exceptions::fake();
 
         $schema = app(SchemaManager::class)->export($model);
         $schema['fields'][] = $this->newField('excerpt');
@@ -316,8 +319,9 @@ class ModelBuilderTest extends TestCase
             ->post($this->url('admin.models.builder.save', ['model' => $model->id]), ['schema' => $schema, 'rev' => $model->schema_rev])
             ->assertInertia(fn (Assert $page) => $page
                 ->where('saved', false)
-                ->where('unfinished.error', fn (string $error) => str_contains($error, 'StarDust went away'))
+                ->where('unfinished.error', 'The change could not be applied. The error log has the details.')
             );
+        Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'StarDust went away');
 
         $this->actingAs($user)
             ->get($this->url('admin.models.builder', ['model' => $model->id]))
