@@ -2,6 +2,7 @@
 
 namespace App\Api;
 
+use Illuminate\Cache\DatabaseStore;
 use Illuminate\Contracts\Cache\Repository;
 
 /**
@@ -36,6 +37,22 @@ final class RateLimits
             'retry_after' => $left,
             'allowed' => $count <= $limit,
         ];
+    }
+
+    /**
+     * Removes what ran out from the cache's own database table. Laravel only
+     * does that when a key is asked for again, and an address that called once
+     * may never come back. Other cache stores clean up by themselves.
+     */
+    public function prune(): void
+    {
+        $store = $this->cache->getStore();
+
+        if ($store instanceof DatabaseStore) {
+            $store->getConnection()->table(config()->string('cache.stores.'.config()->string('cache.default').'.table'))
+                ->where('expiration', '<=', now()->getTimestamp())
+                ->delete();
+        }
     }
 
     /**

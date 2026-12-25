@@ -6,6 +6,8 @@ use App\Api\RateLimits;
 use App\Api\Refusal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Exceptions\PostTooLargeException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use RuntimeException;
 use Tests\TestCase;
@@ -125,6 +127,22 @@ class ApiErrorsTest extends TestCase
 
         $this->travelTo('2026-12-25 10:01:01');
         $this->assertTrue($limits->take(null, '10.0.0.1')['allowed']);
+    }
+
+    public function test_counts_that_ran_out_leave_the_database()
+    {
+        config(['cache.default' => 'database']);
+        $limits = new RateLimits(Cache::store('database'));
+        $this->travelTo('2026-12-25 10:00:15');
+        $limits->take(null, '10.0.0.1');
+        Cache::store('database')->put('kept', 1, 3600);
+
+        $this->travelTo('2026-12-25 10:01:01');
+        $limits->take(null, '10.0.0.2');
+        $limits->prune();
+
+        $this->assertSame(2, DB::table('cache')->count());
+        $this->assertSame(1, Cache::store('database')->get('kept'));
     }
 
     public function test_every_answer_tells_what_is_left_of_the_limit()
