@@ -46,8 +46,9 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$site['locale']` | The language code, such as `en` |
 | `$site['url']` | The home page's address |
 | `$menu` | A list of links, each with `label`, `url` and `current` |
-| `$page['title']` | What to put in `<title>` |
-| `$page['description']` | A summary for search engines, which can be empty |
+| `$page['head']` | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>` |
+| `$page['title']` | The page's title on its own, already in `head` |
+| `$page['description']` | The summary for search engines, which can be empty and is already in `head` |
 | `$page['url']` | The page's own address, empty on the 404 page |
 | `$theme` | The theme. `$theme->assetUrl('style.css')` gives a file's address and `$theme->has('partials.card')` says whether a template exists |
 
@@ -55,7 +56,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 
 ## An entry
 
-`$entry` and each item of `$entries` have four properties, `id`, `url`, `title` and `createdAt`. Everything else you ask for by the field's key, which you set in the model builder.
+`$entry` and each item of `$entries` have five properties, `id`, `url`, `title`, `createdAt` and `changedAt`, the time of the last save, which can be null. Everything else you ask for by the field's key, which you set in the model builder.
 
 | Method | What you get |
 | :-- | :-- |
@@ -65,13 +66,15 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `raw('price')` | The value as it is stored |
 | `date('starts', 'j F Y')` | A date field written out in the site's language and time zone |
 | `created('j F Y')` | The day the entry was made |
+| `description()` | A short plain text about the entry, from the field chosen on the Site page, else the start of its first long text |
+| `picture()` | The picture that link previews show, as a file, or null |
 | `file('photo')`, `files('photo')` | The first file or all of them |
 | `link('author')`, `links('author')` | The linked entries that visitors may see |
 | `fields()` | Every field to show in a loop, each with `key`, `label`, `type` and `value` |
 
 `fields()` leaves out the title, the address and hidden fields. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
 
-A file has `url`, `name`, `mime`, `alt` and `isImage`. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
+A file has `url`, `name`, `mime`, `alt` and `isImage`. A picture also has `srcset`, its smaller copies for the attribute of that name, and `width` and `height` in pixels. Give the `<img>` a `sizes` and a `width` along with `srcset`, or a small picture is stretched. `srcset` is empty and the two sizes are null when StarSystem doesn't know them, so check before you print them. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
 
 Print values with `{{ }}`, which escapes them. Keep `{!! !!}` for `html()`.
 
@@ -109,7 +112,7 @@ Make these files in `themes/plain`, then choose **Plain** on the Site page.
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $page['title'] }}</title>
+    {{ $page['head'] }}
     <link rel="stylesheet" href="{{ $theme->assetUrl('style.css') }}">
 </head>
 <body>
