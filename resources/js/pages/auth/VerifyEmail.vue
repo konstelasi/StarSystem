@@ -3,6 +3,7 @@ import { Form, Head, Link } from '@inertiajs/vue3';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { forgetAll } from '@/lib/keptText';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
@@ -67,6 +68,7 @@ defineProps<{
                 as="button"
                 class="underline underline-offset-4"
                 data-test="logout-button"
+                @click="forgetAll"
             >
                 sign out
             </Link>

@@ -1,13 +1,15 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
-import { useLeaveGuard } from '@/composables/useLeaveGuard';
+import { useKeptText } from '@/composables/useKeptText';
+import type { Keeping } from '@/composables/useKeptText';
+import { LEAVE_MESSAGE, useLeaveGuard } from '@/composables/useLeaveGuard';
 import { asString, numberSetting, stringSetting } from '@/fields/support';
 import { formValue, initialValue } from '@/fields/values';
 import { ADDRESS_MAX_LENGTH, addressFrom } from '@/lib/address';
 import { readBlocks } from '@/lib/blocks';
 import { insideById, sortErrors } from '@/lib/entryErrors';
-import type { ModelSchemaJson } from '@/types/schema';
+import type { FieldSpecJson, ModelSchemaJson } from '@/types/schema';
 
 type Values = Record<string, unknown>;
 
@@ -22,12 +24,17 @@ type Values = Record<string, unknown>;
  * default. `version` is the version they belong to. The server refuses a save
  * made from an older one, and `conflict` then stays true until keepMine() or
  * takeTheirs() settles it.
+ *
+ * `filled` goes over a blank form, such as the values of a copy, and counts as
+ * unsaved. With `keep`, what is typed is also kept in this browser, and
+ * `keptText` says when an earlier visit left some for putBack().
  */
 export function useEntryForm(
     schema: ModelSchemaJson,
     stored?: Values,
     version?: number,
     publishLocked: string | null = null,
+    { filled, keep }: { filled?: Values; keep?: Keeping } = {},
 ) {
     const toForm = (from?: Values): Values =>
         Object.fromEntries(
@@ -45,7 +52,9 @@ export function useEntryForm(
     const start = ref<Values>(toForm(stored));
     const basedOn = ref(version);
 
-    const values = ref<Values>(toForm(stored));
+    const values = ref<Values>({ ...toForm(stored), ...filled });
+    // What it holds before anyone types.
+    const untouched = ref<Values>({ ...toForm(stored), ...filled });
     const errors = ref<Record<string, string>>({});
     const errorsInside = ref<Record<string, Record<string, string>>>({});
     const formError = ref<string | null>(null);
@@ -61,7 +70,28 @@ export function useEntryForm(
         ),
     );
     const dirty = computed(() => changed.value.length > 0);
-    useLeaveGuard(dirty);
+
+    const keeper = useKeptText(keep, {
+        fields: schema.fields,
+        values,
+        untouched,
+        version: basedOn,
+        locked: publishLocked,
+    });
+    useLeaveGuard(dirty, LEAVE_MESSAGE, keeper.left);
+
+    /** What an earlier visit typed and never saved, until it is answered. */
+    const keptText = computed(() => {
+        const text = keeper.found.value;
+
+        return text === null
+            ? null
+            : {
+                  at: text.at,
+                  savedSince:
+                      text.version !== null && text.version !== basedOn.value,
+              };
+    });
 
     /** The keys whose value this form filled in and nobody has changed. */
     const filledIn = new Set<string>();
@@ -70,6 +100,16 @@ export function useEntryForm(
         values.value[key] = value;
         filledIn.delete(key);
         fillInFrom(key);
+    }
+
+    function addressOf(field: FieldSpecJson, text: string): string {
+        return addressFrom(
+            text,
+            Math.min(
+                numberSetting(field, 'max_length') ?? ADDRESS_MAX_LENGTH,
+                ADDRESS_MAX_LENGTH,
+            ),
+        );
     }
 
     /**
@@ -91,13 +131,7 @@ export function useEntryForm(
                 continue;
             }
 
-            const address = addressFrom(
-                asString(values.value[key]),
-                Math.min(
-                    numberSetting(field, 'max_length') ?? ADDRESS_MAX_LENGTH,
-                    ADDRESS_MAX_LENGTH,
-                ),
-            );
+            const address = addressOf(field, asString(values.value[key]));
 
             if (address !== held) {
                 values.value[field.key] = address;
@@ -107,9 +141,40 @@ export function useEntryForm(
         }
     }
 
+    /**
+     * Fills in what an earlier visit left. An address that still follows its
+     * title goes on following it.
+     */
+    function putBack() {
+        const { keys, extra } = keeper.putBack();
+
+        for (const field of schema.fields) {
+            const from = stringSetting(field, 'fill_from')?.toLowerCase();
+            const source = schema.fields.find((other) => other.uuid === from);
+
+            if (!keys.includes(field.key)) {
+                continue;
+            }
+
+            filledIn.delete(field.key);
+
+            if (
+                source !== undefined &&
+                asString(untouched.value[field.key]) === '' &&
+                asString(values.value[field.key]) ===
+                    addressOf(field, asString(values.value[source.key]))
+            ) {
+                filledIn.add(field.key);
+            }
+        }
+
+        return { keys, extra };
+    }
+
     /** From here on the form counts from the entry as it is now. */
     function settle(mine: Values, latest: Values, latestVersion: number) {
         start.value = toForm(latest);
+        untouched.value = toForm(latest);
         values.value = { ...toForm(latest), ...mine };
         basedOn.value = latestVersion;
         filledIn.clear();
@@ -144,6 +209,8 @@ export function useEntryForm(
         errors.value = {};
         errorsInside.value = {};
         formError.value = null;
+        // A save can end on the login page, and the text has to outlast that.
+        keeper.write();
 
         router.visit(url, {
             method,
@@ -160,7 +227,15 @@ export function useEntryForm(
             // keeps its open tab too.
             preserveState: onSaved === undefined ? 'errors' : true,
             // The new props reach the page on the next tick.
-            onSuccess: () => {
+            onSuccess: (page) => {
+                // A session that has ended sends a save to the login page,
+                // which Inertia counts as a success.
+                if (page.component.startsWith('admin/entries/')) {
+                    keeper.saved();
+                } else {
+                    keeper.stop();
+                }
+
                 if (onSaved !== undefined) {
                     void nextTick(onSaved);
                 }
@@ -206,6 +281,9 @@ export function useEntryForm(
         conflict,
         changed,
         dirty,
+        keptText,
+        putBack,
+        discardKept: keeper.discard,
         updateValue,
         keepMine,
         takeTheirs,

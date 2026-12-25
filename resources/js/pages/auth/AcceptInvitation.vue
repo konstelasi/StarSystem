@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { forgetAll } from '@/lib/keptText';
 import { logout } from '@/routes';
 import { accept } from '@/routes/invitations';
 import { notice } from '@/routes/verification';
@@ -130,7 +131,12 @@ setLayoutProps({
                 in your invitation again.
             </p>
             <Button as-child variant="secondary" class="w-full">
-                <Link :href="logout()" method="post" as="button">
+                <Link
+                    :href="logout()"
+                    method="post"
+                    as="button"
+                    @click="forgetAll"
+                >
                     Sign out
                 </Link>
             </Button>

@@ -1,5 +1,21 @@
-import { expect, test } from 'vite-plus/test';
-import { leavesPage } from '@/composables/useLeaveGuard';
+// @vitest-environment page
+import { expect, test, vi } from 'vite-plus/test';
+import { createApp, ref } from 'vue';
+import { leavesPage, useLeaveGuard } from '@/composables/useLeaveGuard';
+
+type Before = (event: { detail: { visit: unknown } }) => unknown;
+
+const listeners = vi.hoisted(() => new Map<string, unknown>());
+
+vi.mock('@inertiajs/vue3', () => ({
+    router: {
+        on: (name: string, listener: unknown) => {
+            listeners.set(name, listener);
+
+            return () => {};
+        },
+    },
+}));
 
 const visit = {
     method: 'get',
@@ -24,4 +40,35 @@ test('a partial reload, such as the badge poll, stays on the page', () => {
 
 test('a hover prefetch never asks', () => {
     expect(leavesPage({ ...visit, prefetch: true })).toBe(false);
+});
+
+test('the page hears that the person chose to leave, and only then', () => {
+    const left = vi.fn();
+    const confirm = vi.fn(() => false);
+    window.confirm = confirm;
+
+    const app = createApp({
+        setup() {
+            useLeaveGuard(ref(true), 'Leave?', left);
+
+            return () => null;
+        },
+    });
+    app.mount(document.createElement('div'));
+
+    const before = listeners.get('before') as Before;
+    const back = () =>
+        window.dispatchEvent(new window.PopStateEvent('popstate'));
+
+    before({ detail: { visit } });
+    back();
+    expect(left).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    before({ detail: { visit } });
+    expect(left).toHaveBeenCalledTimes(1);
+
+    back();
+    expect(left).toHaveBeenCalledTimes(2);
+    app.unmount();
 });

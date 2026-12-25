@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, Copy, Save } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryConflict from '@/components/entries/EntryConflict.vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
 import EntryPageBody from '@/components/entries/EntryPageBody.vue';
 import EntryProposals from '@/components/entries/EntryProposals.vue';
 import EntryHistory from '@/components/entries/EntryHistory.vue';
+import KeptTextNotice from '@/components/entries/KeptTextNotice.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { useEntryForm } from '@/composables/useEntryForm';
 import type { EntryNames } from '@/lib/entryDiff';
+import { keptKey } from '@/lib/keptText';
 import { builder, index as models } from '@/routes/admin/models';
 import { create, edit, index, update } from '@/routes/admin/models/entries';
 import type { BlockTypeJson, LinkLabel, ModelSchemaJson } from '@/types/schema';
@@ -80,11 +82,47 @@ const {
     conflict,
     changed,
     dirty,
+    keptText,
+    putBack,
+    discardKept,
     updateValue,
     keepMine,
     takeTheirs,
     submit,
-} = useEntryForm(props.schema, props.values, props.entry.version);
+} = useEntryForm(
+    props.schema,
+    props.values,
+    props.entry.version,
+    props.publishLocked,
+    {
+        keep: props.entry.can_update
+            ? {
+                  key: keptKey(
+                      usePage().props.auth.user.id,
+                      props.model.id,
+                      props.entry.id,
+                  ),
+              }
+            : undefined,
+    },
+);
+
+const form = useTemplateRef('form');
+// Drawn anew once the text is back, so fields that read their value only when
+// they appear, such as the names of chosen files, read it again.
+const restored = ref(0);
+
+async function answerKept(back: boolean) {
+    if (back) {
+        putBack();
+        restored.value++;
+    } else {
+        discardKept();
+    }
+
+    await nextTick();
+    form.value?.focusFirst();
+}
 
 // The page's props are replaced when a refused save comes back, so what the
 // person opened is kept here to compare with.
@@ -183,6 +221,15 @@ const saveState = computed(() => {
             </template>
         </PageHeader>
 
+        <KeptTextNotice
+            v-if="keptText"
+            :at="keptText.at"
+            :saved-since="keptText.savedSince"
+            :disabled="processing"
+            @put-back="answerKept(true)"
+            @discard="answerKept(false)"
+        />
+
         <p
             v-if="!canUpdate"
             class="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
@@ -228,6 +275,8 @@ const saveState = computed(() => {
         </Alert>
 
         <EntryForm
+            ref="form"
+            :key="restored"
             :schema="openedSchema"
             :values="values"
             :errors="errors"
