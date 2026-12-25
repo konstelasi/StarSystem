@@ -66,7 +66,7 @@ class SiteTableTest extends TestCase
 
         $slug = $this->field($posts, 'slug');
         $title = $this->field($posts, 'title');
-        $row = ['model_id' => $posts->id, 'path' => 'blog', 'slug_field' => $slug, 'title_field' => $title, 'list' => true, 'home_slug' => null, 'label' => 'Journal'];
+        $row = ['model_id' => $posts->id, 'path' => 'blog', 'slug_field' => $slug, 'title_field' => $title, 'list' => true, 'home_slug' => null, 'label' => 'Journal', 'description_field' => null, 'image_field' => null];
 
         $admin = User::factory()->installOwner()->create();
         $this->actingAs($admin);
@@ -101,6 +101,10 @@ class SiteTableTest extends TestCase
         $this->put($this->url('frontend.site.update'), ['theme' => '', 'routes' => [[...$row, 'path' => 'login']]])
             ->assertSessionHasErrors(['routes.0' => 'This address is used by StarSystem. Pick another.']);
 
+        // The description is text and the picture is a file.
+        $this->put($this->url('frontend.site.update'), ['theme' => '', 'routes' => [[...$row, 'description_field' => $this->field($posts, 'published'), 'image_field' => $this->field($posts, 'body')]]])
+            ->assertSessionHasErrors(['routes.0' => 'Pick a text, text area or rich text field for the description, or leave it on automatic. Pick a file field for the picture, or leave it on automatic.']);
+
         $this->assertNull($this->site->refresh()->settings['frontend'] ?? null);
 
         // A good table is saved, and the change is logged with the addresses.
@@ -116,6 +120,14 @@ class SiteTableTest extends TestCase
             ->where('props.routes.0.path', 'blog')
             ->where('props.routes.0.label', 'Journal')
             ->where('props.models.0.public', true));
+
+        // A chosen field that has gone since is back on automatic, and the address works on.
+        $settings = $this->site->settings;
+        $settings['frontend']['routes'][0] = [...$row, 'description_field' => $this->field($posts, 'body'), 'image_field' => (string) Str::uuid()];
+        $this->site->update(['settings' => $settings]);
+        $this->get($this->page())->assertInertia(fn (Assert $page) => $page
+            ->where('props.routes.0.description_field', $this->field($posts, 'body'))
+            ->where('props.routes.0.image_field', null));
 
         // A model made private keeps its row, on the page and through a save.
         app(PublicAccess::class)->forget($posts->id);

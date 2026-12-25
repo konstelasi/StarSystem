@@ -31,6 +31,9 @@ export type SiteRoute = {
     list: boolean;
     home_slug: string | null;
     label: string;
+    /** Null lets the site choose by itself. */
+    description_field: string | null;
+    image_field: string | null;
 };
 
 /** Field types that can name an entry on a page. Mirrors FrontendSettings::TITLE_TYPES. */
@@ -47,6 +50,17 @@ export function titleFields(model: SiteModel | undefined): SiteField[] {
     return (model?.fields ?? []).filter((field) =>
         TITLE_TYPES.includes(field.type),
     );
+}
+
+/** Fields that can describe an entry. Mirrors FrontendSettings::DESCRIPTION_TYPES. */
+export function descriptionFields(model: SiteModel | undefined): SiteField[] {
+    return (model?.fields ?? []).filter((field) =>
+        ['text', 'textarea', 'rich_text'].includes(field.type),
+    );
+}
+
+export function imageFields(model: SiteModel | undefined): SiteField[] {
+    return (model?.fields ?? []).filter((field) => field.type === 'file');
 }
 
 /** Whether a field is picked in a row but not yet usable. */
@@ -84,6 +98,8 @@ export function newRoute(
         list: false,
         home_slug: null,
         label: model.label,
+        description_field: null,
+        image_field: null,
     };
 }
 
@@ -101,6 +117,8 @@ export function withModel(
         model_id: model.id,
         slug_field: addressFields(model)[0]?.uuid ?? null,
         title_field: titleFields(model)[0]?.uuid ?? null,
+        description_field: null,
+        image_field: null,
         label:
             route.label === '' || route.label === previous?.label
                 ? model.label

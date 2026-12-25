@@ -132,7 +132,7 @@ class ReleaseBuilderTest extends TestCase
         $manifest = json_decode((string) $zip->getFromName('starsystem/bootstrap/shipped.json'), true);
         $zip->close();
 
-        foreach (['.htaccess', 'public/robots.txt', 'themes/default'] as $unit) {
+        foreach (['.htaccess', 'public/favicon.svg', 'themes/default'] as $unit) {
             $this->assertArrayHasKey($unit, $manifest);
         }
 

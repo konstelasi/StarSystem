@@ -19,7 +19,8 @@ use StarDust\Schema\ModelDescription;
  * It sits in the settings, and not on each model, so copying or importing a
  * model never carries an address with it and two models can't fight for one.
  * A row names its model and fields by id, and a row whose field has since
- * gone, or whose model is not public any more, is left out when read.
+ * gone, or whose model is not public any more, is left out when read. What the
+ * site tells search engines about itself is kept beside the table.
  */
 class FrontendSettings
 {
@@ -31,6 +32,12 @@ class FrontendSettings
 
     /** The shape of an address and of an entry's slug: words joined by single hyphens. */
     public const ADDRESS_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
+
+    /** Field types that can describe an entry. */
+    public const DESCRIPTION_TYPES = ['text', 'textarea', 'rich_text'];
+
+    /** The longest description of the site, in characters. */
+    public const MOST_DESCRIPTION = 300;
 
     private const MOST_LABEL = 100;
 
@@ -58,11 +65,42 @@ class FrontendSettings
         $public = array_map(fn (PublicModel $model) => $model->modelId, $this->public->models());
         $fields = $this->fieldsByModel($ids);
 
-        return array_values(array_filter($routes, function (FrontendRoute $route) use ($public, $fields) {
+        $working = array_filter($routes, function (FrontendRoute $route) use ($public, $fields) {
             $has = fn (string $uuid) => isset($fields[$route->modelId][$uuid]);
 
             return in_array($route->modelId, $public, true) && $has($route->slugField) && $has($route->titleField);
-        }));
+        });
+
+        return $this->withFittingFields(array_values($working), $fields);
+    }
+
+    /**
+     * What the site says about itself to search engines, on its home page and
+     * to AI assistants. Empty when nobody has written it.
+     */
+    public function description(): string
+    {
+        $text = $this->saved()['description'] ?? '';
+
+        return is_string($text) ? $text : '';
+    }
+
+    /**
+     * Whether the site offers its pages to AI assistants as Markdown, which it
+     * does until someone switches that off.
+     */
+    public function offersMarkdown(): bool
+    {
+        return ($this->saved()['assistants'] ?? true) !== false;
+    }
+
+    /**
+     * Whether search engines may list the site, which they may until someone
+     * switches that off.
+     */
+    public function inSearch(): bool
+    {
+        return ($this->saved()['search'] ?? true) !== false;
     }
 
     /**
@@ -80,9 +118,40 @@ class FrontendSettings
             return [];
         }
 
-        $models = SchemaModel::query()->whereIn('id', array_map(fn (FrontendRoute $row) => $row->modelId, $rows))->pluck('id')->flip();
+        $ids = array_values(array_unique(array_map(fn (FrontendRoute $row) => $row->modelId, $rows)));
+        $models = SchemaModel::query()->whereIn('id', $ids)->pluck('id')->flip();
+        $existing = array_values(array_filter($rows, fn (FrontendRoute $row) => $models->has($row->modelId)));
 
-        return array_values(array_filter($rows, fn (FrontendRoute $row) => $models->has($row->modelId)));
+        return $this->withFittingFields($existing, $this->fieldsByModel($ids));
+    }
+
+    /**
+     * The rows without a description or picture field that has gone or changed
+     * its type. Those two have an automatic choice to fall back on, so they
+     * never take an address down or stop a change in the builder.
+     *
+     * @param  list<FrontendRoute>  $rows
+     * @param  array<int, array<string, SchemaField>>  $fields
+     * @return list<FrontendRoute>
+     */
+    private function withFittingFields(array $rows, array $fields): array
+    {
+        return array_map(function (FrontendRoute $row) use ($fields) {
+            $own = $fields[$row->modelId] ?? [];
+
+            return $row->describedBy(
+                $this->fits($own[$row->descriptionField ?? ''] ?? null, self::DESCRIPTION_TYPES) ? $row->descriptionField : null,
+                $this->fits($own[$row->imageField ?? ''] ?? null, ['file']) ? $row->imageField : null,
+            );
+        }, $rows);
+    }
+
+    /**
+     * @param  list<string>  $types
+     */
+    private function fits(?SchemaField $field, array $types): bool
+    {
+        return $field !== null && in_array($field->type, $types, true);
     }
 
     /**
@@ -140,6 +209,7 @@ class FrontendSettings
                 ...$this->pathProblems($route, $taken, $position),
                 ...$this->slugFieldProblems($route, $fields[$model->id] ?? [], $description),
                 ...$this->titleFieldProblems($route, $fields[$model->id] ?? []),
+                ...$this->optionalFieldProblems($route, $fields[$model->id] ?? []),
                 ...$this->pageProblems($route),
             ] as $message) {
                 $problems[$position][] = $message;
@@ -154,10 +224,11 @@ class FrontendSettings
      * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
+     * @param  array{description?: string, assistants?: bool, search?: bool}  $choices  The rest of the page. What is left out stays as it is.
      *
      * @throws InvalidFrontendSettings
      */
-    public function save(array $rows): void
+    public function save(array $rows, array $choices = []): void
     {
         $problems = $this->problems($rows);
 
@@ -175,11 +246,23 @@ class FrontendSettings
             return $row;
         }, $routes);
 
-        $this->site->changeSettings(function (array $settings) use ($stored) {
+        $this->site->changeSettings(function (array $settings) use ($stored, $choices) {
             $frontend = is_array($settings['frontend'] ?? null) ? $settings['frontend'] : [];
 
-            return [...$settings, 'frontend' => [...$frontend, 'routes' => $stored]];
+            return [...$settings, 'frontend' => [...$frontend, ...$choices, 'routes' => $stored]];
         });
+    }
+
+    /**
+     * Everything the module keeps in the site's settings.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function saved(): array
+    {
+        $saved = $this->site->get()->settings['frontend'] ?? [];
+
+        return is_array($saved) ? $saved : [];
     }
 
     /**
@@ -189,7 +272,7 @@ class FrontendSettings
      */
     private function stored(): array
     {
-        $rows = $this->site->get()->settings['frontend']['routes'] ?? [];
+        $rows = $this->saved()['routes'] ?? [];
 
         return is_array($rows) ? array_values(array_filter($rows, is_array(...))) : [];
     }
@@ -277,6 +360,20 @@ class FrontendSettings
         return in_array($field->type, self::TITLE_TYPES, true)
             ? []
             : ["\"{$field->label}\" can't name entries. Pick a text, text area, email or URL field."];
+    }
+
+    /**
+     * @param  array<string, SchemaField>  $fields
+     * @return list<string>
+     */
+    private function optionalFieldProblems(FrontendRoute $route, array $fields): array
+    {
+        return [
+            ...($route->descriptionField === null || $this->fits($fields[$route->descriptionField] ?? null, self::DESCRIPTION_TYPES)
+                ? [] : ['Pick a text, text area or rich text field for the description, or leave it on automatic.']),
+            ...($route->imageField === null || $this->fits($fields[$route->imageField] ?? null, ['file'])
+                ? [] : ['Pick a file field for the picture, or leave it on automatic.']),
+        ];
     }
 
     /**

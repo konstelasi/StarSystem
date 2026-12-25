@@ -3,6 +3,7 @@
 use App\Http\Middleware\RedirectToMainDomain;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Support\Facades\Route;
+use Modules\Frontend\Http\CrawlerController;
 use Modules\Frontend\Http\FrontendController;
 use Modules\Frontend\Http\SiteController;
 use Modules\Frontend\Http\ThemeAssetController;
@@ -23,7 +24,12 @@ Route::get('/_themes/{name}/{path}', ThemeAssetController::class)
 // its chance, and shows a published entry or the theme's 404 page.
 Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(function () {
     Route::get('/', [FrontendController::class, 'home'])->name('home');
-    Route::fallback([FrontendController::class, 'show']);
+    Route::get('/llms.txt', [CrawlerController::class, 'llms'])->name('frontend.llms');
+    // A file of that name in public/ wins, since the web server sends it.
+    Route::get('/robots.txt', [CrawlerController::class, 'robots'])->name('frontend.robots');
+    Route::get('/sitemap.xml', [CrawlerController::class, 'sitemap'])->name('frontend.sitemap');
+    Route::get('/sitemap.{name}.xml', [CrawlerController::class, 'sitemapFile'])->where('name', '[a-z0-9.-]+')->name('frontend.sitemap.file');
+    Route::fallback([FrontendController::class, 'show'])->name('frontend.page');
 });
 
 // Saving the Site page. The page itself is one the module lists, so StarSystem
