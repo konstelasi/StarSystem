@@ -124,6 +124,19 @@ curl http://localhost:8000/api/v1/files \
 
 Put the `id` from the answer into a file field of an entry.
 
+### Describing a file
+
+The alt text of a picture is what somebody who can't see it gets instead. A file without one has `"alt": null` in the list and on its own address.
+
+```bash
+curl -X PATCH http://localhost:8000/api/v1/files/0b9f6f0e-2c1d-4a55-9a41-8c5b7f0e2d11 \
+  -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"alt": "Bread in a stone oven"}'
+```
+
+The key needs "Set the alt text of files", and a refusal calls it `edit_files`. The text is at most 1,000 characters, and `null` or an empty text removes it. The new text shows at once wherever the file is used, even without the publish permission. A file can't be renamed, moved or deleted here.
+
 ### A page made of blocks
 
 A field of type `blocks` holds a list, in the order the page shows it. Each block has a `type` and the values of that type under `data`. The model's description lists the types the field takes, and the values of each, under `settings.types`.

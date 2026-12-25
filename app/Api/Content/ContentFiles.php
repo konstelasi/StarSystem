@@ -12,10 +12,11 @@ use App\Files\FileStore;
 use App\Files\FolderPath;
 use App\Files\UploadLimits;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 
 /**
- * The site's files for an API key: listing them, reading the details of one
- * and uploading. Every question can end in a Refusal.
+ * The site's files for an API key: listing them, reading the details of one,
+ * uploading and setting alt text. Every question can end in a Refusal.
  */
 final class ContentFiles
 {
@@ -114,9 +115,7 @@ final class ContentFiles
 
         $folder = $this->folder($folder ?? '', fn (string $message) => self::wrong('folder', $message));
 
-        if ($alt !== null && (! is_string($alt) || mb_strlen($alt) > self::LONGEST_ALT)) {
-            throw self::wrong('alt', 'alt is a text of at most '.self::LONGEST_ALT.' characters.');
-        }
+        $alt = self::alt($alt);
 
         try {
             $this->store->inspect($file);
@@ -136,9 +135,23 @@ final class ContentFiles
     }
 
     /**
+     * Sets or removes the alt text of one file.
+     *
+     * @return array{data: array<string, mixed>}
+     */
+    public function describe(ApiCaller $caller, string $id, mixed $alt): array
+    {
+        $this->expect($caller, Ability::MEDIA_UPDATE);
+        $alt = self::alt($alt);
+        $file = File::query()->where('uuid', $id)->first() ?? throw Refusal::fileNotFound();
+
+        return ['data' => $this->forms->whole($this->store->describe($file, $alt))];
+    }
+
+    /**
      * Refuses a caller that lacks this permission for files.
      *
-     * @param  string  $ability  Ability::MEDIA_VIEW or Ability::MEDIA_UPLOAD.
+     * @param  string  $ability  Ability::MEDIA_VIEW, MEDIA_UPLOAD or MEDIA_UPDATE.
      */
     public function expect(ApiCaller $caller, string $ability): void
     {
@@ -147,7 +160,11 @@ final class ContentFiles
         }
 
         if (! $caller->may($ability)) {
-            $word = $ability === Ability::MEDIA_VIEW ? 'see_files' : 'upload_files';
+            $word = match ($ability) {
+                Ability::MEDIA_VIEW => 'see_files',
+                Ability::MEDIA_UPLOAD => 'upload_files',
+                default => 'edit_files',
+            };
 
             throw Refusal::permission($word, "This key lacks the permission \"{$word}\".");
         }
@@ -167,6 +184,20 @@ final class ContentFiles
         } catch (FileRejected $e) {
             throw $refuse($e->getMessage());
         }
+    }
+
+    /**
+     * The alt text as the admin takes it, where an empty one means none.
+     */
+    private static function alt(mixed $alt): ?string
+    {
+        $alt = is_string($alt) ? Str::trim($alt) : $alt;
+
+        if ($alt !== null && (! is_string($alt) || mb_strlen($alt) > self::LONGEST_ALT)) {
+            throw self::wrong('alt', 'alt is a text of at most '.self::LONGEST_ALT.' characters.');
+        }
+
+        return $alt;
     }
 
     private static function wrong(string $name, string $message): Refusal

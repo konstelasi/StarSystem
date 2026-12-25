@@ -31,6 +31,20 @@ final class FileController
         return new ApiAnswer($this->files->find(ApiCaller::of($request), $id));
     }
 
+    public function update(Request $request, string $id): ApiAnswer
+    {
+        $caller = ApiCaller::of($request);
+        $this->files->expect($caller, Ability::MEDIA_UPDATE);
+        $this->body->query($request);
+        $sent = $this->body->json($request, ['alt']);
+
+        if (! array_key_exists('alt', $sent)) {
+            throw Refusal::validation([['pointer' => '/body/alt', 'message' => 'alt is required. null or an empty text removes it.']]);
+        }
+
+        return new ApiAnswer($this->files->describe($caller, $id, $sent['alt']));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $caller = ApiCaller::of($request);

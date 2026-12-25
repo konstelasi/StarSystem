@@ -66,7 +66,7 @@ final class WritingTools
             unset($fields[$box]);
         }
 
-        $this->mustNotPublish($box, $fields);
+        $this->mustNotPublish($described, $box, $fields);
 
         return $this->log->run($this->key, 'create_entry', ['model' => $model, 'fields' => $fields], function () use ($model, $described, $box, $fields) {
             $entry = $this->writer->create($this->caller, $model, $box === null ? $fields : [...$fields, $box => false])['data'];
@@ -107,7 +107,7 @@ final class WritingTools
 
         $this->writer->expect($this->caller, $model, Ability::ENTRIES_UPDATE);
         [$described, $box] = $this->model($model);
-        $this->mustNotPublish($box, $fields);
+        $this->mustNotPublish($described, $box, $fields);
 
         return $this->log->run($this->key, 'update_entry', $sent, function () use ($described, $id, $version, $fields, $replace) {
             $entry = $this->change($described, $id, $version, [...$fields, ...$this->replaced($described, $id, $version, $fields, $replace)]);
@@ -137,7 +137,7 @@ final class WritingTools
 
         $this->writer->expect($this->caller, $model, Ability::ENTRIES_UPDATE);
         [$described, $box] = $this->model($model);
-        $this->mustNotPublish($box, $fields);
+        $this->mustNotPublish($described, $box, $fields);
 
         return $this->log->run($this->key, 'propose_change', $sent, function () use ($model, $described, $id, $version, $reason, $fields, $replace) {
             $fields = [...$fields, ...$this->replaced($described, $id, $version, $fields, $replace)];
@@ -159,8 +159,10 @@ final class WritingTools
         [$described, $box, $public] = $this->model($model);
 
         if ($box === null) {
+            $offline = $this->caller->may(Ability::ENTRIES_TRASH, $described->id) ? ' trash_entry takes one offline.' : '';
+
             throw Refusal::malformed($public
-                ? 'Everything in this model is public, so its entries can\'t be put online or taken offline one by one. trash_entry takes one offline.'
+                ? "Everything in this model is public, so its entries can't be put online or taken offline one by one.{$offline}"
                 : 'This model is not public, so none of its entries can be put online. A person can open it in the admin under Public access.', ToolArguments::at('model'));
         }
 
@@ -228,6 +230,23 @@ final class WritingTools
             }
 
             return ['message' => 'This file was already copied a moment ago, so no second copy was made.', 'site_content' => $file];
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function updateFile(string $id, string $alt): array
+    {
+        $this->files->expect($this->caller, Ability::MEDIA_UPDATE);
+
+        return $this->log->run($this->key, 'update_file', ['id' => $id, 'alt' => $alt], function () use ($id, $alt) {
+            $file = $this->files->describe($this->caller, $id, $alt)['data'];
+
+            return [
+                ['message' => $file['alt'] === null ? 'Saved. The file has no alt text now.' : 'Saved. Every page that shows the file uses this text now.', 'site_content' => $file],
+                ['file_id' => $file['id']],
+            ];
         });
     }
 
@@ -389,11 +408,18 @@ final class WritingTools
     /**
      * @param  array<string, mixed>  $fields
      */
-    private function mustNotPublish(?string $box, array $fields): void
+    private function mustNotPublish(SchemaModel $model, ?string $box, array $fields): void
     {
         if ($box !== null && array_key_exists($box, $fields)) {
-            throw Refusal::malformed("\"{$box}\" decides whether an entry is online, and only set_published changes it.", ToolArguments::at('fields', $box));
+            $who = $this->maySetPublished($model) ? 'only set_published changes it' : 'this connection may not change it';
+
+            throw Refusal::malformed("\"{$box}\" decides whether an entry is online, and {$who}.", ToolArguments::at('fields', $box));
         }
+    }
+
+    private function maySetPublished(SchemaModel $model): bool
+    {
+        return $this->caller->mayPublish($model->id) && $this->caller->may(Ability::ENTRIES_UPDATE, $model->id);
     }
 
     /**
@@ -404,7 +430,7 @@ final class WritingTools
         return match (true) {
             $entry['published'] ?? false => 'Saved. Everything in this model is public, so visitors can see it now.',
             $box === null => 'Saved. This model is not public, so visitors can\'t see it.',
-            $this->caller->mayPublish($model->id) && $this->caller->may(Ability::ENTRIES_UPDATE, $model->id) => 'Saved as a draft. Visitors can\'t see it yet. When the person wants it online, use set_published.',
+            $this->maySetPublished($model) => 'Saved as a draft. Visitors can\'t see it yet. When the person wants it online, use set_published.',
             default => 'Saved as a draft. Visitors can\'t see it until a person publishes it at the review_url.',
         };
     }

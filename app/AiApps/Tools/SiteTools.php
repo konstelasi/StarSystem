@@ -83,6 +83,7 @@ final class SiteTools implements Tools
             'propose_change' => app()->make(WritingTools::class, $with)->proposeChange(...$arguments),
             'trash_entry' => app()->make(WritingTools::class, $with)->trashEntry(...$arguments),
             'add_file_from_address' => app()->make(WritingTools::class, $with)->addFileFromAddress(...$arguments),
+            'update_file' => app()->make(WritingTools::class, $with)->updateFile(...$arguments),
             default => throw Refusal::serverError(),
         };
     }
@@ -103,6 +104,7 @@ final class SiteTools implements Tools
             'trash_entry' => [$may(Ability::ENTRIES_TRASH), 'trash'],
             'find_files' => [$may(Ability::MEDIA_VIEW), 'see_files'],
             'add_file_from_address' => [$may(Ability::MEDIA_UPLOAD), 'upload_files'],
+            'update_file' => [$may(Ability::MEDIA_UPDATE), 'edit_files'],
             default => [true, ''],
         };
 

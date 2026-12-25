@@ -87,6 +87,7 @@ class McpServerTest extends TestCase
         $this->assertSame([300000, 'private'], [$found['ttlMs'], $found['cacheScope']]);
         $this->assertSame(['name' => 'StarSystem', 'version' => '1.2.3'], $found['_meta']['io.modelcontextprotocol/serverInfo']);
         $this->assertStringStartsWith('This is the content of one website.', $found['instructions']);
+        $this->assertStringNotContainsString('propose_change', $found['instructions'], 'This app has no such tool.');
 
         $listed = $this->askNewest('tools/list')['result'];
         $this->assertSame('echo', $listed['tools'][0]['name']);
