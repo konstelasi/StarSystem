@@ -38,6 +38,7 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
             )
         "
         role="listbox"
+        aria-label="Files"
         aria-multiselectable="true"
     >
         <button
@@ -94,11 +95,9 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
                 <tr
                     v-for="file in files"
                     :key="file.uuid"
-                    tabindex="0"
-                    :aria-selected="selected.includes(file.uuid)"
                     :class="
                         cn(
-                            'cursor-pointer outline-none focus-visible:bg-accent',
+                            'cursor-pointer focus-within:bg-accent',
                             selected.includes(file.uuid)
                                 ? 'bg-accent'
                                 : 'hover:bg-accent/50',
@@ -106,16 +105,24 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
                     "
                     @click="emit('select', file, $event)"
                     @dblclick="emit('open', file)"
-                    @keydown.enter.prevent="emit('open', file)"
-                    @keydown.space.prevent="emit('select', file, $event)"
                 >
-                    <td class="py-1.5 pr-4 pl-3">
+                    <!-- Takes what the other columns leave, so a long name is
+                         cut short and does not push them off the screen. -->
+                    <td class="w-full max-w-0 py-1.5 pr-4 pl-3">
                         <div class="flex min-w-0 items-center gap-3">
                             <FileThumb
                                 :file="file"
                                 class="size-8 shrink-0 rounded [&_span]:hidden [&_svg]:size-4"
                             />
-                            <span class="truncate">{{ file.name }}</span>
+                            <button
+                                type="button"
+                                class="min-w-0 truncate rounded text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                :title="file.name"
+                                :aria-pressed="selected.includes(file.uuid)"
+                                @keydown.enter.prevent="emit('open', file)"
+                            >
+                                {{ file.name }}
+                            </button>
                             <span
                                 v-if="lacksAlt(file)"
                                 class="shrink-0 rounded border px-1.5 text-[10px] text-muted-foreground"
