@@ -52,7 +52,7 @@ class HtmlCleaner
         }
 
         return $config
-            ->allowElement('ol', ['start'])
+            ->allowElement('ol', ['start', 'type'])
             ->allowElement('a', ['href', 'title'])
             ->allowElement('img', ['src', 'alt', 'title', 'width', 'height'])
             ->allowElement('th', ['colspan', 'rowspan', 'scope'])
