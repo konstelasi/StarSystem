@@ -60,20 +60,28 @@ export function fit(box: { width: number; height: number }, page: number) {
 
 /**
  * Stops the links and forms of the framed page, so a click can't leave the
- * form with changes that aren't saved, and reports a click on a block.
+ * form with changes that aren't saved, and reports a click on a block. A
+ * question still opens.
  */
 export function holdStill(doc: Document, clicked: (id: string) => void): void {
     const stop = (event: Event) => {
-        event.preventDefault();
+        // The framed page has its own Element, so instanceof would say no.
+        const target = event.target as Element | null;
+        // A question may open. Nothing else in the page may act.
+        const opens =
+            event.type === 'click' &&
+            target?.closest?.('summary') &&
+            !target.closest('a, button');
+
+        if (!opens) {
+            event.preventDefault();
+        }
 
         if (event.type !== 'click') {
             return;
         }
 
-        // The framed page has its own Element, so instanceof would say no.
-        const block = (event.target as Element | null)?.closest?.(
-            '[id^="block-"]',
-        );
+        const block = target?.closest?.('[id^="block-"]');
 
         if (block) {
             clicked(block.id.slice('block-'.length));
@@ -97,6 +105,9 @@ export function showBlock(win: Window, id: string, scroll: boolean): void {
     if (block === null) {
         return;
     }
+
+    // Opened before it is measured, so the answer is scrolled into view too.
+    block.querySelector('details')?.setAttribute('open', '');
 
     if (scroll) {
         const { top, height } = block.getBoundingClientRect();

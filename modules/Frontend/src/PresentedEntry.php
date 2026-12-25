@@ -3,6 +3,7 @@
 namespace Modules\Frontend;
 
 use App\Entries\HtmlCleaner;
+use App\Schema\FieldTypes\Core\UrlType;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\HtmlString;
@@ -187,6 +188,17 @@ final class PresentedEntry
         }
 
         return ($this->fields[$key]['type'] ?? '') === 'checkbox' ? filter_var($value, FILTER_VALIDATE_BOOL) : true;
+    }
+
+    /**
+     * The address the field holds when a page may link to it, else an empty
+     * string.
+     */
+    public function href(string $key): string
+    {
+        $address = $this->raw($key);
+
+        return is_string($address) && UrlType::isLink($address) ? $address : '';
     }
 
     /**
@@ -405,17 +417,27 @@ final class PresentedEntry
     }
 
     /**
-     * The first text in the blocks that says something about the page. A hero's
-     * large title says what it is called, and the words on a button say what
-     * the button does. A block of newest entries is about other pages.
+     * The first text in the blocks that says something about the page, taken
+     * from a long text when there is one, since a heading or a caption says
+     * little. A hero's large title says what the page is called, and the words
+     * on a button say what the button does. A block of newest entries is about
+     * other pages.
      */
     private function firstWords(string $key): string
     {
-        foreach ($this->blocks($key) as $block) {
-            if ($block->type === NewestBlock::KEY) {
-                continue;
-            }
+        $blocks = array_filter($this->blocks($key), fn (PresentedBlock $block) => $block->type !== NewestBlock::KEY);
 
+        foreach ($blocks as $block) {
+            $types = array_column($block->fields(), 'type', 'key');
+
+            foreach ($block->words() as $value => $words) {
+                if (in_array($types[$value], ['textarea', 'rich_text'], true)) {
+                    return $words;
+                }
+            }
+        }
+
+        foreach ($blocks as $block) {
             foreach ($block->words() as $value => $words) {
                 if (($block->type !== 'hero' || $value !== 'title') && ! $block->holdsLinkWords($value)) {
                     return $words;

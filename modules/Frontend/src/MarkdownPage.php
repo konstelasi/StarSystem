@@ -142,12 +142,21 @@ final class MarkdownPage
             return $this->newest($block);
         }
 
+        if ($block->type === 'picture' || $block->type === 'gallery') {
+            return $this->pictures($block);
+        }
+
         $parts = [];
 
         foreach ($block->fields() as $field) {
             $key = $field['key'];
 
             if (! $block->has($key) || $block->isLinkText($key) || ($block->type === 'picture_text' && $key === 'side')) {
+                continue;
+            }
+
+            // The page draws no button without words, so no link stands here either.
+            if ($field['type'] === 'url' && $block->type === 'hero' && ! $block->has('button_text')) {
                 continue;
             }
 
@@ -178,6 +187,23 @@ final class MarkdownPage
         $title = PlainText::oneLine($block->text('title'));
 
         return ($title === '' ? '' : '## '.Markdown::inline($title)."\n\n").$this->lines($entries);
+    }
+
+    /**
+     * A Picture or a Gallery, with its caption under it as on the page. With
+     * no picture left the page draws nothing, and so nothing is written here.
+     */
+    private function pictures(PresentedBlock $block): string
+    {
+        $pictures = array_filter($block->files($block->type === 'gallery' ? 'pictures' : 'picture'), fn (PresentedFile $file) => $file->isImage);
+
+        if ($pictures === []) {
+            return '';
+        }
+
+        $list = implode("\n", array_map($this->file(...), $pictures));
+
+        return $block->has('caption') ? $list."\n\n".Markdown::text($block->text('caption')) : $list;
     }
 
     private function quote(PresentedBlock $block): string

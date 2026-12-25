@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Website;
 
+use App\Blocks\Core\HeroBlock;
 use App\Files\File;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
@@ -89,6 +90,34 @@ class BlocksPageTest extends TestCase
         $this->assertStringContainsString('<meta name="description" content="We bake at six.">', $html);
     }
 
+    public function test_a_button_with_no_words_is_on_neither_the_page_nor_the_markdown()
+    {
+        $blocks = [['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open again', 'button_link' => '/contact']]];
+
+        $this->assertStringNotContainsString('block-button', $this->page($blocks));
+        $this->assertStringNotContainsString(url('contact'), app(PageRenderer::class)->markdown($this->match($blocks)));
+
+        // The form says what the two values are for.
+        $help = collect((new HeroBlock)->fields())->pluck('help', 'key');
+        $this->assertNotNull($help['button_text']);
+        $this->assertNotNull($help['button_link']);
+    }
+
+    public function test_a_long_text_describes_the_page_before_a_heading_or_a_caption()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $html = $this->page([
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open again']],
+            ['id' => 'bbbbbbbb', 'type' => 'picture_text', 'data' => ['picture' => $photo->uuid, 'title' => 'Our oven', 'text' => '<p>Built in 1998.</p>']],
+        ]);
+
+        $this->assertStringContainsString('<meta name="description" content="Built in 1998.">', $html);
+
+        $html = $this->page([['id' => 'cccccccc', 'type' => 'picture', 'data' => ['picture' => $photo->uuid, 'caption' => 'The shop']]]);
+
+        $this->assertStringContainsString('<meta name="description" content="The shop">', $html);
+    }
+
     public function test_a_picture_inside_a_text_stands_for_the_page()
     {
         $html = $this->page([
@@ -109,6 +138,39 @@ class BlocksPageTest extends TestCase
         // A hero further down has a heading of the second level under the entry's title.
         $this->assertStringContainsString('<h1>Welcome</h1>', $html);
         $this->assertStringContainsString('<h2>Later</h2>', $html);
+    }
+
+    public function test_a_link_that_calls_or_writes_works_on_the_page_and_in_the_markdown()
+    {
+        $website = (new SchemaField)->forceFill(['id' => (string) Str::uuid(), 'key' => 'website', 'label' => 'Website', 'type' => 'url', 'settings' => ['own_site' => true]]);
+        $this->model->setRelation('fields', $this->model->fields->push($website));
+        $match = $this->match(
+            [['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Order', 'button_text' => 'Call us', 'button_link' => 'tel:+62274123456']]],
+            ['website' => 'mailto:hello@example.com'],
+        );
+
+        $html = app(PageRenderer::class)->html($match);
+
+        $this->assertStringContainsString('<a class="block-button" href="tel:+62274123456">Call us</a>', $html);
+        $this->assertStringContainsString('<a href="mailto:hello@example.com" rel="noopener">', $html);
+
+        $markdown = app(PageRenderer::class)->markdown($match);
+
+        $this->assertStringContainsString('[Call us](tel:+62274123456)', $markdown);
+        $this->assertStringContainsString('(mailto:hello@example.com)', $markdown);
+    }
+
+    public function test_a_picture_in_a_gallery_links_to_its_file()
+    {
+        $described = $this->file('oven.jpg', 'image/jpeg');
+        $described->update(['alt' => 'The oven']);
+        $bare = $this->file('shop.jpg', 'image/jpeg');
+
+        $html = $this->page([['id' => 'aaaaaaaa', 'type' => 'gallery', 'data' => ['pictures' => [$described->uuid, $bare->uuid]]]]);
+
+        // The link is named by the picture's text, or by its file when it has none.
+        $this->assertMatchesRegularExpression('~<a href="'.preg_quote($described->url(), '~').'">\s*<img[^>]*alt="The oven"~', $html);
+        $this->assertMatchesRegularExpression('~<a href="'.preg_quote($bare->url(), '~').'" aria-label="shop\.jpg">\s*<img[^>]*alt=""~', $html);
     }
 
     public function test_a_theme_draws_a_type_its_own_way()
@@ -142,6 +204,27 @@ class BlocksPageTest extends TestCase
         $this->assertStringNotContainsString('**Content**', $markdown);
     }
 
+    public function test_the_markdown_captions_only_pictures_that_are_there()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $blocks = [
+            ['id' => 'aaaaaaaa', 'type' => 'picture', 'data' => ['picture' => $photo->uuid, 'caption' => 'The shop']],
+            ['id' => 'bbbbbbbb', 'type' => 'gallery', 'data' => ['pictures' => [$photo->uuid], 'caption' => 'The oven']],
+        ];
+        $image = '- ![]('.url("files/{$photo->uuid}/oven.jpg").')';
+
+        $markdown = app(PageRenderer::class)->markdown($this->match($blocks));
+
+        $this->assertStringContainsString("{$image}\n\nThe shop\n\n{$image}\n\nThe oven", $markdown);
+        $this->assertStringNotContainsString('**Caption**', $markdown);
+
+        $photo->delete();
+        $this->app->forgetInstance(EntryPresenter::class);
+        $markdown = app(PageRenderer::class)->markdown($this->match($blocks));
+
+        $this->assertSame("# Welcome\n", $markdown);
+    }
+
     public function test_a_picture_with_text_a_quote_and_a_question()
     {
         $photo = $this->file('oven.jpg', 'image/jpeg');
@@ -165,6 +248,18 @@ class BlocksPageTest extends TestCase
 
         $this->assertStringContainsString("## Our oven\n\nBuilt in **1998**.\n\n> Best \\<bread>.\n> \n> Every day.\n\nSari, Neighbor\n\n## Do you deliver?\n\nOn Saturday.", $markdown);
         $this->assertStringNotContainsString('stands on the', $markdown);
+    }
+
+    public function test_a_picture_with_text_that_lost_its_picture_keeps_no_column_for_it()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $photo->delete();
+        $html = $this->page([['id' => 'aaaaaaaa', 'type' => 'picture_text', 'data' => ['picture' => $photo->uuid, 'text' => '<p>Still here.</p>', 'side' => 'right']]]);
+
+        $this->assertStringContainsString('<p>Still here.</p>', $html);
+        $this->assertStringNotContainsString('class="picture-text"', $html);
+        $this->assertStringNotContainsString('picture-text--right', $html);
+        $this->assertStringNotContainsString('picture-text-picture', $html);
     }
 
     public function test_two_fields_never_give_the_page_the_same_id()

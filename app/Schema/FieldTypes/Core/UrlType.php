@@ -14,6 +14,12 @@ class UrlType extends FieldType
     /** A path on this site. A second slash or a backslash would lead a browser to another host. */
     public const OWN_ADDRESS = '~\A/(?![/\\\\])[^\s\\\\]*\z~';
 
+    /** A number to call, with three digits or more. */
+    public const PHONE_ADDRESS = '~\Atel:\+?(?:[().\-]*[0-9]){3,}[().\-]*\z~i';
+
+    /** One email address to write to, with no room for a subject or a copy. */
+    public const EMAIL_ADDRESS = '~\Amailto:[^\s@:;,?#&%/\\\\<>"]+@[^\s@:;,?#&%/\\\\<>".]+(?:\.[^\s@:;,?#&%/\\\\<>".]+)+\z~i';
+
     public function key(): string
     {
         return 'url';
@@ -39,7 +45,7 @@ class UrlType extends FieldType
         return [
             Setting::text('placeholder', 'Placeholder'),
             Setting::text('default', 'Default value'),
-            Setting::boolean('own_site', 'Allow an address on this site', help: 'Such as /contact, besides a full address.'),
+            Setting::boolean('own_site', 'Allow an address on this site', help: 'Such as /contact, besides a full address. Links that call or write, such as tel:+62274123456 or mailto:hello@example.com, are allowed too.'),
         ];
     }
 
@@ -53,7 +59,13 @@ class UrlType extends FieldType
      */
     public static function isLink(string $address): bool
     {
-        return preg_match(self::WEB_ADDRESS, $address) === 1 || preg_match(self::OWN_ADDRESS, $address) === 1;
+        foreach ([self::WEB_ADDRESS, self::OWN_ADDRESS, self::PHONE_ADDRESS, self::EMAIL_ADDRESS] as $pattern) {
+            if (preg_match($pattern, $address) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function valueRules(array $settings): array
@@ -64,7 +76,7 @@ class UrlType extends FieldType
 
         return ['string', 'max:2048', function (string $attribute, mixed $value, Closure $fail) {
             if (is_string($value) && ! self::isLink($value)) {
-                $fail('Write a full address such as https://example.com, or one on this site such as /contact.');
+                $fail('Write a full address such as https://example.com, one on this site such as /contact, or a link such as tel:+62274123456 or mailto:hello@example.com.');
             }
         }];
     }

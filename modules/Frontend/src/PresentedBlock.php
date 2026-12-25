@@ -2,7 +2,6 @@
 
 namespace Modules\Frontend;
 
-use App\Schema\FieldTypes\Core\UrlType;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -76,9 +75,7 @@ final class PresentedBlock
      */
     public function href(string $key): string
     {
-        $address = $this->values->raw($key);
-
-        return is_string($address) && UrlType::isLink($address) ? $address : '';
+        return $this->values->href($key);
     }
 
     /**

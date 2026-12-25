@@ -1,6 +1,8 @@
 {{-- The picture comes first whichever side it is on, so a phone shows it above the text. --}}
-<div @class(['picture-text', 'picture-text--right' => $block->raw('side') === 'right'])>
-    @if (($picture = $block->file('picture'))?->isImage)
+{{-- Without a picture there is no second column to leave empty. --}}
+@php($picture = $block->file('picture'))
+<div @class(['picture-text' => $picture?->isImage, 'picture-text--right' => $picture?->isImage && $block->raw('side') === 'right'])>
+    @if ($picture?->isImage)
         <div class="picture-text-picture">
             @include('frontend::partials.image', ['file' => $picture, 'sizes' => '(min-width: 40rem) 20rem, calc(100vw - 2rem)'])
         </div>
