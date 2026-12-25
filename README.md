@@ -90,7 +90,7 @@ A module whose pages are built with Vite can use the plugin in `resources/js/mod
 
 ## Sending mail
 
-Mail is optional. Invitations, password-reset links and email changes use it when it's set up, and a host with no outgoing mail still works. Without it, the invitation dialog shows the link so you can pass it on yourself, and an email change takes effect at once instead of waiting for a confirmation link. StarSystem counts mail as set up once `MAIL_MAILER` is anything other than `log` or `array`. With mail set up, an account whose address was never confirmed has to open a link sent to it before it can use the admin, which only happens to an address changed while mail was off. Without mail nobody is asked to confirm.
+Mail is optional. Invitations, password-reset links and email changes use it when it's set up, and a host with no outgoing mail still works. Without it, the invitation dialog shows the link so you can pass it on yourself, and an email change takes effect at once instead of waiting for a confirmation link. StarSystem counts mail as set up once `MAIL_MAILER` is anything other than `log` or `array`. With mail set up, an account whose address was never confirmed has to open a link sent to it before it can use the admin, which only happens to an address changed while mail was off. The install owner is let in without it, since they are the one who can fix mail that doesn't arrive. Without mail nobody is asked to confirm.
 
 Set these in `.env` to send through an SMTP server.
 
@@ -106,6 +106,8 @@ MAIL_FROM_NAME="${APP_NAME}"
 ```
 
 `MAIL_SCHEME=smtps` goes with port 465, where the connection is encrypted from the first byte. A host on port 587 that upgrades the connection itself takes `MAIL_SCHEME=null`. Use the login address as `MAIL_FROM_ADDRESS`, because many hosts refuse mail sent from any other.
+
+If you forget the owner's password on an install without mail, use the owner recovery link on the "Forgot password" page. It asks you to put a file in `storage/app` on the host.
 
 ## Testing and checks
 

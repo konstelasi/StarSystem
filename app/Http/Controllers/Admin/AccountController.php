@@ -23,7 +23,8 @@ use Throwable;
  * can't get in. These are acts on the install and not on a site, so no
  * site's role reaches them.
  *
- * The owner's own account is left out. Its way back is the recovery file.
+ * The owner's own account is left out. Its way back is the recovery file. So
+ * are the accounts API keys act as, which nobody signs in with.
  */
 class AccountController extends Controller
 {
@@ -37,6 +38,7 @@ class AccountController extends Controller
 
         $accounts = User::query()
             ->where('is_install_owner', false)
+            ->where('is_api_key', false)
             ->when($search !== '', function ($query) use ($search) {
                 $like = '%'.addcslashes($search, '\\%_').'%';
                 $query->where(fn ($query) => $query->where('name', 'like', $like)->orWhere('email', 'like', $like));
@@ -65,7 +67,7 @@ class AccountController extends Controller
      */
     public function resetLink(User $account): RedirectResponse
     {
-        abort_if($account->is_install_owner, 403);
+        abort_if($account->is_install_owner || $account->is_api_key, 403);
 
         $mail = MailSetup::configured();
         $token = Password::broker()->createToken($account);
@@ -102,7 +104,7 @@ class AccountController extends Controller
      */
     public function removeTwoFactor(Request $request, User $account, SignOutEverywhere $signOut, CurrentSite $site): RedirectResponse
     {
-        abort_if($account->is_install_owner, 403);
+        abort_if($account->is_install_owner || $account->is_api_key, 403);
 
         $request->validate(['current_password' => ['required', 'string', 'current_password']]);
 

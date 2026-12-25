@@ -47,18 +47,18 @@ const {
     <PageBody>
         <PageHeader :title="`New ${model.label}`" />
 
-        <Alert v-if="formError" variant="destructive" role="alert">
-            <AlertTriangle />
-            <AlertTitle>This entry wasn't saved</AlertTitle>
-            <AlertDescription>{{ formError }}</AlertDescription>
-        </Alert>
-
         <p
             v-if="refused"
             class="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
         >
             {{ refused }}
         </p>
+
+        <Alert v-if="formError" variant="destructive" role="alert">
+            <AlertTriangle />
+            <AlertTitle>This entry wasn't saved</AlertTitle>
+            <AlertDescription>{{ formError }}</AlertDescription>
+        </Alert>
 
         <EntryForm
             :schema="openedSchema"

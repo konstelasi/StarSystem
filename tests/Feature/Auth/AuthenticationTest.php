@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -17,6 +18,15 @@ class AuthenticationTest extends TestCase
         $response = $this->get(route('login'));
 
         $response->assertOk();
+    }
+
+    public function test_an_unknown_email_costs_as_much_time_as_a_wrong_password()
+    {
+        Hash::shouldReceive('make')->once()->andReturn('x');
+
+        $this->post(route('login.store'), ['email' => 'nobody@example.com', 'password' => 'password']);
+
+        $this->assertGuest();
     }
 
     public function test_users_can_authenticate_using_the_login_screen()

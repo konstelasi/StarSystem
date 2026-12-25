@@ -59,11 +59,19 @@ class EnsureSiteMember
             return redirect()->route('invitations.show', $token);
         }
 
+        // Not said for an unconfirmed address, which would tell whoever typed
+        // another person's that it was invited.
+        $invited = ! $paused && $user->email_verified_at !== null && $this->access->maySignIn($user);
+
         Auth::guard()->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', $paused ? 'Your access to this site is paused. Ask an administrator.' : 'You do not have access to this site.');
+        return redirect()->route('login')->with('status', match (true) {
+            $paused => 'Your access to this site is paused. Ask an administrator.',
+            $invited => 'You have an invitation to this site. Open the link in it to join.',
+            default => 'You do not have access to this site.',
+        });
     }
 
     /**

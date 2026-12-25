@@ -16,9 +16,9 @@ type Values = Record<string, unknown>;
  * `stored` is an existing entry's values as the server keeps them; without
  * it every field starts as a new entry's would, except that a published box
  * this person may not tick (`publishLocked`) starts unticked whatever its
- * default. `version` is the version the values belong to. The server refuses a
- * save made from an older one, and `conflict` then stays true until keepMine()
- * or takeTheirs() settles it.
+ * default. `version` is the version they belong to. The server refuses a save
+ * made from an older one, and `conflict` then stays true until keepMine() or
+ * takeTheirs() settles it.
  */
 export function useEntryForm(
     schema: ModelSchemaJson,
