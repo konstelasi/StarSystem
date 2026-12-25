@@ -103,6 +103,21 @@ class BlocksPageTest extends TestCase
         $this->assertNotNull($help['button_link']);
     }
 
+    public function test_a_long_text_describes_the_page_before_a_heading_or_a_caption()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $html = $this->page([
+            ['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open again']],
+            ['id' => 'bbbbbbbb', 'type' => 'picture_text', 'data' => ['picture' => $photo->uuid, 'title' => 'Our oven', 'text' => '<p>Built in 1998.</p>']],
+        ]);
+
+        $this->assertStringContainsString('<meta name="description" content="Built in 1998.">', $html);
+
+        $html = $this->page([['id' => 'cccccccc', 'type' => 'picture', 'data' => ['picture' => $photo->uuid, 'caption' => 'The shop']]]);
+
+        $this->assertStringContainsString('<meta name="description" content="The shop">', $html);
+    }
+
     public function test_a_picture_inside_a_text_stands_for_the_page()
     {
         $html = $this->page([

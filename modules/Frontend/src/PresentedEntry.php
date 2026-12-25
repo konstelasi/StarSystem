@@ -404,12 +404,23 @@ final class PresentedEntry
     }
 
     /**
-     * The first text in the blocks that says something about the page. A hero's
-     * large title says what it is called, and the words on a button say what
-     * the button does.
+     * The first text in the blocks that says something about the page, taken
+     * from a long text when there is one, since a heading or a caption says
+     * little. A hero's large title says what the page is called, and the words
+     * on a button say what the button does.
      */
     private function firstWords(string $key): string
     {
+        foreach ($this->blocks($key) as $block) {
+            $types = array_column($block->fields(), 'type', 'key');
+
+            foreach ($block->words() as $value => $words) {
+                if (in_array($types[$value], ['textarea', 'rich_text'], true)) {
+                    return $words;
+                }
+            }
+        }
+
         foreach ($this->blocks($key) as $block) {
             foreach ($block->words() as $value => $words) {
                 if (($block->type !== 'hero' || $value !== 'title') && ! $block->holdsLinkWords($value)) {
