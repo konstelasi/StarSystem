@@ -3,6 +3,7 @@
 namespace Modules\Frontend;
 
 use Illuminate\Support\HtmlString;
+use Modules\Frontend\Blocks\NewestBlock;
 
 /**
  * One block as a theme sees it. Its values are asked for as the fields of an
@@ -122,6 +123,11 @@ final class PresentedBlock
         $words = [];
 
         foreach ($this->values->fields() as $field) {
+            // The address of the list picks what is shown and is no word of the page.
+            if ($this->type === NewestBlock::KEY && $field['key'] === 'list') {
+                continue;
+            }
+
             $words[$field['key']] = match ($field['type']) {
                 'text', 'textarea' => PlainText::oneLine($this->text($field['key'])),
                 'rich_text' => PlainText::fromHtml((string) $this->html($field['key'])),
