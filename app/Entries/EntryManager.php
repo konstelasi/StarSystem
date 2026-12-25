@@ -185,6 +185,16 @@ class EntryManager
         $changed = $this->changedKeys($model, $before, $fields);
 
         if ($changed === []) {
+            // A field that takes several since its value was stored as one
+            // still gets its list, which is no change worth a version.
+            foreach ($fields as $key => $value) {
+                if (is_array($value) && $value !== [] && ! is_array($existing->fields[$key] ?? null)) {
+                    $this->stardust->updateEntry($model->stardust_model_id, $entryId, [...$existing->fields, ...$fields]);
+
+                    break;
+                }
+            }
+
             return [$version, false];
         }
 

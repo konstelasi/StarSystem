@@ -101,6 +101,8 @@ final class Ability
 
     public const KEYS_REVOKE = 'keys.revoke';
 
+    public const HISTORY_UPDATE = 'history.update';
+
     public const IMPORT_RUN = 'import.run';
 
     public const AI_USE = 'ai.use';
@@ -187,6 +189,7 @@ final class Ability
             'System' => [
                 self::HEALTH_VIEW => 'See the Health page',
                 self::ACTIVITY_VIEW => 'See the activity log',
+                self::HISTORY_UPDATE => 'Change how long old versions of entries are kept',
                 self::IMPORT_RUN => 'Import from WordPress',
             ],
             'AI help' => [

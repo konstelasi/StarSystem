@@ -29,3 +29,64 @@ test('a refused save keeps what was typed and shows why', () => {
     expect(values.value.website).toBe('not an address');
     expect(errors.value).toEqual({ website: 'Enter a full address.' });
 });
+
+const article = {
+    ...schema,
+    fields: ['title', 'body'].map((key) => ({
+        key,
+        type: 'text',
+        settings: {},
+    })),
+} as unknown as ModelSchemaJson;
+
+/** An entry opened at version 1, with its title changed and the save refused. */
+function refused() {
+    visit.mockClear();
+
+    const form = useEntryForm(article, { title: 'One', body: 'First' }, 1);
+
+    form.updateValue('title', 'Mine');
+    form.submit('/entries/1', 'put');
+    visit.mock.calls[0][1].onError({ version: 'Somebody else saved it.' });
+
+    return form;
+}
+
+const theirs = { title: 'Theirs', body: 'Second' };
+
+test('a save from an older version waits for a choice', () => {
+    const { values, formError, conflict, changed } = refused();
+
+    expect(visit.mock.calls[0][1].data.version).toBe(1);
+    expect(conflict.value).toBe(true);
+    expect(formError.value).toBe(null);
+    expect(changed.value).toEqual(['title']);
+    expect(values.value).toEqual({ title: 'Mine', body: 'First' });
+});
+
+test('keeping mine takes the newer value of the fields I left alone', () => {
+    const { values, conflict, changed, keepMine, submit } = refused();
+
+    keepMine(theirs, 2);
+
+    expect(values.value).toEqual({ title: 'Mine', body: 'Second' });
+    expect(conflict.value).toBe(false);
+    expect(changed.value).toEqual(['title']);
+
+    submit('/entries/1', 'put');
+
+    expect(visit.mock.calls[1][1].data).toEqual({
+        fields: { title: 'Mine', body: 'Second' },
+        version: 2,
+    });
+});
+
+test('loading theirs drops what I typed', () => {
+    const { values, conflict, dirty, takeTheirs } = refused();
+
+    takeTheirs(theirs, 2);
+
+    expect(values.value).toEqual(theirs);
+    expect(conflict.value).toBe(false);
+    expect(dirty.value).toBe(false);
+});

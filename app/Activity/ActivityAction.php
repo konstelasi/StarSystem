@@ -71,6 +71,8 @@ final class ActivityAction
 
     public const SITE_UPDATED = 'site.updated';
 
+    public const HISTORY_UPDATED = 'site.history_updated';
+
     public const MODEL_MADE_PUBLIC = 'public_access.opened';
 
     public const MODEL_MADE_PRIVATE = 'public_access.closed';
@@ -197,6 +199,7 @@ final class ActivityAction
             ],
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
+                self::HISTORY_UPDATED => 'Changed how long old versions of entries are kept',
                 self::MODEL_MADE_PUBLIC => 'Opened a model to everyone',
                 self::MODEL_MADE_PRIVATE => 'Made a model private',
                 self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
