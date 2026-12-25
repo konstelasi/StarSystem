@@ -204,7 +204,7 @@ function cancel() {
         </header>
 
         <p
-            class="max-w-2xl border-l-4 border-amber-500 bg-amber-500/10 px-4 py-3 text-sm"
+            class="max-w-2xl border-l-4 border-warning-line bg-warning-wash px-4 py-3 text-sm text-warning"
         >
             Only go on if you started this yourself, in the app, a moment ago.
         </p>
