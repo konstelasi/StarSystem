@@ -193,7 +193,7 @@ function createFolder() {
                 />
             </div>
 
-            <div class="ml-auto flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
                 <div class="flex rounded-md border p-0.5">
                     <Button
                         variant="ghost"
