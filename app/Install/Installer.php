@@ -11,6 +11,7 @@ use App\StarDust\StarDustService;
 use App\Update\MigrationRunner;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -123,6 +124,15 @@ class Installer
     }
 
     /**
+     * Whether finishing with $email would add a second account, and with it
+     * a second install owner.
+     */
+    public function hasAccountOtherThan(string $email): bool
+    {
+        return User::query()->where('email', '!=', $email)->exists();
+    }
+
+    /**
      * Create the administrator, write APP_KEY and the tick secret, and
      * close the installer.
      *
@@ -132,25 +142,28 @@ class Installer
     {
         $appUrl = rtrim($appUrl, '/');
 
-        // Upsert, so a request that died after this line can simply be
-        // repeated with the same email.
-        $user = User::query()->firstOrNew(['email' => $email]);
-        $user->forceFill([
-            'name' => $name,
-            'password' => $password,
-            'email_verified_at' => now(),
-            'is_install_owner' => true,
-        ])->save();
+        // All or nothing, so a killed request leaves no half-made account.
+        DB::transaction(function () use ($siteName, $appUrl, $name, $email, $password) {
+            // Upsert, so a request that died after this line can simply be
+            // repeated with the same email.
+            $user = User::query()->firstOrNew(['email' => $email]);
+            $user->forceFill([
+                'name' => $name,
+                'password' => $password,
+                'email_verified_at' => now(),
+                'is_install_owner' => true,
+            ])->save();
 
-        $site = Site::query()->findOrFail(config()->integer('starsystem.default_site'));
-        $site->update([
-            'name' => $siteName,
-            'domains' => [strtolower(parse_url($appUrl, PHP_URL_HOST) ?: 'localhost')],
-        ]);
+            $site = Site::query()->findOrFail(config()->integer('starsystem.default_site'));
+            $site->update([
+                'name' => $siteName,
+                'domains' => [strtolower(parse_url($appUrl, PHP_URL_HOST) ?: 'localhost')],
+            ]);
 
-        // Also an administrator of the first site, so its user list shows them.
-        app(CurrentSite::class)->set($site);
-        SiteUser::query()->updateOrCreate(['user_id' => $user->id], ['role_id' => Role::builtIn(Role::ADMINISTRATOR)->id]);
+            // Also an administrator of the first site, so its user list shows them.
+            app(CurrentSite::class)->set($site);
+            SiteUser::query()->updateOrCreate(['user_id' => $user->id], ['role_id' => Role::builtIn(Role::ADMINISTRATOR)->id]);
+        });
 
         $existingSecret = (string) $this->installation->env()->get('STARDUST_TICK_SECRET');
         $secret = $existingSecret !== '' ? $existingSecret : Str::random(48);

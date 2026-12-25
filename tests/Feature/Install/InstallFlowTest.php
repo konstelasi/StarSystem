@@ -299,6 +299,36 @@ class InstallFlowTest extends TestCase
         $this->get('/')->assertOk();
     }
 
+    public function test_a_database_that_already_has_accounts_is_refused(): void
+    {
+        $this->wiped = true;
+        Artisan::call('migrate:fresh', ['--force' => true]);
+
+        // Tables without an account, as a run cut off half way leaves them.
+        $token = $this->saveDatabase();
+        $user = User::factory()->create(['email' => 'ada@bakery.example', 'is_install_owner' => true]);
+
+        // This install made that account, so it can carry on, but not as
+        // somebody else.
+        $this->saveDatabase();
+        $this->assertFalse(app(Installer::class)->hasAccountOtherThan($user->email));
+        $this->assertTrue(app(Installer::class)->hasAccountOtherThan('eve@bakery.example'));
+
+        // Fresh files over the same database.
+        unlink("{$this->dir}/.env");
+        unlink("{$this->dir}/install-owner");
+
+        $this->post('/install/database', $this->credentials())
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('install/Database')
+                ->where('errors.connection', fn (string $message) => str_contains($message, 'already holds a StarSystem'))
+            );
+
+        $this->assertFileDoesNotExist("{$this->dir}/.env");
+        $this->assertSame(1, User::query()->count());
+    }
+
     public function test_the_installer_is_gone_once_an_app_key_exists()
     {
         config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
