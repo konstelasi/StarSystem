@@ -3,6 +3,7 @@
 use App\Http\Middleware\RedirectToMainDomain;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Support\Facades\Route;
+use Modules\Frontend\Http\ContactController;
 use Modules\Frontend\Http\CrawlerController;
 use Modules\Frontend\Http\FrontendController;
 use Modules\Frontend\Http\MessageController;
@@ -33,6 +34,11 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
     Route::get('/sitemap.{name}.xml', [CrawlerController::class, 'sitemapFile'])->where('name', '[a-z0-9.-]+')->name('frontend.sitemap.file');
     Route::fallback([FrontendController::class, 'show'])->name('frontend.page');
 });
+
+// What the contact form sends. No session, cookies or CSRF here either, and no
+// redirect to the main domain, which would lose what was typed. No page can have
+// this address, since an address holds no underscore.
+Route::post('/_contact', ContactController::class)->middleware(ResolveSite::class)->name('frontend.contact');
 
 // Saving the Site page. The page itself is one the module lists, so StarSystem
 // shows it.

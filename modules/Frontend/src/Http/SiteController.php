@@ -21,7 +21,7 @@ use Modules\Frontend\ThemeManager;
 
 /**
  * Saves the Site page: the theme, the logo and color, what the site says about itself and the
- * business behind it, and the address table. Which models are public is chosen under Public access.
+ * business behind it, the contact form and the address table. Which models are public is chosen under Public access.
  */
 class SiteController extends Controller
 {
@@ -45,11 +45,16 @@ class SiteController extends Controller
             'business.email' => ['nullable', 'string', 'max:'.Business::MOST_EMAIL],
             'business.hours' => ['nullable', 'string', 'max:'.Business::MOST_HOURS],
             'business.links' => ['nullable', 'string', 'max:2000'],
+            'contact' => ['sometimes', 'array'],
+            'contact.page' => ['nullable', 'string', 'max:120', 'regex:'.FrontendSettings::ADDRESS_PATTERN],
+            'contact.email' => ['nullable', 'string', 'email', 'max:190'],
+            'contact.note' => ['nullable', 'string', 'max:300'],
             'logo' => ['nullable', 'uuid'],
             'color' => ['nullable', 'string', 'regex:'.BrandColor::PATTERN],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
         ], messages: [
+            'contact.page.regex' => "Write the page's address in lowercase letters, digits and single hyphens.",
             'color.regex' => 'Write the color as # and six digits or letters from a to f, such as #0b5c6b.',
         ], attributes: [
             'business.address' => 'address',
@@ -57,6 +62,8 @@ class SiteController extends Controller
             'business.email' => 'email',
             'business.hours' => 'opening hours',
             'business.links' => 'links',
+            'contact.email' => 'email',
+            'contact.note' => 'sentence',
         ]);
 
         $site = $this->site->get();
@@ -87,6 +94,18 @@ class SiteController extends Controller
             }
         }
 
+        $contact = [
+            'page' => $request->string('contact.page')->toString(),
+            'email' => $request->string('contact.email')->toString(),
+            'note' => PlainText::oneLine($request->string('contact.note')->toString()),
+        ];
+
+        // Whoever chooses where messages are sent reads them, so choosing takes the right to.
+        if ($request->exists('contact') && $contact['email'] !== '' && $contact['email'] !== $this->settings->contact()['email']
+            && ! $request->user()?->can('frontend.messages')) {
+            $errors['contact.email'] = 'Only someone who may read messages can choose where they are sent.';
+        }
+
         foreach ($this->settings->problems($rows) as $position => $messages) {
             $errors["routes.{$position}"] = implode(' ', array_unique($messages));
         }
@@ -101,11 +120,12 @@ class SiteController extends Controller
             ...($request->exists('assistants') ? ['assistants' => $request->boolean('assistants')] : []),
             ...($request->exists('search') ? ['search' => $request->boolean('search')] : []),
             ...($request->exists('business') ? ['business' => $business->toArray()] : []),
+            ...($request->exists('contact') ? ['contact' => $contact] : []),
             ...($request->exists('logo') ? ['logo' => $logo === '' ? null : $logo] : []),
             ...($request->exists('color') ? ['color' => BrandColor::from($request->input('color'))?->hex] : []),
         ];
 
-        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found(), 'business' => $this->settings->business()->toArray(), 'look' => $this->look()];
+        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found(), 'business' => $this->settings->business()->toArray(), 'contact' => $this->settings->contact(), 'look' => $this->look()];
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
         $this->settings->save($rows, $choices);
@@ -118,6 +138,7 @@ class SiteController extends Controller
             ...array_filter($this->look(), fn (mixed $value, string $key) => $value !== $before['look'][$key], ARRAY_FILTER_USE_BOTH),
             // The details themselves stay out of the log.
             ...($before['business'] === $this->settings->business()->toArray() ? [] : ['business' => true]),
+            ...($before['contact'] === $this->settings->contact() ? [] : ['contact' => true]),
             ...($before['addresses'] === $after ? [] : ['addresses' => array_map(fn (array $route) => '/'.$route['path'], $after)]),
         ];
 

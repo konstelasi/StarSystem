@@ -21,6 +21,8 @@ import {
 import { computed } from 'vue';
 import BusinessSection from './BusinessSection.vue';
 import type { BusinessForm } from './BusinessSection.vue';
+import ContactSection from './ContactSection.vue';
+import type { ContactFields } from './ContactSection.vue';
 import LookSection from './LookSection.vue';
 import {
     addressFields,
@@ -58,6 +60,11 @@ const props = defineProps<{
     /** Whether each page is offered as Markdown too. */
     assistants: boolean;
     business: BusinessForm;
+    contact: ContactFields;
+    /** Whether the install can send email. */
+    mail: boolean;
+    /** Whether the account may choose where new messages are sent. */
+    may_choose_recipient: boolean;
     logo: string | null;
     logo_url: string | null;
     color: string | null;
@@ -79,6 +86,7 @@ const form = useForm<{
     search: boolean;
     assistants: boolean;
     business: BusinessForm;
+    contact: ContactFields;
     logo: string;
     color: string;
     routes: SiteRoute[];
@@ -88,10 +96,14 @@ const form = useForm<{
     search: props.search,
     assistants: props.assistants,
     business: { ...props.business },
+    contact: { ...props.contact },
     logo: props.logo ?? '',
     color: props.color ?? '',
     routes: props.routes.map((route) => ({ ...route })),
 });
+
+/** The form sits on a page at the root, so a model has to have that address. */
+const hasRoot = computed(() => form.routes.some((row) => row.path === ''));
 
 /** The theme shown as chosen: the default one while the site has none. */
 const chosen = computed(() => form.theme ?? props.defaultTheme);
@@ -300,6 +312,15 @@ function save() {
                 v-model="form.business"
                 :errors="form.errors"
                 :disabled="!editable"
+            />
+
+            <ContactSection
+                v-model="form.contact"
+                :errors="form.errors"
+                :disabled="!editable"
+                :has-root="hasRoot"
+                :mail="mail"
+                :may-choose-recipient="may_choose_recipient"
             />
 
             <section class="frontend-section" data-test="site-addresses">

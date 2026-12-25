@@ -156,6 +156,45 @@ class SiteControllerTest extends TestCase
         $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.description', ''));
     }
 
+    public function test_the_contact_form_is_saved_and_choosing_where_it_sends_takes_the_right_to_read()
+    {
+        $this->asSite($this->defaultSite());
+        $admin = $this->memberAs(Role::ADMINISTRATOR);
+        $save = fn (User $user, array $contact) => $this->actingAs($user)->put(route('frontend.site.update'), ['theme' => '', 'routes' => [], 'contact' => $contact]);
+        $shown = fn () => $this->actingAs($admin)->get(self::PAGE)->inertiaProps('props.contact');
+
+        $save($admin, ['page' => 'Contact us', 'email' => 'nobody', 'note' => str_repeat('a', 301)])->assertSessionHasErrors([
+            'contact.page' => "Write the page's address in lowercase letters, digits and single hyphens.",
+            'contact.email',
+            'contact.note',
+        ]);
+
+        $chosen = ['page' => 'contact', 'email' => 'owner@example.com', 'note' => 'We answer within two days.'];
+        $save($admin, $chosen)->assertSessionHasNoErrors();
+        $this->assertSame($chosen, $shown());
+
+        // The address messages go to stays out of the log.
+        $this->assertSame(['contact' => true], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->sole()->properties);
+
+        $role = Role::create(['tenant_id' => $this->defaultSite()->id, 'name' => 'Designer']);
+        $role->syncAbilities(['frontend.view', 'frontend.update']);
+        $designer = $this->memberAs(Role::VIEWER);
+        SiteUser::query()->where('user_id', $designer->id)->update(['role_id' => $role->id]);
+        app(SiteAccess::class)->forget();
+
+        $save($designer, [...$chosen, 'email' => 'designer@example.com'])->assertSessionHasErrors(['contact.email' => 'Only someone who may read messages can choose where they are sent.']);
+        $this->assertSame($chosen, $shown());
+
+        // The rest of the form is theirs to change, and so is switching the emails off.
+        $save($designer, [...$chosen, 'note' => ''])->assertSessionHasNoErrors();
+        $save($designer, ['page' => 'contact', 'email' => '', 'note' => ''])->assertSessionHasNoErrors();
+        $this->assertSame(['page' => 'contact', 'email' => '', 'note' => ''], $shown());
+
+        // A save that leaves the form out keeps it.
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => '', 'routes' => []])->assertSessionHasNoErrors();
+        $this->assertSame('contact', $shown()['page']);
+    }
+
     public function test_a_table_that_is_not_an_array_of_rows_is_refused()
     {
         $this->asSite($this->defaultSite());

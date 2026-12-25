@@ -3,6 +3,7 @@
 namespace Modules\Frontend;
 
 use App\Access\Ability;
+use App\Mail\MailSetup;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Modules\ModulePageProps;
@@ -47,6 +48,9 @@ final class SitePageProps implements ModulePageProps
             'search' => $this->settings->inSearch(),
             'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
             'business' => $this->business(),
+            'contact' => $this->settings->contact(),
+            'mail' => MailSetup::configured(),
+            'may_choose_recipient' => $request->user()?->can('frontend.messages') ?? false,
             'logo' => $this->settings->logo(),
             // The address of the chosen picture, to show what is chosen.
             'logo_url' => $this->logo->file($site->name)?->url,
