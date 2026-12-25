@@ -55,6 +55,7 @@ import { useAbilities } from '@/composables/useAbilities';
 import { useFileBrowser } from '@/composables/useFileBrowser';
 import { useFileUploads } from '@/composables/useFileUploads';
 import { listFiles } from '@/lib/files';
+import { isHeic } from '@/lib/shrinkPhoto';
 import type { FileKind, StoredFile } from '@/types/files';
 
 const props = withDefaults(
@@ -167,7 +168,8 @@ function upload(picked: File[]) {
             return true;
         }
 
-        const major = file.type.split('/')[0];
+        // A HEIC may come with no type, and it is uploaded as a JPEG.
+        const major = isHeic(file) ? 'image' : file.type.split('/')[0];
         const kind: FileKind =
             major === 'image' || major === 'video' || major === 'audio'
                 ? major

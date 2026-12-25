@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import type { Ref } from 'vue';
-import { FileApiError, uploadFile } from '@/lib/files';
+import { FileApiError, formatSize, uploadFile } from '@/lib/files';
+import { HeicError, readyToSend } from '@/lib/shrinkPhoto';
 import type { StoredFile, UploadLimits } from '@/types/files';
 
 export type UploadItem = {
@@ -76,28 +77,53 @@ export function useFileUploads(
 
             item.status = 'uploading';
 
-            const upload = uploadFile(
-                file,
-                folder,
-                (fraction) => (item.progress = fraction),
-                limits.value,
-            );
-            item.abort = upload.abort;
+            // While a photo is made smaller there is no request to stop yet.
+            let cancelled = false;
+            item.abort = () => (cancelled = true);
 
             try {
+                const ready = await readyToSend(file, {
+                    maxBytes: limits.value?.maxFileBytes ?? Infinity,
+                });
+
+                if (cancelled) {
+                    throw new FileApiError('The upload was cancelled.', 0);
+                }
+
+                item.name = ready.file.name;
+                item.size = ready.file.size;
+
+                const upload = uploadFile(
+                    ready.file,
+                    folder,
+                    (fraction) => (item.progress = fraction),
+                    limits.value,
+                );
+                item.abort = upload.abort;
+
                 const stored = await upload.promise;
+                const notices: string[] = [];
+
+                if (ready.from !== null) {
+                    notices.push(
+                        `Made smaller for the web, from ${formatSize(ready.from)} to ${formatSize(ready.file.size)}.`,
+                    );
+                }
 
                 if (stored.sameAs) {
                     const { original_name, folder } = stored.sameAs;
-                    item.notice = `The same file is already there as "${original_name}"${folder === '' ? '' : ` in ${folder}`}.`;
+                    notices.push(
+                        `The same file is already there as "${original_name}"${folder === '' ? '' : ` in ${folder}`}.`,
+                    );
                 }
 
+                item.notice = notices.join(' ') || null;
                 onUploaded(stored);
                 item.status = 'done';
             } catch (error) {
                 item.status = 'error';
                 item.error =
-                    error instanceof FileApiError
+                    error instanceof FileApiError || error instanceof HeicError
                         ? error.message
                         : 'The upload failed.';
             } finally {
