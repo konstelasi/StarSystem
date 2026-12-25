@@ -12,6 +12,7 @@ use App\Models\User;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicModel;
 use App\PublicAccess\PublishRule;
+use App\Webhooks\ChangeLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +29,7 @@ class PublicAccessController extends Controller
         private readonly PublicAccess $public,
         private readonly PublishRule $publishing,
         private readonly ActivityLog $activity,
+        private readonly ChangeLog $changes,
     ) {}
 
     public function index(Request $request): Response
@@ -94,6 +96,8 @@ class PublicAccessController extends Controller
                 $model->label,
                 ['published_box' => $box],
             );
+            // Another box changes which entries anyone sees, too.
+            $this->changes->publicAccess($model, true);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $before === null ? "{$model->label} is public." : 'Public access saved.']);
@@ -109,6 +113,7 @@ class PublicAccessController extends Controller
     {
         if ($this->public->forModel($model) !== null) {
             $this->activity->record(ActivityAction::MODEL_MADE_PRIVATE, $model->label);
+            $this->changes->publicAccess($model, false);
         }
 
         // Also when it was private because its checkbox is gone, which clears the leftover.

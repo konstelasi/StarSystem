@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Webhooks;
+
+use App\Entries\EntryWritten;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+
+class WebhooksServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(ChangeLog::class);
+    }
+
+    /**
+     * Listen to every write, and retry failed calls with the other
+     * background work.
+     */
+    public function boot(): void
+    {
+        // Late, after whatever a module's listener changes about the entry.
+        EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(ChangeLog::class)->note($event), 100);
+
+        // A queue worker runs for long, so it can't wait for its own end. A
+        // job run at once belongs to the request, which ends by itself.
+        Event::listen(JobProcessed::class, function (JobProcessed $event) {
+            if ($event->connectionName !== 'sync') {
+                $this->app->make(ChangeLog::class)->tell();
+            }
+        });
+
+        if ($this->app->runningInConsole()) {
+            // A closure, not Schedule::command(): that starts a child process
+            // through proc_open, which many shared hosts disable.
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+                $schedule->call(fn (WebhookSender $sender) => $sender->sendDue(10))
+                    ->name('webhooks:send')
+                    ->everyMinute()
+                    ->withoutOverlapping(5);
+            });
+        }
+    }
+}

@@ -5,6 +5,7 @@ namespace App\PublicAccess;
 use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Entries\EntryManager;
+use App\Models\EntryVersion;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
@@ -139,6 +140,18 @@ final class PublishRule
         $box = $this->box($model, $public);
 
         return $public->publishedField === null || ($box !== null && $this->ticked($entry->fields, $box->key));
+    }
+
+    /**
+     * Whether anyone could read the entry while it was at this version.
+     */
+    public function wasPublished(SchemaModel $model, EntryVersion $version): bool
+    {
+        $public = $this->public->forModel($model);
+        $box = $public === null ? null : $this->box($model, $public);
+
+        return $public !== null && ($public->publishedField === null
+            || ($box !== null && (int) ($version->held($box)['value'] ?? 0) === 1));
     }
 
     /**
