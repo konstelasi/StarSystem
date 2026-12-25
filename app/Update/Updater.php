@@ -5,6 +5,7 @@ namespace App\Update;
 use App\Frontend\InvalidThemeManifest;
 use App\Frontend\ThemeManifest;
 use App\Models\TickRun;
+use App\Modules\ComposerModules;
 use App\Modules\VersionConstraint;
 use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
@@ -106,6 +107,14 @@ class Updater
 
             if (! $release->newerThan($current)) {
                 throw new UpdateException("StarSystem {$current} is already up to date.");
+            }
+
+            // An update brings its own vendor/, without these packages and
+            // maybe with other versions of what they need.
+            $packages = array_keys((new ComposerModules($this->root.'/vendor/composer/installed.php'))->folders());
+
+            if ($packages !== []) {
+                throw new UpdateException('Composer installed modules here ('.implode(', ', $packages).'), and an update from this page would replace the libraries they share with StarSystem. Update StarSystem with Composer, or remove these modules first. Nothing was changed.');
             }
 
             // Whatever an earlier update left, including its backup.
