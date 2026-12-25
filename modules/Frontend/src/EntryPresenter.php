@@ -5,6 +5,7 @@ namespace Modules\Frontend;
 use App\Entries\EntryManager;
 use App\Entries\HtmlCleaner;
 use App\Files\File;
+use App\Files\PictureSizes;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
@@ -46,6 +47,7 @@ class EntryPresenter
         private readonly PublicEntries $public,
         private readonly CurrentSite $site,
         private readonly FieldTypeRegistry $types,
+        private readonly PictureSizes $sizes,
     ) {}
 
     public function present(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
@@ -127,7 +129,15 @@ class EntryPresenter
         $files = [];
 
         foreach (File::query()->whereIn('uuid', array_unique($uuids))->get() as $file) {
-            $files[strtolower($file->uuid)] = new PresentedFile($file->url(), $file->original_name, $file->mime, (string) $file->alt);
+            $files[strtolower($file->uuid)] = new PresentedFile(
+                $file->url(),
+                $file->original_name,
+                $file->mime,
+                (string) $file->alt,
+                $this->sizes->srcset($file),
+                $file->width,
+                $file->height,
+            );
         }
 
         return $files;

@@ -196,16 +196,19 @@ class DefaultThemeTest extends TestCase
         $html = $this->render('entry', ['entry' => $this->entry(
             [
                 'cover' => $this->field('file', self::FILE, 'Cover'),
+                'photo' => $this->field('file', '0b4a3d4e-7f1b-4c47-9f6e-1c2d3e4f5a03', 'Photo'),
                 'docs' => $this->field('file', [self::FILE, '0b4a3d4e-7f1b-4c47-9f6e-1c2d3e4f5a02'], 'Documents'),
                 'gone' => $this->field('file', '0b4a3d4e-7f1b-4c47-9f6e-ffffffffffff', 'Missing'),
             ],
             files: [
                 self::FILE => new PresentedFile('https://site.test/files/a/cover.png', 'cover.png', 'image/png', 'A harbour at dusk'),
                 '0b4a3d4e-7f1b-4c47-9f6e-1c2d3e4f5a02' => new PresentedFile('https://site.test/files/b/guide.pdf', 'guide.pdf', 'application/pdf'),
+                '0b4a3d4e-7f1b-4c47-9f6e-1c2d3e4f5a03' => new PresentedFile('https://site.test/files/c/sea.jpg', 'sea.jpg', 'image/jpeg', '', 'https://site.test/files/c/sea.jpg?width=400 400w', 3000, 2000),
             ],
         ), 'model' => ['slug' => 'posts', 'label' => 'Posts']]);
 
-        $this->assertStringContainsString('<img src="https://site.test/files/a/cover.png" alt="A harbour at dusk" loading="lazy">', $html);
+        $this->assertMatchesRegularExpression('~<img src="https://site.test/files/a/cover.png"\s+alt="A harbour at dusk" loading="lazy">~', $html);
+        $this->assertMatchesRegularExpression('~<img src="https://site.test/files/c/sea.jpg"\s+srcset="https://site.test/files/c/sea.jpg\?width=400 400w" sizes="[^"]+"\s+width="3000" height="2000"\s+alt="" loading="lazy">~', $html);
         $this->assertStringContainsString('<a href="https://site.test/files/b/guide.pdf">guide.pdf</a>', $html);
         $this->assertStringNotContainsString('Missing', $html, 'A field whose files are all gone shows nothing.');
     }
