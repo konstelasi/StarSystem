@@ -63,6 +63,7 @@ class Updater
         private readonly string $root,
         private readonly string $work,
         private readonly TickPause $pause,
+        private readonly MigrationRunner $migrations,
         private readonly float $sliceSeconds = 10.0,
         private readonly int $chunkBytes = self::DOWNLOAD_CHUNK,
     ) {}
@@ -551,16 +552,17 @@ class Updater
     {
         // Saved before anything runs, so a request the host kills never
         // leaves the page claiming the database is as it was.
-        if ($this->migrationsPending()) {
+        if ($this->migrations->pending() !== []) {
             $state['database_changed'] = true;
             $this->save($state);
         }
 
-        if (Artisan::call('migrate', ['--force' => true]) !== 0) {
-            throw new UpdateException('The database update failed: '.trim(Artisan::output()));
+        try {
+            // False repeats the step, so each request stays short.
+            return $this->migrations->run($this->sliceSeconds);
+        } catch (Throwable $e) {
+            throw new UpdateException('The database update failed: '.mb_substr($e->getMessage(), 0, 1000), previous: $e);
         }
-
-        return true;
     }
 
     /**
@@ -636,19 +638,6 @@ class Updater
             ->whereNull('finished_at')
             ->where('started_at', '>=', CarbonImmutable::now()->subSeconds($budget + 60))
             ->exists();
-    }
-
-    private function migrationsPending(): bool
-    {
-        $migrator = app('migrator');
-
-        if (! $migrator->repositoryExists()) {
-            return true;
-        }
-
-        $files = $migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()]);
-
-        return array_diff(array_keys($files), $migrator->getRepository()->getRan()) !== [];
     }
 
     private function resetOpcache(): void

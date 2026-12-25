@@ -4,6 +4,7 @@ namespace Tests\Feature\Update;
 
 use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
+use App\Update\MigrationRunner;
 use App\Update\Release;
 use App\Update\UpdateException;
 use App\Update\Updater;
@@ -477,7 +478,7 @@ class UpdaterTest extends TestCase
 
     private function updater(float $slice = 30.0, int $chunk = Updater::DOWNLOAD_CHUNK): Updater
     {
-        return new Updater($this->root, $this->work, app(TickPause::class), sliceSeconds: $slice, chunkBytes: $chunk);
+        return new Updater($this->root, $this->work, app(TickPause::class), app(MigrationRunner::class), sliceSeconds: $slice, chunkBytes: $chunk);
     }
 
     private function release(string $version): Release

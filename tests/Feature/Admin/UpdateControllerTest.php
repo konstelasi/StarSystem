@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\User;
 use App\StarDust\TickPause;
+use App\Update\MigrationRunner;
 use App\Update\ReleaseFeed;
 use App\Update\Updater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +39,7 @@ class UpdateControllerTest extends TestCase
             $this->base.'/root',
             $this->base.'/work',
             app(TickPause::class),
+            app(MigrationRunner::class),
         ));
     }
 
@@ -242,6 +244,7 @@ class UpdateControllerTest extends TestCase
             $this->base.'/root',
             $this->base.'/work',
             app(TickPause::class),
+            app(MigrationRunner::class),
             sliceSeconds: 0.0,
         ));
 

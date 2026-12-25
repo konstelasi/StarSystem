@@ -113,6 +113,10 @@ class InstallController extends Controller
         return $this->runTask($request, 'stardust', function () {
             if (! $this->installer->migrated()) {
                 $this->installer->migrate();
+
+                if (! $this->installer->migrated()) {
+                    return;
+                }
             }
 
             $this->installer->bootstrapStarDust();

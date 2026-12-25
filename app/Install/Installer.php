@@ -8,12 +8,11 @@ use App\Models\SiteUser;
 use App\Models\User;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
+use App\Update\MigrationRunner;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Encryption\Encrypter;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 /**
  * The install, as short steps that each fit in one web request.
@@ -34,6 +33,7 @@ class Installer
     public function __construct(
         private readonly Installation $installation,
         private readonly Migrator $migrator,
+        private readonly MigrationRunner $runner,
     ) {}
 
     /**
@@ -99,13 +99,17 @@ class Installer
         return array_diff(array_keys($files), $this->migrator->getRepository()->getRan()) === [];
     }
 
+    /**
+     * Make the tables, or as many as fit in one request. The setup page asks
+     * again until migrated() is true.
+     */
     public function migrate(): void
     {
-        $status = Artisan::call('migrate', ['--force' => true]);
-
-        if ($status !== 0) {
-            throw new RuntimeException(trim(Artisan::output()) ?: 'The database tables could not be created.');
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120);
         }
+
+        $this->runner->run(10.0);
     }
 
     public function starDustReady(): bool

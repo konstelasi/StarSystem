@@ -34,7 +34,7 @@ class DisabledFunctionsTest extends TestCase
             'extracted' => 0,
         ]));
 
-        $updater = new App\Update\Updater($work.'/root', $work, $laravel->make(App\StarDust\TickPause::class));
+        $updater = new App\Update\Updater($work.'/root', $work, $laravel->make(App\StarDust\TickPause::class), $laravel->make(App\Update\MigrationRunner::class));
 
         echo json_encode($updater->step()['state']);
         PHP;

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Install\Http\RedirectToInstaller;
 use App\Install\Installation;
 use App\StarDust\TickPause;
+use App\Update\MigrationRunner;
 use App\Update\ReleaseFeed;
 use App\Update\Updater;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -24,6 +25,14 @@ class DistributionServiceProvider extends ServiceProvider
             base_path(),
             storage_path('app/update'),
             $app->make(TickPause::class),
+            $app->make(MigrationRunner::class),
+        ));
+
+        // The note is outside the work folder, because every update empties
+        // that and a cut migration must still be known to the next one.
+        $this->app->bind(MigrationRunner::class, fn ($app) => new MigrationRunner(
+            $app->make('migrator'),
+            storage_path('app/migrating.json'),
         ));
 
         // Beside the updater's work folder and not in it, because every
