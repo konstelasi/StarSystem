@@ -234,7 +234,20 @@ class InvitationTest extends TestCase
 
         // Signed in, but never opened the link in this session.
         $this->post(route('login.store'), ['email' => 'ana@example.com', 'password' => 'password']);
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('dashboard'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'You have an invitation to this site. Open the link in it to join.');
+
+        $this->assertGuest();
+    }
+
+    public function test_an_unconfirmed_account_is_not_told_that_its_address_was_invited()
+    {
+        $this->notMember(User::factory()->unverified()->create(['email' => 'ana@example.com']));
+        $this->invite();
+
+        $this->post(route('login.store'), ['email' => 'ana@example.com', 'password' => 'password']);
+        $this->get(route('dashboard'))->assertSessionHas('status', 'You do not have access to this site.');
 
         $this->assertGuest();
     }
