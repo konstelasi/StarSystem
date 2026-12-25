@@ -2,11 +2,13 @@
 
 namespace Tests\Unit\Schema;
 
-use App\Hooks\Hook;
+use App\Hooks\HookRegistry;
+use App\Hooks\Owner;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\Core\TextType;
 use App\Schema\FieldTypes\FieldType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
+use App\Schema\FieldTypes\FieldTypes;
 use App\Schema\OptionsSource;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,7 +24,7 @@ class FieldTypesTest extends TestCase
         );
     }
 
-    public function test_repeater_is_reserved()
+    public function test_the_keys_held_for_later_types_are_reserved()
     {
         foreach (FieldTypeRegistry::RESERVED as $key) {
             $type = $this->fakeType($key);
@@ -47,33 +49,27 @@ class FieldTypesTest extends TestCase
         $registry->register($this->fakeType('rating'));
     }
 
-    public function test_a_module_can_add_a_type_through_the_schema_field_types_filter()
+    public function test_a_module_type_is_added_under_its_own_key()
     {
-        Hook::addFilter('schema.field_types', function (array $types) {
-            $types['rating'] = $this->fakeType('rating');
+        app(FieldTypes::class)->add('shop.rating', $this->fakeType('shop.rating'));
 
-            return $types;
-        });
-
-        $registry = $this->registry();
-
-        $this->assertTrue($registry->has('rating'));
-        $this->assertSame('rating', $registry->get('rating')->key());
+        $this->assertSame('shop.rating', $this->registry()->get('shop.rating')->key());
     }
 
-    public function test_a_type_from_the_filter_is_dropped_instead_of_crashing_on_a_reserved_or_taken_key()
+    public function test_a_type_that_answers_another_key_is_left_out()
     {
-        Hook::addFilter('schema.field_types', function (array $types) {
-            $types['repeater'] = $this->fakeType('repeater');
-            $types['text'] = $this->fakeType('text');
+        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop', fieldTypes: ['rating']), fn () => app(FieldTypes::class)->add('shop.rating', $this->fakeType('text')));
 
-            return $types;
-        });
+        $this->assertFalse($this->registry()->has('shop.rating'));
+        $this->assertInstanceOf(TextType::class, $this->registry()->get('text'));
+    }
 
-        $registry = $this->registry();
+    public function test_a_module_lists_the_types_it_adds()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Shop adds the field type shop.rating, which its module.json doesn\'t list under "field_types".');
 
-        $this->assertFalse($registry->has('repeater'));
-        $this->assertInstanceOf(TextType::class, $registry->get('text'));
+        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop'), fn () => app(FieldTypes::class)->add('shop.rating', $this->fakeType('shop.rating')));
     }
 
     /**

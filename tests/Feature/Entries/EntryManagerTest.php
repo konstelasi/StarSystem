@@ -13,7 +13,6 @@ use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use StarDust\Exception\RetypeInProgressException;
 use StarDust\Read\Entry;
@@ -47,12 +46,15 @@ class EntryManagerTest extends TestCase
                 throw new RetypeInProgressException('Another request is promoting it.');
             }
         });
-        Event::fake([EntryWritten::class]);
+        $announced = [];
+        EntryWritten::listen(function (EntryWritten $event) use (&$announced) {
+            $announced[] = $event->entryId;
+        });
 
         $entryId = $this->manager()->create($model, ['title' => 'Hello'], userId: 1);
 
         $this->assertSame('Hello', $this->manager()->get($model, $entryId)->fields['title']);
-        Event::assertDispatched(EntryWritten::class);
+        $this->assertSame([$entryId], $announced);
 
         $this->app->instance(StarDustService::class, $real);
         $this->manager()->create($model, ['title' => 'Again'], userId: 1);

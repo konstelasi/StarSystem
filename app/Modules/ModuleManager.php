@@ -266,7 +266,7 @@ class ModuleManager
      * Everything the admin's module list shows: every folder in modules/,
      * and every module the database knows whose folder is gone.
      *
-     * @return list<array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, enabled: bool, updatePending: bool, problem: string|null, lastError: string|null, lastErrorAt: string|null}>
+     * @return list<array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}>
      */
     public function overview(): array
     {
@@ -293,7 +293,7 @@ class ModuleManager
     }
 
     /**
-     * @return array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, enabled: bool, updatePending: bool, problem: string|null, lastError: string|null, lastErrorAt: string|null}
+     * @return array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}
      */
     private function entry(?Manifest $manifest, string $name, ?Module $row, ?string $problem): array
     {
@@ -308,9 +308,24 @@ class ModuleManager
             'enabled' => (bool) $row?->enabled,
             'updatePending' => $manifest !== null && $row !== null && $row->enabled && $row->version !== $manifest->version,
             'problem' => $problem,
+            'notice' => $manifest === null ? null : $this->ignoredNotice($manifest->ignored),
             'lastError' => $row?->last_error,
             'lastErrorAt' => $row?->last_error_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * @param  list<string>  $keys
+     */
+    private function ignoredNotice(array $keys): ?string
+    {
+        if ($keys === []) {
+            return null;
+        }
+
+        [$what, $they] = count($keys) === 1 ? ['a key', 'it was'] : ['keys', 'they were'];
+
+        return "module.json has {$what} StarSystem doesn't know, so {$they} ignored: ".implode(', ', $keys).'.';
     }
 
     /**

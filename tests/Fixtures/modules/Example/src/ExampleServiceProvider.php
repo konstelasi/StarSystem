@@ -5,23 +5,18 @@ namespace Modules\Example;
 use App\Hooks\Hook;
 use App\Models\Site;
 use App\Modules\ModuleServiceProvider;
+use App\Schema\FieldTypes\FieldTypes;
 
 /**
- * The example module: one action, one filter and one view slot.
+ * The example module: one field type, one action and one view slot.
  */
 class ExampleServiceProvider extends ModuleServiceProvider
 {
-    public function register(): void
-    {
-        // A filter: adds a field type to the schema's registry of types.
-        Hook::addFilter('schema.field_types', fn (array $types) => [
-            ...$types,
-            'example_rating' => ['label' => 'Rating (example)', 'component' => 'example::RatingInput'],
-        ]);
-    }
-
     public function boot(): void
     {
+        // A field type, offered in the model builder.
+        $this->app->make(FieldTypes::class)->add('example.rating', RatingType::class);
+
         // An action: remembers which site each saved entry belonged to.
         Hook::addAction('backend.entries:saved', function (int $entryId, ?Site $site) {
             Activity::$saved[] = ['entry' => $entryId, 'site' => $site?->id];

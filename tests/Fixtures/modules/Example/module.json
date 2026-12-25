@@ -8,5 +8,9 @@
         "starsystem": "^0.1"
     },
     "provider": "Modules\\Example\\ExampleServiceProvider",
-    "assets": "dist"
+    "assets": "dist",
+    "field_types": {
+        "rating": "Rating (example)"
+    },
+    "ui": 1
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Hooks;
 
 use App\Hooks\Hook;
 use App\Hooks\HookRegistry;
+use App\Hooks\Owner;
 use App\Models\Site;
 use App\Sites\CurrentSite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -157,7 +158,7 @@ class HookRegistryTest extends TestCase
     public function test_callbacks_added_by_an_owner_can_be_dropped_together()
     {
         $this->hooks->addFilter('test.list', fn (array $v) => [...$v, 'core']);
-        $this->hooks->asOwner('broken', function () {
+        $this->hooks->asOwner(new Owner('broken', 'Broken'), function () {
             $this->hooks->addFilter('test.list', fn (array $v) => [...$v, 'module']);
             $this->hooks->addAction('test.action', fn () => throw new \RuntimeException('boom'));
         });

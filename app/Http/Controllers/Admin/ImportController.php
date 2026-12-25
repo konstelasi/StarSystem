@@ -206,7 +206,7 @@ class ImportController extends Controller
                 }
 
                 // Where all is public and there is no box to leave unticked.
-                $public = $publishing->problems($model, [], null, $request->user())['publish'][0] ?? null;
+                $public = $publishing->problems($model, [], null, $request->user())[''][0] ?? null;
 
                 if ($public !== null) {
                     $this->refuse($public);

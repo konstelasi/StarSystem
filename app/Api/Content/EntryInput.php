@@ -124,11 +124,9 @@ final class EntryInput
         }
 
         if ($errors === []) {
-            foreach ($this->checks->problems($model, $fields, $stored, $by) as $place => $messages) {
-                $path = str_starts_with($place, 'fields.') ? explode('.', substr($place, 7)) : [];
-
-                foreach ((array) $messages as $message) {
-                    $errors[] = self::error($path, $message);
+            foreach ($this->checks->problems($model, $fields, $stored, $by) as $key => $messages) {
+                foreach ($messages as $message) {
+                    $errors[] = self::error($key === '' ? [] : [$key], $message);
                 }
             }
         }

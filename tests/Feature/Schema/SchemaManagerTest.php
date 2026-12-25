@@ -10,6 +10,7 @@ use App\Models\Site;
 use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\ModelSchema;
+use App\Schema\ModelToCheck;
 use App\Schema\SaveResult;
 use App\Schema\SchemaException;
 use App\Schema\SchemaGuard;
@@ -55,6 +56,29 @@ class SchemaManagerTest extends TestCase
     private const HEADLINE = '10000000-0000-4000-8000-00000000000a';
 
     private const RATING = '10000000-0000-4000-8000-00000000000b';
+
+    public function test_a_guard_can_refuse_a_new_model_before_anything_reaches_stardust()
+    {
+        app(SchemaGuards::class)->add('refuse', new class implements SchemaGuard
+        {
+            public function errors(ModelToCheck $change): array
+            {
+                return $change->current === null ? [['field_uuid' => null, 'message' => 'No new models.']] : [];
+            }
+
+            public function deleteProblem(SchemaModel $model): ?string
+            {
+                return null;
+            }
+        });
+        $this->mock(StarDustService::class, fn (MockInterface $mock) => $mock->shouldNotReceive('createModel'));
+
+        $result = app(SchemaManager::class)->createModel(new ModelSchema('posts', 'Posts'));
+
+        $this->assertSame(SaveResult::INVALID, $result->status);
+        $this->assertSame('No new models.', $result->error());
+        $this->assertSame(0, SchemaModel::count());
+    }
 
     public function test_creating_a_model_registers_every_field_with_stardust()
     {
@@ -466,9 +490,9 @@ class SchemaManagerTest extends TestCase
         $model = $this->create();
         app(SchemaGuards::class)->add('refuses_new_models', new class implements SchemaGuard
         {
-            public function errors(?SchemaModel $current, ModelSchema $desired): array
+            public function errors(ModelToCheck $change): array
             {
-                return $current === null ? [['field_uuid' => null, 'message' => 'No new models.']] : [];
+                return $change->current === null ? [['field_uuid' => null, 'message' => 'No new models.']] : [];
             }
 
             public function deleteProblem(SchemaModel $model): ?string

@@ -272,6 +272,10 @@ class EntryController extends Controller
                 // names of the files it appends.
                 'file_names' => (object) Arr::only($fileNames, $this->fileUuids($columns, $entry)),
                 // By field, since two fields can name one entry differently.
+                // What a module's type shows in a cell, which only PHP knows.
+                'texts' => (object) $columns->mapWithKeys(fn (SchemaField $field) => [
+                    $field->key => $this->types->moduleText($field->type, $entry->fields[$field->key] ?? null, $field->settings),
+                ])->filter(fn (?string $text) => $text !== null)->all(),
                 'links' => (object) $relations->mapWithKeys(fn (SchemaField $field) => [
                     $field->key => (object) Arr::only($links[$field->key] ?? [], EntryLinks::idsIn($field, $entry, EntryLinks::PER_CELL)),
                 ])->all(),
@@ -295,7 +299,8 @@ class EntryController extends Controller
             'schema' => $this->schema->export($model),
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
             // Why nothing can be created here, on a model where all is public.
-            'refused' => $this->publishing->problems($model, [], null, $this->user($request))['publish'][0] ?? null,
+            'refused' => $this->publishing->problems($model, [], null, $this->user($request))[''][0] ?? null,
+            'fieldComponents' => (object) $this->types->components(),
         ]);
     }
 
@@ -328,11 +333,12 @@ class EntryController extends Controller
         $savedBy = $this->entries->updatedBy($found);
         $names = $this->userNames([$this->entries->createdBy($found), $savedBy]);
         $mayEdit = $this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($found), $model->id);
-        $refused = $mayEdit ? $this->publishing->problems($model, $found->fields, $found, $this->user($request))['publish'][0] ?? null : null;
+        $refused = $mayEdit ? $this->publishing->problems($model, $found->fields, $found, $this->user($request))[''][0] ?? null : null;
 
         return Inertia::render('admin/entries/Edit', [
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
+            'fieldComponents' => (object) $this->types->components(),
             'entry' => [
                 'id' => $found->id,
                 // Sent back with the save, so one made from an older version
@@ -557,7 +563,7 @@ class EntryController extends Controller
         $errors = array_merge_recursive(
             $this->files->check($model, $fields, $stored),
             $this->links->check($model, $fields, $stored),
-            $this->checks->problems($model, $fields, $stored, $this->user($request)),
+            EntryChecks::formErrors($this->checks->problems($model, $fields, $stored, $this->user($request))),
         );
 
         if ($errors !== []) {

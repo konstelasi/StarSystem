@@ -5,8 +5,7 @@ namespace Tests\Feature\Entries;
 use App\Entries\EntryChange;
 use App\Entries\EntryManager;
 use App\Entries\EntryWritten;
-use App\Hooks\Hook;
-use App\Models\Site;
+use App\Hooks\HookRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use RuntimeException;
@@ -29,13 +28,11 @@ class EntryWrittenTest extends TestCase
         $heard = [];
 
         EntryWritten::listen(fn () => throw new RuntimeException('A listener failed.'), 5);
-        EntryWritten::listen(function (EntryWritten $event, ?Site $site) use (&$heard, $model) {
+        EntryWritten::listen(function (EntryWritten $event) use (&$heard, $model) {
             $this->assertSame($model->id, $event->model->id);
-            $this->assertSame($this->site->id, $site?->id);
+            $this->assertSame($this->site->id, $event->model->tenant_id);
             $heard[] = [$event->change, $event->entryId, $event->by];
         });
-        // Added without listen(), so nothing but the manager can catch it.
-        Hook::addAction(EntryWritten::class, fn () => throw new RuntimeException('A bare callback failed.'), 20);
 
         $id = $entries->create($model, ['title' => 'Hello'], 7);
         $entries->update($model, $id, ['title' => 'Changed'], 8);
@@ -61,6 +58,18 @@ class EntryWrittenTest extends TestCase
         ], $heard);
 
         Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'A listener failed.');
-        Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'A bare callback failed.');
+
+        // A listener that saves the entry again hears its own write, up to a depth.
+        $heard = $saves = 0;
+        app()->instance(HookRegistry::class, new HookRegistry(app()));
+        $id = $entries->create($model, ['title' => 'Echo']);
+        EntryWritten::listen(function (EntryWritten $event) use ($entries, $model, &$saves) {
+            $saves++;
+            $entries->update($model, $event->entryId, ['title' => "Echo {$saves}"]);
+        });
+        $entries->update($model, $id, ['title' => 'Start']);
+
+        $this->assertSame(6, $saves);
+        $this->assertSame('Echo 6', $entries->get($model, $id)->fields['title']);
     }
 }

@@ -7,6 +7,7 @@ use App\Access\SiteAccess;
 use App\Entries\EntryCheck;
 use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
+use App\Entries\EntryToCheck;
 use App\Files\FileStore;
 use App\Models\Role;
 use App\Models\SchemaChange;
@@ -26,7 +27,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
-use StarDust\Read\Entry;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\ManagesTestModels;
@@ -299,7 +299,7 @@ class EntryControllerTest extends TestCase
         $model = $this->create('articles', 'Articles');
         app(EntryChecks::class)->add('nothing', new class implements EntryCheck
         {
-            public function problems(SchemaModel $model, array $fields, ?Entry $stored): array
+            public function problems(EntryToCheck $entry): array
             {
                 return [];
             }

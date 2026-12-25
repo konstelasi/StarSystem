@@ -43,7 +43,7 @@ final class VersionRestorer
     ) {}
 
     /**
-     * @return array{fields: array<string, mixed>, kept: array<string, string>} The values to save by field key, and why each field that differs from the version keeps its value.
+     * @return array{fields: array<string, mixed>, kept: array<string, string>, refusal: ?string} The values to save by field key, why each field that differs from the version keeps its value, and why nothing may be restored.
      */
     public function plan(SchemaModel $model, Entry $current, EntryVersion $version, User $user): array
     {
@@ -83,8 +83,9 @@ final class VersionRestorer
 
         $fields = [...$now, ...$this->entries->normalizeFields($model, $old)];
 
-        // These two look at the entry as a whole, so they come last.
-        $problems = [...$this->files->check($model, $fields, $current), ...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current, $user)];
+        // These look at the entry as a whole, so they come last.
+        $checked = $this->checks->problems($model, $fields, $current, $user);
+        $problems = [...$this->files->check($model, $fields, $current), ...$this->links->check($model, $fields, $current), ...EntryChecks::formErrors($checked)];
 
         foreach (array_keys($problems) as $name) {
             $key = explode('.', $name)[1] ?? '';
@@ -104,7 +105,8 @@ final class VersionRestorer
             }
         }
 
-        return ['fields' => $fields, 'kept' => $kept];
+        // A sentence about the whole entry can't be met by keeping one field.
+        return ['fields' => $fields, 'kept' => $kept, 'refusal' => $checked[''][0] ?? null];
     }
 
     /**

@@ -153,6 +153,10 @@ class EntryVersionController extends Controller
 
         $plan = $this->restorer->plan($model, $current, $row, $this->user($request));
 
+        if ($plan['refusal'] !== null) {
+            return $this->back($model, $entry, 'error', "Can't restore it. {$plan['refusal']}");
+        }
+
         try {
             $latest = $this->entries->update($model, $entry, $plan['fields'], $this->user($request)->id, (int) $input['current']);
         } catch (LockTimeoutException) {
@@ -199,7 +203,7 @@ class EntryVersionController extends Controller
      */
     private function refusal(SchemaModel $model, Entry $current, User $user): ?string
     {
-        return $this->publishing->problems($model, $current->fields, $current, $user)['publish'][0] ?? null;
+        return $this->publishing->problems($model, $current->fields, $current, $user)[''][0] ?? null;
     }
 
     private function back(SchemaModel $model, int $entry, string $type, string $message): RedirectResponse

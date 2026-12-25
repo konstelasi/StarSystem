@@ -6,6 +6,11 @@ import type { FieldSpecJson } from '@/types/schema';
  * or no text.
  */
 function emptyValue(field: FieldSpecJson): unknown {
+    // A module's type, whose value only its own component understands.
+    if (field.type.includes('.')) {
+        return null;
+    }
+
     switch (field.type) {
         case 'checkbox':
             return false;
@@ -32,6 +37,10 @@ function emptyValue(field: FieldSpecJson): unknown {
 export function initialValue(field: FieldSpecJson): unknown {
     const fallback = field.settings.default;
     const empty = emptyValue(field);
+
+    if (field.type.includes('.')) {
+        return fallback ?? null;
+    }
 
     if (field.type === 'checkbox') {
         return fallback === true;

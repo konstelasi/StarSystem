@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Sites\BelongsToSite;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * storage columns never run ahead of StarDust.
  *
  * @property string $id
+ * @property-read string $uuid The id, named as a ModelSchema names it.
  * @property int $tenant_id
  * @property int $model_id
  * @property int|null $stardust_field_id
@@ -66,6 +68,14 @@ class SchemaField extends Model
             'shown_in_list' => 'boolean',
             'position' => 'integer',
         ];
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function uuid(): Attribute
+    {
+        return Attribute::get(fn () => $this->id);
     }
 
     /**

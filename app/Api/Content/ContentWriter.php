@@ -170,15 +170,18 @@ final class ContentWriter
     {
         $fields = $this->entries->withSetAside($model, $entry->fields);
         $this->input->mayPublish($model, $fields, $entry, $by);
-        $problems = $this->checks->problems($model, $fields, $entry, $by);
+        $errors = [];
 
         // Something may have changed while it was away, such as its address
         // being given to another entry.
-        if ($problems !== []) {
-            throw Refusal::validation(array_map(
-                fn (string $message) => ['pointer' => '/path/id', 'message' => $message],
-                array_values(array_merge(...array_map(fn ($messages) => array_values((array) $messages), array_values($problems)))),
-            ));
+        foreach ($this->checks->problems($model, $fields, $entry, $by) as $messages) {
+            foreach ($messages as $message) {
+                $errors[] = ['pointer' => '/path/id', 'message' => $message];
+            }
+        }
+
+        if ($errors !== []) {
+            throw Refusal::validation($errors);
         }
 
         return $this->saved(fn () => $this->restorer->restore($model, $entry, $by, $caller->key?->id));

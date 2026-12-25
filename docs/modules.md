@@ -168,6 +168,94 @@ A page can't use StarSystem's utility classes, so `dist/notes.css` holds its own
 
 Administrators see the page at once. Any other role needs **See the notes**, which the Roles page now lists under Notes.
 
+## Keys that say what a module adds
+
+`module.json` also takes these keys. StarSystem reads them before any of your PHP runs, so the owner can see what a module does.
+
+| Key | What it holds |
+| :-- | :-- |
+| `manifest` | The version of this format, `1` when you leave it out. |
+| `points` | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard` and `view_slot`, each once. |
+| `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`. |
+
+A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as one with `pages` does. A key StarSystem doesn't know is ignored, and the Modules page names it, so check there if something you wrote has no effect.
+
+## Attach to StarSystem
+
+A module attaches code to an extension point while it loads, in its provider's `boot()` method. List the point under `points` in `module.json` first. A module that attaches to a point it doesn't list is switched off, and the Modules page says why.
+
+What you attach has a key that starts with your slug, such as `notes.check`, and a key can be taken only once. Lower numbers run first, and the number is 10 unless you give another.
+
+### An entry check
+
+List `entry_check` under `points`. The check is asked before an entry is created, updated or restored from the trash, whether a person, an import, an API key or a connected AI app does it. It isn't asked before an entry is trashed or deleted.
+
+```php
+use App\Entries\EntryCheck;
+use App\Entries\EntryChecks;
+use App\Entries\EntryToCheck;
+
+class TitleCheck implements EntryCheck
+{
+    public function problems(EntryToCheck $entry): array
+    {
+        $title = $entry->fields['title'] ?? '';
+
+        return $title === 'Untitled' ? ['title' => ['Give it a real title.']] : [];
+    }
+}
+
+// In your provider's boot():
+$this->app->make(EntryChecks::class)->add('notes.title', TitleCheck::class);
+```
+
+| Property | What it holds |
+| :-- | :-- |
+| `model` | The entry's model, with `id`, `slug`, `label`, `tenant_id` (its site) and `fields`. |
+| `fields` | The values to be saved, by field key. |
+| `entryId` | The entry's id, or `null` for a new one. |
+| `stored` | The values as they stand, or `null` for a new entry. |
+| `by` | The id of the account saving it, or `null` when no account is. |
+
+Answer with a list of sentences under each field's key, and under `''` for the whole entry. An empty array lets the save through. If your check throws or answers in another shape, nothing is saved and the person reads that your module could not check it.
+
+### A listener for saved entries
+
+List `entry_written` under `points`. Your code is called after an entry is stored, in the same request. It can't stop or change the write.
+
+```php
+use App\Entries\EntryWritten;
+
+// In your provider's boot():
+EntryWritten::listen(function (EntryWritten $event) {
+    // $event->model, $event->entryId, $event->change, $event->by
+});
+```
+
+`change` is an `App\Entries\EntryChange`, one of `created`, `updated`, `trashed`, `restored` and `deleted`. A later version may add one, so ignore what you don't know. `by` is `null` when no account did it, such as the daily emptying of the trash. The values aren't included. Read them with `App\Entries\EntryManager::get()` when you need them, and the site is `$event->model->tenant_id`.
+
+A listener that saves an entry is heard again. After 5 writes nested this way StarSystem stops announcing and logs it. Deleting a whole model doesn't announce its entries. Keep a listener quick and put slow work, such as sending mail, on the queue.
+
+### A field type
+
+List the type under `field_types` in `module.json` and set `assets` and `ui`. No entry under `points` is needed. The type's key is your slug, a dot and the listed name.
+
+```php
+use App\Schema\FieldTypes\FieldTypes;
+
+$this->app->make(FieldTypes::class)->add('notes.rating', RatingType::class);
+```
+
+The class extends `App\Schema\FieldTypes\FieldType`. It answers `key()`, `label()`, `icon()`, `category()` and `storage()`, and these three as well.
+
+| Method | Answers |
+| :-- | :-- |
+| `script()` | The built `.js` file in your assets folder that draws the field. |
+| `component()` | The name that file exports the component under. |
+| `text($value, $settings)` | The value as one line of plain text, for the list of entries and for themes. |
+
+The component receives `field`, `modelValue`, `error` and `disabled`, and emits `update:modelValue`. A new entry starts it at the field's `default` setting or `null`. A type that throws, or names no script or component, is left out, and the Modules page shows why.
+
 To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
 
 ## When something is wrong

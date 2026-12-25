@@ -72,7 +72,7 @@ class EntryPublishTest extends TestCase
             ->where('entry.can_update', false)
             ->where('entry.published', true)
             ->has('entry.refused'));
-        $this->put($at('admin.models.entries.update', $live), ['fields' => ['title' => 'Changed', 'live' => 1]])->assertSessionHasErrors('publish');
+        $this->put($at('admin.models.entries.update', $live), ['fields' => ['title' => 'Changed', 'live' => 1]])->assertSessionHasErrors('form');
         $this->assertSame('Online', $entries->get($model, $live)->fields['title']);
 
         $this->post($at('admin.models.entries.trash.store', $live))->assertSessionHasNoErrors();

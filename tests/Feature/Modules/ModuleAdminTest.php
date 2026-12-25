@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\ModuleManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\BuildsModuleZips;
 use Tests\Concerns\InteractsWithModules;
@@ -51,6 +52,21 @@ class ModuleAdminTest extends TestCase
             ->assertRedirect(route('password.confirm'));
 
         $this->assertDirectoryDoesNotExist($this->modulesPath.'/Example');
+    }
+
+    public function test_an_ignored_key_is_named_and_the_module_still_switches_on()
+    {
+        $path = $this->addFixtureModule('Forms').'/module.json';
+        File::put($path, json_encode([...json_decode(File::get($path), true), 'pionts' => []]));
+        app(ModuleManager::class)->enable('forms');
+
+        $this->asOwner()
+            ->get(route('admin.modules.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('modules.0.enabled', true)
+                ->where('modules.0.problem', null)
+                ->where('modules.0.notice', "module.json has a key StarSystem doesn't know, so it was ignored: pionts.")
+            );
     }
 
     public function test_the_list_shows_modules_and_their_view_slot()

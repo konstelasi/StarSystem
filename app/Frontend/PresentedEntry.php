@@ -20,7 +20,7 @@ use Throwable;
 final class PresentedEntry
 {
     /**
-     * @param  array<string, array{label: string, type: string, value: mixed, labels: array<string, string>, date_only?: bool}>  $fields  Every field of the model by key, in order. $labels maps a choice field's stored value to the label to show.
+     * @param  array<string, array{label: string, type: string, value: mixed, labels: array<string, string>, date_only?: bool, text?: ?string}>  $fields  Every field of the model by key, in order. $labels maps a choice field's stored value to the label to show, and $text is what a module's field type shows.
      * @param  list<string>  $leave  Keys that fields() leaves out, because the page shows them itself.
      * @param  array<string, PresentedFile>  $files  The files the entry names, by lowercase uuid.
      * @param  array<string, list<PresentedLink>>  $links  The entries each relation field links to, by field key.
@@ -73,6 +73,10 @@ final class PresentedEntry
 
         if ($field === null || $field['value'] === null) {
             return '';
+        }
+
+        if (isset($field['text'])) {
+            return $field['text'];
         }
 
         if ($field['type'] === 'file') {

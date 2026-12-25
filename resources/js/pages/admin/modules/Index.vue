@@ -41,6 +41,7 @@ type ModuleRow = {
     enabled: boolean;
     updatePending: boolean;
     problem: string | null;
+    notice: string | null;
     lastError: string | null;
     lastErrorAt: string | null;
 };
@@ -141,6 +142,12 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                     <CardDescription v-if="module.description">
                         {{ module.description }}
                     </CardDescription>
+                    <p
+                        v-if="module.notice"
+                        class="text-sm break-words text-muted-foreground"
+                    >
+                        {{ module.notice }}
+                    </p>
                 </CardHeader>
 
                 <CardContent class="grid gap-3 text-sm">
@@ -174,9 +181,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         class="grid gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3"
                     >
                         <p class="font-medium text-destructive">
-                            Switched off after an error<template
-                                v-if="module.lastErrorAt"
-                            >
+                            {{
+                                module.enabled
+                                    ? 'Last error, and the module is still on'
+                                    : 'Switched off after an error'
+                            }}<template v-if="module.lastErrorAt">
                                 on
                                 {{ formatTime(module.lastErrorAt) }}</template
                             >

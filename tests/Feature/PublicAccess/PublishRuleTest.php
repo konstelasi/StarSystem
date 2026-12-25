@@ -93,10 +93,10 @@ class PublishRuleTest extends TestCase
 
         $this->assertSame([], $this->problems($writer, ['title' => 'a']));
         $this->assertSame([], $this->problems($writer, ['live' => 0]));
-        $this->assertSame(['fields.live'], $this->problems($writer, ['live' => 1]));
+        $this->assertSame(['live'], $this->problems($writer, ['live' => 1]));
 
         $this->assertSame([], $this->problems($writer, ['title' => 'b', 'live' => 0], ['title' => 'a', 'live' => 0]));
-        $this->assertSame(['fields.live'], $this->problems($writer, ['title' => 'a', 'live' => 1], ['title' => 'a']));
+        $this->assertSame(['live'], $this->problems($writer, ['title' => 'a', 'live' => 1], ['title' => 'a']));
 
         $this->assertSame('live', $this->rule()->lockedKey($this->posts, $writer));
     }
@@ -106,8 +106,8 @@ class PublishRuleTest extends TestCase
         $this->open(withBox: true);
         $writer = $this->person([Ability::ENTRIES_UPDATE]);
 
-        $this->assertSame(['publish'], $this->problems($writer, ['title' => 'b', 'live' => 1], ['title' => 'a', 'live' => 1]));
-        $this->assertSame(['publish'], $this->problems($writer, ['title' => 'a', 'live' => 0], ['title' => 'a', 'live' => 1]));
+        $this->assertSame([''], $this->problems($writer, ['title' => 'b', 'live' => 1], ['title' => 'a', 'live' => 1]));
+        $this->assertSame([''], $this->problems($writer, ['title' => 'a', 'live' => 0], ['title' => 'a', 'live' => 1]));
         $this->assertSame([], $this->problems($this->person([Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]), ['live' => 0], ['live' => 1]));
     }
 
@@ -134,7 +134,7 @@ class PublishRuleTest extends TestCase
 
         $this->assertSame([], $this->problems($editor, ['live' => 1]));
         $this->assertNull($this->rule()->lockedKey($this->posts, $editor));
-        $this->assertSame(['fields.live'], $this->problems($other, ['live' => 1]));
+        $this->assertSame(['live'], $this->problems($other, ['live' => 1]));
     }
 
     public function test_in_a_public_model_without_a_box_every_change_is_publishing()
@@ -142,10 +142,10 @@ class PublishRuleTest extends TestCase
         $this->open(withBox: false);
         $writer = $this->person([Ability::ENTRIES_CREATE, Ability::ENTRIES_UPDATE]);
 
-        $this->assertSame(['publish'], $this->problems($writer, ['title' => 'a']));
-        $this->assertSame(['publish'], $this->problems($writer, ['title' => 'b'], ['title' => 'a']));
+        $this->assertSame([''], $this->problems($writer, ['title' => 'a']));
+        $this->assertSame([''], $this->problems($writer, ['title' => 'b'], ['title' => 'a']));
         // It has no box to untick, so it can't come back as a draft.
-        $this->assertSame(['publish'], $this->problems($writer, ['title' => 'a'], ['title' => 'a', '_trashed' => 1700000000]));
+        $this->assertSame([''], $this->problems($writer, ['title' => 'a'], ['title' => 'a', '_trashed' => 1700000000]));
         $this->assertSame([], $this->problems($this->person([Ability::ENTRIES_CREATE, Ability::ENTRIES_PUBLISH]), ['title' => 'a']));
     }
 

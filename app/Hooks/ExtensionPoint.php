@@ -2,8 +2,10 @@
 
 namespace App\Hooks;
 
+use App\Modules\SafeMode;
 use Illuminate\Contracts\Container\Container;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * A place where modules add objects of one type that core then asks, such as
@@ -36,32 +38,86 @@ abstract class ExtensionPoint
     abstract protected function type(): string;
 
     /**
-     * Lower priorities run first. Adding under a key that is taken replaces
-     * what was there, so a module starts its keys with its slug.
+     * The point's name under "points" in a module.json.
+     */
+    abstract protected function point(): string;
+
+    /**
+     * Lower numbers run first.
      *
      * @param  T|class-string<T>  $extension
+     *
+     * @throws InvalidArgumentException
      */
-    public function add(string $key, object|string $extension, int $priority = 10): void
+    public function add(string $key, object|string $extension, int $order = 10): void
     {
+        $this->allow($key);
+
         if (! is_a($extension, $this->type(), true)) {
             $given = is_object($extension) ? $extension::class : $extension;
 
             throw new InvalidArgumentException("[{$key}] can't be added, because {$given} isn't a class that implements {$this->type()}.");
         }
 
-        $this->hooks->addFilter(static::class, fn (array $added) => [...$added, $key => $extension], $priority);
+        $this->hooks->extend(static::class, $key, $extension, $order);
+    }
+
+    /**
+     * Refuses a module whose module.json doesn't say it adds this.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function allow(string $key): void
+    {
+        $this->hooks->requirePoint($this->point());
+    }
+
+    /**
+     * The module that is loading, or null while StarSystem adds its own.
+     */
+    protected function owner(): ?Owner
+    {
+        return $this->hooks->owner();
     }
 
     /**
      * Everything added, in the order it runs.
      *
-     * @return array<string, T>
+     * @return list<Added>
      */
     protected function added(): array
     {
-        /** @var array<string, T|class-string<T>> $added */
-        $added = $this->hooks->applyFilters(static::class, []);
+        return $this->hooks->extensions(static::class);
+    }
 
-        return array_map(fn (object|string $extension) => is_string($extension) ? $this->container->make($extension) : $extension, $added);
+    /**
+     * The object to ask. Call it where a failure of one module is caught,
+     * since a constructor can throw too.
+     *
+     * @return T
+     */
+    protected function build(Added $added): object
+    {
+        /** @var T */
+        return is_string($added->extension) ? $this->container->make($added->extension) : $added->extension;
+    }
+
+    /**
+     * Notes what a module's extension threw and gives the module's name. The
+     * module stays on. What StarSystem's own throws is let through.
+     *
+     * @param  string  $what  What failed, such as "Its entry check failed".
+     *
+     * @throws Throwable
+     */
+    protected function blame(Added $added, string $what, Throwable $e): string
+    {
+        if ($added->owner === null) {
+            throw $e;
+        }
+
+        $this->container->make(SafeMode::class)->note($added->owner->slug, "{$what}: ".SafeMode::describe($e), $e);
+
+        return $added->owner->name;
     }
 }

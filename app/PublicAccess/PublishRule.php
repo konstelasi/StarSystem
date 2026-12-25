@@ -69,8 +69,8 @@ final class PublishRule
     }
 
     /**
-     * The same as a message, under the form key it belongs to, which is
-     * "publish" when no field is to blame.
+     * The same as a message, under the key of the field it belongs to, which
+     * is empty when no field is to blame, as EntryChecks answers.
      *
      * @param  array<string, mixed>  $fields
      * @return array<string, list<string>>
@@ -85,7 +85,7 @@ final class PublishRule
 
         $box = $refusal === PublishRefusal::Box ? $this->lockedBox($model, $by) : null;
 
-        return [$box === null ? 'publish' : "fields.{$box->key}" => [match ($refusal) {
+        return [$box->key ?? '' => [match ($refusal) {
             PublishRefusal::Box => "You may not publish or unpublish entries of {$model->label}, so \"{$box?->label}\" has to stay as it is.",
             PublishRefusal::NewEntry => "Everything in {$model->label} is public as soon as it is saved, and you may not publish entries of this model.",
             PublishRefusal::PublishedEntry => "This entry is published, so a change to it is public at once, and you may not publish entries of {$model->label}. Ask someone who may.",
