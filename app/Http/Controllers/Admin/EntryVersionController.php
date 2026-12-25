@@ -20,6 +20,7 @@ use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\PublicAccess\PublishRule;
+use App\Schema\SchemaManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +47,7 @@ class EntryVersionController extends Controller
         private readonly EntryLinks $links,
         private readonly SiteAccess $access,
         private readonly PublishRule $publishing,
+        private readonly SchemaManager $schema,
     ) {}
 
     /**
@@ -147,6 +149,11 @@ class EntryVersionController extends Controller
         abort_unless($this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($current), $model->id), 403);
 
         $row = $this->versions->find($model, $entry, $version) ?? abort(404);
+
+        if ($this->schema->outOfStep($model)) {
+            return $this->back($model, $entry, 'error', "The last change to this model didn't finish, so nothing was restored. Open the model builder and finish it, then try again.");
+        }
+
         $refused = $this->refusal($model, $current, $this->user($request));
 
         if ($refused !== null) {

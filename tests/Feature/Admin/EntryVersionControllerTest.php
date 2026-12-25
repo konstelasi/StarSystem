@@ -10,13 +10,17 @@ use App\Entries\VersionLimits;
 use App\Models\Activity;
 use App\Models\EntryVersion;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\Operations\RenameField;
 use App\Schema\SaveResult;
+use App\Schema\SchemaManager;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
@@ -218,6 +222,35 @@ class EntryVersionControllerTest extends TestCase
         $this->asSite($this->site);
         $this->assertSame([30, 20], [app(VersionLimits::class)->days(), app(VersionLimits::class)->count()]);
         $this->assertEquals(['days' => 30, 'count' => 20], Activity::query()->sole()->properties);
+    }
+
+    public function test_a_restore_waits_for_a_rename_that_was_only_half_recorded()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entries = app(EntryManager::class);
+        $rina = $this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]);
+        $id = $entries->create($model, ['title' => 'One', 'body' => 'World']);
+        $entries->update($model, $id, ['title' => 'Two', 'body' => 'World']);
+        $this->drain();
+
+        $body = $model->fields()->where('key', 'body')->firstOrFail();
+        $batch = (string) Str::uuid();
+        $rename = new RenameField($body->id, $body->stardust_field_id, 'Body', 'body', 'text');
+        SchemaChange::create(['batch' => $batch, 'model_id' => $model->id, 'op' => 'rename', 'field_id' => $body->id, 'payload' => $rename->payload(), 'status' => SchemaChange::FAILED]);
+        app(StarDustService::class)->renameField($model->stardust_model_id, $body->stardust_field_id, 'text');
+        $this->drain();
+
+        $this->actingAs($rina)->post($this->versionUrl('restore', $model, $id, ['version' => 1]), ['current' => 2])
+            ->assertInertiaFlash('toast.type', 'error');
+        $now = $entries->get($model, $id);
+        $this->assertSame(['Two', 'World'], [$now->fields['title'], $now->fields['text']]);
+
+        $this->assertSame(SaveResult::DONE, app(SchemaManager::class)->retry($batch)->status);
+
+        $this->post($this->versionUrl('restore', $model, $id, ['version' => 1]), ['current' => 2])
+            ->assertInertiaFlash('toast.type', 'success');
+        $now = $entries->get($model->fresh(), $id);
+        $this->assertSame(['One', 'World'], [$now->fields['title'], $now->fields['text']]);
     }
 
     /**
