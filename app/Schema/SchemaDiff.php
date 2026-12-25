@@ -234,7 +234,7 @@ final class SchemaDiff
     private function checkModel(ModelSchema $model, callable $fail): void
     {
         if (strlen($model->slug) > self::MAX_KEY_LENGTH || preg_match(self::SLUG_PATTERN, $model->slug) !== 1) {
-            $fail(null, 'The model slug may only use lower-case letters, digits, dashes and underscores, must start with a letter, and can be at most 128 characters.');
+            $fail(null, 'The address name may only use lower-case letters, digits, dashes and underscores, must start with a letter, and can be at most 128 characters.');
         }
 
         if (trim($model->label) === '' || mb_strlen($model->label) > 255) {

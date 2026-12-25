@@ -354,7 +354,7 @@ class SchemaManagerTest extends TestCase
         $result = $this->manager()->createModel(new ModelSchema('articles', 'Again'));
 
         $this->assertSame(SaveResult::INVALID, $result->status);
-        $this->assertStringContainsString('already uses the slug', (string) $result->error());
+        $this->assertStringContainsString('already uses the address name', (string) $result->error());
     }
 
     public function test_import_can_override_the_label_as_well_as_the_slug()
@@ -415,11 +415,11 @@ class SchemaManagerTest extends TestCase
         $model = $this->create();
 
         $this->assertNull($this->manager()->slugProblem('unused'));
-        $this->assertStringContainsString('already uses the slug', (string) $this->manager()->slugProblem('articles'));
+        $this->assertStringContainsString('already uses the address name', (string) $this->manager()->slugProblem('articles'));
 
         $this->manager()->deleteModel($model);
 
-        $this->assertStringContainsString('still holds the slug', (string) $this->manager()->slugProblem('articles'));
+        $this->assertStringContainsString('still holds the address name', (string) $this->manager()->slugProblem('articles'));
     }
 
     public function test_a_deleted_model_holds_its_slug_until_stardust_has_purged_it()
@@ -432,7 +432,7 @@ class SchemaManagerTest extends TestCase
         $this->assertSame(SchemaModel::DELETING, $model->refresh()->status);
         $this->assertSame(0, $model->fields()->count());
         $this->assertSame([self::TITLE, self::BODY, self::COUNT], array_keys($this->manager()->states($model)) ?: [self::TITLE, self::BODY, self::COUNT]);
-        $this->assertStringContainsString('still holds the slug', (string) $this->manager()->createModel(new ModelSchema('articles', 'Again'))->error());
+        $this->assertStringContainsString('still holds the address name', (string) $this->manager()->createModel(new ModelSchema('articles', 'Again'))->error());
 
         $this->drain();
 

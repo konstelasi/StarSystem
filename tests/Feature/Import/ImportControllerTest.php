@@ -157,7 +157,7 @@ class ImportControllerTest extends TestCase
             'types.0.slug' => 'Use small letters, digits, dashes and underscores, starting with a letter.',
             'types.0.label' => 'Use a name of at most 100 characters.',
         ]);
-        $start(str_repeat('a', 65), 'Blog')->assertSessionHasErrors(['types.0.slug' => 'Use a slug of at most 64 characters.']);
+        $start(str_repeat('a', 65), 'Blog')->assertSessionHasErrors(['types.0.slug' => 'Use an address name of at most 64 characters.']);
     }
 
     public function test_another_sites_import_is_not_found()
