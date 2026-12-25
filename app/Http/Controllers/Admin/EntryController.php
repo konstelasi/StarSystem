@@ -317,7 +317,9 @@ class EntryController extends Controller
      */
     public function create(Request $request, SchemaModel $model, EntryFormProps $form): Response
     {
-        $original = $this->original($request, $model, $request->query('copy'));
+        // A refused save comes back to the same address, so the form stays up
+        // when the original has been deleted for good meanwhile.
+        $original = $this->original($request, $model, $request->query('copy'), mayBeGone: $request->session()->has('errors'));
 
         // As on the edit page, a refused save comes back here and keeps the form.
         abort_if($original !== null && $this->entries->isTrashed($original) && ! $request->session()->has('errors'), 404);
@@ -338,7 +340,8 @@ class EntryController extends Controller
     {
         try {
             $entry = $this->writes->run($model, function () use ($request, $model) {
-                $original = $this->original($request, $model, $request->input('copy_of'));
+                // An original deleted for good holds nothing, so the form is saved as any new entry.
+                $original = $this->original($request, $model, $request->input('copy_of'), mayBeGone: true);
 
                 if ($original !== null && $this->entries->isTrashed($original)) {
                     throw ValidationException::withMessages(['form' => 'Somebody moved the entry you copied to the trash, so nothing was saved. Restore it from the trash in another tab, then save again here.']);
@@ -419,9 +422,10 @@ class EntryController extends Controller
 
     /**
      * The entry a new one is copied from, or null when it isn't a copy.
-     * Copying takes seeing the original.
+     * Copying takes seeing the original. With $mayBeGone, one that isn't there
+     * any more gives null too, and otherwise it is a missing page.
      */
-    private function original(Request $request, SchemaModel $model, mixed $id): ?Entry
+    private function original(Request $request, SchemaModel $model, mixed $id, bool $mayBeGone = false): ?Entry
     {
         if ($id === null) {
             return null;
@@ -430,7 +434,7 @@ class EntryController extends Controller
         abort_unless($this->access->allows($this->user($request), Ability::ENTRIES_VIEW, $model->id), 403);
         abort_unless(is_int($id) || (is_string($id) && ctype_digit($id)), 404);
 
-        return $this->entryOr404($model, (int) $id);
+        return $mayBeGone ? $this->entries->get($model, (int) $id) : $this->entryOr404($model, (int) $id);
     }
 
     /**

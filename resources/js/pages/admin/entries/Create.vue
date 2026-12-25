@@ -56,9 +56,13 @@ const {
     submit,
 } = useEntryForm(props.schema, undefined, undefined, props.publishLocked);
 
+// Kept from the opening, since a refused save comes back without it when the
+// original has been deleted for good meanwhile.
+const original = props.copy;
+
 // A copy is filled in over a blank form, so all of it counts as unsaved.
-const copied = props.copy
-    ? copyValues(openedSchema.fields, props.copy.values)
+const copied = original
+    ? copyValues(openedSchema.fields, original.values)
     : null;
 
 if (copied) {
@@ -70,8 +74,8 @@ function save() {
         store(props.model.id).url,
         'post',
         undefined,
-        copied && props.copy
-            ? { copy_of: props.copy.of, block_ids: copied.blockIds }
+        copied && original
+            ? { copy_of: original.of, block_ids: copied.blockIds }
             : {},
     );
 }
@@ -83,9 +87,10 @@ function save() {
     <EntryPageBody>
         <PageHeader :title="`New ${model.label}`" />
 
-        <p v-if="copy" class="text-sm text-muted-foreground">
-            This is a copy of {{ copy.name }}. It is saved when you press Save.
-            <template v-if="copy.publicAtOnce">
+        <p v-if="original" class="text-sm text-muted-foreground">
+            This is a copy of {{ original.name }}. It is saved when you press
+            Save.
+            <template v-if="original.publicAtOnce">
                 Everything in {{ model.label }} is public, so the copy is public
                 as soon as you save it.
             </template>
@@ -111,8 +116,8 @@ function save() {
             :errors-inside="errorsInside"
             :disabled="processing || refused !== null"
             :publish-locked="publishLocked"
-            :links="copy?.links"
-            :files="copy?.files"
+            :links="original?.links"
+            :files="original?.files"
             :builder-href="
                 can('models.update', model.id)
                     ? builder(model.id).url
@@ -125,7 +130,7 @@ function save() {
             <Button :disabled="processing || refused !== null" @click="save">
                 <Spinner v-if="processing" />
                 <Save v-if="!processing" />
-                {{ copy ? 'Save' : 'Create' }}
+                {{ original ? 'Save' : 'Create' }}
             </Button>
             <Button variant="secondary" as-child>
                 <Link :href="index(model.id)">Cancel</Link>

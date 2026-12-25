@@ -90,6 +90,18 @@ class BlocksPageTest extends TestCase
         $this->assertStringContainsString('<meta name="description" content="We bake at six.">', $html);
     }
 
+    public function test_the_address_of_a_list_is_no_word_of_the_page()
+    {
+        $match = $this->match([
+            ['id' => 'aaaaaaaa', 'type' => 'frontend.newest', 'data' => ['title' => 'Latest', 'list' => 'news']],
+            ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>We bake at six.</p>']],
+        ]);
+
+        $entry = app(EntryPresenter::class)->present($match->entry, $this->model, $this->route);
+
+        $this->assertSame('Latest We bake at six.', $entry->text('content'));
+    }
+
     public function test_a_button_with_no_words_is_on_neither_the_page_nor_the_markdown()
     {
         $blocks = [['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open again', 'button_link' => '/contact']]];
