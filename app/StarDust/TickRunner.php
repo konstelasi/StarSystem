@@ -28,7 +28,7 @@ class TickRunner
     {
         if (config('stardust.profile') === 'server') {
             throw new DomainException(
-                'The server profile runs the StarDust daemons, so the tick is disabled. StarDust must never run both.'
+                'The server profile runs the StarDust daemons, so scheduled rounds of background work are off. StarDust must never run both.'
             );
         }
 
