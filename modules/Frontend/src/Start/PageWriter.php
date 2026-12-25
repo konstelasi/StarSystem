@@ -41,7 +41,6 @@ final class PageWriter
     public function write(SchemaModel $model, SchemaField $body, string $about, string $title, string $purpose, bool $live): array
     {
         $types = $this->savable($body);
-        $nothing = 'The answer held nothing that fits this page. Try again.';
 
         if ($types === []) {
             throw AiException::because('None of the blocks on this page can be written without a picture.');
@@ -55,6 +54,7 @@ final class PageWriter
         $blocks = [];
         $read = [];
         $gaps = false;
+        $dropped = false;
 
         foreach ($this->suggester->suggest($field, $model->label, $this->request($about, $title, $purpose, $live)) as $block) {
             $type = $types[$block['type']] ?? null;
@@ -73,6 +73,13 @@ final class PageWriter
                     continue;
                 }
 
+                // Visitors read this page as soon as it is saved, so no gap may stand in it.
+                if ($live && $this->facts->hasGap($text)) {
+                    $dropped = true;
+
+                    continue;
+                }
+
                 $data[$value->key] = $text;
                 $gaps = $gaps || $this->facts->hasGap($text);
                 array_push($lines, ...$this->lines($text, $value->type === 'rich_text'));
@@ -86,7 +93,9 @@ final class PageWriter
         }
 
         if ($blocks === []) {
-            throw AiException::because($nothing);
+            throw AiException::because($dropped
+                ? 'Every part of the answer needed a figure or an address you did not give. Add it to the description, or write the home page yourself.'
+                : 'The answer held nothing that fits this page. Try again.');
         }
 
         return ['blocks' => $blocks, 'read' => $read, 'gaps' => $gaps];

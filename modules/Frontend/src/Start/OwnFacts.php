@@ -16,7 +16,7 @@ use App\Sites\CurrentSite;
 final class OwnFacts
 {
     /** What the visitor check reads as a gap still to fill. */
-    private const GAP = '~\[\s*(?:add|isi)(?!\p{L})~iu';
+    private const GAP = '~\[\s*(?:your|insert|add|nama|isi|masukkan)(?!\p{L})~iu';
 
     public function __construct(private readonly CurrentSite $site) {}
 

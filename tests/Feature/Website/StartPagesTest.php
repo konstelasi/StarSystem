@@ -11,8 +11,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
-use Modules\Frontend\FrontendRouter;
-use Modules\Frontend\PageCheck;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakesAiProvider;
 use Tests\Concerns\UsesStarDust;
@@ -143,6 +141,25 @@ class StartPagesTest extends TestCase
         $this->assertNotContains('picture', $types);
     }
 
+    public function test_the_home_page_is_written_with_no_gap_since_it_is_online_at_once()
+    {
+        $this->starter();
+        $this->connectAi();
+        $dated = $this->block('hero', ['title' => 'Bread since 1998']);
+        $this->answer(['blocks' => [
+            $dated,
+            $this->block('hero', ['title' => 'A bakery in [Your town]']),
+            $this->block('text', ['body' => '<p>Sourdough for families.</p>']),
+        ]], ['blocks' => [$dated]]);
+
+        $written = $this->write('Home', home: true)->assertOk()->json();
+
+        $this->assertSame([['type' => 'text', 'data' => ['body' => '<p>Sourdough for families.</p>']]], $written['blocks']);
+        $this->assertFalse($written['gaps']);
+        $this->write('Home', home: true)->assertUnprocessable()
+            ->assertExactJson(['message' => 'Every part of the answer needed a figure or an address you did not give. Add it to the description, or write the home page yourself.']);
+    }
+
     public function test_a_saved_page_is_a_draft_and_only_untouched_ones_are_filled()
     {
         $this->starter();
@@ -170,13 +187,19 @@ class StartPagesTest extends TestCase
         sort($addresses);
         $this->assertSame(['about', 'about-2', 'about-3', 'admin-2', 'contact', 'home', 'page'], $addresses);
 
-        // The home page is online, and filled only as the starter left it.
-        $this->save('home', 'Home', [['type' => 'hero', 'data' => ['title' => 'Fresh bread [Add a number]', 'picture' => 'a-made-up-id', 'button_link' => 'https://other.example.net']]])
+        // The home page is online, so it takes no gap, in its words or in its title.
+        $hero = fn (string $title) => [['type' => 'hero', 'data' => ['title' => $title]]];
+        $gap = 'The home page is online, and this text still has a gap in square brackets. Leave it out, or write the page by hand.';
+        $this->save('home', 'Home', $hero('Fresh bread [Add a number]'))->assertUnprocessable()->assertJsonPath('message', $gap);
+        $this->save('home', 'Home [Add a number]', $hero('Fresh bread'))->assertUnprocessable()->assertJsonPath('message', $gap);
+        $this->assertSame(1, $entries->version($entries->get($pages, $made['home'])));
+
+        // It is filled only as the starter left it.
+        $this->save('home', 'Home', [['type' => 'hero', 'data' => ['title' => 'Fresh bread', 'picture' => 'a-made-up-id', 'button_link' => 'https://other.example.net']]])
             ->assertOk()->assertJsonPath('published', true);
         $this->visit('/')->assertOk()->assertSee('Fresh bread')->assertDontSee('other.example.net');
         $home = $entries->get($pages, $made['home']);
         $this->assertArrayNotHasKey('button_link', array_filter($home->fields['body'][0]['data']));
-        $this->assertNotEmpty(app(PageCheck::class)->problems(app(FrontendRouter::class)->resolve('')));
         $this->save('home', 'Home', $text('<p>Again.</p>'))->assertUnprocessable()
             ->assertJsonPath('message', 'The home page has changed since the starter site made it, so it stays as it is. Open it to change it.');
 
@@ -278,9 +301,9 @@ class StartPagesTest extends TestCase
         return ['type' => $type, 'texts' => array_map(fn (string $value, string $text) => ['value' => $value, 'text' => $text], array_keys($texts), $texts)];
     }
 
-    private function write(string $title): TestResponse
+    private function write(string $title, bool $home = false): TestResponse
     {
-        return $this->postJson($this->address('/admin/pages/frontend/start/page'), ['about' => self::ABOUT, 'title' => $title, 'purpose' => 'Who bakes.']);
+        return $this->postJson($this->address('/admin/pages/frontend/start/page'), ['about' => self::ABOUT, 'title' => $title, 'purpose' => 'Who bakes.', 'home' => $home]);
     }
 
     /**

@@ -45,6 +45,7 @@ final class StartWriting
         private readonly BlockTypeRegistry $types,
         private readonly HtmlCleaner $cleaner,
         private readonly Assistant $assistant,
+        private readonly OwnFacts $facts,
     ) {}
 
     /**
@@ -147,6 +148,10 @@ final class StartWriting
 
                 $written = ['title' => $title, 'body' => $this->wordsOf($blocks)];
 
+                if ($kind === 'home' && $this->hasGap($written)) {
+                    $this->refuse('The home page is online, and this text still has a gap in square brackets. Leave it out, or write the page by hand.');
+                }
+
                 return $entry === null ? $this->add($model, $written, $user) : $this->fill($model, $entry, $written, $user);
             });
         } catch (LockTimeoutException) {
@@ -235,6 +240,22 @@ final class StartWriting
 
             return ['type' => $type->key(), 'data' => $data];
         }, $blocks));
+    }
+
+    /**
+     * Whether a gap still to fill stands in any text of the page.
+     *
+     * @param  array{title: string, body: list<mixed>}  $written
+     */
+    private function hasGap(array $written): bool
+    {
+        foreach (Arr::flatten($written) as $text) {
+            if (is_string($text) && $this->facts->hasGap($text)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
