@@ -14,6 +14,8 @@ final class MailSetup
      */
     public static function configured(): bool
     {
+        app(StoredMailSettings::class)->apply();
+
         return ! in_array(config('mail.default'), ['log', 'array'], true);
     }
 }
