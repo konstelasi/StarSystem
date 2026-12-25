@@ -3,6 +3,7 @@
 use App\Access\Ability;
 use App\AiApps\Http\AiAppsController;
 use App\AiApps\Http\ConnectController;
+use App\AiApps\Http\McpController;
 use App\AiApps\Http\OnlyWhenOn;
 use App\AiApps\Http\PublicDocumentsController;
 use App\AiApps\Http\TokenController;
@@ -21,6 +22,9 @@ Route::middleware([ResolveSite::class, OnlyWhenOn::class])->group(function () {
         Route::get('/.well-known/oauth-authorization-server', 'server')->name('ai-apps.server');
     });
 
+    // Any method, so that the controller can refuse the others in the way an
+    // app understands.
+    Route::any('/api/mcp', McpController::class)->name('ai-apps.endpoint');
     Route::post('/api/mcp/token', TokenController::class)->name('ai-apps.token');
 });
 

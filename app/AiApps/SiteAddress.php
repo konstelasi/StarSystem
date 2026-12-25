@@ -36,6 +36,14 @@ final readonly class SiteAddress
     }
 
     /**
+     * An entry's page in the admin, where a person checks and publishes it.
+     */
+    public function review(int $modelId, int $entryId): string
+    {
+        return $this->root.route('admin.models.entries.edit', ['model' => $modelId, 'entry' => $entryId], false);
+    }
+
+    /**
      * Whether an app that asks for a key for $resource means this address.
      */
     public function is(string $resource): bool
