@@ -151,6 +151,15 @@ class DefaultThemeTest extends TestCase
         $this->assertStringNotContainsString('Nothing has been published here yet.', $html);
     }
 
+    public function test_the_contact_form_is_printed_under_the_entry_and_the_holding_page()
+    {
+        $form = new HtmlString('<section id="contact-form">Form</section>');
+
+        foreach ([['home', ['entry' => null]], ['home', ['entry' => $this->entry()]], ['entry', ['entry' => $this->entry(), 'model' => ['slug' => 'posts', 'label' => 'Posts']]]] as [$template, $data]) {
+            $this->assertStringContainsString($form->toHtml(), $this->render($template, [...$data, 'contact' => $form]));
+        }
+    }
+
     public function test_text_is_escaped_and_rich_text_has_its_scripts_removed()
     {
         $html = $this->render('entry', ['entry' => $this->entry([
@@ -306,6 +315,7 @@ class DefaultThemeTest extends TestCase
                 ['label' => 'Blog', 'url' => 'https://site.test/blog', 'current' => true],
             ],
             'page' => ['title' => 'My site', 'description' => 'A site about things', 'url' => 'https://site.test', 'head' => new HtmlString('<title>My site</title>')],
+            'contact' => new HtmlString(''),
             ...$data,
         ])->render();
     }

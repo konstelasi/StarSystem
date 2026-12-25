@@ -10,6 +10,7 @@ use App\Entries\EntryManager;
 use App\Entries\EntryWritten;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\Sites\CurrentSite;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,6 +32,7 @@ final class FileUses
     public function __construct(
         private readonly EntryManager $entries,
         private readonly SiteAccess $access,
+        private readonly CurrentSite $site,
     ) {}
 
     public function record(EntryWritten $event): void
@@ -72,9 +74,10 @@ final class FileUses
 
     /**
      * The entries that use a file. All are counted, and those of a model
-     * $viewer may see are named, up to 20.
+     * $viewer may see are named, up to 20. Also says whether the site's
+     * settings hold the file, which no entry shows.
      *
-     * @return array{total: int, entries: list<array{title: string, model: string, url: string}>}
+     * @return array{total: int, entries: list<array{title: string, model: string, url: string}>, settings: bool}
      */
     public function of(File $file, User $viewer): array
     {
@@ -107,7 +110,10 @@ final class FileUses
             }
         }
 
-        return ['total' => $total, 'entries' => $named];
+        // Any setting that holds its id, so this knows nothing of what modules keep there.
+        $settings = str_contains(strtolower((string) json_encode($this->site->get()->settings)), strtolower($file->uuid));
+
+        return ['total' => $total, 'entries' => $named, 'settings' => $settings];
     }
 
     /**

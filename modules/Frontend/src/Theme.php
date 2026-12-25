@@ -3,6 +3,9 @@
 namespace Modules\Frontend;
 
 use App\Themes\ThemeManifest;
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 /**
  * A theme folder that passed its checks: templates under views/, files
@@ -45,6 +48,32 @@ final class Theme
     public function has(string $template): bool
     {
         return $this->templatePath($template) !== null;
+    }
+
+    /**
+     * Whether any template echoes the variable as it is, such as
+     * {{ $contact }}. A theme that never does leaves that part off its pages
+     * without a word.
+     */
+    public function prints(string $variable): bool
+    {
+        $echo = '/(?:\{\{|\{!!)\s*\$'.preg_quote($variable, '/').'\s*(?:\}\}|!!\}|\?\?)/';
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->viewsPath(), FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            if (! str_ends_with($file->getFilename(), '.blade.php')) {
+                continue;
+            }
+
+            // What a Blade comment holds is never shown.
+            $template = preg_replace('/\{\{--.*?--\}\}/s', '', (string) file_get_contents($file->getPathname()));
+
+            if (preg_match($echo, (string) $template) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
