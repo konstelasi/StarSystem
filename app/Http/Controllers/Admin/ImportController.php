@@ -198,7 +198,7 @@ class ImportController extends Controller
             }
 
             if ($choice['model_id'] ?? null) {
-                $model = SchemaModel::query()->where('status', SchemaModel::ACTIVE)->find($choice['model_id']);
+                $model = SchemaModel::query()->where('status', SchemaModel::ACTIVE)->whereKey($choice['model_id'])->first();
 
                 if ($model === null || ! Gate::allows(Ability::ENTRIES_CREATE, $model)) {
                     $this->refuse('You can\'t add entries to the model picked for '.$type.'.');
@@ -350,18 +350,24 @@ class ImportController extends Controller
      */
     private function models(): array
     {
-        return array_values(SchemaModel::query()
-            ->where('status', SchemaModel::ACTIVE)
-            ->with('fields')
-            ->orderBy('label')
-            ->get()
-            ->filter(fn (SchemaModel $model) => Gate::allows(Ability::ENTRIES_CREATE, $model))
-            ->map(fn (SchemaModel $model) => [
-                'id' => $model->id,
-                'label' => $model->label,
-                'fields' => array_values($model->fields->map(fn ($field) => ['key' => $field->key, 'label' => $field->label, 'type' => $field->type])->all()),
-            ])
-            ->all());
+        $models = [];
+        $found = SchemaModel::query()->where('status', SchemaModel::ACTIVE)->with('fields')->orderBy('label')->get();
+
+        foreach ($found as $model) {
+            if (! Gate::allows(Ability::ENTRIES_CREATE, $model)) {
+                continue;
+            }
+
+            $fields = [];
+
+            foreach ($model->fields as $field) {
+                $fields[] = ['key' => $field->key, 'label' => $field->label, 'type' => $field->type];
+            }
+
+            $models[] = ['id' => $model->id, 'label' => $model->label, 'fields' => $fields];
+        }
+
+        return $models;
     }
 
     private function refuse(string $message): never
