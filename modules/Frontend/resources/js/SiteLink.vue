@@ -13,6 +13,8 @@ defineProps<{
     beside_url: string;
     /** Changes with each save, which is when the page is loaded again. */
     version: number;
+    /** What a visitor would trip over on the saved page, a sentence each. */
+    problems: string[];
 }>();
 
 // Beside the form only where both have room. A narrower screen has Preview.
@@ -65,6 +67,29 @@ const setWidth = (width: Width) => choose({ width });
         >
             Shows what is saved. Save first to see your latest changes.
         </p>
+        <div
+            v-if="problems.length"
+            style="
+                display: grid;
+                gap: 0.25rem;
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 0.75rem;
+                font-size: 0.875rem;
+                overflow-wrap: anywhere;
+            "
+            data-test="page-problems"
+        >
+            <strong>Before visitors see this</strong>
+            <ul style="list-style: disc; padding-left: 1.25rem">
+                <li v-for="problem in problems" :key="problem">
+                    {{ problem }}
+                </li>
+            </ul>
+            <p style="color: var(--muted-foreground)">
+                Looked at as last saved.
+            </p>
+        </div>
     </div>
     <PageBeside
         v-if="shown"

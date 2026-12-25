@@ -343,7 +343,7 @@ final class OldAddresses
      * The path on this site that a target leads to, tidied and without a
      * Markdown ending, or null when it leads elsewhere.
      */
-    private function ownPath(string $target): ?string
+    public function ownPath(string $target): ?string
     {
         if (! str_starts_with($target, '/')) {
             $host = rtrim(strtolower(rawurldecode((string) parse_url($target, PHP_URL_HOST))), '.');
