@@ -171,6 +171,27 @@ class BlocksPageTest extends TestCase
         $this->assertStringNotContainsString('**Content**', $markdown);
     }
 
+    public function test_the_markdown_captions_only_pictures_that_are_there()
+    {
+        $photo = $this->file('oven.jpg', 'image/jpeg');
+        $blocks = [
+            ['id' => 'aaaaaaaa', 'type' => 'picture', 'data' => ['picture' => $photo->uuid, 'caption' => 'The shop']],
+            ['id' => 'bbbbbbbb', 'type' => 'gallery', 'data' => ['pictures' => [$photo->uuid], 'caption' => 'The oven']],
+        ];
+        $image = '- ![]('.url("files/{$photo->uuid}/oven.jpg").')';
+
+        $markdown = app(PageRenderer::class)->markdown($this->match($blocks));
+
+        $this->assertStringContainsString("{$image}\n\nThe shop\n\n{$image}\n\nThe oven", $markdown);
+        $this->assertStringNotContainsString('**Caption**', $markdown);
+
+        $photo->delete();
+        $this->app->forgetInstance(EntryPresenter::class);
+        $markdown = app(PageRenderer::class)->markdown($this->match($blocks));
+
+        $this->assertSame("# Welcome\n", $markdown);
+    }
+
     public function test_a_picture_with_text_a_quote_and_a_question()
     {
         $photo = $this->file('oven.jpg', 'image/jpeg');

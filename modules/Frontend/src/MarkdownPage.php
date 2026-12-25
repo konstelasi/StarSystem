@@ -129,6 +129,10 @@ final class MarkdownPage
             return $this->quote($block);
         }
 
+        if ($block->type === 'picture' || $block->type === 'gallery') {
+            return $this->pictures($block);
+        }
+
         $parts = [];
 
         foreach ($block->fields() as $field) {
@@ -154,6 +158,23 @@ final class MarkdownPage
         }
 
         return implode("\n\n", array_filter($parts, fn (string $part) => $part !== ''));
+    }
+
+    /**
+     * A Picture or a Gallery, with its caption under it as on the page. With
+     * no picture left the page draws nothing, and so nothing is written here.
+     */
+    private function pictures(PresentedBlock $block): string
+    {
+        $pictures = array_filter($block->files($block->type === 'gallery' ? 'pictures' : 'picture'), fn (PresentedFile $file) => $file->isImage);
+
+        if ($pictures === []) {
+            return '';
+        }
+
+        $list = implode("\n", array_map($this->file(...), $pictures));
+
+        return $block->has('caption') ? $list."\n\n".Markdown::text($block->text('caption')) : $list;
     }
 
     private function quote(PresentedBlock $block): string
