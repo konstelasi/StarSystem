@@ -50,6 +50,9 @@ const run = (task: Task) => {
         {},
         {
             preserveScroll: true,
+            // A fresh page after each redirect, so onMounted starts the
+            // next task, or the rest of this one.
+            preserveState: false,
             onFinish: () => {
                 running.value = null;
             },

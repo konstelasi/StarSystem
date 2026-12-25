@@ -15,6 +15,7 @@ use App\Models\Site;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Sites\CurrentSite;
+use App\Sites\SiteLinks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -30,6 +31,7 @@ class ProfileController extends Controller
     public function __construct(
         private readonly ActivityLog $activity,
         private readonly CurrentSite $site,
+        private readonly SiteLinks $links,
     ) {}
 
     /**
@@ -158,11 +160,11 @@ class ProfileController extends Controller
     {
         $user->forceFill(['pending_email' => $newEmail])->save();
 
-        $link = URL::temporarySignedRoute(
+        $link = $this->links->make(fn () => URL::temporarySignedRoute(
             'profile.email.confirm',
             now()->addMinutes(ConfirmEmailChange::LIFETIME_MINUTES),
             ['user' => $user->id, 'hash' => ConfirmEmailChangeController::hash($newEmail)],
-        );
+        ));
         $site = $this->site->get()->name;
 
         try {

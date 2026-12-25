@@ -33,6 +33,18 @@ return Application::configure(basePath: dirname(__DIR__))
         // it carries its own signature.
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'laravel_maintenance']);
 
+        // The owner has to be able to sign in and finish an update from any
+        // browser, since the bypass cookie only reaches the one that started
+        // it. These routes keep their own checks. One address per line.
+        $middleware->preventRequestsDuringMaintenance(except: [
+            'admin/updates',
+            'admin/updates/*',
+            'login',
+            'two-factor-challenge',
+            'user/confirm-password',
+            'user/confirmed-password-status',
+        ]);
+
         $middleware->alias([
             'api.caller' => IdentifyApiCaller::class,
             'site.member' => EnsureSiteMember::class,

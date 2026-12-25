@@ -90,6 +90,15 @@ class InstallController extends Controller
             return $this->databasePage($request, ['connection' => [$result['message']]]);
         }
 
+        // A new owner on an old database would get the old site's content.
+        // Details saved earlier in this install were checked then, and a run
+        // cut off since may have made its account already.
+        if (! $saved?->sameAs($credentials) && $probe->holdsAccounts($credentials)) {
+            return $this->databasePage($request, ['connection' => [
+                'This database already holds a StarSystem with its accounts, so nothing was changed. Choose another database. To keep using that site, put its old settings file (.env) back instead of installing again.',
+            ]]);
+        }
+
         $token = $this->installer->saveDatabase($credentials, $request->root());
 
         return redirect()->route('install.setup')->withCookie($this->ownerCookie($request, $token));
@@ -114,6 +123,10 @@ class InstallController extends Controller
         return $this->runTask($request, 'stardust', function () {
             if (! $this->installer->migrated()) {
                 $this->installer->migrate();
+
+                if (! $this->installer->migrated()) {
+                    return;
+                }
             }
 
             $this->installer->bootstrapStarDust();
@@ -163,6 +176,12 @@ class InstallController extends Controller
         }
 
         $input = $validator->validated();
+
+        if ($this->installer->hasAccountOtherThan(strtolower($input['email']))) {
+            return $this->adminPage($request, ['email' => [
+                'This install already made an account with another email. Enter that email to finish.',
+            ]]);
+        }
 
         $done = $this->installer->finish(
             siteName: $input['site_name'],

@@ -2,7 +2,10 @@
 
 namespace App\Update;
 
+use App\Frontend\InvalidThemeManifest;
+use App\Frontend\ThemeManifest;
 use App\Models\TickRun;
+use App\Modules\VersionConstraint;
 use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
 use Carbon\CarbonImmutable;
@@ -10,6 +13,7 @@ use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -17,8 +21,9 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
 
 /**
- * Updates StarSystem in place, one short step per request, and puts the
- * previous version back if a step fails once the site has been touched.
+ * Updates StarSystem in place, one short step per request. If a step fails
+ * once the site has been touched, the previous version's files go back and
+ * the database keeps what was added, so a migration may only ever add.
  *
  * All progress lives in a state file, never the database, because the
  * database is being migrated. Every step is safe to run again, so a
@@ -35,7 +40,7 @@ class Updater
 
     public const STEPS = ['download', 'extract', 'check', 'pause', 'swap', 'migrate', 'bootstrap', 'caches', 'finish'];
 
-    public const ROLLBACK_STEPS = ['unmigrate', 'restore', 'caches', 'finish'];
+    public const ROLLBACK_STEPS = ['restore', 'caches', 'finish'];
 
     /**
      * Steps that only prepare. When one fails there is nothing to undo.
@@ -62,6 +67,7 @@ class Updater
         private readonly string $root,
         private readonly string $work,
         private readonly TickPause $pause,
+        private readonly MigrationRunner $migrations,
         private readonly float $sliceSeconds = 10.0,
         private readonly int $chunkBytes = self::DOWNLOAD_CHUNK,
     ) {}
@@ -121,7 +127,9 @@ class Updater
                 'download_failures' => 0,
                 'units' => [],
                 'added' => [],
-                'batch' => null,
+                'kept' => [],
+                'set_aside' => [],
+                'database_changed' => false,
                 'secret' => null,
                 'was_down' => null,
                 'waiting' => null,
@@ -153,7 +161,11 @@ class Updater
                 return $state;
             }
 
-            @set_time_limit(120);
+            // A host may switch these functions off, and calling one that is
+            // off throws an Error that @ doesn't silence.
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(120);
+            }
 
             $step = (string) $state['step'];
 
@@ -216,10 +228,9 @@ class Updater
             'update:pause' => $this->pauseSite($state),
             'update:swap' => $this->swap($state),
             'update:migrate' => $this->migrate($state),
-            'update:bootstrap' => $this->bootstrap(),
+            'update:bootstrap' => $this->bootstrap($state),
             'update:caches', 'rollback:caches' => $this->clearCaches(),
             'update:finish', 'rollback:finish' => $this->finish($state),
-            'rollback:unmigrate' => $this->unmigrate($state),
             'rollback:restore' => $this->restore($state),
             default => throw new UpdateException("Unknown update step [{$step}]."),
         };
@@ -294,7 +305,7 @@ class Updater
         $have = self::fileSize($part);
 
         if ($have === 0) {
-            $free = @disk_free_space($this->work);
+            $free = function_exists('disk_free_space') ? @disk_free_space($this->work) : false;
 
             if ($free !== false && $free < self::MIN_FREE_BYTES) {
                 throw new UpdateException(sprintf(
@@ -485,16 +496,59 @@ class Updater
             throw new UpdateException(implode(' ', $problems).' Nothing was changed.');
         }
 
-        $units = FileSwap::units($staged);
+        // Null when the installed release recorded nothing, which makes
+        // every file that differs count as the owner's.
+        $shipped = json_decode((string) @file_get_contents($this->root.'/'.OwnerFiles::MANIFEST), true);
+        $units = $kept = [];
+
+        foreach (FileSwap::units($staged) as $unit) {
+            match (OwnerFiles::decide($unit, $this->root, $staged, is_array($shipped) ? $shipped : null)) {
+                'replace' => $units[] = $unit,
+                'keep' => $kept[] = $unit,
+                'skip' => null,
+            };
+        }
+
+        // A kept default theme that refuses the new version would take every
+        // public page down, so the new one goes in and the owner's moves aside.
+        $setAside = [];
+        $theme = 'themes/'.config()->string('starsystem.themes.default');
+
+        if (in_array($theme, $kept, true) && ! $this->themeFits($this->root.'/'.$theme, $version)) {
+            $kept = array_values(array_diff($kept, [$theme]));
+            $units[] = $theme;
+            sort($units);
+            $setAside[$theme] = $theme.'-before-'.strtolower(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $version), '-'));
+        }
+
+        foreach ($units as $unit) {
+            if (basename($unit) === '.htaccess') {
+                OwnerFiles::carryHostBlocks($this->root.'/'.$unit, $staged.'/'.$unit);
+            }
+        }
+
         $state['units'] = $units;
         $state['added'] = $this->fileSwap()->additions($units);
+        $state['kept'] = $kept;
+        $state['set_aside'] = $setAside;
 
         return true;
     }
 
+    private function themeFits(string $directory, string $version): bool
+    {
+        try {
+            $requires = ThemeManifest::load($directory)->requires;
+        } catch (InvalidThemeManifest) {
+            return false;
+        }
+
+        return VersionConstraint::satisfies((string) preg_replace('/-.*$/', '', $version), $requires);
+    }
+
     /**
-     * Pause the tick, wait for a tick that is already running to end, then
-     * put up the maintenance page.
+     * Pause the tick, wait for a tick or queued job that is already running
+     * to end, then put up the maintenance page.
      *
      * @param  array<string, mixed>  $state
      */
@@ -502,17 +556,21 @@ class Updater
     {
         $this->pause->pause('update');
 
-        if ($this->tickRunning()) {
+        if ($this->tickRunning() || $this->jobRunning()) {
             $state['waiting'] = 'tick';
 
             return false;
         }
 
         $state['waiting'] = null;
+        // Saved before the site goes down. A request killed after `down`
+        // would otherwise read the site as down before the update, leave it
+        // that way at the end and hold no secret for the bypass cookie.
         $state['was_down'] ??= app()->isDownForMaintenance();
+        $state['secret'] ??= $state['was_down'] ? null : Str::random(40);
+        $this->save($state);
 
         if (! $state['was_down'] && ! app()->isDownForMaintenance()) {
-            $state['secret'] ??= Str::random(40);
             Artisan::call('down', ['--secret' => $state['secret'], '--retry' => 60]);
         }
 
@@ -526,11 +584,36 @@ class Updater
     {
         // What this request still needs after the swap, loaded while the
         // old files are in place; anything loaded later comes from the new.
-        foreach ([JsonResponse::class, MaintenanceModeBypassCookie::class, Cookie::class] as $class) {
+        foreach ([JsonResponse::class, MaintenanceModeBypassCookie::class, Cookie::class, SwapJournal::class, Files::class, UpdateException::class] as $class) {
             class_exists($class);
         }
 
-        $this->fileSwap()->apply($state['units']);
+        $swap = $this->fileSwap();
+        $journal = $this->journal();
+        $journal->install();
+        $journal->open('new', $state['units'], $state['added']);
+
+        try {
+            $swap->apply($state['units']);
+        } catch (Throwable $e) {
+            // Undone here, while this request still runs: the next one may
+            // not boot on a mix of two versions.
+            try {
+                $journal->open('old', $state['units'], $state['added']);
+                $swap->restore($state['units'], $state['added']);
+                $journal->close();
+            } catch (Throwable $undo) {
+                throw new UpdateException($e->getMessage().' Putting the old files back failed too: '.$undo->getMessage(), previous: $e);
+            } finally {
+                $this->resetOpcache();
+            }
+
+            throw $e;
+        }
+
+        // On trial until the new version has answered a request.
+        file_put_contents($this->work.'/trial', '0');
+        $journal->close();
         $this->resetOpcache();
 
         return true;
@@ -541,19 +624,29 @@ class Updater
      */
     private function migrate(array &$state): bool
     {
-        // Kept from the first attempt, so a retried migrate still knows
-        // which batches the update added.
-        $state['batch'] ??= $this->lastBatch();
-
-        if (Artisan::call('migrate', ['--force' => true]) !== 0) {
-            throw new UpdateException('The database update failed: '.trim(Artisan::output()));
+        // Saved before anything runs, so a request the host kills never
+        // leaves the page claiming the database is as it was.
+        if ($this->migrations->pending() !== []) {
+            $state['database_changed'] = true;
+            $this->save($state);
         }
 
-        return true;
+        try {
+            // False repeats the step, so each request stays short.
+            return $this->migrations->run($this->sliceSeconds);
+        } catch (Throwable $e) {
+            throw new UpdateException('The database update failed: '.mb_substr($e->getMessage(), 0, 1000), previous: $e);
+        }
     }
 
-    private function bootstrap(): bool
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function bootstrap(array &$state): bool
     {
+        $state['database_changed'] = true;
+        $this->save($state);
+
         app(StarDustService::class)->bootstrap();
 
         return true;
@@ -571,34 +664,16 @@ class Updater
     }
 
     /**
-     * Undo the migrations the update ran, with the new version's code still
-     * in place, since only it knows how.
-     *
-     * @param  array<string, mixed>  $state
-     */
-    private function unmigrate(array $state): bool
-    {
-        if ($state['batch'] === null) {
-            return true;
-        }
-
-        while (($last = $this->lastBatch()) > $state['batch']) {
-            Artisan::call('migrate:rollback', ['--force' => true]);
-
-            if ($this->lastBatch() >= $last) {
-                throw new UpdateException('The database changes couldn\'t be undone: '.trim(Artisan::output()));
-            }
-        }
-
-        return true;
-    }
-
-    /**
      * @param  array<string, mixed>  $state
      */
     private function restore(array $state): bool
     {
+        $journal = $this->journal();
+        $journal->install();
+        $journal->open('old', $state['units'], $state['added']);
         $this->fileSwap()->restore($state['units'], $state['added']);
+        @unlink($this->work.'/trial');
+        $journal->close();
         $this->resetOpcache();
 
         return true;
@@ -614,6 +689,18 @@ class Updater
         }
 
         $this->pause->resume();
+
+        if ($state['mode'] === 'update') {
+            // The new copies of what was kept, for the owner to compare.
+            foreach ($state['kept'] ?? [] as $unit) {
+                $this->setAside($this->stagedRoot().'/'.$unit, $this->work.'/new/'.$unit);
+            }
+
+            foreach ($state['set_aside'] ?? [] as $unit => $target) {
+                $this->setAside($this->work.'/backup/'.$unit, $this->root.'/'.$target);
+            }
+        }
+
         $this->cleanUp(keepBackup: $state['mode'] === 'update');
 
         $state['status'] = $state['mode'] === 'update' ? 'done' : 'rolled_back';
@@ -624,12 +711,31 @@ class Updater
     }
 
     /**
+     * Move a copy out of the way of the clean-up, if it is still there and
+     * nothing holds its new place. A failure here doesn't undo an update.
+     */
+    private function setAside(string $from, string $to): void
+    {
+        if (! file_exists($from) || file_exists($to)) {
+            return;
+        }
+
+        if (! is_dir(dirname($to))) {
+            @mkdir(dirname($to), 0775, true);
+        }
+
+        if (! @rename($from, $to)) {
+            Log::warning("The update couldn't move [{$from}] to [{$to}].");
+        }
+    }
+
+    /**
      * The previous version's files stay in backup/ after a successful
      * update, for recovery by hand, until the next update starts.
      */
     private function cleanUp(bool $keepBackup = false): void
     {
-        foreach (['release.zip', 'release.zip.part', 'release.zip.chunk', 'staging', 'discard', ...($keepBackup ? [] : ['backup'])] as $entry) {
+        foreach (['release.zip', 'release.zip.part', 'release.zip.chunk', 'staging', ...($keepBackup ? [] : ['backup']), 'guard'] as $entry) {
             Files::remove($this->work.'/'.$entry);
         }
     }
@@ -644,11 +750,22 @@ class Updater
             ->exists();
     }
 
-    private function lastBatch(): int
+    /**
+     * Whether a worker holds a job of the database queue. After retry_after
+     * seconds a reservation counts as left by a dead worker, so the wait
+     * ends by itself.
+     */
+    private function jobRunning(): bool
     {
-        $repository = app('migrator')->getRepository();
+        if (config('queue.default') !== 'database') {
+            return false;
+        }
 
-        return $repository->repositoryExists() ? $repository->getNextBatchNumber() - 1 : 0;
+        $queue = config()->array('queue.connections.database');
+
+        return DB::connection($queue['connection'])->table($queue['table'])
+            ->where('reserved_at', '>=', CarbonImmutable::now()->subSeconds((int) $queue['retry_after'])->getTimestamp())
+            ->exists();
     }
 
     private function resetOpcache(): void
@@ -660,7 +777,12 @@ class Updater
 
     private function fileSwap(): FileSwap
     {
-        return new FileSwap($this->root, $this->stagedRoot(), $this->work.'/backup', $this->work.'/discard');
+        return new FileSwap($this->root, $this->stagedRoot(), $this->work.'/backup');
+    }
+
+    private function journal(): SwapJournal
+    {
+        return new SwapJournal($this->root, $this->work, storage_path('framework/maintenance.php'));
     }
 
     private function stagedRoot(): string

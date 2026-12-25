@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Mail\VerifyEmailAddress;
 use App\Sites\CurrentSite;
+use App\Sites\SiteLinks;
 use Database\Factories\UserFactory;
 use Illuminate\Auth\MustVerifyEmail as VerifiesEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -49,11 +50,11 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function sendEmailVerificationNotification(): void
     {
-        $link = URL::temporarySignedRoute(
+        $link = app(SiteLinks::class)->make(fn () => URL::temporarySignedRoute(
             'verification.verify',
             now()->addMinutes(VerifyEmailAddress::LIFETIME_MINUTES),
             ['id' => $this->getKey(), 'hash' => sha1($this->getEmailForVerification())],
-        );
+        ));
 
         Mail::to($this->email)->send(new VerifyEmailAddress(app(CurrentSite::class)->get()->name, $this->email, $link));
     }

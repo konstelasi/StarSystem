@@ -161,6 +161,25 @@ class PasswordResetTest extends TestCase
         $this->assertSame(1, DB::table('sessions')->where('user_id', $other->id)->count());
     }
 
+    public function test_the_reset_link_ignores_the_host_the_request_claims(): void
+    {
+        config(['app.url' => 'https://toko.example/cms']);
+        Notification::fake();
+
+        $user = User::factory()->create();
+
+        $this->post('http://attacker.example/forgot-password', ['email' => $user->email]);
+
+        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+            $this->assertStringStartsWith('https://toko.example/cms/reset-password/', $notification->toMail($user)->actionUrl);
+
+            return true;
+        });
+
+        // The address was only borrowed for the link.
+        $this->assertStringStartsWith('http://attacker.example', url('/'));
+    }
+
     public function test_password_cannot_be_reset_with_invalid_token(): void
     {
         $user = User::factory()->create();

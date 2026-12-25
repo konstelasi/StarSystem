@@ -3,7 +3,7 @@
 namespace App\Activity;
 
 use App\Activity\Console\PruneActivityCommand;
-use Illuminate\Console\Scheduling\Schedule;
+use App\StarDust\DailyJobs;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -16,16 +16,13 @@ class ActivityServiceProvider extends ServiceProvider
     {
         Event::subscribe(RecordAuthEvents::class);
 
+        $this->callAfterResolving(DailyJobs::class, fn (DailyJobs $jobs) => $jobs->add(
+            'activity:prune',
+            fn () => app(ActivityPruner::class)->prune(),
+        ));
+
         if ($this->app->runningInConsole()) {
             $this->commands([PruneActivityCommand::class]);
-
-            // A closure, not Schedule::command(): that starts a child process
-            // through proc_open, which many shared hosts disable.
-            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
-                $schedule->call(fn (ActivityPruner $pruner) => $pruner->prune())
-                    ->name('activity:prune')
-                    ->dailyAt('03:47');
-            });
         }
     }
 }

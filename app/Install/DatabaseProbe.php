@@ -68,6 +68,25 @@ class DatabaseProbe
         return ['ok' => true, 'message' => "Connected to {$engine} {$version}.", 'engine' => $engine, 'version' => $version];
     }
 
+    /**
+     * Whether a StarSystem already has accounts in this database. Read only,
+     * and false when the tables aren't there.
+     */
+    public function holdsAccounts(DatabaseCredentials $credentials): bool
+    {
+        $pdo = ($this->connector)($credentials);
+
+        try {
+            // The column is StarSystem's own, so another program's `users`
+            // table doesn't count.
+            $found = $pdo->query('SELECT is_install_owner FROM users LIMIT 1');
+
+            return $found !== false && $found->fetch() !== false;
+        } catch (PDOException) {
+            return false;
+        }
+    }
+
     private function explainConnection(PDOException $e, DatabaseCredentials $credentials): string
     {
         $code = (int) ($e->errorInfo[1] ?? 0) ?: (int) $e->getCode();

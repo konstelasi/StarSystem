@@ -10,6 +10,7 @@ use App\Mail\TwoFactorRemoved;
 use App\Models\User;
 use App\Security\SignOutEverywhere;
 use App\Sites\CurrentSite;
+use App\Sites\SiteLinks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -30,7 +31,10 @@ class AccountController extends Controller
 {
     private const PAGE_SIZE = 50;
 
-    public function __construct(private readonly InstallLog $log) {}
+    public function __construct(
+        private readonly InstallLog $log,
+        private readonly SiteLinks $links,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -88,7 +92,7 @@ class AccountController extends Controller
             Inertia::flash('reset', [
                 'name' => $account->name,
                 'email' => $account->email,
-                'link' => route('password.reset', ['token' => $token, 'email' => $account->email]),
+                'link' => $this->links->make(fn () => route('password.reset', ['token' => $token, 'email' => $account->email])),
                 'minutes' => config()->integer('auth.passwords.users.expire'),
             ]);
         }

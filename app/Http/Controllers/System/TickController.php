@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\System;
 
 use App\Http\Controllers\Controller;
+use App\StarDust\DailyJobs;
 use App\StarDust\TickRunner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\Http\Request;
  */
 class TickController extends Controller
 {
-    public function __invoke(Request $request, TickRunner $runner): JsonResponse
+    public function __invoke(Request $request, TickRunner $runner, DailyJobs $daily): JsonResponse
     {
         $secret = (string) config('stardust.tick.secret');
         $given = (string) ($request->header('X-Tick-Key') ?? $request->query('key', ''));
@@ -29,6 +30,7 @@ class TickController extends Controller
         ignore_user_abort(true);
 
         $run = $runner->run('url', (int) config('stardust.tick.url_budget'));
+        $daily->runNext();
 
         // A paused tick is a success: the fetch service did its job, and
         // alerting the owner about it would only cause worry mid-update.
