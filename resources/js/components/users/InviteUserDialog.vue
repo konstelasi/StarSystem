@@ -25,7 +25,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { store } from '@/routes/admin/users/invites';
 
 const props = defineProps<{
-    roles: { id: number; name: string; assignable: boolean }[];
+    roles: {
+        id: number;
+        name: string;
+        assignable: boolean;
+        description: string;
+    }[];
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -35,6 +40,10 @@ const assignable = computed(() =>
 );
 
 const form = useForm({ email: '', role_id: '' });
+
+const chosen = computed(() =>
+    props.roles.find((role) => String(role.id) === form.role_id),
+);
 
 // Start on the first role the person may hand out each time it opens.
 watch(open, (isOpen) => {
@@ -97,6 +106,9 @@ function submit() {
                                 </SelectItem>
                             </SelectContent>
                         </Select>
+                        <p v-if="chosen" class="text-sm text-muted-foreground">
+                            {{ chosen.description }}
+                        </p>
                         <InputError :message="form.errors.role_id" />
                     </div>
                 </div>

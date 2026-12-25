@@ -119,6 +119,7 @@ class ReleaseBuilderTest extends TestCase
             'vendor/autoload.php', 'bootstrap/app.php', 'bootstrap/cache/.gitignore',
             'resources/views/app.blade.php', 'routes/install.php', 'app/Install/Installer.php',
             'storage/framework/views/.gitignore', 'storage/logs/.gitignore', 'themes/.gitkeep',
+            'docs/content-api.md',
         ] as $path) {
             $this->assertContains('starsystem/'.$path, self::$entries, "Missing {$path}");
         }

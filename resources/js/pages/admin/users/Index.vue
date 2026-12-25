@@ -62,7 +62,12 @@ type Owner = {
     twoFactor: boolean;
 };
 
-type RoleOption = { id: number; name: string; assignable: boolean };
+type RoleOption = {
+    id: number;
+    name: string;
+    assignable: boolean;
+    description: string;
+};
 
 type Invite = {
     id: number;

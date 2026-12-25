@@ -19,9 +19,13 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useAbilities } from '@/composables/useAbilities';
 import { keyPresets, presetFor } from '@/lib/keyPresets';
 import { create, edit, index, show, store, update } from '@/routes/admin/keys';
+import { index as modelsPage } from '@/routes/admin/models';
 import type { ModelAbilityRow, ModelChoice, RoleAbility } from '@/types/roles';
+
+const { can } = useAbilities();
 
 const props = defineProps<{
     /** Null while making a new key. */
@@ -195,6 +199,13 @@ function submit() {
                     class="text-sm text-muted-foreground"
                 >
                     This site has no models yet.
+                    <Link
+                        v-if="can('models.create')"
+                        :href="modelsPage()"
+                        class="text-foreground underline underline-offset-4"
+                    >
+                        Make one on the Models page
+                    </Link>
                 </p>
                 <template v-else>
                     <div class="grid gap-3 rounded-lg bg-muted/50 p-4">
