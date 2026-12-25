@@ -155,12 +155,14 @@ final class EntryProposals
      */
     public function accept(SchemaModel $model, int $entryId, EntryProposal $proposal, User $user): ?string
     {
-        if ($this->schema->outOfStep($model)) {
-            return "The last change to this model didn't finish, so nothing was saved. Open the model builder and finish it, then try again.";
-        }
-
         try {
             return $this->writes->run($model, function () use ($model, $entryId, $proposal, $user) {
+                // The fields are read by the names StarSystem knows, and
+                // StarDust may already have another name for one of them.
+                if ($this->schema->outOfStep($model)) {
+                    return "The last change to this model didn't finish, so nothing was saved. Open the model builder and finish it, then try again.";
+                }
+
                 $entry = $this->entries->get($model, $entryId);
 
                 if ($entry === null || $this->entries->isTrashed($entry)) {
