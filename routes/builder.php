@@ -25,6 +25,7 @@ Route::middleware(['auth', 'site.member', 'verified'])
             Route::post('{model}/builder/preview', [ModelBuilderController::class, 'preview'])->name('builder.preview')->whereNumber('model');
             Route::post('{model}/builder/save', [ModelBuilderController::class, 'save'])->name('builder.save')->whereNumber('model');
             Route::post('{model}/builder/retry', [ModelBuilderController::class, 'retry'])->name('builder.retry')->whereNumber('model');
+            Route::post('{model}/builder/abandon', [ModelBuilderController::class, 'abandon'])->name('builder.abandon')->whereNumber('model');
         });
 
         Route::get('{model}/export', [ModelTransferController::class, 'export'])->middleware('can:'.Ability::MODELS_EXPORT.',model')->name('export')->whereNumber('model');

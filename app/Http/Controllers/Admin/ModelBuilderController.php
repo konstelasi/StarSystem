@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\InvalidSchemaException;
 use App\Schema\ModelSchema;
+use App\Schema\SaveResult;
 use App\Schema\SchemaException;
 use App\Schema\SchemaManager;
 use Illuminate\Http\RedirectResponse;
@@ -103,6 +104,22 @@ class ModelBuilderController extends Controller
 
             Inertia::flash('toast', $result->succeeded()
                 ? ['type' => 'success', 'message' => SchemaException::text('The last save finished.')]
+                : ['type' => 'error', 'message' => (string) $result->error()]);
+        }
+
+        return to_route('admin.models.builder', $model);
+    }
+
+    /**
+     * Drops the rest of a save that can't finish, keeping what was applied.
+     */
+    public function abandon(SchemaModel $model): RedirectResponse
+    {
+        $result = $this->schema->abandon($model);
+
+        if ($result->status !== SaveResult::UNCHANGED) {
+            Inertia::flash('toast', $result->succeeded()
+                ? ['type' => 'success', 'message' => SchemaException::text('The rest of that save was dropped.')]
                 : ['type' => 'error', 'message' => (string) $result->error()]);
         }
 

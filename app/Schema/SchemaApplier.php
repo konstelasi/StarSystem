@@ -76,6 +76,70 @@ class SchemaApplier
     }
 
     /**
+     * Ends a batch without finishing it. An operation StarDust already
+     * carried out is recorded in Laravel as well, since the two have to
+     * agree. The others are dropped.
+     */
+    public function abandon(SchemaModel $model, string $batch): void
+    {
+        foreach ($this->changes($batch)->whereIn('status', SchemaChange::UNFINISHED) as $change) {
+            $status = SchemaChange::DROPPED;
+
+            try {
+                $operation = Operation::restore($change->op, $change->payload ?? []);
+
+                if ($this->reachedStarDust($model, $operation)) {
+                    $this->applyOne($model, $operation);
+                    $status = SchemaChange::DONE;
+                } elseif ($operation instanceof AddField) {
+                    $this->deleteOrphan($model, $operation);
+                }
+            } catch (Throwable $e) {
+                // Dropped all the same, or the way out could get stuck too.
+                report($e);
+            }
+
+            $change->fill(['status' => $status, 'applied_at' => $status === SchemaChange::DONE ? now() : null])->save();
+        }
+
+        $model->increment('schema_rev');
+    }
+
+    /**
+     * Whether StarDust did its part of the operation.
+     */
+    private function reachedStarDust(SchemaModel $model, Operation $operation): bool
+    {
+        return match (true) {
+            $operation instanceof MetadataOnly => $operation->renamesModel()
+                && $this->stardust->describeModel($model->stardust_model_id)?->name === $operation->model['slug'],
+            $operation instanceof AddField => $this->field($model, $operation->uuid) !== null,
+            $operation instanceof RenameField => $this->described($model, $operation)->name === $operation->to,
+            $operation instanceof RetypeField => $this->described($model, $operation)->declaredType === $operation->toDeclared,
+            $operation instanceof Promote => $this->described($model, $operation)->isFilterable,
+            $operation instanceof Demote => ! $this->described($model, $operation)->isFilterable,
+            $operation instanceof DeleteField => ! collect($this->stardust->describeModel($model->stardust_model_id)->fields ?? [])
+                ->contains(fn (FieldDescription $field) => $field->fieldId === $operation->stardustFieldId),
+            default => false,
+        };
+    }
+
+    /**
+     * Removes a field StarDust registered for an add that never got its
+     * ss_fields row. Reserved names start with an underscore and stay.
+     */
+    private function deleteOrphan(SchemaModel $model, AddField $operation): void
+    {
+        foreach ($this->stardust->describeModel($model->stardust_model_id)->fields ?? [] as $field) {
+            if ($field->name === $operation->key()
+                && ! str_starts_with($field->name, '_')
+                && ! SchemaField::query()->where('model_id', $model->id)->where('stardust_field_id', $field->fieldId)->exists()) {
+                $this->stardust->deleteField($model->stardust_model_id, $field->fieldId);
+            }
+        }
+    }
+
+    /**
      * @return Collection<int, SchemaChange>
      */
     public function changes(string $batch): Collection

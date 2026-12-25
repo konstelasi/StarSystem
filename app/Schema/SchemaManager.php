@@ -158,6 +158,25 @@ class SchemaManager
     }
 
     /**
+     * Gives up on the model's unfinished save, keeping what was applied.
+     * The way out of a save that fails the same way every time.
+     */
+    public function abandon(SchemaModel $model): SaveResult
+    {
+        $unfinished = $this->unfinished($model);
+
+        if ($unfinished === null) {
+            return new SaveResult(SaveResult::UNCHANGED, $model, (new DiffResult([], []))->toPreview());
+        }
+
+        return $this->locked($model, function () use ($model, $unfinished) {
+            $this->applier->abandon($model, $unfinished['batch']);
+
+            return new SaveResult(SaveResult::DONE, $model, (new DiffResult([], []))->toPreview());
+        });
+    }
+
+    /**
      * The model's save that stopped partway, if there is one: the batch to
      * retry, and the error that stopped it. Saving the model is refused
      * until it finishes (see plan()).

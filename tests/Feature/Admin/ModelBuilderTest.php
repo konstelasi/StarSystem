@@ -373,6 +373,45 @@ class ModelBuilderTest extends TestCase
         }
     }
 
+    public function test_the_rest_of_a_save_that_cannot_finish_can_be_dropped()
+    {
+        $user = User::factory()->create();
+        $model = $this->seedModel();
+        $flaky = $this->swapStarDust(failOn: 3);
+
+        $schema = app(SchemaManager::class)->export($model);
+        $schema['fields'][1]['key'] = 'teaser';
+        $schema['fields'][] = ['filterable' => true] + $this->newField('excerpt');
+        $schema['fields'][] = $this->newField('byline');
+        $save = fn (array $schema) => $this->actingAs($user)
+            ->post($this->url('admin.models.builder.save', ['model' => $model->id]), ['schema' => $schema, 'rev' => $model->refresh()->schema_rev]);
+
+        $save($schema)->assertInertia(fn (Assert $page) => $page->where('saved', false));
+
+        $this->actingAs($this->member([], ['article' => [Ability::ENTRIES_VIEW]]))
+            ->post($this->url('admin.models.builder.abandon', ['model' => $model->id]))
+            ->assertForbidden();
+
+        // Still failing while it is dropped.
+        $flaky->calls = 0;
+        $flaky->failOn = 1;
+        $this->actingAs($user)
+            ->post($this->url('admin.models.builder.abandon', ['model' => $model->id]))
+            ->assertInertiaFlash('toast.message', 'The rest of that save was dropped.');
+
+        $this->assertNull(app(SchemaManager::class)->unfinished($model));
+        $this->assertEqualsCanonicalizing(['done', 'dropped'], SchemaChange::query()->where('model_id', $model->id)->whereIn('status', ['done', 'dropped', 'failed', 'blocked', 'pending'])->pluck('status')->unique()->values()->all());
+        $known = $model->fields()->pluck('stardust_field_id')->all();
+        foreach (app(StarDustService::class)->describeModel($model->stardust_model_id)->fields as $field) {
+            $this->assertTrue(in_array($field->fieldId, $known, true) || str_starts_with($field->name, '_'), $field->name);
+        }
+
+        $flaky->failOn = null;
+        $schema = app(SchemaManager::class)->export($model->refresh());
+        $schema['fields'][] = $this->newField('byline');
+        $save($schema)->assertInertia(fn (Assert $page) => $page->where('saved', true));
+    }
+
     public function test_a_save_returns_the_field_badges_it_set_working()
     {
         $model = $this->seedModel();
