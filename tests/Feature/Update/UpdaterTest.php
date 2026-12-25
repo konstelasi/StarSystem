@@ -265,6 +265,23 @@ class UpdaterTest extends TestCase
         $this->assertTrue(Schema::hasTable('ss_update_probe'));
     }
 
+    public function test_a_failed_swap_is_undone_in_the_same_request(): void
+    {
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'swap');
+        $this->write($this->work, 'backup/public/index.php', 'stale');
+
+        $updater->step();
+
+        $this->assertSame('rollback', $updater->state()['mode']);
+        $this->assertSame('<?php // old', file_get_contents("{$this->root}/app/App.php"));
+        $this->assertSame('<?php // old front controller', file_get_contents("{$this->root}/public/index.php"));
+        $this->assertFileDoesNotExist("{$this->work}/swap.json");
+    }
+
     public function test_starting_an_older_or_equal_version_is_refused(): void
     {
         $updater = $this->updater();

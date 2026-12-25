@@ -535,11 +535,34 @@ class Updater
     {
         // What this request still needs after the swap, loaded while the
         // old files are in place; anything loaded later comes from the new.
-        foreach ([JsonResponse::class, MaintenanceModeBypassCookie::class, Cookie::class] as $class) {
+        foreach ([JsonResponse::class, MaintenanceModeBypassCookie::class, Cookie::class, SwapJournal::class, Files::class, UpdateException::class] as $class) {
             class_exists($class);
         }
 
-        $this->fileSwap()->apply($state['units']);
+        $swap = $this->fileSwap();
+        $journal = $this->journal();
+        $journal->install();
+        $journal->open('new', $state['units'], $state['added']);
+
+        try {
+            $swap->apply($state['units']);
+        } catch (Throwable $e) {
+            // Undone here, while this request still runs: the next one may
+            // not boot on a mix of two versions.
+            try {
+                $journal->open('old', $state['units'], $state['added']);
+                $swap->restore($state['units'], $state['added']);
+                $journal->close();
+            } catch (Throwable $undo) {
+                throw new UpdateException($e->getMessage().' Putting the old files back failed too: '.$undo->getMessage(), previous: $e);
+            } finally {
+                $this->resetOpcache();
+            }
+
+            throw $e;
+        }
+
+        $journal->close();
         $this->resetOpcache();
 
         return true;
@@ -594,7 +617,11 @@ class Updater
      */
     private function restore(array $state): bool
     {
+        $journal = $this->journal();
+        $journal->install();
+        $journal->open('old', $state['units'], $state['added']);
         $this->fileSwap()->restore($state['units'], $state['added']);
+        $journal->close();
         $this->resetOpcache();
 
         return true;
@@ -625,7 +652,7 @@ class Updater
      */
     private function cleanUp(bool $keepBackup = false): void
     {
-        foreach (['release.zip', 'release.zip.part', 'release.zip.chunk', 'staging', ...($keepBackup ? [] : ['backup'])] as $entry) {
+        foreach (['release.zip', 'release.zip.part', 'release.zip.chunk', 'staging', ...($keepBackup ? [] : ['backup']), 'guard'] as $entry) {
             Files::remove($this->work.'/'.$entry);
         }
     }
@@ -650,6 +677,11 @@ class Updater
     private function fileSwap(): FileSwap
     {
         return new FileSwap($this->root, $this->stagedRoot(), $this->work.'/backup');
+    }
+
+    private function journal(): SwapJournal
+    {
+        return new SwapJournal($this->root, $this->work, storage_path('framework/maintenance.php'));
     }
 
     private function stagedRoot(): string
