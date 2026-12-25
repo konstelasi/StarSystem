@@ -113,7 +113,16 @@ class HomePageTest extends TestCase
         $this->publish($pages);
         $this->assertNull($told());
 
-        $missing = ['address' => 'home', 'url' => '/admin/pages/frontend/site'];
+        // A published page of a private model is no home page either.
+        $public = $this->site->refresh()->settings;
+        $private = $public;
+        $private['public_access']['models'] = [];
+        $this->site->update(['settings' => $private]);
+        $this->assertEquals(['address' => 'home', 'url' => '/admin/pages/frontend/site', 'private' => true], $told());
+        $this->site->update(['settings' => $public]);
+        $this->assertNull($told());
+
+        $missing = ['address' => 'home', 'url' => '/admin/pages/frontend/site', 'private' => false];
         $entries->update($pages, $home, ['slug' => 'home', 'title' => 'Home', 'published' => 0]);
         $this->drain();
         $this->assertEquals($missing, $told());
