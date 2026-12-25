@@ -49,6 +49,7 @@ const props = defineProps<{
     save_url: string;
     /** Null when the account can't open the Public access page. */
     public_access_url: string | null;
+    guide_url: string;
 }>();
 
 const form = useForm<{ theme: string | null; routes: SiteRoute[] }>({
@@ -125,6 +126,9 @@ function save() {
         <form class="frontend-form" @submit.prevent="save">
             <section class="frontend-section" data-test="site-theme">
                 <h2 class="frontend-heading">Theme</h2>
+                <p class="frontend-help">
+                    <a :href="guide_url">Read the guide to making a theme</a>
+                </p>
 
                 <RadioGroup
                     v-if="themes.length > 0"
