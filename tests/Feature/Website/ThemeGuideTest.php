@@ -5,6 +5,7 @@ namespace Tests\Feature\Website;
 use App\Entries\HtmlCleaner;
 use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
 use Modules\Frontend\PresentedEntry;
 use Modules\Frontend\ThemeManager;
@@ -17,6 +18,7 @@ use Tests\TestCase;
  */
 class ThemeGuideTest extends TestCase
 {
+    use RefreshDatabase;
     use WithWebsiteModule;
 
     public function test_the_guides_small_theme_is_accepted_and_renders()
