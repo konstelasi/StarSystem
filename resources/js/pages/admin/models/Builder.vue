@@ -118,11 +118,17 @@ const retrying = ref(false);
 const dropDialogOpen = ref(false);
 const dropping = ref(false);
 
+// The schema and revision number are read once, so the page is built again
+// when the stopped save is gone. While it remains, what was typed stays.
+const keepWhileUnfinished = (page: { props: Record<string, unknown> }) =>
+    page.props.unfinished !== null;
+
 function dropRest() {
     router.post(
         abandonRoute(props.model.id).url,
         {},
         {
+            preserveState: keepWhileUnfinished,
             onStart: () => {
                 dropping.value = true;
             },
@@ -143,6 +149,7 @@ function finishSave() {
         retryRoute(props.model.id).url,
         {},
         {
+            preserveState: keepWhileUnfinished,
             onStart: () => {
                 retrying.value = true;
             },
