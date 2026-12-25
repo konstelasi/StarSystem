@@ -203,3 +203,29 @@ test('a message stays with its block and takes the cursor once', async () => {
     app.unmount();
     root.remove();
 });
+
+test('buttons of blocks with the same label say which block', () => {
+    const root = document.createElement('div');
+    const value = [
+        { id: 'aaaa1111', type: 'picture', data: {} },
+        { id: 'bbbb2222', type: 'quote', data: {} },
+        { id: 'cccc3333', type: 'picture', data: {} },
+    ];
+    const app = createApp({
+        render: () => h(BlocksField, { field, modelValue: value }),
+    });
+    app.mount(root);
+
+    expect(
+        [...root.querySelectorAll('[data-part="up"]')].map((button) =>
+            button.getAttribute('aria-label'),
+        ),
+    ).toEqual([
+        'Move Picture, block 1, up',
+        'Move quote up',
+        'Move Picture, block 3, up',
+    ]);
+    expect(root.textContent).toContain("This kind of block isn't available");
+
+    app.unmount();
+});

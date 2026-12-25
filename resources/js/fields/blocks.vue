@@ -65,6 +65,20 @@ const types = computed(
 const typeOf = (key: string) => types.value.find((type) => type.key === key);
 const labelOf = (block: Block) => typeOf(block.type)?.label ?? block.type;
 
+/**
+ * A block's name in its buttons. Its place is added when others share the
+ * label, so no two buttons of the page read the same.
+ */
+function nameOf(block: Block, index: number, after = ''): string {
+    const shared = blocks.value.some(
+        (other) => other !== block && other.type === block.type,
+    );
+
+    return shared
+        ? `${labelOf(block)}, block ${index + 1}${after}`
+        : labelOf(block);
+}
+
 /** What may be added here. */
 const offered = computed(() => {
     const allowed = stringListSetting(props.field, 'allowed');
@@ -593,7 +607,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                             TOUCH,
                                             entry.index === 0 && 'opacity-40',
                                         ]"
-                                        :aria-label="`Move ${labelOf(entry.block)} up`"
+                                        :aria-label="`Move ${nameOf(entry.block, entry.index, ',')} up`"
                                         :aria-disabled="
                                             entry.index === 0 || undefined
                                         "
@@ -611,7 +625,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                             entry.index === blocks.length - 1 &&
                                                 'opacity-40',
                                         ]"
-                                        :aria-label="`Move ${labelOf(entry.block)} down`"
+                                        :aria-label="`Move ${nameOf(entry.block, entry.index, ',')} down`"
                                         :aria-disabled="
                                             entry.index === blocks.length - 1 ||
                                             undefined
@@ -627,7 +641,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                                 variant="ghost"
                                                 size="icon"
                                                 :class="TOUCH"
-                                                :aria-label="`More actions for ${labelOf(entry.block)}`"
+                                                :aria-label="`More actions for ${nameOf(entry.block, entry.index)}`"
                                             >
                                                 <Ellipsis />
                                             </Button>
@@ -669,9 +683,8 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                 v-if="!typeOf(entry.block.type)"
                                 class="px-3 pb-2 text-sm text-muted-foreground"
                             >
-                                This block comes from a module or theme that
-                                isn't there. It is kept as it is and visitors
-                                don't see it.
+                                This kind of block isn't available now. It is
+                                kept as it is, and visitors don't see it.
                             </p>
 
                             <div
@@ -717,7 +730,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                             <button
                                 type="button"
                                 class="-mb-2 flex h-11 w-16 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:h-6"
-                                :aria-label="`Add a block after ${labelOf(entry.block)}`"
+                                :aria-label="`Add a block after ${nameOf(entry.block, entry.index)}`"
                                 @click="adding = entry.index + 1"
                             >
                                 <Plus class="size-4" />
