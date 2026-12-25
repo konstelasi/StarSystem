@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, Circle, RotateCcw } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DatabaseCopyCard from '@/components/DatabaseCopyCard.vue';
 import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
@@ -138,11 +138,14 @@ type StepResponse = { state: UpdateState | null; busy: boolean };
 // One step per request, each well inside a shared host's time limit. A
 // request that fails outright (the host killed it, say) is retried: every
 // step picks up where the last attempt stopped.
-const drive = async () => {
+let driving = false;
+let left = false;
+
+const askForSteps = async () => {
     let failures = 0;
     lostContact.value = false;
 
-    while (state.value?.status === 'running') {
+    while (!left && state.value?.status === 'running') {
         try {
             const result = (await http.post(step.url())) as StepResponse;
             state.value = result.state;
@@ -164,9 +167,24 @@ const drive = async () => {
         }
     }
 
-    if (state.value?.status !== 'stalled') {
+    // Once the owner has moved on, a reload would hit that other page.
+    if (!left && state.value?.status !== 'stalled') {
         // The version and the files behind this page may have changed.
         router.reload();
+    }
+};
+
+const drive = async () => {
+    if (driving) {
+        return;
+    }
+
+    driving = true;
+
+    try {
+        await askForSteps();
+    } finally {
+        driving = false;
     }
 };
 
@@ -183,6 +201,21 @@ onMounted(() => {
         drive();
     }
 });
+
+onBeforeUnmount(() => (left = true));
+
+// Pressing Update comes back to this same page, so the new state arrives as
+// a prop and nothing is mounted again.
+watch(
+    () => props.state,
+    (next) => {
+        state.value = next;
+
+        if (next?.status === 'running') {
+            drive();
+        }
+    },
+);
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString();
 const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1);
