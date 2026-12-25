@@ -32,10 +32,16 @@ import {
     entryAddress,
     forSaving,
     imageFields,
+    leftOutOfOrder,
     menuFields,
+    NEWEST_FIRST,
     newRoute,
+    orderChoices,
+    orderedByDate,
+    orderValue,
     titleFields,
     withModel,
+    withOrder,
 } from './siteRoutes';
 import type { SiteField, SiteModel, SiteRoute } from './siteRoutes';
 
@@ -204,6 +210,14 @@ function chooseModel(position: number, value: unknown) {
 
     if (model !== undefined && row !== undefined) {
         form.routes[position] = withModel(row, model, modelOf(row.model_id));
+    }
+}
+
+function chooseOrder(position: number, value: unknown) {
+    const row = form.routes[position];
+
+    if (typeof value === 'string' && row !== undefined) {
+        form.routes[position] = withOrder(row, value, modelOf(row.model_id));
     }
 }
 
@@ -689,6 +703,66 @@ function save() {
                                             : String(value))
                             "
                         />
+                    </div>
+
+                    <div
+                        v-if="route.path !== '' && route.list"
+                        class="frontend-field"
+                    >
+                        <Label :for="`order-${position}`"
+                            >Order of the list</Label
+                        >
+                        <Select
+                            :model-value="orderValue(route)"
+                            @update:model-value="
+                                (value) => chooseOrder(position, value)
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`order-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="NEWEST_FIRST">
+                                    Newest first
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="choice in orderChoices(
+                                        modelOf(route.model_id),
+                                    )"
+                                    :key="choice.value"
+                                    :value="choice.value"
+                                >
+                                    {{ choice.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p
+                            v-if="leftOutOfOrder(modelOf(route.model_id))"
+                            class="frontend-note"
+                        >
+                            Only filterable fields can be chosen.
+                        </p>
+
+                        <template
+                            v-if="orderedByDate(route, modelOf(route.model_id))"
+                        >
+                            <Label class="frontend-check">
+                                <Checkbox
+                                    :model-value="route.hide_past"
+                                    @update:model-value="
+                                        (on) => (route.hide_past = on === true)
+                                    "
+                                />
+                                Leave out what is over
+                            </Label>
+                            <p class="frontend-note">
+                                An entry is left out the day after its date, and
+                                so is one without a date.
+                            </p>
+                        </template>
                     </div>
 
                     <div v-if="route.path === ''" class="frontend-field">
