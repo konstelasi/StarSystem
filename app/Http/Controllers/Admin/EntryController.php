@@ -419,6 +419,10 @@ class EntryController extends Controller
      */
     private function validated(Request $request, SchemaModel $model, ?Entry $stored = null): array
     {
+        if ($this->schema->outOfStep($model)) {
+            throw ValidationException::withMessages(['form' => "The last change to this model didn't finish, so entries can't be saved yet. Open the model builder and finish it, then save again."]);
+        }
+
         $hidden = $this->links->hiddenKeys($model, $this->user($request));
 
         $rules = [];

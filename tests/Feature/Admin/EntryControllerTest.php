@@ -7,13 +7,17 @@ use App\Access\SiteAccess;
 use App\Entries\EntryManager;
 use App\Files\FileStore;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\Operations\RenameField;
+use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -209,6 +213,35 @@ class EntryControllerTest extends TestCase
             ->assertSessionHasErrors('fields.title');
 
         $this->assertSame('Hello', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
+    }
+
+    public function test_entries_wait_for_a_rename_that_was_only_half_recorded()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'body' => 'World']);
+        $this->drain();
+
+        $body = $model->fields()->where('key', 'body')->firstOrFail();
+        $batch = (string) Str::uuid();
+        $rename = new RenameField($body->id, $body->stardust_field_id, 'Body', 'body', 'text');
+        SchemaChange::create(['batch' => $batch, 'model_id' => $model->id, 'op' => 'rename', 'field_id' => $body->id, 'payload' => $rename->payload(), 'status' => SchemaChange::FAILED]);
+        app(StarDustService::class)->renameField($model->stardust_model_id, $body->stardust_field_id, 'text');
+        $this->drain();
+
+        $user = User::factory()->create();
+        $url = $this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]);
+
+        $this->actingAs($user)
+            ->put($url, ['fields' => ['title' => 'Changed', 'body' => '']])
+            ->assertSessionHasErrors('form');
+        $this->assertSame('World', app(EntryManager::class)->get($model, $entryId)?->fields['text']);
+
+        $this->assertSame(SaveResult::DONE, app(SchemaManager::class)->retry($batch)->status);
+
+        $this->actingAs($user)
+            ->put($url, ['fields' => ['title' => 'Changed', 'text' => 'World']])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Changed', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
     }
 
     public function test_an_entry_of_another_model_or_site_is_not_found()

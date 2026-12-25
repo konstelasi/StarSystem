@@ -8,6 +8,8 @@ use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\Operations\Operation;
+use App\Schema\Operations\RenameField;
+use App\Schema\Operations\RetypeField;
 use App\StarDust\StarDustService;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -212,6 +214,40 @@ class SchemaManager
         $lock->release();
 
         return ['batch' => (string) $stranded->batch, 'error' => SchemaException::text('The server stopped before the save finished.')];
+    }
+
+    /**
+     * Whether StarDust holds a rename or a type change that ss_fields doesn't
+     * record yet. An entry saved in between would lose that field's value,
+     * since the form is built from ss_fields and a save replaces the entry.
+     */
+    public function outOfStep(SchemaModel $model): bool
+    {
+        $changes = SchemaChange::query()
+            ->where('model_id', $model->id)
+            ->whereIn('status', SchemaChange::UNFINISHED)
+            ->whereIn('op', ['rename', 'retype'])
+            ->get();
+
+        if ($changes->isEmpty()) {
+            return false;
+        }
+
+        $described = collect($this->stardust->describeModel($model->stardust_model_id)->fields ?? [])->keyBy('fieldId');
+
+        return $changes->contains(function (SchemaChange $change) use ($model, $described) {
+            $operation = Operation::restore($change->op, $change->payload ?? []);
+            $field = $model->fields()->find($change->field_id);
+
+            return match (true) {
+                $field === null => false,
+                $operation instanceof RenameField => $described->get($operation->stardustFieldId)?->name === $operation->to
+                    && $field->key !== $operation->to,
+                $operation instanceof RetypeField => $described->get($operation->stardustFieldId)?->declaredType === $operation->toDeclared
+                    && ($field->type !== $operation->type || $field->settings != $operation->settings),
+                default => false,
+            };
+        });
     }
 
     /**
