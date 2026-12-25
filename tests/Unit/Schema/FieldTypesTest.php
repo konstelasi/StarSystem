@@ -131,6 +131,28 @@ class FieldTypesTest extends TestCase
         $this->assertSame($passes, $validator->passes(), json_encode($validator->errors()->all()) ?: '');
     }
 
+    #[DataProvider('phoneCases')]
+    public function test_a_number_to_call_is_stored_without_its_punctuation(string $typed, string $stored)
+    {
+        $this->assertSame($stored, $this->registry()->get('url')->normalize($typed, ['own_site' => true]));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function phoneCases(): array
+    {
+        return [
+            'spaces, one of them unbreakable' => ["tel:+62 274\u{a0}123 456", 'tel:+62274123456'],
+            'dots, dashes and brackets' => ['TEL:(0274) 123.45-6', 'tel:0274123456'],
+            // The zero in brackets is dialled only inside the country.
+            'a zero that is left out from abroad' => ['tel:+62 (0) 274 123456', 'tel:+62274123456'],
+            'a zero in brackets at home' => ['tel:(0) 274 123456', 'tel:0274123456'],
+            'what is not a number is left alone' => ['tel:call us', 'tel:call us'],
+            'so is a web address' => ['https://example.com/a-b.c(d)', 'https://example.com/a-b.c(d)'],
+        ];
+    }
+
     /**
      * @return array<string, array{string, array<string, mixed>, bool, mixed, bool}>
      */
@@ -157,6 +179,10 @@ class FieldTypesTest extends TestCase
             'a script with the setting' => ['url', ['own_site' => true], false, 'javascript:alert(1)', false],
             'an address with a space' => ['url', ['own_site' => true], false, '/a b', false],
             'a number to call' => ['url', ['own_site' => true], false, 'tel:+62(274)123-456', true],
+            'a number written with spaces, dots and brackets' => ['url', ['own_site' => true], false, 'tel:(+62) 274.123-456', true],
+            'a spaced number without the setting' => ['url', [], false, 'tel:+62 274 123456', false],
+            'a spaced number that is too short' => ['url', ['own_site' => true], false, 'tel:1 2', false],
+            'a number with a second plus' => ['url', ['own_site' => true], false, 'tel:+62 +274', false],
             'an address to write to' => ['url', ['own_site' => true], false, 'mailto:hello@example.co.id', true],
             'a number without the setting' => ['url', [], false, 'tel:+62274123456', false],
             'a mail link without the setting' => ['url', [], false, 'mailto:hello@example.com', false],

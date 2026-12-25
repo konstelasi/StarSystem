@@ -54,6 +54,36 @@ class UrlType extends FieldType
         return ['declaredType' => 'string', 'canFilter' => true];
     }
 
+    public function normalize(mixed $value, array $settings = []): mixed
+    {
+        $value = parent::normalize($value, $settings);
+
+        return is_string($value) ? self::tidy($value) : $value;
+    }
+
+    /**
+     * A link as it is stored, from what a person typed. A phone number is
+     * often written with spaces, dots, dashes or brackets, which its address
+     * does without. Anything that still is no number stays as typed.
+     */
+    public static function tidy(string $address): string
+    {
+        if (strncasecmp($address, 'tel:', 4) !== 0) {
+            return $address;
+        }
+
+        $number = substr($address, 4);
+
+        // "+62 (0) 21" shows the zero that is dialled only inside the country.
+        if (preg_match('~\A[\h(]*\+~u', $number) === 1) {
+            $number = str_replace('(0)', '', $number);
+        }
+
+        $tidied = 'tel:'.(string) preg_replace('~[\h.()\-]+~u', '', $number);
+
+        return preg_match(self::PHONE_ADDRESS, $tidied) === 1 ? $tidied : $address;
+    }
+
     /**
      * Whether a page may link to the address.
      */
@@ -75,7 +105,7 @@ class UrlType extends FieldType
         }
 
         return ['string', 'max:2048', function (string $attribute, mixed $value, Closure $fail) {
-            if (is_string($value) && ! self::isLink($value)) {
+            if (is_string($value) && ! self::isLink(self::tidy($value))) {
                 $fail('Write a full address such as https://example.com, one on this site such as /contact, or a link such as tel:+62274123456 or mailto:hello@example.com.');
             }
         }];
