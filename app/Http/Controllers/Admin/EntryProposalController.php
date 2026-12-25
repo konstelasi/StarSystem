@@ -19,6 +19,8 @@ use Inertia\Inertia;
  */
 class EntryProposalController extends Controller
 {
+    private const GONE = 'This suggestion is no longer waiting. Somebody decided on it, or the app sent a newer one.';
+
     public function __construct(
         private readonly EntryManager $entries,
         private readonly EntryProposals $proposals,
@@ -28,7 +30,8 @@ class EntryProposalController extends Controller
     public function accept(Request $request, SchemaModel $model, int $entry, int $proposal): RedirectResponse
     {
         $user = $this->user($request);
-        $refused = $this->proposals->accept($model, $entry, $this->waitingOr404($user, $model, $entry, $proposal), $user);
+        $waiting = $this->waiting($user, $model, $entry, $proposal);
+        $refused = $waiting === null ? self::GONE : $this->proposals->accept($model, $entry, $waiting, $user);
 
         return $this->back($model, $entry, $refused === null ? 'success' : 'error', $refused ?? 'Change accepted and saved.');
     }
@@ -36,12 +39,22 @@ class EntryProposalController extends Controller
     public function destroy(Request $request, SchemaModel $model, int $entry, int $proposal): RedirectResponse
     {
         $user = $this->user($request);
-        $this->proposals->dismiss($this->waitingOr404($user, $model, $entry, $proposal), $user);
+        $waiting = $this->waiting($user, $model, $entry, $proposal);
+
+        if ($waiting === null) {
+            return $this->back($model, $entry, 'error', self::GONE);
+        }
+
+        $this->proposals->dismiss($waiting, $user);
 
         return $this->back($model, $entry, 'success', 'Suggestion dismissed.');
     }
 
-    private function waitingOr404(User $user, SchemaModel $model, int $entry, int $proposal): EntryProposal
+    /**
+     * Null when it was decided on or replaced since the page was opened. One
+     * of another entry gets the same, so the answer doesn't say it exists.
+     */
+    private function waiting(User $user, SchemaModel $model, int $entry, int $proposal): ?EntryProposal
     {
         $found = $this->entries->get($model, $entry) ?? abort(404);
         abort_unless($this->access->mayOnEntry($user, Ability::ENTRIES_UPDATE, $this->entries->createdBy($found), $model->id), 403);
@@ -50,7 +63,7 @@ class EntryProposalController extends Controller
             ->where('model_id', $model->id)
             ->where('entry_id', $entry)
             ->where('status', EntryProposal::WAITING)
-            ->findOrFail($proposal);
+            ->find($proposal);
     }
 
     private function back(SchemaModel $model, int $entry, string $type, string $message): RedirectResponse
