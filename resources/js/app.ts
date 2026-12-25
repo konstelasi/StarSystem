@@ -4,6 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
+import { forgetOld } from '@/lib/keptText';
 
 const appName = import.meta.env.VITE_APP_NAME || 'StarSystem';
 
@@ -42,3 +43,6 @@ initializeTheme();
 
 // This will listen for flash toast data from the server...
 initializeFlashToast();
+
+// Unsaved text past its time goes, even if its form is never opened again.
+forgetOld();

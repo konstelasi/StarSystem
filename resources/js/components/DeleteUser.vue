@@ -17,6 +17,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { forgetAll } from '@/lib/keptText';
 import { index as users } from '@/routes/admin/users';
 
 const passwordInput = useTemplateRef('passwordInput');
@@ -67,6 +68,7 @@ const installOwner = computed(() => page.props.auth.installOwner === true);
                     <Form
                         v-bind="ProfileController.destroy.form()"
                         reset-on-success
+                        @success="forgetAll"
                         @error="() => passwordInput?.focus()"
                         :options="{
                             preserveScroll: true,

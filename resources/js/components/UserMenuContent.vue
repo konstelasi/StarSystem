@@ -8,6 +8,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { forgetAll } from '@/lib/keptText';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
@@ -18,6 +19,8 @@ type Props = {
 
 const handleLogout = () => {
     router.flushAll();
+    // The next person at this computer must not find unsaved text.
+    forgetAll();
 };
 
 defineProps<Props>();
