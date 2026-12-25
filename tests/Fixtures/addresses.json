@@ -1,0 +1,18 @@
+[
+    { "text": "Roti sobek", "address": "roti-sobek" },
+    { "text": "  Crème brûlée & café!  ", "address": "creme-brulee-cafe" },
+    {
+        "text": "Don't stop, it’s 5 o'clock",
+        "address": "dont-stop-its-5-oclock"
+    },
+    { "text": "Straße nach Łódź, Ærø", "address": "strasse-nach-lodz-aero" },
+    { "text": "İstanbul ISPARTA ılık", "address": "istanbul-isparta-ilik" },
+    { "text": "Rp 25.000 / ½ kg", "address": "rp-25-000-1-2-kg" },
+    { "text": "already-an-address", "address": "already-an-address" },
+    { "text": "日本語", "address": "" },
+    { "text": "!!!", "address": "" },
+    { "text": "one two three", "most": 9, "address": "one-two" },
+    { "text": "one two three", "most": 7, "address": "one-two" },
+    { "text": "one two three", "most": 8, "address": "one-two" },
+    { "text": "uninterrupted", "most": 5, "address": "unint" }
+]

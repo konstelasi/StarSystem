@@ -2,6 +2,7 @@
 
 namespace App\Schema;
 
+use App\Schema\FieldTypes\Core\TextType;
 use App\Schema\FieldTypes\FieldType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\Operations\AddField;
@@ -333,6 +334,15 @@ final class SchemaDiff
 
             if ($valid) {
                 $resolved[$field->uuid] = [$type, $settings];
+            }
+        }
+
+        foreach ($model->fields as $field) {
+            $from = $field->type === 'text' ? TextType::fillFrom($field->settings) : null;
+
+            if ($from !== null && isset($resolved[$field->uuid]) && ($from === $field->uuid || $model->field($from)?->type !== 'text')) {
+                $fail($field->uuid, "\"{$field->label}\" can only fill itself in from another text field of this model. Pick one, or none, under Fill in from.");
+                unset($resolved[$field->uuid]);
             }
         }
 

@@ -2,7 +2,9 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
+import { asString, numberSetting, stringSetting } from '@/fields/support';
 import { formValue, initialValue } from '@/fields/values';
+import { ADDRESS_MAX_LENGTH, addressFrom } from '@/lib/address';
 import { sortErrors } from '@/lib/entryErrors';
 import type { ModelSchemaJson } from '@/types/schema';
 
@@ -59,8 +61,48 @@ export function useEntryForm(
     const dirty = computed(() => changed.value.length > 0);
     useLeaveGuard(dirty);
 
+    /** The keys whose value this form filled in and nobody has changed. */
+    const filledIn = new Set<string>();
+
     function updateValue(key: string, value: unknown) {
         values.value[key] = value;
+        filledIn.delete(key);
+        fillInFrom(key);
+    }
+
+    /**
+     * Passes a text on to the fields that fill themselves in from it, unless
+     * they hold something else, so an address people already use never moves.
+     */
+    function fillInFrom(key: string) {
+        const source = schema.fields.find((field) => field.key === key);
+
+        for (const field of schema.fields) {
+            const held = asString(values.value[field.key]);
+
+            if (
+                field.type !== 'text' ||
+                stringSetting(field, 'fill_from')?.toLowerCase() !==
+                    source?.uuid ||
+                (held !== '' && !filledIn.has(field.key))
+            ) {
+                continue;
+            }
+
+            const address = addressFrom(
+                asString(values.value[key]),
+                Math.min(
+                    numberSetting(field, 'max_length') ?? ADDRESS_MAX_LENGTH,
+                    ADDRESS_MAX_LENGTH,
+                ),
+            );
+
+            if (address !== held) {
+                values.value[field.key] = address;
+                filledIn.add(field.key);
+                fillInFrom(field.key);
+            }
+        }
     }
 
     /** From here on the form counts from the entry as it is now. */
@@ -68,6 +110,7 @@ export function useEntryForm(
         start.value = toForm(latest);
         values.value = { ...toForm(latest), ...mine };
         basedOn.value = latestVersion;
+        filledIn.clear();
         errors.value = {};
         conflict.value = false;
     }

@@ -31,7 +31,8 @@ export type SettingDescriptor = {
         | 'select'
         | 'options_source'
         | 'string_list'
-        | 'model_link';
+        | 'model_link'
+        | 'field';
     default: unknown;
     choices?: { value: string; label: string }[];
 };

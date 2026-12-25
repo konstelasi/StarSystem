@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
  */
 final class Setting
 {
-    public const INPUTS = ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link'];
+    public const INPUTS = ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link', 'field'];
 
     /**
      * @param  list<array{value: string, label: string}>|null  $choices
@@ -82,6 +82,15 @@ final class Setting
     }
 
     /**
+     * Another text field of the same model, by its uuid. Whether it exists is
+     * checked with the whole model.
+     */
+    public static function field(string $key, string $label, ?string $help = null): self
+    {
+        return new self($key, $label, 'field', null, $help);
+    }
+
+    /**
      * Validation rules for this setting's value, keyed by path suffix: ''
      * for the value itself and '.*' for list items.
      *
@@ -101,6 +110,7 @@ final class Setting
             'options_source' => ['' => ['required', 'array', $this->optionsRule()]],
             'string_list' => ['' => ['array', 'list'], '.*' => ['string', 'max:255']],
             'model_link' => ['' => ['nullable', 'array', $this->linkRule()]],
+            'field' => ['' => ['nullable', 'uuid']],
             default => ['' => []],
         };
     }

@@ -161,7 +161,8 @@ class FieldSuggester
                 continue;
             }
 
-            if (! array_key_exists($setting->key, $proposed)) {
+            // Another field is named by an id the answer can't know.
+            if ($setting->input === 'field' || ! array_key_exists($setting->key, $proposed)) {
                 continue;
             }
 
@@ -266,7 +267,7 @@ class FieldSuggester
             $settings = [];
 
             foreach ($type->settings() as $setting) {
-                if ($setting->input !== 'options_source') {
+                if (! in_array($setting->input, ['options_source', 'field'], true)) {
                     $settings[$setting->key] = trim("{$setting->label}. {$setting->help}").' '.match ($setting->input) {
                         'boolean' => 'true or false',
                         'number' => 'a number',

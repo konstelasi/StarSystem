@@ -3,6 +3,7 @@
 namespace App\Api\Content;
 
 use App\Api\Refusal;
+use App\Entries\AddressFill;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
 use App\Entries\EntryManager;
@@ -99,6 +100,10 @@ final class EntryInput
                 $wrongKeys[] = $field->key;
                 unset($given[$field->key]);
             }
+        }
+
+        if ($stored === null) {
+            $given = AddressFill::fill($model, $given);
         }
 
         // A new entry is checked whole, so an empty required field is found. A

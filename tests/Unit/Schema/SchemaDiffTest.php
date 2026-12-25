@@ -308,6 +308,22 @@ class SchemaDiffTest extends TestCase
         $this->assertRefused($this->diff($this->current(), $this->change(self::PRICE, ['settings' => ['min' => 10, 'max' => 1]])), self::PRICE, 'minimum');
     }
 
+    public function test_a_field_fills_itself_in_only_from_another_text_field()
+    {
+        $current = $this->current();
+        $with = fn (string $from) => $current->withFields([...$current->fields, new FieldSpec(self::NEW, 'slug', 'Address', 'text', ['fill_from' => $from])]);
+
+        $this->assertSame([], $this->diff($current, $with(self::TITLE))->errors);
+
+        foreach ([self::NEW, self::BODY, '00000000-0000-4000-8000-000000000008'] as $from) {
+            $this->assertRefused($this->diff($current, $with($from)), self::NEW, 'another text field of this model');
+        }
+
+        // The field it came from is removed.
+        $saved = $with(self::TITLE);
+        $this->assertRefused($this->diff($saved, $saved->withFields(array_slice($saved->fields, 1))), self::NEW, 'another text field of this model');
+    }
+
     public function test_a_field_must_sit_in_an_existing_layout_slot()
     {
         $this->assertRefused($this->diff($this->current(), $this->change(self::BODY, ['layoutSlot' => 'sidebar'])), self::BODY, 'layout slot');

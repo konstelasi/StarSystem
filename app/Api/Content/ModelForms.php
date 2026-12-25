@@ -54,7 +54,7 @@ final class ModelForms
             'public' => $public !== null,
             'published_field' => $public?->publishedField === null ? null : $model->fields->firstWhere('id', $public->publishedField)?->key,
             'permissions' => $this->permissions($view, $model),
-            'fields' => $model->fields->map(fn (SchemaField $field) => $this->field($view, $field, $indexed))->values()->all(),
+            'fields' => $model->fields->map(fn (SchemaField $field) => $this->field($view, $model, $field, $indexed))->values()->all(),
         ];
     }
 
@@ -81,7 +81,7 @@ final class ModelForms
      * @param  list<string>  $indexed
      * @return array<string, mixed>
      */
-    private function field(CallerView $view, SchemaField $field, array $indexed): array
+    private function field(CallerView $view, SchemaModel $model, SchemaField $field, array $indexed): array
     {
         $type = $this->types->find($field->type);
         $settings = $type?->resolveSettings($field->settings ?? []) ?? [];
@@ -94,7 +94,7 @@ final class ModelForms
             'required' => $field->required,
             'multiple' => $this->values->several($field),
             'filterable' => $field->filterable && $type !== null && $type->canFilter($settings) && in_array($field->key, $indexed, true),
-            'settings' => (object) $this->settings($view, $field, $settings),
+            'settings' => (object) $this->settings($view, $model, $field, $settings),
         ];
     }
 
@@ -104,10 +104,13 @@ final class ModelForms
      * @param  array<string, mixed>  $settings
      * @return array<string, mixed>
      */
-    private function settings(CallerView $view, SchemaField $field, array $settings): array
+    private function settings(CallerView $view, SchemaModel $model, SchemaField $field, array $settings): array
     {
         return match ($field->type) {
-            'text' => ['max_length' => min(self::number($settings['max_length'] ?? null) ?? TextType::MAX_LENGTH, TextType::MAX_LENGTH)],
+            'text' => [
+                'max_length' => min(self::number($settings['max_length'] ?? null) ?? TextType::MAX_LENGTH, TextType::MAX_LENGTH),
+                ...$this->fillFrom($model, $field),
+            ],
             'hidden' => ['max_length' => TextType::MAX_LENGTH],
             'email' => ['max_length' => 254],
             'url' => ['max_length' => 2048],
@@ -141,6 +144,20 @@ final class ModelForms
         }
 
         return array_values(array_map(fn (array $option) => ['value' => (string) $option['value'], 'label' => (string) ($option['label'] ?? $option['value'])], $source['options']));
+    }
+
+    /**
+     * The field this one is made from when a new entry leaves it out, which
+     * it then may even when it is required.
+     *
+     * @return array{fill_from?: string}
+     */
+    private function fillFrom(SchemaModel $model, SchemaField $field): array
+    {
+        $from = TextType::fillFrom($field->settings);
+        $source = $from === null ? null : $model->fields->firstWhere('id', $from);
+
+        return $source === null ? [] : ['fill_from' => $source->key];
     }
 
     private function linkedName(CallerView $view, SchemaField $field): ?string

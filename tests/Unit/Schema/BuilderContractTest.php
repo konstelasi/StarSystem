@@ -36,7 +36,7 @@ class BuilderContractTest extends TestCase
             $this->assertIsList($type['settings']);
             foreach ($type['settings'] as $setting) {
                 $this->assertKeys(['key', 'label', 'input', 'default'], ['help', 'choices'], $setting);
-                $this->assertContains($setting['input'], ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link']);
+                $this->assertContains($setting['input'], ['text', 'number', 'boolean', 'select', 'options_source', 'string_list', 'model_link', 'field']);
 
                 if (isset($setting['help'])) {
                     $this->assertIsString($setting['help']);
@@ -56,7 +56,7 @@ class BuilderContractTest extends TestCase
     public function test_core_types_have_the_agreed_settings()
     {
         $expected = [
-            'text' => ['placeholder' => 'text', 'default' => 'text', 'max_length' => 'number'],
+            'text' => ['placeholder' => 'text', 'default' => 'text', 'max_length' => 'number', 'fill_from' => 'field'],
             'email' => ['placeholder' => 'text', 'default' => 'text'],
             'url' => ['placeholder' => 'text', 'default' => 'text'],
             'color' => ['default' => 'text'],
@@ -187,6 +187,18 @@ class BuilderContractTest extends TestCase
         $this->assertNotSame($schema->fields[0]->uuid, $copy->fields[0]->uuid);
         $this->assertSame($schema->fields[0]->key, $copy->fields[0]->key);
         $this->assertSame($schema->fields[0]->settings, $copy->fields[0]->settings);
+    }
+
+    public function test_a_copy_fills_itself_in_from_its_own_field()
+    {
+        $title = '0b4a3d4e-7f1b-4c47-9f6e-1c2d3e4f5a6b';
+        $copy = (new ModelSchema('posts', 'Posts', fields: [
+            new FieldSpec($title, 'title', 'Title', 'text'),
+            new FieldSpec('1c5b4e5f-8a2c-4d58-8a7f-2d3e4f5a6b7c', 'slug', 'Address', 'text', ['fill_from' => $title, 'max_length' => 80]),
+        ]))->withFreshUuids();
+
+        $this->assertNotSame($title, $copy->fields[0]->uuid);
+        $this->assertSame(['fill_from' => $copy->fields[0]->uuid, 'max_length' => 80], $copy->fields[1]->settings);
     }
 
     private function schema(): ModelSchema

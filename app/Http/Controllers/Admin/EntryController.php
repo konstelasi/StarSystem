@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\AddressFill;
 use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
@@ -555,6 +556,10 @@ class EntryController extends Controller
 
         foreach ($kept as $key) {
             Arr::forget($input, "fields.{$key}");
+        }
+
+        if ($stored === null && is_array($input['fields'] ?? null)) {
+            $input['fields'] = AddressFill::fill($model, $input['fields']);
         }
 
         $validated = Validator::make($input, $rules)->validate();
