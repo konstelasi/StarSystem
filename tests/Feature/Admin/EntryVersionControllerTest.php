@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Api\ApiKeys;
 use App\Entries\EntryManager;
 use App\Entries\VersionLimits;
 use App\Models\Activity;
@@ -13,8 +14,9 @@ use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
-use App\PublicAccess\PublicAccess;
-use App\PublicAccess\PublicModel;
+use App\Schema\FieldSpec;
+use App\Schema\ModelSchema;
+use App\Schema\SaveResult;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
@@ -119,23 +121,60 @@ class EntryVersionControllerTest extends TestCase
         $this->getJson($this->versionUrl('index', $model, $id))->assertNotFound();
     }
 
-    public function test_a_published_entry_goes_back_only_for_whoever_may_publish()
+    public function test_going_back_on_a_published_entry_takes_the_right_to_publish()
+    {
+        $box = (string) Str::uuid();
+        $result = $this->manager()->createModel(new ModelSchema('posts', 'Posts', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec($box, 'live', 'Live', 'checkbox', filterable: true),
+        ]));
+        $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
+        $model = $result->model;
+        $this->site->update(['settings' => ['public_access' => ['models' => [['model_id' => $model->id, 'published_field' => $box]]]]]);
+
+        $entries = app(EntryManager::class);
+        $writer = $this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]);
+        $publisher = $this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]);
+
+        $live = $entries->create($model, ['title' => 'Old', 'live' => 0]);
+        $entries->update($model, $live, ['title' => 'New', 'live' => 1]);
+        $first = ['version' => 1];
+
+        $this->actingAs($writer)->getJson($this->versionUrl('show', $model, $live, $first))
+            ->assertJsonPath('may_restore', false)
+            ->assertJsonPath('refused', fn (?string $why) => str_contains((string) $why, 'published'));
+        $this->post($this->versionUrl('restore', $model, $live, $first), ['current' => 2])->assertInertiaFlash('toast.type', 'error');
+        $this->assertSame(['New', 2], [$entries->get($model, $live)->fields['title'], $entries->version($entries->get($model, $live))]);
+
+        $this->actingAs($publisher)->getJson($this->versionUrl('show', $model, $live, $first))
+            ->assertJsonPath('may_restore', true)
+            ->assertJsonPath('refused', null);
+        $this->post($this->versionUrl('restore', $model, $live, $first), ['current' => 2])->assertInertiaFlash('toast.type', 'success');
+
+        // The old text is back and the entry stays online.
+        $now = $entries->get($model, $live);
+        $this->assertSame(['Old', 1], [$now->fields['title'], (int) $now->fields['live']]);
+
+        // A draft takes only the right to edit.
+        $draft = $entries->create($model, ['title' => 'Old', 'live' => 0]);
+        $entries->update($model, $draft, ['title' => 'New', 'live' => 0]);
+        $this->actingAs($writer)->post($this->versionUrl('restore', $model, $draft, $first), ['current' => 2])->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame('Old', $entries->get($model, $draft)->fields['title']);
+    }
+
+    public function test_a_version_saved_by_an_api_key_carries_the_name_of_the_key()
     {
         $model = $this->create('articles', 'Articles');
         $entries = app(EntryManager::class);
-        $id = $entries->create($model, ['title' => 'One', 'body' => 'First']);
-        $entries->update($model, $id, ['title' => 'Two', 'body' => 'First']);
-        app(PublicAccess::class)->put(new PublicModel($model->id, null));
+        $rina = $this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]);
+        ['key' => $key] = app(ApiKeys::class)->create($rina, 'Newsletter', [], []);
 
-        $this->actingAs($this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]));
-        $this->getJson($this->versionUrl('show', $model, $id, ['version' => 1]))->assertOk()->assertJsonPath('may_restore', false);
-        $this->post($this->versionUrl('restore', $model, $id, ['version' => 1]), ['current' => 2])->assertInertiaFlash('toast.type', 'error');
-        $this->assertSame('Two', $entries->get($model, $id)?->fields['title']);
+        $id = $entries->create($model, ['title' => 'One'], $rina->id);
+        $entries->update($model, $id, ['title' => 'Two'], $key->user_id, keyId: $key->id);
+        $entries->update($model, $id, ['title' => 'Three'], $rina->id);
 
-        $this->actingAs($this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]));
-        $this->getJson($this->versionUrl('show', $model, $id, ['version' => 1]))->assertOk()->assertJsonPath('may_restore', true);
-        $this->post($this->versionUrl('restore', $model, $id, ['version' => 1]), ['current' => 2])->assertInertiaFlash('toast.type', 'success');
-        $this->assertSame('One', $entries->get($model, $id)?->fields['title']);
+        $this->actingAs($rina)->getJson($this->versionUrl('index', $model, $id))
+            ->assertJsonPath('data.1.saved_by', ['kind' => 'key', 'name' => 'Newsletter']);
     }
 
     public function test_only_whoever_may_manage_history_sets_how_long_it_is_kept()

@@ -478,6 +478,12 @@ function restoreVersion() {
                                 Your unsaved changes in the form will be lost.
                             </p>
                         </div>
+                        <p
+                            v-else-if="detail.refused"
+                            class="border-t p-4 text-sm text-muted-foreground"
+                        >
+                            {{ detail.refused }}
+                        </p>
                     </template>
                 </div>
             </div>
