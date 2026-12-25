@@ -96,7 +96,7 @@ class UpdateControllerTest extends TestCase
     {
         Http::fake(['https://feed.example/release.json' => Http::response($this->signedFeed([
             'version' => '1.1.0',
-            'zip' => 'https://feed.example/starsystem-1.1.0.zip',
+            'zip' => 'https://github.com/acme/cms/releases/download/v1.1.0/starsystem-1.1.0.zip',
             'sha256' => str_repeat('a', 64),
             'published_at' => '2026-02-01T00:00:00Z',
         ]))]);
@@ -110,6 +110,7 @@ class UpdateControllerTest extends TestCase
                 ->where('current', '1.0.0')
                 ->where('available', true)
                 ->where('latest.release.version', '1.1.0')
+                ->where('latest.release.notes_url', 'https://github.com/acme/cms/releases/tag/v1.1.0')
                 ->where('latest.error', null)
                 ->where('latest.warning', null)
                 ->where('state', null)

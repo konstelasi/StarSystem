@@ -40,7 +40,10 @@ class UpdateController extends Controller
         return Inertia::render('admin/Updates', [
             'current' => $current,
             'latest' => [
-                'release' => $latest['release'] ? Arr::only($latest['release']->toArray(), ['version', 'published_at']) : null,
+                'release' => $latest['release'] ? [
+                    ...Arr::only($latest['release']->toArray(), ['version', 'published_at']),
+                    'notes_url' => $latest['release']->notesUrl(),
+                ] : null,
                 'error' => $latest['error'],
                 'warning' => $latest['warning'],
                 'checkedAt' => $latest['checkedAt'],

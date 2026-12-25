@@ -44,7 +44,11 @@ type UpdateState = {
 const props = defineProps<{
     current: string;
     latest: {
-        release: { version: string; published_at: string | null } | null;
+        release: {
+            version: string;
+            published_at: string | null;
+            notes_url: string | null;
+        } | null;
         error: string | null;
         warning: string | null;
         checkedAt: string | null;
@@ -409,6 +413,16 @@ const updateError = computed(
                         Checked {{ formatTime(latest.checkedAt) }}.
                     </template>
                 </CardDescription>
+                <a
+                    v-if="available && latest.release?.notes_url"
+                    :href="latest.release.notes_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="justify-self-start text-sm underline underline-offset-4"
+                    data-test="release-notes"
+                >
+                    Release notes for {{ latest.release.version }}
+                </a>
             </CardHeader>
             <CardContent class="flex flex-col gap-4">
                 <Alert v-if="latest.warning" data-test="feed-warning">
