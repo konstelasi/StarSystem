@@ -65,8 +65,8 @@ class ModulePageTest extends TestCase
             ->component('admin/modules/Page')
             ->where('module.slug', 'screens')
             ->where('page.title', 'Overview')
-            ->where('src', url('_modules/screens/page.js').'?v=1.2.0')
-            ->where('stylesheet', url('_modules/screens/page.css').'?v=1.2.0')
+            ->where('src', $this->assetUrl('Screens', 'page.js', '1.2.0'))
+            ->where('stylesheet', $this->assetUrl('Screens', 'page.css', '1.2.0'))
             ->where('component', 'Overview')
             ->where('props.greeting', 'Hello, '.$admin->name)
             ->where('problem', null)
@@ -74,6 +74,28 @@ class ModulePageTest extends TestCase
             ->where('modulePages.0.icon', 'images')
             ->where('modulePages.0.group', 'Content')
         );
+    }
+
+    public function test_the_address_of_a_script_changes_when_the_file_does()
+    {
+        $this->run_screens();
+        $manifest = app(ModuleManager::class)->find('screens');
+        $script = $this->modulesPath.'/Screens/dist/page.js';
+        $before = $manifest->assetUrl('page.js');
+
+        $this->assertSame($before, $manifest->assetUrl('page.js'));
+
+        File::append($script, "\n// changed");
+        clearstatcache();
+        $longer = $manifest->assetUrl('page.js');
+        $this->assertNotSame($before, $longer);
+
+        // The same size, written at another time.
+        touch($script, time() + 60);
+        clearstatcache();
+        $this->assertNotSame($longer, $manifest->assetUrl('page.js'));
+
+        $this->assertStringEndsWith('?v=1.2.0', $manifest->assetUrl('missing.js'));
     }
 
     public function test_an_account_without_the_ability_is_refused_and_sees_no_item()

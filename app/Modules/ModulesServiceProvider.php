@@ -43,7 +43,7 @@ class ModulesServiceProvider extends ServiceProvider
      * What the admin notice shows: manual safe mode, and modules that were
      * switched off because they failed.
      *
-     * @return array{safeMode: string|null, failed: list<array{slug: string, name: string, error: string|null}>}|null
+     * @return array{safeMode: string|null, safeModeAll: bool, failed: list<array{slug: string, name: string, error: string|null}>}|null
      */
     private function notices(Request $request): ?array
     {
@@ -53,6 +53,7 @@ class ModulesServiceProvider extends ServiceProvider
 
         return [
             'safeMode' => $this->app->make(SafeMode::class)->reason(),
+            'safeModeAll' => $this->app->make(SafeMode::class)->stopsAll(),
             'failed' => array_values(Module::query()
                 ->where('enabled', false)
                 ->whereNotNull('last_error')

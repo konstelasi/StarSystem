@@ -20,13 +20,16 @@ use Throwable;
  * it checks.
  *
  * Manual: with STARSYSTEM_SAFE_MODE=true in .env, or a file named
- * `safe-mode` in storage/, no module loads at all. That covers what can't
- * be caught, like a fatal error or a module that exhausts memory.
+ * `safe-mode` in storage/, only the modules that ship with StarSystem load,
+ * so the public website stays up. With the value `all`, in the variable or as
+ * the text in the file, no module loads at all, for when a shipped one is at
+ * fault. That covers what can't be caught, like a fatal error or a module
+ * that exhausts memory.
  *
  * Recovering without a shell:
  * 1. Over FTP or the host's file manager, create an empty file named
- *    `safe-mode` in the storage/ folder. The site comes back without
- *    modules.
+ *    `safe-mode` in the storage/ folder. The site comes back without the
+ *    modules that were added. If it doesn't, write `all` into the file.
  * 2. Log in, open Modules in the admin, and disable or uninstall the
  *    module that broke things. Without the admin, delete the module's
  *    folder from modules/ (an enabled module whose files are gone is
@@ -56,6 +59,20 @@ class SafeMode
         }
 
         return is_file($this->flagFile()) ? 'file' : null;
+    }
+
+    /**
+     * Whether safe mode also stops the modules that ship with StarSystem.
+     */
+    public function stopsAll(): bool
+    {
+        $value = match ($this->reason()) {
+            'env' => config('modules.safe_mode'),
+            'file' => @file_get_contents($this->flagFile()),
+            default => null,
+        };
+
+        return is_string($value) && strtolower(trim($value)) === 'all';
     }
 
     public function flagFile(): string

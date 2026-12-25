@@ -7,6 +7,7 @@ import { index } from '@/routes/admin/modules';
 
 type ModuleNotices = {
     safeMode: 'env' | 'file' | null;
+    safeModeAll: boolean;
     failed: { slug: string; name: string; error: string | null }[];
 };
 
@@ -28,8 +29,20 @@ const notices = computed(
     >
         <Alert v-if="notices.safeMode">
             <AlertTriangle />
-            <AlertTitle>Safe mode is on: no modules are loaded</AlertTitle>
+            <AlertTitle>Safe mode is on</AlertTitle>
             <AlertDescription>
+                <p v-if="notices.safeModeAll">No modules are loaded.</p>
+                <p v-else>
+                    Only the modules that ship with StarSystem are loaded. To
+                    stop those too,
+                    <template v-if="notices.safeMode === 'file'">
+                        write <code>all</code> into the
+                        <code>safe-mode</code> file.
+                    </template>
+                    <template v-else>
+                        set <code>STARSYSTEM_SAFE_MODE=all</code>.
+                    </template>
+                </p>
                 <p v-if="notices.safeMode === 'file'">
                     To turn it off, delete the <code>safe-mode</code> file in
                     the storage folder.
