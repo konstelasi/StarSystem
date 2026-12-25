@@ -12,6 +12,7 @@ use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Http\Request;
+use Modules\Frontend\Blocks\ThemeBlocks;
 use Modules\Frontend\Contact\ContactForm;
 
 /**
@@ -29,11 +30,13 @@ final class SitePageProps implements ModulePageProps
         private readonly SiteLogo $logo,
         private readonly OldAddresses $oldAddresses,
         private readonly ContactForm $form,
+        private readonly ThemeBlocks $themeBlocks,
     ) {}
 
     public function props(Request $request): array
     {
         $site = $this->site->get();
+        $inUse = $this->themes->find($site->theme ?? '') ?? $this->themes->find(config()->string('starsystem.themes.default'));
 
         return [
             'themes' => collect($this->themes->installed())->map(fn ($theme, $folder) => [
@@ -43,6 +46,7 @@ final class SitePageProps implements ModulePageProps
                 'description' => $theme->manifest->description,
                 'author' => $theme->manifest->author,
                 'shows_contact_form' => $theme->prints('contact'),
+                'block_problems' => $theme->name === $inUse?->name ? $this->blockProblems($theme) : [],
             ])->values()->all(),
             'broken' => collect($this->themes->problems())->map(fn ($message, $folder) => ['folder' => $folder, 'message' => $message])->values()->all(),
             'theme' => $site->theme !== null && $this->themes->find($site->theme) !== null ? $site->theme : null,
@@ -73,6 +77,23 @@ final class SitePageProps implements ModulePageProps
                 ? route('admin.public-access.index', absolute: false)
                 : null,
         ];
+    }
+
+    /**
+     * A sentence for each block of the theme that is left out.
+     *
+     * @return list<string>
+     */
+    private function blockProblems(Theme $theme): array
+    {
+        $lines = [];
+
+        foreach ($this->themeBlocks->problems($theme) as $name => $reason) {
+            $which = $name === '' ? 'The blocks of this theme are' : "The block {$name} of this theme is";
+            $lines[] = "{$which} left out. {$reason}";
+        }
+
+        return $lines;
     }
 
     /**

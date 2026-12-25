@@ -34,6 +34,36 @@ class ThemeManifestTest extends TestCase
         $this->assertSame('', $manifest->author);
     }
 
+    public function test_a_wrong_block_is_left_out_and_the_theme_stays_usable()
+    {
+        $title = ['label' => ' Title ', 'type' => 'text', 'required' => true];
+        $manifest = ThemeManifest::fromJson(json_encode([...$this->valid(), 'blocks' => [
+            'price_table' => ['label' => 'Price table', 'description' => 'Two prices.', 'values' => ['title' => $title]],
+            'Bad' => ['label' => 'Bad', 'values' => ['title' => $title]],
+            'empty' => ['label' => 'Empty', 'values' => []],
+            'unnamed' => ['values' => ['title' => $title]],
+            'listed' => ['label' => 'Listed', 'values' => ['title' => [...$title, 'settings' => ['one']]]],
+        ]]));
+
+        $this->assertSame(['price_table' => ['label' => 'Price table', 'description' => 'Two prices.', 'values' => [
+            'title' => ['label' => 'Title', 'type' => 'text', 'required' => true, 'settings' => [], 'help' => null],
+        ]]], $manifest->blocks);
+        $this->assertSame(['Bad', 'empty', 'unnamed', 'listed'], array_keys($manifest->blockProblems));
+        $this->assertSame('A block needs a "label" of up to 60 characters.', $manifest->blockProblems['unnamed']);
+    }
+
+    public function test_blocks_that_are_no_object_and_more_than_twenty_are_left_out()
+    {
+        $this->assertSame(['' => '"blocks" must be an object of blocks by name.'], ThemeManifest::fromJson(json_encode([...$this->valid(), 'blocks' => ['one']]))->blockProblems);
+
+        $block = ['label' => 'Box', 'values' => ['title' => ['label' => 'Title', 'type' => 'text']]];
+        $blocks = array_combine(array_map(fn (int $n) => "box{$n}", range(1, 21)), array_fill(0, 21, $block));
+        $manifest = ThemeManifest::fromJson(json_encode([...$this->valid(), 'blocks' => $blocks]));
+
+        $this->assertCount(20, $manifest->blocks);
+        $this->assertSame(['box21' => 'A theme can bring up to 20 blocks.'], $manifest->blockProblems);
+    }
+
     public function test_a_folder_without_a_manifest_is_rejected()
     {
         $this->expectException(InvalidThemeManifest::class);

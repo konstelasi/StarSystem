@@ -28,10 +28,7 @@ final class BlockTypeRegistry
     public static function withCoreTypes(): self
     {
         $registry = new self;
-
-        foreach ([new HeroBlock, new TextBlock, new PictureBlock, new PictureTextBlock, new GalleryBlock, new QuoteBlock, new QuestionBlock] as $type) {
-            $registry->types[$type->key()] = $type;
-        }
+        $registry->types = self::core();
 
         foreach (app(BlockTypes::class)->types() as $key => ['type' => $type, 'module' => $module]) {
             $registry->types[$key] = $type;
@@ -42,6 +39,23 @@ final class BlockTypeRegistry
         }
 
         return $registry;
+    }
+
+    /**
+     * StarSystem's own types alone, for code that runs while the registry is
+     * being made.
+     *
+     * @return array<string, BlockType>
+     */
+    public static function core(): array
+    {
+        $types = [];
+
+        foreach ([new HeroBlock, new TextBlock, new PictureBlock, new PictureTextBlock, new GalleryBlock, new QuoteBlock, new QuestionBlock] as $type) {
+            $types[$type->key()] = $type;
+        }
+
+        return $types;
     }
 
     public function find(string $key): ?BlockType
