@@ -414,6 +414,9 @@ class ModuleManager
             $this->refuseInSafeMode();
 
             try {
+                // A down() may use the module's own classes, which aren't
+                // loaded while it is switched off.
+                $this->autoloader->addModule($manifest);
                 $this->migrator()->reset([$manifest->migrationsPath()]);
             } catch (Throwable $e) {
                 throw new ModuleException("{$manifest->name}'s data couldn't be removed, so it's still installed: {$e->getMessage()}", previous: $e);

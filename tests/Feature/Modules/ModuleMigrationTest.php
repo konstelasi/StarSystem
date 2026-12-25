@@ -56,6 +56,35 @@ class ModuleMigrationTest extends TestCase
         $this->assertSame(0, Module::count());
     }
 
+    public function test_the_data_of_a_module_that_is_off_is_removed_by_its_own_classes()
+    {
+        $path = $this->addFixtureModule('Example', withMigrations: true);
+        File::put($path.'/src/DropsNotes.php', '<?php
+
+            namespace Modules\\Example;
+
+            class DropsNotes
+            {
+                public static function now(): void
+                {
+                    \Illuminate\Support\Facades\Schema::dropIfExists(\'mod_example_notes\');
+                }
+            }');
+        $migration = $path.'/database/migrations/2026_01_01_000000_create_mod_example_notes_table.php';
+        File::put($migration, str_replace("Schema::dropIfExists('mod_example_notes');", '\\Modules\\Example\\DropsNotes::now();', File::get($migration)));
+
+        // What an install holds after the module was switched off, without
+        // this request ever having loaded its classes.
+        app('migrator')->run([$path.'/database/migrations']);
+        Module::create(['slug' => 'example', 'name' => 'Example', 'version' => '1.0.0', 'enabled' => false, 'installed_at' => now()]);
+
+        app(ModuleManager::class)->uninstall('example', deleteData: true);
+
+        $this->assertFalse(Schema::hasTable('mod_example_notes'));
+        $this->assertSame(0, Module::count());
+        $this->assertDirectoryDoesNotExist($path);
+    }
+
     #[TestWith(["Schema::create('notes', fn (\$table) => \$table->id());", 'notes'])]
     #[TestWith(["DB::statement('CREATE TABLE IF NOT EXISTS `ss_notes` (id int)');", 'ss_notes'])]
     #[TestWith(["Schema::rename('nothing', 'mod_other_notes');", 'mod_other_notes'])]
