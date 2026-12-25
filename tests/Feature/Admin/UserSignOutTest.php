@@ -96,6 +96,18 @@ class UserSignOutTest extends TestCase
         $this->assertSame(['count' => 2], $row->properties);
     }
 
+    public function test_a_member_with_no_open_session_is_still_forgotten_by_their_devices()
+    {
+        $ben = $this->memberAs(Role::EDITOR);
+        $token = $ben->getRememberToken();
+
+        $this->actingConfirmed($this->memberAs(Role::ADMINISTRATOR))
+            ->delete(route('admin.users.sessions.destroy', $this->membership($ben)->id))
+            ->assertRedirect();
+
+        $this->assertNotSame($token, $ben->refresh()->getRememberToken());
+    }
+
     public function test_a_member_of_another_site_is_not_signed_out_from_here()
     {
         $ben = $this->memberAs(Role::EDITOR);

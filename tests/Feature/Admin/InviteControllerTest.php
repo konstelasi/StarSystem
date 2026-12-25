@@ -66,6 +66,20 @@ class InviteControllerTest extends TestCase
         ]);
     }
 
+    public function test_inviting_again_leaves_an_invitation_the_inviter_could_not_give()
+    {
+        $custom = Role::create(['tenant_id' => 1, 'name' => 'Inviter']);
+        $custom->syncAbilities([Ability::USERS_VIEW, Ability::USERS_INVITE, ...Role::builtIn(Role::VIEWER)->abilities()]);
+        $waiting = $this->invite(role: Role::ADMINISTRATOR);
+
+        $this->actingConfirmed($this->memberAs($custom))
+            ->post(route('admin.users.invites.store'), ['email' => 'ana@example.com', 'role_id' => $this->role(Role::VIEWER)])
+            ->assertSessionHasErrors(['email' => "ana@example.com already has an invitation to a role you can't give. Ask an Administrator to withdraw it first."]);
+
+        $this->assertSame($waiting->token_hash, SiteInvite::query()->sole()->token_hash);
+        $this->assertSame($this->role(Role::ADMINISTRATOR), SiteInvite::query()->sole()->role_id);
+    }
+
     public function test_an_invitation_is_stored_hashed_and_expires_in_a_week()
     {
         $this->realMail();

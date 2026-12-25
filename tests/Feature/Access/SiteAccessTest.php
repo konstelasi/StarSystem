@@ -50,6 +50,18 @@ class SiteAccessTest extends TestCase
         }
     }
 
+    public function test_no_custom_role_is_enough_to_give_the_administrator_role()
+    {
+        $custom = Role::create(['tenant_id' => 1, 'name' => 'Nearly admin']);
+        $custom->syncAbilities(Ability::all());
+        $user = $this->memberWith(Role::VIEWER);
+        SiteUser::query()->where('user_id', $user->id)->update(['role_id' => $custom->id]);
+        $this->access->forget();
+
+        $this->assertFalse($this->access->canAssign($user, Role::builtIn(Role::ADMINISTRATOR)));
+        $this->assertTrue($this->access->canAssign($this->memberWith(Role::ADMINISTRATOR), Role::builtIn(Role::ADMINISTRATOR)));
+    }
+
     public function test_an_editor_holds_entries_and_media_but_not_the_rest()
     {
         $editor = $this->memberWith(Role::EDITOR);

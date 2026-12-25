@@ -234,14 +234,45 @@ class InvitationTest extends TestCase
 
         // Signed in, but never opened the link in this session.
         $this->post(route('login.store'), ['email' => 'ana@example.com', 'password' => 'password']);
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('dashboard'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'You have an invitation to this site. Open the link in it to join.');
 
         $this->assertGuest();
     }
 
-    public function test_an_account_that_never_confirmed_the_email_cannot_sign_in_on_the_strength_of_an_invitation()
+    public function test_an_unconfirmed_account_is_not_told_that_its_address_was_invited()
     {
         $this->notMember(User::factory()->unverified()->create(['email' => 'ana@example.com']));
+        $this->invite();
+
+        $this->post(route('login.store'), ['email' => 'ana@example.com', 'password' => 'password']);
+        $this->get(route('dashboard'))->assertSessionHas('status', 'You do not have access to this site.');
+
+        $this->assertGuest();
+    }
+
+    public function test_an_unconfirmed_account_can_sign_in_to_its_invitation_but_not_accept_it()
+    {
+        $unverified = $this->notMember(User::factory()->unverified()->create(['email' => 'ana@example.com']));
+        $this->invite();
+
+        $this->get(route('invitations.show', self::TOKEN))->assertRedirect(route('login'));
+        $this->post(route('login.store'), ['email' => 'ana@example.com', 'password' => 'password']);
+
+        $this->assertAuthenticatedAs($unverified);
+        $this->get(route('dashboard'))->assertRedirect(route('invitations.show', self::TOKEN));
+        $this->get(route('invitations.show', self::TOKEN))
+            ->assertInertia(fn (Assert $page) => $page->where('mode', 'unverified'));
+        $this->post(route('invitations.accept', self::TOKEN))->assertForbidden();
+        $this->assertSame(0, SiteUser::query()->where('user_id', $unverified->id)->count());
+    }
+
+    public function test_a_paused_account_cannot_sign_in_on_the_strength_of_an_invitation()
+    {
+        $paused = User::factory()->unverified()->create(['email' => 'ana@example.com']);
+        SiteUser::query()->where('user_id', $paused->id)->update(['suspended_at' => now()]);
+        app(SiteAccess::class)->forget();
         $this->invite();
 
         $this->post(route('login.store'), ['email' => 'ana@example.com', 'password' => 'password']);

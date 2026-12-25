@@ -22,8 +22,8 @@ use Inertia\Inertia;
  *
  * The owner updates the program and installs modules for every site, and is
  * an implicit Administrator on each of them without a membership. So the old
- * owner gets a real Administrator membership on every site that lacks one,
- * and keeps the access they had.
+ * owner gets a real Administrator membership on every site, in place of any
+ * lesser one, and keeps the access they had.
  */
 class OwnershipController extends Controller
 {
@@ -49,7 +49,7 @@ class OwnershipController extends Controller
 
         // Only the built-in Administrator role, since the owner's power
         // reaches past any one site.
-        abort_if($target->user_id === $actor->id || ! $target->role->isAdministrator(), 403);
+        abort_if($target->user_id === $actor->id || ! $target->role->isAdministrator() || $target->suspended_at !== null, 403);
 
         if (mb_strtolower(trim($data['email'])) !== mb_strtolower($target->user->email)) {
             throw ValidationException::withMessages(['email' => 'Type their email exactly as it is shown.']);
@@ -61,15 +61,16 @@ class OwnershipController extends Controller
 
             $administrator = Role::builtIn(Role::ADMINISTRATOR)->id;
 
-            foreach (Site::query()->pluck('id') as $siteId) {
-                DB::table('ss_site_users')->insertOrIgnore([
-                    'tenant_id' => $siteId,
-                    'user_id' => $actor->id,
-                    'role_id' => $administrator,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
+            $rows = Site::query()->pluck('id')->map(fn ($siteId) => [
+                'tenant_id' => $siteId,
+                'user_id' => $actor->id,
+                'role_id' => $administrator,
+                'suspended_at' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ])->all();
+
+            DB::table('ss_site_users')->upsert($rows, ['tenant_id', 'user_id'], ['role_id', 'suspended_at', 'updated_at']);
         });
 
         $this->access->forget();
