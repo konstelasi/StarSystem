@@ -2,7 +2,10 @@
 
 namespace App\Update;
 
+use App\Frontend\InvalidThemeManifest;
+use App\Frontend\ThemeManifest;
 use App\Models\TickRun;
+use App\Modules\VersionConstraint;
 use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
 use Carbon\CarbonImmutable;
@@ -123,6 +126,8 @@ class Updater
                 'download_failures' => 0,
                 'units' => [],
                 'added' => [],
+                'kept' => [],
+                'set_aside' => [],
                 'database_changed' => false,
                 'secret' => null,
                 'was_down' => null,
@@ -490,11 +495,48 @@ class Updater
             throw new UpdateException(implode(' ', $problems).' Nothing was changed.');
         }
 
-        $units = FileSwap::units($staged);
+        // Null when the installed release recorded nothing, which makes
+        // every file that differs count as the owner's.
+        $shipped = json_decode((string) @file_get_contents($this->root.'/'.OwnerFiles::MANIFEST), true);
+        $units = $kept = [];
+
+        foreach (FileSwap::units($staged) as $unit) {
+            match (OwnerFiles::decide($unit, $this->root, $staged, is_array($shipped) ? $shipped : null)) {
+                'replace' => $units[] = $unit,
+                'keep' => $kept[] = $unit,
+                'skip' => null,
+            };
+        }
+
+        // A kept default theme that refuses the new version would take every
+        // public page down, so the new one goes in and the owner's moves aside.
+        $setAside = [];
+        $theme = 'themes/'.config()->string('starsystem.themes.default');
+
+        if (in_array($theme, $kept, true) && ! $this->themeFits($this->root.'/'.$theme, $version)) {
+            $kept = array_values(array_diff($kept, [$theme]));
+            $units[] = $theme;
+            sort($units);
+            $setAside[$theme] = $theme.'-before-'.strtolower(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $version), '-'));
+        }
+
         $state['units'] = $units;
         $state['added'] = $this->fileSwap()->additions($units);
+        $state['kept'] = $kept;
+        $state['set_aside'] = $setAside;
 
         return true;
+    }
+
+    private function themeFits(string $directory, string $version): bool
+    {
+        try {
+            $requires = ThemeManifest::load($directory)->requires;
+        } catch (InvalidThemeManifest) {
+            return false;
+        }
+
+        return VersionConstraint::satisfies((string) preg_replace('/-.*$/', '', $version), $requires);
     }
 
     /**
@@ -640,6 +682,18 @@ class Updater
         }
 
         $this->pause->resume();
+
+        if ($state['mode'] === 'update') {
+            // The new copies of what was kept, for the owner to compare.
+            foreach ($state['kept'] ?? [] as $unit) {
+                $this->setAside($this->stagedRoot().'/'.$unit, $this->work.'/new/'.$unit);
+            }
+
+            foreach ($state['set_aside'] ?? [] as $unit => $target) {
+                $this->setAside($this->work.'/backup/'.$unit, $this->root.'/'.$target);
+            }
+        }
+
         $this->cleanUp(keepBackup: $state['mode'] === 'update');
 
         $state['status'] = $state['mode'] === 'update' ? 'done' : 'rolled_back';
@@ -647,6 +701,25 @@ class Updater
         $state['finished_at'] = CarbonImmutable::now()->toIso8601String();
 
         return true;
+    }
+
+    /**
+     * Move a copy out of the way of the clean-up, if it is still there and
+     * nothing holds its new place. A failure here doesn't undo an update.
+     */
+    private function setAside(string $from, string $to): void
+    {
+        if (! file_exists($from) || file_exists($to)) {
+            return;
+        }
+
+        if (! is_dir(dirname($to))) {
+            @mkdir(dirname($to), 0775, true);
+        }
+
+        if (! @rename($from, $to)) {
+            Log::warning("The update couldn't move [{$from}] to [{$to}].");
+        }
     }
 
     /**

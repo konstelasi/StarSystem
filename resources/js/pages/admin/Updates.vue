@@ -34,6 +34,8 @@ type UpdateState = {
     started_at: string;
     finished_at: string | null;
     database_changed?: boolean;
+    kept?: string[];
+    set_aside?: Record<string, string>;
 };
 
 const props = defineProps<{
@@ -185,6 +187,31 @@ const updateError = computed(
                 }}<template v-if="state.finished_at">
                     on {{ formatTime(state.finished_at) }}</template
                 >.
+                <template v-if="state.kept?.length">
+                    <p>
+                        You changed these files, so the update left yours in
+                        place.
+                    </p>
+                    <ul class="font-mono text-xs break-all">
+                        <li v-for="unit in state.kept" :key="unit">
+                            {{ unit }}
+                        </li>
+                    </ul>
+                    <p>
+                        The new version's copies are in storage/app/update/new
+                        until the next update starts. Compare them with yours
+                        when you can.
+                    </p>
+                    <p v-if="state.kept.includes('.htaccess')">
+                        Look at .htaccess first. It keeps private files such as
+                        .env from being opened in a browser.
+                    </p>
+                </template>
+                <p v-for="(target, unit) in state.set_aside" :key="unit">
+                    You changed the default theme, and your copy doesn't support
+                    this version. The site now shows the new default theme, and
+                    yours is kept in {{ target }}.
+                </p>
             </AlertDescription>
         </Alert>
 

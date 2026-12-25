@@ -5,6 +5,7 @@ namespace Tests\Feature\Update;
 use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
 use App\Update\MigrationRunner;
+use App\Update\OwnerFiles;
 use App\Update\Release;
 use App\Update\UpdateException;
 use App\Update\Updater;
@@ -280,6 +281,75 @@ class UpdaterTest extends TestCase
         $this->assertSame('<?php // old', file_get_contents("{$this->root}/app/App.php"));
         $this->assertSame('<?php // old front controller', file_get_contents("{$this->root}/public/index.php"));
         $this->assertFileDoesNotExist("{$this->work}/swap.json");
+    }
+
+    public function test_files_the_owner_changed_are_kept_and_reported(): void
+    {
+        $theme = '{"name":"Default","version":"1.0.0","requires":{"starsystem":"^1.0"}}';
+        $zip = $this->ownerZip();
+        $this->install($theme, shipped: $theme);
+        $this->write($this->root, 'public/robots.txt', 'mine');
+        $this->write($this->root, 'themes/default/views/home.blade.php', 'mine');
+        Http::fake(['https://example.com/*' => Http::response($zip)]);
+
+        $updater = $this->updater();
+        $updater->start(new Release('1.1.0', 'https://example.com/starsystem-1.1.0.zip', hash('sha256', $zip)));
+        $this->drive($updater);
+
+        $state = $updater->state();
+        $this->assertSame('done', $state['status']);
+        $this->assertSame(['public/robots.txt', 'themes/default'], $state['kept']);
+        $this->assertSame('mine', file_get_contents("{$this->root}/public/robots.txt"));
+        $this->assertSame('mine', file_get_contents("{$this->root}/themes/default/views/home.blade.php"));
+        $this->assertSame('new icon', file_get_contents("{$this->root}/public/favicon.svg"));
+        $this->assertSame('new robots', file_get_contents("{$this->work}/new/public/robots.txt"));
+        $this->assertSame('new home', file_get_contents("{$this->work}/new/themes/default/views/home.blade.php"));
+    }
+
+    public function test_a_changed_default_theme_that_is_too_old_is_set_aside(): void
+    {
+        $zip = $this->ownerZip();
+        $this->install('{"name":"Mine","version":"1.0.0","requires":{"starsystem":"~1.0.0"}}', shipped: 'something else');
+        Http::fake(['https://example.com/*' => Http::response($zip)]);
+
+        $updater = $this->updater();
+        $updater->start(new Release('1.1.0', 'https://example.com/starsystem-1.1.0.zip', hash('sha256', $zip)));
+        $this->drive($updater);
+
+        $state = $updater->state();
+        $this->assertSame(['themes/default' => 'themes/default-before-1-1-0'], $state['set_aside']);
+        $this->assertSame([], $state['kept']);
+        $this->assertStringContainsString('^1.0', (string) file_get_contents("{$this->root}/themes/default/theme.json"));
+        $this->assertStringContainsString('Mine', (string) file_get_contents("{$this->root}/themes/default-before-1-1-0/theme.json"));
+    }
+
+    /**
+     * An installed 1.0.0 with the files an owner may edit, and the manifest
+     * its release would have recorded for them.
+     */
+    private function install(string $theme, string $shipped): void
+    {
+        foreach (['public/robots.txt' => 'old robots', 'public/favicon.svg' => 'old icon', 'themes/default/theme.json' => $shipped, 'themes/default/views/home.blade.php' => 'old home'] as $file => $content) {
+            $this->write($this->root, $file, $content);
+        }
+
+        $this->write($this->root, OwnerFiles::MANIFEST, (string) json_encode(OwnerFiles::manifest($this->root)));
+        $this->write($this->root, 'themes/default/theme.json', $theme);
+    }
+
+    private function ownerZip(): string
+    {
+        $path = "{$this->base}/owner.zip";
+        file_put_contents($path, $this->releaseZip('1.1.0'));
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $zip->addFromString('starsystem/public/robots.txt', 'new robots');
+        $zip->addFromString('starsystem/public/favicon.svg', 'new icon');
+        $zip->addFromString('starsystem/themes/default/theme.json', '{"name":"Default","version":"1.0.0","requires":{"starsystem":"^1.0"}}');
+        $zip->addFromString('starsystem/themes/default/views/home.blade.php', 'new home');
+        $zip->close();
+
+        return (string) file_get_contents($path);
     }
 
     public function test_starting_an_older_or_equal_version_is_refused(): void

@@ -112,6 +112,8 @@ class UpdateController extends Controller
             ...Arr::only($state, ['status', 'mode', 'step', 'from', 'waiting', 'downloaded', 'download_size', 'error', 'failed_step', 'rollback_error', 'started_at', 'finished_at']),
             'to' => $state['to']['version'] ?? null,
             'database_changed' => $state['database_changed'] ?? false,
+            'kept' => $state['kept'] ?? [],
+            'set_aside' => $state['set_aside'] ?? [],
         ];
     }
 }
