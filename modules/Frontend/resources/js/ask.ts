@@ -1,11 +1,22 @@
 /** A request that gave nothing, with a sentence the person can read as it is. */
-export class AskError extends Error {}
+export class AskError extends Error {
+    constructor(
+        message: string,
+        /** No full answer came, so the server may have done what was asked. */
+        readonly unanswered = false,
+    ) {
+        super(message);
+    }
+}
 
-/** The same wording core uses for its own requests for AI help. */
+/**
+ * Much the wording core uses for its own requests for AI help. What waits to
+ * be saved here is lost on a reload, so an ended session asks for none.
+ */
 function messageFor(status: number, message: unknown): string {
     switch (true) {
         case status === 419 || status === 401:
-            return 'Your session expired. Reload the page and try again.';
+            return 'Your session expired. Sign in again in another tab, then come back here and try again.';
         case status === 403:
             return "Your role doesn't allow this.";
         case status === 404:
@@ -49,6 +60,7 @@ export async function ask<T>(
     } catch {
         throw new AskError(
             'The connection dropped before an answer came. Try again.',
+            true,
         );
     }
 
@@ -57,7 +69,11 @@ export async function ask<T>(
         | null;
 
     if (!response.ok || answer === null) {
-        throw new AskError(messageFor(response.status, answer?.message));
+        throw new AskError(
+            messageFor(response.status, answer?.message),
+            // An answer cut off, or a server in front that stopped waiting.
+            response.ok || response.status === 504 || response.status === 524,
+        );
     }
 
     return answer;

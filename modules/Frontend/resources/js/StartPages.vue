@@ -9,7 +9,7 @@ import {
     Spinner,
 } from '@starsystem/ui';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { ask } from './ask';
+import { ask, AskError } from './ask';
 
 /**
  * A first draft of the pages of a new site, under the finished starter site.
@@ -201,7 +201,13 @@ async function save(page: Page) {
         page.published = answer.published;
         page.state = 'saved';
     } catch (e) {
-        page.error = e instanceof Error ? e.message : 'Nothing was saved.';
+        // Saving again would make a second page if the first one arrived.
+        page.error =
+            e instanceof AskError && e.unanswered
+                ? 'No answer came back, so the page may be saved already. Look at the list of pages before you save it again.'
+                : e instanceof Error
+                  ? e.message
+                  : 'Nothing was saved.';
         page.state = 'written';
     }
 }
