@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
+use App\PublicAccess\PublishRule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use StarDust\Read\Entry;
@@ -47,6 +48,7 @@ final class Importer
         private readonly FrontendSlugs $slugs,
         private readonly AbilityRegistry $abilities,
         private readonly SiteAccess $access,
+        private readonly PublishRule $publishing,
     ) {}
 
     /**
@@ -226,6 +228,17 @@ final class Importer
             // The entry or its model has been deleted for good since.
             $link->delete();
             $link = null;
+        }
+
+        // Asked for each post, since the model may have been opened to everyone
+        // after the import began.
+        $by = $import->created_by === null ? null : User::query()->find($import->created_by);
+        $refused = $this->publishing->problems($model, [], null, $by)['publish'] ?? null;
+
+        if ($refused !== null) {
+            $this->finish($row, WordPressImportRow::FAILED, $refused);
+
+            return;
         }
 
         [$values, $notes] = $this->values($import, $row, $model, $target['mapping']);

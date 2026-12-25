@@ -2,6 +2,7 @@
 
 use App\Access\Ability;
 use App\Http\Controllers\Admin\EntryController;
+use App\Http\Controllers\Admin\EntryVersionController;
 use Illuminate\Support\Facades\Route;
 
 // Each route asks about the model in its URL, so a role that holds an ability
@@ -22,4 +23,12 @@ Route::middleware(['auth', 'site.member', 'verified'])
         Route::delete('{entry}', [EntryController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('destroy')->whereNumber(['model', 'entry']);
         Route::post('{entry}/trash', [EntryController::class, 'moveToTrash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('trash.store')->whereNumber(['model', 'entry']);
         Route::post('{entry}/restore', [EntryController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('restore')->whereNumber(['model', 'entry']);
+
+        Route::get('{entry}/versions', [EntryVersionController::class, 'index'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.index')->whereNumber(['model', 'entry']);
+        Route::get('{entry}/versions/{version}', [EntryVersionController::class, 'show'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.show')->whereNumber(['model', 'entry', 'version']);
+        Route::post('{entry}/versions/{version}/restore', [EntryVersionController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('versions.restore')->whereNumber(['model', 'entry', 'version']);
     });
+
+Route::put('admin/entry-history', [EntryVersionController::class, 'limits'])
+    ->middleware(['auth', 'site.member', 'verified', 'can:'.Ability::HISTORY_UPDATE])
+    ->name('admin.entry-history.update');

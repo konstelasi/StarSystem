@@ -38,7 +38,7 @@ const {
     processing,
     updateValue,
     submit,
-} = useEntryForm(props.schema, undefined, props.publishLocked);
+} = useEntryForm(props.schema, undefined, undefined, props.publishLocked);
 </script>
 
 <template>
