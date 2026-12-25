@@ -40,7 +40,12 @@ function remove() {
 <template>
     <Dialog v-model:open="open">
         <DialogTrigger as-child>
-            <Button variant="ghost" size="sm" class="text-destructive">
+            <Button
+                variant="ghost"
+                size="sm"
+                class="text-destructive"
+                :aria-label="`Remove ${member.name}`"
+            >
                 <UserMinus />
                 <span class="max-sm:sr-only">Remove</span>
             </Button>
