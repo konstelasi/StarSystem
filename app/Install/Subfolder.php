@@ -17,7 +17,7 @@ final class Subfolder
      */
     public static function of(Request $request): ?string
     {
-        $script = str_replace('\\', '/', (string) $request->server('SCRIPT_NAME'));
+        $script = str_replace('\\', '/', $request->server->getString('SCRIPT_NAME'));
         $folder = (string) preg_replace(['~/index\.php$~', '~/public$~'], '', $script);
         $folder = trim($folder, '/');
 
