@@ -85,6 +85,39 @@ test('links and forms do nothing, and a click names its block', () => {
     expect(clicked).toHaveBeenCalledWith('k3f9a2c1');
 });
 
+test('a question opens on a click, and a link inside its title stays still', () => {
+    const page = framed(
+        '<div id="block-k3f9a2c1"><details><summary><b>Do you deliver?</b> <a href="/more">More</a></summary><p>Yes.</p></details></div>',
+    );
+    const clicked = vi.fn();
+    holdStill(page, clicked);
+
+    const press = (selector: string) => {
+        const event = new window.Event('click', {
+            bubbles: true,
+            cancelable: true,
+        });
+        page.querySelector(selector)?.dispatchEvent(event);
+
+        return event.defaultPrevented;
+    };
+
+    expect(press('b')).toBe(false);
+    expect(clicked).toHaveBeenCalledWith('k3f9a2c1');
+    expect(press('a')).toBe(true);
+});
+
+test('showing a block opens its question', () => {
+    const page = framed(
+        '<div id="block-k3f9a2c1"><details><summary>Do you deliver?</summary></details></div>',
+    );
+    const view = { document: page } as unknown as Window;
+
+    showBlock(view, 'k3f9a2c1', false);
+
+    expect(page.querySelector('details')?.hasAttribute('open')).toBe(true);
+});
+
 test('a block is scrolled to and outlined for a second', () => {
     vi.useFakeTimers();
     const page = framed('<div id="block-k3f9a2c1"></div>');
