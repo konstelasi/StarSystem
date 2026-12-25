@@ -4,10 +4,16 @@ namespace Tests\Feature\Api;
 
 use App\Access\Ability;
 use App\Access\KeyAbility;
+use App\Access\SiteAccess;
 use App\Api\RepeatMarks;
+use App\Entries\EntryChangedException;
 use App\Entries\EntryManager;
+use App\Entries\EntryRestorer;
 use App\Models\ApiKey;
+use App\Models\Role;
 use App\Models\SchemaModel;
+use App\Models\SiteUser;
+use App\Models\User;
 use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -231,6 +237,44 @@ class WriteEntriesTest extends TestCase
         $stored = $this->entry($this->posts, $mine);
         $this->assertNotNull(app(EntryManager::class)->createdBy($stored));
         $this->assertNotNull(app(EntryManager::class)->updatedByKey($stored));
+    }
+
+    public function test_a_restore_decided_from_an_old_copy_writes_nothing()
+    {
+        $this->openBakery();
+        $entries = app(EntryManager::class);
+        $restorer = app(EntryRestorer::class);
+        $publisher = $this->account(Role::ADMINISTRATOR);
+        $reader = $this->account(Role::VIEWER);
+
+        // Somebody who may publish brought it back while the other waited.
+        $post = $this->add($this->posts, ['title' => 'Public', 'published' => 1]);
+        $entries->trash($this->posts, $this->entry($this->posts, $post));
+        $old = $this->entry($this->posts, $post);
+        $restorer->restore($this->posts, $old, $publisher);
+
+        $this->assertThrows(fn () => $restorer->restore($this->posts, $old, $reader), EntryChangedException::class);
+        $this->assertSame(1, (int) $this->entry($this->posts, $post)->fields['published']);
+
+        // A draft that was since restored, published and trashed again.
+        $draft = $this->add($this->posts, ['title' => 'Draft']);
+        $entries->trash($this->posts, $this->entry($this->posts, $draft));
+        $old = $this->entry($this->posts, $draft);
+        $restorer->restore($this->posts, $old, $publisher);
+        $entries->update($this->posts, $draft, ['title' => 'Draft', 'published' => 1]);
+        $entries->trash($this->posts, $this->entry($this->posts, $draft));
+
+        $this->assertThrows(fn () => $restorer->restore($this->posts, $old, $reader), EntryChangedException::class);
+        $this->assertTrue($entries->isTrashed($this->entry($this->posts, $draft)));
+    }
+
+    private function account(string $role): User
+    {
+        $user = User::factory()->create();
+        SiteUser::query()->where('user_id', $user->id)->update(['role_id' => Role::builtIn($role)->id]);
+        app(SiteAccess::class)->forget();
+
+        return $user;
     }
 
     private function entry(SchemaModel $model, int $id): Entry

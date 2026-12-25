@@ -316,6 +316,8 @@ class EntryManager
      * @param  array<string, mixed>  $instead  Values to come back with in place of the old ones, by field key.
      * @param  int|null  $keyId  The API key doing it.
      * @return array<string, string> What was left out, as text, by field label.
+     *
+     * @throws EntryChangedException when it left the trash or changed since $entry was read
      */
     public function restore(SchemaModel $model, Entry $entry, ?int $by = null, array $instead = [], ?int $keyId = null): array
     {
@@ -375,12 +377,22 @@ class EntryManager
     }
 
     /**
+     * The entry has to be in the trash still, and at the version the caller
+     * read, since what it comes back with was decided from that copy.
+     *
      * @param  array<string, mixed>  $instead
      * @return array<string, string>
+     *
+     * @throws EntryChangedException
      */
     private function takeFromTrash(SchemaModel $model, Entry $entry, ?int $by, array $instead, ?int $keyId): array
     {
         $existing = $this->get($model, $entry->id) ?? $entry;
+
+        if (! $this->isTrashed($existing) || $this->version($existing) !== $this->version($entry)) {
+            throw new EntryChangedException($existing, $this->version($entry), $this->version($existing));
+        }
+
         $old = [...$this->withSetAside($model, $existing->fields), self::TRASH_FIELD => 0];
         $fields = [...$old, ...$instead];
 
