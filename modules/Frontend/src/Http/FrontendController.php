@@ -13,6 +13,7 @@ use LogicException;
 use Modules\Frontend\EntryPresenter;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
+use Modules\Frontend\PageHead;
 use Modules\Frontend\Theme;
 use Modules\Frontend\ThemeManager;
 
@@ -31,6 +32,7 @@ class FrontendController extends Controller
         private readonly FrontendRouter $router,
         private readonly ThemeManager $themes,
         private readonly EntryPresenter $presenter,
+        private readonly PageHead $head,
         private readonly AddressConflicts $conflicts,
         private readonly CurrentSite $site,
     ) {}
@@ -66,7 +68,7 @@ class FrontendController extends Controller
         View::replaceNamespace('theme', [$theme->viewsPath()]);
         View::flushFinderCache();
 
-        [$file, $data] = $this->variables($match, $theme, $site);
+        [$file, $data] = $this->variables($match, $theme);
 
         // The template is rendered from its file. The layout and the partials
         // it includes are found through the "theme" namespace above.
@@ -89,14 +91,12 @@ class FrontendController extends Controller
      *
      * @return array{string, array<string, mixed>}
      */
-    private function variables(FrontendMatch $match, Theme $theme, Site $site): array
+    private function variables(FrontendMatch $match, Theme $theme): array
     {
-        $title = fn (string $page) => $page.' | '.$site->name;
-
         if ($match->kind === FrontendMatch::HOME) {
             $entry = $match->entry === null ? null : $this->presenter->present($match->entry, $match->model, $match->route);
 
-            return [$this->template($theme, ['home']), ['entry' => $entry, 'page' => $this->page($site->name, url('/'))]];
+            return [$this->template($theme, ['home']), ['entry' => $entry, 'page' => $this->head->page($match, $entry)]];
         }
 
         if ($match->kind === FrontendMatch::ENTRY) {
@@ -107,35 +107,28 @@ class FrontendController extends Controller
                 [
                     'entry' => $entry,
                     'model' => ['slug' => $match->model->slug, 'label' => $match->model->label],
-                    'page' => $this->page($title($entry->title), $entry->url),
+                    'page' => $this->head->page($match, $entry),
                 ],
             ];
         }
 
         if ($match->kind === FrontendMatch::LIST) {
             $address = url($match->route->path);
+            $entries = array_map(fn ($row) => $this->presenter->present($row, $match->model, $match->route), $match->page->rows);
 
             return [
                 $this->template($theme, ['list-'.$match->model->slug, 'list']),
                 [
-                    'entries' => array_map(fn ($row) => $this->presenter->present($row, $match->model, $match->route), $match->page->rows),
+                    'entries' => $entries,
                     'model' => ['slug' => $match->model->slug, 'label' => $match->model->label],
                     'route' => ['label' => $match->route->label, 'path' => $match->route->path],
                     'next' => $match->next === null ? null : $address.'?after='.rawurlencode($match->next),
-                    'page' => $this->page($title($match->route->label), $address),
+                    'page' => $this->head->page($match, entries: $entries),
                 ],
             ];
         }
 
-        return [$this->template($theme, ['404']), ['page' => $this->page($title('Page not found'), '')]];
-    }
-
-    /**
-     * @return array{title: string, description: string, url: string}
-     */
-    private function page(string $title, string $url): array
-    {
-        return ['title' => $title, 'description' => '', 'url' => $url];
+        return [$this->template($theme, ['404']), ['page' => $this->head->page($match)]];
     }
 
     /**

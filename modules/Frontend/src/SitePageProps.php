@@ -41,6 +41,8 @@ final class SitePageProps implements ModulePageProps
             'broken' => collect($this->themes->problems())->map(fn ($message, $folder) => ['folder' => $folder, 'message' => $message])->values()->all(),
             'theme' => $site->theme !== null && $this->themes->find($site->theme) !== null ? $site->theme : null,
             'defaultTheme' => config()->string('starsystem.themes.default'),
+            'description' => $this->settings->description(),
+            'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
             // Rows of models that are private for now too, or saving the page
             // would drop them.
             'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->rows()),

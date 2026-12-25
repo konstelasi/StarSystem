@@ -113,6 +113,7 @@ final class ActivityDescriber
             ...($domains === [] ? [] : ['domains set to '.implode(', ', $domains)]),
             ...($timezone === null ? [] : ["time zone set to {$timezone}"]),
             ...($theme === null ? [] : ["theme set to {$theme}"]),
+            ...(array_key_exists('description', $with) ? [self::string($with, 'description') === null ? 'description removed' : 'description changed'] : []),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
     }

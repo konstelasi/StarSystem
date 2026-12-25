@@ -12,11 +12,12 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\PlainText;
 use Modules\Frontend\ThemeManager;
 
 /**
- * Saves the Site page: the theme, and the address table. Which models are
- * public is chosen under Public access.
+ * Saves the Site page: the theme, what the site says about itself, and the
+ * address table. Which models are public is chosen under Public access.
  */
 class SiteController extends Controller
 {
@@ -31,6 +32,7 @@ class SiteController extends Controller
     {
         $request->validate([
             'theme' => ['nullable', 'string', 'max:64'],
+            'description' => ['nullable', 'string', 'max:'.FrontendSettings::MOST_DESCRIPTION],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
         ]);
@@ -52,15 +54,19 @@ class SiteController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        $before = ['theme' => $site->theme, 'addresses' => $this->addresses()];
+        // What a request leaves out stays as it is.
+        $choices = $request->exists('description') ? ['description' => PlainText::oneLine($request->string('description')->toString())] : [];
+
+        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'description' => $this->settings->description()];
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
-        $this->settings->save($rows);
+        $this->settings->save($rows, $choices);
 
         $after = $this->addresses();
 
         $changes = [
             ...($before['theme'] === $site->theme ? [] : ['theme' => $site->theme ?? config()->string('starsystem.themes.default')]),
+            ...($before['description'] === $this->settings->description() ? [] : ['description' => $this->settings->description()]),
             ...($before['addresses'] === $after ? [] : ['addresses' => array_map(fn (array $route) => '/'.$route['path'], $after)]),
         ];
 

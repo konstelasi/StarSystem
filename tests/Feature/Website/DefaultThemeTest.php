@@ -8,6 +8,7 @@ use App\Themes\ThemeManifest;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\HtmlString;
 use Modules\Frontend\PresentedEntry;
 use Modules\Frontend\PresentedFile;
 use Modules\Frontend\PresentedLink;
@@ -77,8 +78,6 @@ class DefaultThemeTest extends TestCase
 
         $this->assertStringContainsString('<html lang="en-GB">', $html);
         $this->assertStringContainsString('<title>My site</title>', $html);
-        $this->assertStringContainsString('<meta name="description" content="A site about things">', $html);
-        $this->assertStringContainsString('<link rel="canonical" href="https://site.test">', $html);
         $this->assertStringContainsString('<a class="skip" href="#main">Skip to content</a>', $html);
         $this->assertStringContainsString('<main id="main">', $html);
         $this->assertStringContainsString('href="'.url('_themes/default/theme.css').'?v=1.0.0"', $html);
@@ -89,11 +88,7 @@ class DefaultThemeTest extends TestCase
 
     public function test_the_layout_leaves_out_what_it_has_nothing_for()
     {
-        $html = $this->render('home', ['entry' => null, 'menu' => [], 'page' => ['title' => 'My site', 'description' => '', 'url' => '']]);
-
-        $this->assertStringNotContainsString('<nav', $html);
-        $this->assertStringNotContainsString('name="description"', $html);
-        $this->assertStringNotContainsString('rel="canonical"', $html);
+        $this->assertStringNotContainsString('<nav', $this->render('home', ['entry' => null, 'menu' => []]));
     }
 
     public function test_the_layout_escapes_what_comes_from_the_site()
@@ -101,7 +96,6 @@ class DefaultThemeTest extends TestCase
         $html = $this->render('home', [
             'entry' => null,
             'site' => ['name' => '<script>alert(1)</script>', 'locale' => 'en', 'url' => 'https://site.test'],
-            'page' => ['title' => '"><script>alert(2)</script>', 'description' => '"><script>alert(3)</script>', 'url' => 'https://site.test'],
             'menu' => [['label' => '<b>x</b>', 'url' => 'https://site.test/x', 'current' => false]],
         ]);
 
@@ -288,7 +282,7 @@ class DefaultThemeTest extends TestCase
                 ['label' => 'About', 'url' => 'https://site.test/about', 'current' => false],
                 ['label' => 'Blog', 'url' => 'https://site.test/blog', 'current' => true],
             ],
-            'page' => ['title' => 'My site', 'description' => 'A site about things', 'url' => 'https://site.test'],
+            'page' => ['title' => 'My site', 'description' => 'A site about things', 'url' => 'https://site.test', 'head' => new HtmlString('<title>My site</title>')],
             ...$data,
         ])->render();
     }

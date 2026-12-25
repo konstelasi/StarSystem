@@ -114,6 +114,31 @@
     width: 100%;
 }
 
+.frontend-textarea {
+    width: 100%;
+    border: 1px solid var(--input);
+    border-radius: var(--radius);
+    background: transparent;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.frontend-textarea::placeholder {
+    color: var(--muted-foreground);
+}
+
+.frontend-textarea:focus-visible {
+    border-color: var(--ring);
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}
+
+.frontend-textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
 .frontend-path,
 .frontend-check {
     display: flex;

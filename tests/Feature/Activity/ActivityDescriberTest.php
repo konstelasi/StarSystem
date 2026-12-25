@@ -72,6 +72,8 @@ class ActivityDescriberTest extends TestCase
         $this->assertSame(['addresses set to /, /blog'], $this->details(ActivityAction::SITE_UPDATED, ['addresses' => ['/', '/blog']]));
         $this->assertSame(['no models published'], $this->details(ActivityAction::SITE_UPDATED, ['addresses' => []]));
         $this->assertSame(['theme set to studio', 'addresses set to /blog'], $this->details(ActivityAction::SITE_UPDATED, ['theme' => 'studio', 'addresses' => ['/blog']]));
+        $this->assertSame(['description changed'], $this->details(ActivityAction::SITE_UPDATED, ['description' => 'A bakery.']));
+        $this->assertSame(['description removed'], $this->details(ActivityAction::SITE_UPDATED, ['description' => '']));
         $this->assertSame([], $this->details(ActivityAction::SITE_UPDATED, []));
         $this->assertSame(['small-model at models.example.com'], $this->details(ActivityAction::AI_CONNECTED, ['model' => 'small-model', 'provider' => 'models.example.com']));
     }

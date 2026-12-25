@@ -4,13 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <title>{{ $page['title'] }}</title>
-    @if (($page['description'] ?? '') !== '')
-        <meta name="description" content="{{ $page['description'] }}">
-    @endif
-    @if (($page['url'] ?? '') !== '')
-        <link rel="canonical" href="{{ $page['url'] }}">
-    @endif
+    {{-- The title, and all that search engines and link previews read. --}}
+    {{ $page['head'] }}
     <link rel="stylesheet" href="{{ $theme->assetUrl('theme.css') }}">
 </head>
 <body>

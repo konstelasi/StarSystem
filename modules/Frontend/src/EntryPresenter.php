@@ -82,6 +82,9 @@ class EntryPresenter
             links: $this->links($entry, $model),
             locale: $this->site->get()->locale ?: config()->string('app.locale'),
             timezone: $this->site->get()->timezone,
+            changedAt: $this->entries->savedAt($entry),
+            describedBy: $route->descriptionField === null ? null : $this->key($model, $route->descriptionField),
+            picturedBy: $route->imageField === null ? null : $this->key($model, $route->imageField),
         );
     }
 

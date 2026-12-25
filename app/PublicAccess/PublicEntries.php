@@ -37,15 +37,16 @@ class PublicEntries
     /**
      * One page of the model's public entries, newest first unless $sort says
      * otherwise. $match is more filters that must hold, on fields that are
-     * filterable.
+     * filterable, and $select names the fields to read, as in EntryManager.
      *
      * @param  FilterNode|list<FilterNode>|null  $match
+     * @param  list<string>|null  $select
      *
      * @throws InvalidCursorException when $cursor isn't one StarDust issued
      * @throws FieldNotFilterableException when a field it filters by has no slot yet
      * @throws FieldNotIndexedException when a field it filters by is still filling its slot
      */
-    public function page(SchemaModel $model, PublicModel $public, ?string $cursor, int $size = 12, FilterNode|array|null $match = null, ?SortSpec $sort = null): EntryPage
+    public function page(SchemaModel $model, PublicModel $public, ?string $cursor, int $size = 12, FilterNode|array|null $match = null, ?SortSpec $sort = null, ?array $select = null): EntryPage
     {
         $filters = $this->filters($model, $public);
 
@@ -55,7 +56,7 @@ class PublicEntries
 
         $match = $match instanceof FilterNode ? [$match] : ($match ?? []);
 
-        return $this->entries->page($model, $cursor, match: [...$match, ...$filters], pageSize: $size, sort: $sort);
+        return $this->entries->page($model, $cursor, match: [...$match, ...$filters], pageSize: $size, sort: $sort, select: $select);
     }
 
     /**
