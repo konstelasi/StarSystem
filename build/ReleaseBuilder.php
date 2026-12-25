@@ -47,7 +47,7 @@ final class ReleaseBuilder
      */
     public const SKIP = [
         '.agent', '.editorconfig', '.gitattributes', '.github', '.gitignore', '.npmrc', 'README.md',
-        'build', 'components.json', 'docker', 'docker-compose.yml', 'package-lock.json',
+        'build', 'components.json', 'docker', 'docker-compose.yml', 'docs', 'package-lock.json',
         'package.json', 'phpstan.neon', 'phpunit.xml', 'pint.json', 'pnpm-workspace.yaml', 'tests',
         'tsconfig.json', 'vite.config.ts',
     ];

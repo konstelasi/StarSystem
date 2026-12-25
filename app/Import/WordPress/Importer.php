@@ -204,7 +204,7 @@ final class Importer
             return;
         }
 
-        $model = SchemaModel::query()->find($target['model_id']);
+        $model = SchemaModel::query()->whereKey($target['model_id'])->first();
 
         if ($model === null || $model->isDeleting()) {
             $this->finish($row, WordPressImportRow::FAILED, ['The model it was to go into has been deleted.']);

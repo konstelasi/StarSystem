@@ -126,7 +126,7 @@ class AddressGuard
         $v4 = gethostbynamel($host);
 
         if ($v4 !== false && $v4 !== []) {
-            return array_values($v4);
+            return $v4;
         }
 
         // Shared hosts sometimes disable this function.

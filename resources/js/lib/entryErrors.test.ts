@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { errorsPerSlot, firstError } from '@/lib/entryErrors';
+import { errorsPerSlot, firstError, sortErrors } from '@/lib/entryErrors';
 import type { FieldSpecJson, ModelSchemaJson } from '@/types/schema';
 
 function field(key: string, slot: string | null): FieldSpecJson {
@@ -60,4 +60,23 @@ test('errors are counted per tab', () => {
     expect(
         errorsPerSlot(schema, { body: 'x', byline: 'x', title: 'x' }),
     ).toEqual({ 'tab-b': 2 });
+});
+
+test('an error on one item of a list shows on its field', () => {
+    expect(
+        sortErrors(schema, {
+            'fields.body.0': 'first',
+            'fields.body.1': 'second',
+        }),
+    ).toEqual({ fields: { body: 'first' }, form: null });
+});
+
+test('an error no field can show is kept for the form', () => {
+    expect(
+        sortErrors(schema, {
+            'fields.gone': 'no such field',
+            form: 'later',
+            'fields.title': 'x',
+        }),
+    ).toEqual({ fields: { title: 'x' }, form: 'no such field' });
 });

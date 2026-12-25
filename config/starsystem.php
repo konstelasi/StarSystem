@@ -33,6 +33,12 @@ return [
 
     'entries' => [
         'trash_days' => (int) env('STARSYSTEM_ENTRY_TRASH_DAYS', 30),
+
+        // How long the versions of an entry are kept after a later save
+        // replaced them, and how many of one entry. A site can choose its
+        // own numbers, and 0 days means they are never too old.
+        'version_days' => 90,
+        'version_count' => 100,
     ],
 
     /*
