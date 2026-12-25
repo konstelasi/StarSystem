@@ -5,6 +5,8 @@ namespace Tests\Feature\AiApps;
 use App\Access\Ability;
 use App\Access\KeyAbility;
 use App\AiApps\AiAppsSwitch;
+use App\Entries\ChecksPage;
+use App\Entries\PageChecks;
 use App\Models\ApiKey;
 use App\Models\SchemaModel;
 use App\Models\Site;
@@ -226,6 +228,30 @@ class EndpointTest extends TestCase
         $this->assertToolRefused($refused, 'permission_denied');
         $this->assertSame(['permission' => 'create'], $refused['details']);
         $this->newest($reader, 'tools/call', ['name' => 'delete_everything', 'arguments' => (object) []])->assertOk()->assertJsonPath('error.code', -32602);
+    }
+
+    public function test_the_page_check_is_offered_only_while_something_checks_pages()
+    {
+        $reader = $this->connected();
+        $editor = $this->connected([Ability::ENTRIES_CREATE]);
+        $names = fn (string $token) => array_column($this->newest($token, 'tools/list')->json('result.tools'), 'name');
+
+        // Without a check it is as unknown as any other name.
+        $this->assertNotContains('check_pages', $names($reader));
+        $this->newest($reader, 'tools/call', ['name' => 'check_pages', 'arguments' => (object) ['model' => 'posts']])
+            ->assertOk()->assertJsonPath('error.code', -32602)->assertJsonPath('error.message', 'Unknown tool: check_pages');
+
+        app(PageChecks::class)->add('core', new class implements ChecksPage
+        {
+            public function problems(SchemaModel $model, int $entryId): ?array
+            {
+                return null;
+            }
+        });
+
+        $this->assertSame(['describe_site', 'find_entries', 'read_entry', 'check_pages'], $names($reader));
+        $this->assertSame(['describe_site', 'create_entry'], $names($editor));
+        $this->assertToolRefused($this->tool($editor, 'check_pages', ['model' => 'posts']), 'permission_denied');
     }
 
     public function test_no_wording_names_a_tool_the_key_cannot_call()

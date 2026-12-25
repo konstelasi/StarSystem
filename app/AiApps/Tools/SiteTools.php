@@ -10,6 +10,7 @@ use App\AiApps\Protocol\Tools;
 use App\AiApps\SiteAddress;
 use App\Api\ApiCaller;
 use App\Api\Refusal;
+use App\Entries\PageChecks;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use stdClass;
 use Throwable;
@@ -29,16 +30,17 @@ final class SiteTools implements Tools
     public function __construct(
         private readonly ApiCaller $caller,
         private readonly SiteAddress $address,
+        private readonly PageChecks $checks,
     ) {}
 
     public function listed(): array
     {
-        return array_values(array_filter(self::definitions(), fn (stdClass $tool) => $this->lacks($tool->name) === null));
+        return array_values(array_filter($this->offered(), fn (stdClass $tool) => $this->lacks($tool->name) === null));
     }
 
     public function call(string $name, stdClass $arguments): ToolAnswer
     {
-        $tool = self::definitions()[$name] ?? throw new RpcError(RpcError::INVALID_PARAMS, 'Unknown tool: '.mb_substr($name, 0, 100), 200);
+        $tool = $this->offered()[$name] ?? throw new RpcError(RpcError::INVALID_PARAMS, 'Unknown tool: '.mb_substr($name, 0, 100), 200);
 
         try {
             $lacking = $this->lacks($name);
@@ -77,6 +79,7 @@ final class SiteTools implements Tools
             'find_entries' => app()->make(ReadingTools::class, $with)->findEntries(...$arguments),
             'read_entry' => app()->make(ReadingTools::class, $with)->readEntry(...$arguments),
             'find_files' => app()->make(ReadingTools::class, $with)->findFiles(...$arguments),
+            'check_pages' => app()->make(CheckingTool::class, $with)->checkPages(...$arguments),
             'create_entry' => app()->make(WritingTools::class, $with)->createEntry(...$arguments),
             'update_entry' => app()->make(WritingTools::class, $with)->updateEntry(...$arguments),
             'set_published' => app()->make(WritingTools::class, $with)->setPublished(...$arguments),
@@ -97,7 +100,7 @@ final class SiteTools implements Tools
         $may = $this->caller->may(...);
 
         [$allowed, $word] = match ($tool) {
-            'find_entries', 'read_entry' => [$may(KeyAbility::ENTRIES_VIEW_PUBLISHED) || $may(Ability::ENTRIES_VIEW), 'see_published'],
+            'find_entries', 'read_entry', 'check_pages' => [$may(KeyAbility::ENTRIES_VIEW_PUBLISHED) || $may(Ability::ENTRIES_VIEW), 'see_published'],
             'create_entry' => [$may(Ability::ENTRIES_CREATE), 'create'],
             'update_entry', 'propose_change' => [$may(Ability::ENTRIES_UPDATE), 'edit'],
             'set_published' => [$this->mayPublishSomewhere(), 'publish'],
@@ -153,6 +156,19 @@ final class SiteTools implements Tools
             ['/arguments/where', '/arguments'],
             $pointer,
         );
+    }
+
+    /**
+     * The tools this site can offer at all, whoever asks. Without a module
+     * that checks pages there is nothing to check them with.
+     *
+     * @return array<string, stdClass> By name, in the order an app sees them.
+     */
+    private function offered(): array
+    {
+        return $this->checks->isEmpty()
+            ? array_diff_key(self::definitions(), ['check_pages' => true])
+            : self::definitions();
     }
 
     /**
