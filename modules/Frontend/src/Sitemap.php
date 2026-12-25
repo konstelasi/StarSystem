@@ -295,7 +295,10 @@ final class Sitemap
     {
         $saved = Cache::get($this->key($route));
 
-        return is_array($saved) ? $saved : [];
+        return array_values(array_filter(
+            is_array($saved) ? $saved : [],
+            fn (mixed $end) => is_array($end) && is_string($end['cursor'] ?? null) && is_int($end['last'] ?? null),
+        ));
     }
 
     private function key(FrontendRoute $route): string

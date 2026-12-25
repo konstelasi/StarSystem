@@ -59,10 +59,10 @@ final class LlmsText
      */
     private function entries(array $routes, FrontendRoute $route, SchemaModel $model, PublicModel $public): array
     {
-        $fields = $model->fields
+        $fields = array_values($model->fields
             ->whereIn('id', array_filter([$route->slugField, $route->titleField, $route->descriptionField]))
             ->map(fn (SchemaField $field) => $field->key)
-            ->values()->all();
+            ->all());
         $slug = $model->fields->firstWhere('id', $route->slugField)->key ?? '';
 
         try {
