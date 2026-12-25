@@ -15,6 +15,7 @@ use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 use StarDust\Exception\InvalidCursorException;
 use StarDust\Filter\Ast\AndNode;
+use StarDust\Filter\Ast\FilterNode;
 use StarDust\Filter\Ast\LeafNode;
 use StarDust\Read\Cursor;
 use StarDust\Read\Entry;
@@ -398,13 +399,13 @@ class EntryManager
      * $match is more filters the caller already knows StarDust can run, all
      * of which must hold. $pageSize defaults to PAGE_SIZE.
      *
-     * @param  LeafNode|list<LeafNode>|null  $match
+     * @param  FilterNode|list<FilterNode>|null  $match
      *
      * @throws InvalidCursorException when $cursor isn't one StarDust issued
      * @throws FieldNotFilterableException when $match names a field that has no slot yet
      * @throws FieldNotIndexedException when $match names a field that is still filling its slot
      */
-    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, LeafNode|array|null $match = null, ?int $pageSize = null): EntryPage
+    public function page(SchemaModel $model, ?string $cursor = null, bool $trashed = false, ?int $createdBy = null, FilterNode|array|null $match = null, ?int $pageSize = null): EntryPage
     {
         $indexed = $this->trashIndexed($model);
         $authorIndexed = $createdBy === null || $this->createdByIndexed($model);
