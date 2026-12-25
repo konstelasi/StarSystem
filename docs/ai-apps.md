@@ -70,6 +70,12 @@ A page made of blocks doesn't have to be sent back whole. Ask the app to "correc
 
 A very long text in a block reaches the app in parts, as a long text in a field does. The site refuses a list of blocks that would cut such a text short.
 
+## Describe the pictures that have no description
+
+The alt text of a picture is what somebody who can't see it gets instead. An app can add it to files that are already on the site, so you can ask it to "describe the pictures that have no alt text". It finds them in the list of files and saves one text at a time.
+
+Tick "See files" and "Set the alt text of files" when you connect it. Neither is ticked at first. A new text shows at once on every page that uses the file, with no draft and no suggestion in between, even for an app that may not publish. An app can only know what a picture shows if it can look at it, so read what it wrote.
+
 ## Good to know
 
 What the app reads goes to the company that runs it. If a model holds things such as customers' addresses, leave it unticked.

@@ -377,7 +377,7 @@
         {
             "name": "find_files",
             "title": "Find files",
-            "description": "Lists or searches the pictures and other files stored on the site, newest first. The id of a file is what a file field takes.",
+            "description": "Lists or searches the pictures and other files stored on the site, newest first. The id of a file is what a file field takes. \"alt\" is the text for people who can not see a picture, and it is null where a file has none.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -449,6 +449,34 @@
                 "readOnlyHint": false,
                 "destructiveHint": false,
                 "idempotentHint": false,
+                "openWorldHint": true
+            }
+        },
+        {
+            "name": "update_file",
+            "title": "Set the alt text of a file",
+            "description": "Sets the alt text of a file that is already on the site, which people who can not see a picture get in its place. Every page that shows the file uses the new text at once. Write only what you know the picture shows, and ask the person when you can not see it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "The id of the file."
+                    },
+                    "alt": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "description": "What the picture shows, in a sentence or two. Empty removes the text."
+                    }
+                },
+                "required": ["id", "alt"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "title": "Set the alt text of a file",
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": true,
                 "openWorldHint": true
             }
         }

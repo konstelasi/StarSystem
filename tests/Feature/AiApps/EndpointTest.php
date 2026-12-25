@@ -210,8 +210,8 @@ class EndpointTest extends TestCase
         $names = fn (string $token) => array_column($this->newest($token, 'tools/list')->json('result.tools'), 'name');
 
         $this->assertSame(
-            ['describe_site', 'find_entries', 'read_entry', 'create_entry', 'update_entry', 'propose_change', 'set_published', 'trash_entry', 'find_files', 'add_file_from_address'],
-            $names($this->connected([Ability::ENTRIES_VIEW, Ability::ENTRIES_CREATE, Ability::ENTRIES_UPDATE_OWN, Ability::ENTRIES_TRASH_OWN, Ability::ENTRIES_PUBLISH], [Ability::MEDIA_VIEW, Ability::MEDIA_UPLOAD])),
+            ['describe_site', 'find_entries', 'read_entry', 'create_entry', 'update_entry', 'propose_change', 'set_published', 'trash_entry', 'find_files', 'add_file_from_address', 'update_file'],
+            $names($this->connected([Ability::ENTRIES_VIEW, Ability::ENTRIES_CREATE, Ability::ENTRIES_UPDATE_OWN, Ability::ENTRIES_TRASH_OWN, Ability::ENTRIES_PUBLISH], [Ability::MEDIA_VIEW, Ability::MEDIA_UPLOAD, Ability::MEDIA_UPDATE])),
         );
         $this->assertSame(['describe_site', 'create_entry'], $names($this->connected([Ability::ENTRIES_CREATE])));
         $this->assertSame(['describe_site', 'find_files'], $names($this->token($this->rina, [Ability::MEDIA_VIEW])));

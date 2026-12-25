@@ -232,6 +232,23 @@ final class WritingTools
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function updateFile(string $id, string $alt): array
+    {
+        $this->files->expect($this->caller, Ability::MEDIA_UPDATE);
+
+        return $this->log->run($this->key, 'update_file', ['id' => $id, 'alt' => $alt], function () use ($id, $alt) {
+            $file = $this->files->describe($this->caller, $id, $alt)['data'];
+
+            return [
+                ['message' => $file['alt'] === null ? 'Saved. The file has no alt text now.' : 'Saved. Every page that shows the file uses this text now.', 'site_content' => $file],
+                ['file_id' => $file['id']],
+            ];
+        });
+    }
+
+    /**
      * @param  array<string, mixed>  $fields
      * @param  string|null  $at  The argument to name when the app may not make this change, where it sent no field.
      * @return array<string, mixed>

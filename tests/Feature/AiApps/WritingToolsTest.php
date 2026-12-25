@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\MakesApiContent;
 use Tests\Concerns\SpeaksMcp;
@@ -29,7 +30,7 @@ use Tests\TestCase;
  */
 class WritingToolsTest extends TestCase
 {
-    use FakeUploads, MakesApiContent, RefreshDatabase, SpeaksMcp, UsesStarDust;
+    use CrossSite, FakeUploads, MakesApiContent, RefreshDatabase, SpeaksMcp, UsesStarDust;
 
     private const DRAFTS = [Ability::ENTRIES_VIEW, Ability::ENTRIES_CREATE, Ability::ENTRIES_UPDATE, Ability::ENTRIES_TRASH];
 
@@ -261,6 +262,36 @@ class WritingToolsTest extends TestCase
 
         // Another app has its own count.
         $this->assertArrayHasKey('site_content', $this->use($this->keyFor([$this->orders->id => self::DRAFTS]), 'create_entry', ['model' => 'orders', 'fields' => ['buyer' => 'four']]));
+    }
+
+    public function test_an_app_describes_a_picture_that_has_no_alt_text()
+    {
+        $token = $this->keyFor([], [Ability::MEDIA_VIEW, Ability::MEDIA_UPDATE]);
+        $photo = $this->photo();
+        $photo->update(['alt' => null]);
+
+        $this->assertSame([null], array_column($this->use($token, 'find_files')['site_content'], 'alt'));
+        $answer = $this->use($token, 'update_file', ['id' => $photo->uuid, 'alt' => ' An oven full of bread ']);
+        $this->assertSame([$photo->uuid, 'An oven full of bread'], [$answer['site_content']['id'], $answer['site_content']['alt']]);
+        $this->assertSame('An oven full of bread', $photo->refresh()->alt);
+        $this->assertSame(['update_file'], AiAppSave::query()->where('file_id', $photo->uuid)->pluck('tool')->all());
+
+        $this->assertNull($this->use($token, 'update_file', ['id' => $photo->uuid, 'alt' => ''])['site_content']['alt']);
+        $this->assertToolRefused($this->use($token, 'update_file', ['id' => $photo->uuid, 'alt' => str_repeat('é', 1001)]), 'request_malformed', '/arguments/alt');
+        $this->assertToolRefused($this->use($token, 'update_file', ['id' => (string) Str::uuid(), 'alt' => 'x']), 'file_not_found', '/arguments/id');
+
+        $looks = $this->keyFor([], [Ability::MEDIA_VIEW, Ability::MEDIA_UPLOAD]);
+        $refused = $this->use($looks, 'update_file', ['id' => $photo->uuid, 'alt' => 'Changed']);
+        $this->assertToolRefused($refused, 'permission_denied');
+        $this->assertSame(['permission' => 'edit_files'], $refused['details']);
+
+        // A key of another site finds no such file.
+        $there = $this->makeSite('other.example');
+        $this->asSite($there);
+        app(AiAppsSwitch::class)->set(true);
+        $theirs = $this->keyFor([], [Ability::MEDIA_UPDATE]);
+        $this->assertToolRefused($this->tool($theirs, 'update_file', ['id' => $photo->uuid, 'alt' => 'Theirs'], 'https://other.example'), 'file_not_found', '/arguments/id');
+        $this->assertNull(File::withoutGlobalScopes()->whereKey($photo->id)->value('alt'));
     }
 
     public function test_a_file_comes_from_a_public_address_and_nowhere_else()

@@ -78,6 +78,7 @@ const did: Record<string, string> = {
     propose_change: 'Suggested a change to',
     trash_entry: 'Moved to the trash',
     add_file_from_address: 'Added a file from a web address',
+    update_file: 'Set the alt text of a file',
 };
 
 const full = (iso: string | null) =>
