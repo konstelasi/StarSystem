@@ -248,7 +248,7 @@ class EntryController extends Controller
         $query = $list->read($model, $request->query(), $this->links->hiddenKeys($model, $this->user($request)));
 
         try {
-            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match);
+            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order);
         } catch (InvalidCursorException) {
             abort(404);
         }
@@ -290,6 +290,8 @@ class EntryController extends Controller
                 'can' => $this->can($request, $model, $entry),
             ])->values()),
             'mine' => $mine,
+            'sort' => $query->sort,
+            'sortable' => $query->sortable,
             'filters' => [
                 'fields' => $query->fields,
                 'values' => (object) $query->values,

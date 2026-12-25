@@ -13,6 +13,7 @@ import DeleteEntryDialog from '@/components/entries/DeleteEntryDialog.vue';
 import EntryListFilters from '@/components/entries/EntryListFilters.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SortButton from '@/components/SortButton.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -63,6 +64,10 @@ const props = defineProps<{
     /** Whether the list is only the signed-in account's own entries. */
     mine: boolean;
     filters: EntryFilters;
+    /** A field or `created_at`, with a minus in front for descending. */
+    sort: string;
+    /** The keys of the fields the list can be ordered by. */
+    sortable: string[];
     nextCursor: string | null;
     /** How long an entry stays in the trash before it is deleted for good. */
     trashDays: number;
@@ -94,15 +99,20 @@ function loadMore() {
     });
 }
 
-/** Reads the list again, with what it is narrowed by kept in its address. */
+/** The order a list has when its address names none. */
+const NEWEST = '-created_at';
+
+/** Reads the list again, with its filters and order kept in its address. */
 function show(next: {
     mine?: boolean;
     values?: FilterValues;
     state?: string | null;
+    sort?: string;
 }) {
     const mine = next.mine ?? props.mine;
     const values = next.values ?? props.filters.values;
     const state = next.state === undefined ? props.filters.state : next.state;
+    const sort = next.sort ?? props.sort;
 
     router.get(
         (inTrash.value ? trash(props.model.id) : index(props.model.id)).url,
@@ -110,6 +120,7 @@ function show(next: {
             ...(mine ? { mine: 1 } : {}),
             ...(state ? { state } : {}),
             ...(Object.keys(values).length ? { f: values } : {}),
+            ...(sort === NEWEST ? {} : { sort }),
         },
         { preserveScroll: true, preserveState: true, replace: true },
     );
@@ -248,6 +259,15 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                 :filters="filters"
                 @apply="(values, state) => show({ values, state })"
             />
+            <!-- The trash has no creation column to click back to. -->
+            <Button
+                v-if="inTrash && sort !== NEWEST"
+                size="sm"
+                variant="ghost"
+                @click="show({ sort: NEWEST })"
+            >
+                Newest first
+            </Button>
         </div>
 
         <Card v-if="!hasFields && !inTrash">
@@ -317,11 +337,25 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                             class="px-4 py-2"
                             :class="{ 'max-sm:hidden': position > 0 }"
                         >
-                            {{ column.label }}
+                            <SortButton
+                                v-if="sortable.includes(column.key)"
+                                :label="column.label"
+                                :column="column.key"
+                                :sort="sort"
+                                @sort="(value) => show({ sort: value })"
+                            />
+                            <template v-else>{{ column.label }}</template>
                         </th>
                         <th class="px-4 py-2 max-md:hidden">Made by</th>
                         <th class="px-4 py-2 max-sm:hidden">
-                            {{ inTrash ? 'Trashed' : 'Created' }}
+                            <template v-if="inTrash">Trashed</template>
+                            <SortButton
+                                v-else
+                                label="Created"
+                                column="created_at"
+                                :sort="sort"
+                                @sort="(value) => show({ sort: value })"
+                            />
                         </th>
                         <th class="px-4 py-2"></th>
                     </tr>

@@ -81,6 +81,14 @@ class EntryListTest extends TestCase
         $this->list($user, $model, ['state' => 'draft'])->assertInertia(fn (Assert $page) => $page
             ->where('filters.state', 'draft')
             ->where('filters.hasState', true));
+
+        $shows(['sort' => 'created_at'], [$soup, $cake, $tea]);
+        $shows(['sort' => 'price'], [$tea, $soup, $cake]);
+        $shows(['sort' => '-price'], [$cake, $soup, $tea]);
+        $shows(['sort' => 'title', 'f' => ['kind' => 'sweet']], [$cake, $tea]);
+        // An entry with no value is still listed.
+        $shows(['sort' => '-served'], [$cake, $soup, $tea]);
+        $shows(['sort' => 'gone'], [$tea, $cake, $soup]);
     }
 
     /**
