@@ -340,6 +340,7 @@ final class WritingTools
     private function gathered(SchemaModel $model, int $id, array $texts): array
     {
         $changed = [];
+        $lists = [];
         $stored = null;
 
         foreach ($texts as $name => $text) {
@@ -353,10 +354,10 @@ final class WritingTools
 
             ['field' => $field, 'id' => $block, 'key' => $key] = $inside;
             $stored ??= $this->entries->get($model, $id)->fields ?? throw Refusal::entryNotFound();
-            $changed[$field] = $this->blockTexts->put($changed[$field] ?? $this->blockTexts->written($stored[$field] ?? null), $block, $key, $text);
+            $lists[$field] = $this->blockTexts->put($lists[$field] ?? $this->blockTexts->written($stored[$field] ?? null), $block, $key, $text);
         }
 
-        return $changed;
+        return [...$changed, ...$lists];
     }
 
     /**

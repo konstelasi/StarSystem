@@ -121,8 +121,11 @@ final class BlockTexts
     {
         $texts = $this->flatten($model, $fields);
         $place = function (array $fields, string $name, string $text): array {
-            ['field' => $field, 'id' => $id, 'key' => $key] = (array) self::split($name);
-            $fields[$field] = $this->put($fields[$field], $id, $key, $text);
+            $at = self::split($name);
+
+            if ($at !== null) {
+                $fields[$at['field']] = $this->put((array) $fields[$at['field']], $at['id'], $at['key'], $text);
+            }
 
             return $fields;
         };

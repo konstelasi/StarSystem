@@ -88,7 +88,7 @@ final class Texts
 
         // The longest gives way first, so a title isn't cut for a long body.
         while ($size > self::MOST - 2000 && $shown !== [] && max($shown) > 100) {
-            $longest = array_search(max($shown), $shown, true);
+            $longest = array_keys($shown, max($shown), true)[0];
             $size -= self::size($part($longest));
             $shown[$longest] = intdiv($shown[$longest] * 3, 4);
             $size += self::size($part($longest));
