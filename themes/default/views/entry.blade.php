@@ -2,4 +2,5 @@
 
 @section('content')
     @include('theme::partials.entry')
+    {{ $contact }}
 @endsection

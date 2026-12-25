@@ -9,6 +9,7 @@ use App\Sites\CurrentSite;
 use App\StarDust\DailyJobs;
 use App\StarDust\TickPause;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\Concerns\CrossSite;
 use Tests\TestCase;
 
@@ -42,8 +43,10 @@ class DailyJobsTest extends TestCase
         config(['stardust.tick.secret' => 'correct-horse']);
         $this->expiredRow();
 
-        // One job per call, so more calls than there are jobs.
-        for ($i = 0; $i < 5; $i++) {
+        // One job per call, so more calls than there are jobs, and more than
+        // the address takes in a minute.
+        $this->withoutMiddleware(ThrottleRequests::class);
+        for ($i = 0; $i < 10; $i++) {
             $this->get('/_system/tick?key=correct-horse')->assertOk();
         }
 
@@ -55,7 +58,7 @@ class DailyJobsTest extends TestCase
         $this->travelTo(now()->setTime(10, 5));
         $this->expiredRow();
 
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < 10; $i++) {
             $this->artisan('schedule:run')->assertSuccessful();
         }
 

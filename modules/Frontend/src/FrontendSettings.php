@@ -103,6 +103,21 @@ class FrontendSettings
         return ($this->saved()['search'] ?? true) !== false;
     }
 
+    /**
+     * The contact form: the address of the page at the root that shows it, the
+     * address new messages are emailed to and a sentence under the form. Each
+     * is empty when nobody has set it, and with no page there is no form.
+     *
+     * @return array{page: string, email: string, note: string}
+     */
+    public function contact(): array
+    {
+        $saved = $this->saved()['contact'] ?? null;
+        $text = fn (string $key): string => is_array($saved) && is_string($saved[$key] ?? null) ? $saved[$key] : '';
+
+        return ['page' => $text('page'), 'email' => $text('email'), 'note' => $text('note')];
+    }
+
     public function business(): Business
     {
         return Business::fromStored($this->saved()['business'] ?? null);
@@ -247,7 +262,7 @@ class FrontendSettings
      * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
-     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, logo?: string|null, color?: string|null}  $choices  The rest of the page. What is left out stays as it is.
+     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, contact?: array{page: string, email: string, note: string}, logo?: string|null, color?: string|null}  $choices  The rest of the page. What is left out stays as it is.
      *
      * @throws InvalidFrontendSettings
      */
