@@ -399,7 +399,7 @@ const sentence = (row: Row) =>
                                 mailConfigured
                                     ? 'We email them a link to choose a new password.'
                                     : member.elsewhere
-                                      ? "Email isn't set up here, and they belong to another site too, so only they can reset their password. They can use Forgot password on the sign-in page."
+                                      ? "Email isn't set up here, and they belong to another site too, so a link can't be made for them until it is."
                                       : "Email isn't set up here, so you get a link to pass on yourself."
                             }}
                         </p>

@@ -54,6 +54,8 @@ MAIL_FROM_NAME="${APP_NAME}"
 
 `MAIL_SCHEME=smtps` goes with port 465, where the connection is encrypted from the first byte. A host on port 587 that upgrades the connection itself takes `MAIL_SCHEME=null`. Use the login address as `MAIL_FROM_ADDRESS`, because many hosts refuse mail sent from any other.
 
+If you forget the owner's password on an install without mail, ask for a link on the sign-in page and open the newest entry in `storage/logs/laravel.log`. The link works for 60 minutes. This needs `LOG_LEVEL=debug`, which is the default.
+
 ## Testing and checks
 
 The suite needs a real MariaDB or MySQL server. `phpunit.xml` points at MariaDB on `127.0.0.1:33110` by default, and overriding the port runs the same suite against MySQL.

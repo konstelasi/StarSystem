@@ -12,12 +12,14 @@ import { email } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Forgot password',
-        description: 'Enter your email to receive a password reset link',
+        description: 'Enter your email to get a password reset link',
     },
 });
 
 defineProps<{
     status?: string;
+    /** Mail works, so the link can reach an inbox. */
+    mailConfigured: boolean;
 }>();
 </script>
 
@@ -32,6 +34,13 @@ defineProps<{
     </div>
 
     <div class="space-y-6">
+        <p v-if="!mailConfigured" class="text-sm text-muted-foreground">
+            Email isn't set up on this install, so no link can reach your inbox.
+            Ask an Administrator to make one for you on the Users page. If you
+            run this install, ask for the link here and read it in
+            <code>storage/logs/laravel.log</code>.
+        </p>
+
         <Form v-bind="email.form()" v-slot="{ errors, processing }">
             <div class="grid gap-2">
                 <Label for="email">Email address</Label>
@@ -53,7 +62,11 @@ defineProps<{
                     data-test="email-password-reset-link-button"
                 >
                     <Spinner v-if="processing" />
-                    Email password reset link
+                    {{
+                        mailConfigured
+                            ? 'Email password reset link'
+                            : 'Make a password reset link'
+                    }}
                 </Button>
             </div>
         </Form>

@@ -24,7 +24,7 @@ use Throwable;
  * once to the administrator to pass on, but only for an account that
  * belongs to this site alone. An account with access elsewhere may hold a
  * higher role there, and an administrator here must not be able to take
- * it over. That account's holder can use "Forgot password" themselves.
+ * it over. A link for that account waits until email is set up.
  */
 class PasswordResetLinkController extends Controller
 {
@@ -44,7 +44,7 @@ class PasswordResetLinkController extends Controller
         $mail = MailSetup::configured();
 
         if (! $mail && $this->access->belongsToOtherSites($user)) {
-            return $this->refuse("{$user->name} also belongs to another site, and email isn't set up here to send the link to them. They can use \"Forgot password\" on the sign-in page.");
+            return $this->refuse("{$user->name} also belongs to another site, and email isn't set up here to send the link to them. Ask the install owner to set up email first.");
         }
 
         $token = Password::broker()->createToken($user);

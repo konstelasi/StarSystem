@@ -2,6 +2,7 @@
 
 namespace App\Http\Responses;
 
+use App\Mail\MailSetup;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +20,10 @@ class PasswordResetLinkRequested implements Responsable
     public function toResponse($request): JsonResponse|RedirectResponse
     {
         $minutes = config()->integer('auth.passwords.users.expire');
-        $message = "If that address has an account, a link to choose a new password is on its way. It works for {$minutes} minutes.";
+        // Without mail the link only reaches the log file.
+        $message = MailSetup::configured()
+            ? "If that address has an account, a link to choose a new password is on its way. It works for {$minutes} minutes."
+            : "If that address has an account, its link is now in this install's log file. It works for {$minutes} minutes.";
 
         return $request->wantsJson()
             ? new JsonResponse(['message' => $message])
