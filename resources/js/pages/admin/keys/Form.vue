@@ -19,7 +19,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { keyPresets } from '@/lib/keyPresets';
+import { keyPresets, presetFor } from '@/lib/keyPresets';
 import { create, edit, index, show, store, update } from '@/routes/admin/keys';
 import type { ModelAbilityRow, ModelChoice, RoleAbility } from '@/types/roles';
 
@@ -84,8 +84,6 @@ function togglePresetModel(id: number, on: boolean) {
 
 /** Ticks the set for the chosen models, leaving out what this person can't give. */
 function fillIn() {
-    const wanted =
-        keyPresets.find((set) => set.id === preset.value)?.abilities ?? [];
     const next = { ...form.models };
 
     for (const model of props.models) {
@@ -93,13 +91,7 @@ function fillIn() {
             continue;
         }
 
-        const given = wanted
-            .map((key) => {
-                const own = props.modelRows.find((row) => row.key === key)?.own;
-
-                return model.held.includes(key) ? key : (own?.key ?? key);
-            })
-            .filter((key) => model.held.includes(key));
+        const given = presetFor(preset.value, model, props.modelRows);
 
         if (given.length > 0) {
             next[model.id] = given;

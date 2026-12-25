@@ -124,7 +124,11 @@ final class ApiBody
         return str_starts_with(strtolower((string) $request->headers->get('Content-Type')), 'multipart/form-data');
     }
 
-    private static function plain(mixed $value): mixed
+    /**
+     * A decoded value with its objects as arrays. An empty object stays one,
+     * since it would look like an empty list.
+     */
+    public static function plain(mixed $value): mixed
     {
         if ($value instanceof stdClass) {
             $value = get_object_vars($value);

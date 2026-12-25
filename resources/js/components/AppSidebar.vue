@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     Activity,
     Blocks,
+    Bot,
     Download,
     Eye,
     FileInput,
@@ -46,6 +47,7 @@ import {
     updates,
 } from '@/routes/admin';
 import { show as aiHelp } from '@/routes/admin/ai';
+import { index as aiApps } from '@/routes/admin/ai-apps';
 import { index as imports } from '@/routes/admin/import';
 import { index as keys } from '@/routes/admin/keys';
 import { index as models } from '@/routes/admin/models';
@@ -189,6 +191,12 @@ const groups = computed<NavGroup[]>(() => {
                     icon: KeyRound,
                     ability: 'keys.view',
                     matchPrefix: true,
+                },
+                {
+                    title: 'AI apps',
+                    href: aiApps(),
+                    icon: Bot,
+                    ability: 'keys.view',
                 },
                 {
                     title: 'AI help',

@@ -79,6 +79,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | AI apps
+    |--------------------------------------------------------------------------
+    |
+    | How often one connected AI app may save something, in a minute and in 24
+    | hours. An app that lost its way then stops before it has touched every
+    | entry of a site.
+    |
+    */
+
+    'ai_apps' => [
+        'saves_per_minute' => (int) env('STARSYSTEM_AI_APPS_SAVES_PER_MINUTE', 30),
+        'saves_per_day' => (int) env('STARSYSTEM_AI_APPS_SAVES_PER_DAY', 500),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Activity log
     |--------------------------------------------------------------------------
     |

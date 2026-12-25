@@ -21,6 +21,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $user_id
  * @property int $role_id
  * @property string $name
+ * @property string|null $ai_app_id
+ * @property string|null $ai_app_name
+ * @property CarbonImmutable|null $ai_app_connected_at
  * @property int|null $created_by
  * @property CarbonImmutable|null $expires_at
  * @property CarbonImmutable|null $revoked_at
@@ -40,6 +43,7 @@ class ApiKey extends Model
         return [
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'ai_app_connected_at' => 'datetime',
         ];
     }
 

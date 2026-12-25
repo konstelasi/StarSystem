@@ -5,8 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Access\Ability;
 use App\Access\KeyAbility;
 use App\Access\SiteAccess;
+use App\AiApps\SignIn\ClientDocument;
+use App\AiApps\Tools\SaveLog;
 use App\Api\ApiKeys;
+use App\Api\KeyChoices;
 use App\Http\Controllers\Controller;
+use App\Models\AiAppSave;
 use App\Models\ApiKey;
 use App\Models\ApiKeySecret;
 use App\Models\SchemaModel;
@@ -44,6 +48,8 @@ class ApiKeyController extends Controller
 
     public function __construct(
         private readonly ApiKeys $keys,
+        private readonly KeyChoices $choices,
+        private readonly SaveLog $saves,
         private readonly SiteAccess $access,
         private readonly CurrentSite $site,
     ) {}
@@ -95,6 +101,7 @@ class ApiKeyController extends Controller
                 'may' => KeyAbility::sentences($grants[$id], $label),
             ])->values(),
             'files' => KeyAbility::sentences($key->role->abilities()),
+            'saves' => $this->saves($key),
             // Someone who lacks part of what it holds may only look and revoke.
             'changeable' => $this->keys->mayChange($this->actor($request), $key),
         ]);
@@ -149,6 +156,25 @@ class ApiKeyController extends Controller
         return to_route('admin.keys.show', $key);
     }
 
+    /**
+     * What AI apps saved with the key lately. It names an entry by its model
+     * and number, since the rows keep nothing of what was written.
+     *
+     * @return list<array{tool: string, model: array{id: int, label: string}|null, entry: int|null, at: string}>
+     */
+    private function saves(ApiKey $key): array
+    {
+        $saves = $this->saves->latest($key);
+        $labels = SchemaModel::query()->whereIn('id', array_filter(array_map(fn (AiAppSave $save) => $save->model_id, $saves)))->pluck('label', 'id');
+
+        return array_map(fn (AiAppSave $save) => [
+            'tool' => $save->tool,
+            'model' => isset($labels[$save->model_id]) ? ['id' => (int) $save->model_id, 'label' => $labels[$save->model_id]] : null,
+            'entry' => $save->entry_id,
+            'at' => $save->created_at->toIso8601String(),
+        ], $saves);
+    }
+
     private function actor(Request $request): User
     {
         /** @var User $actor */
@@ -177,6 +203,8 @@ class ApiKeyController extends Controller
             'lastUsedAt' => $key->secrets->max('last_used_at')?->toIso8601String(),
             'expiresAt' => $key->expires_at?->toIso8601String(),
             'revokedAt' => $key->revoked_at?->toIso8601String(),
+            // The host of the AI app it was made for, when somebody connected one by signing in.
+            'connectedFrom' => $key->ai_app_id === null ? null : ClientDocument::hostOf($key->ai_app_id),
             // The secret before this one, while both work.
             'old' => $leaving === null ? null : ['endsIn' => $leaving->last_four, 'until' => $leaving->expires_at?->toIso8601String()],
         ];
@@ -216,7 +244,6 @@ class ApiKeyController extends Controller
     private function form(Request $request, ?ApiKey $key): Response
     {
         $actor = $this->actor($request);
-        $files = $this->keys->givable($actor);
 
         return Inertia::render('admin/keys/Form', [
             'apiKey' => $key === null ? null : [
@@ -224,57 +251,14 @@ class ApiKeyController extends Controller
                 'name' => $key->name,
                 'expires_on' => $key->expires_at?->format('Y-m-d'),
             ],
-            'files' => collect(KeyAbility::files())->map(fn (string $label, string $ability) => [
-                'key' => $ability,
-                'label' => $label,
-                'held' => in_array($ability, $files, true),
-            ])->values(),
+            'files' => $this->choices->files($actor),
             'filesSelected' => $key?->role->abilities() ?? [],
-            'models' => SchemaModel::query()->where('status', SchemaModel::ACTIVE)->orderBy('group')->orderBy('label')->get(['id', 'label', 'group'])
-                ->map(fn (SchemaModel $model) => [
-                    'id' => $model->id,
-                    'label' => $model->label,
-                    'group' => $model->group,
-                    'held' => $this->keys->givable($actor, $model->id),
-                ])->values(),
-            'modelRows' => $this->modelRows(),
+            'models' => $this->choices->models($actor),
+            'modelRows' => $this->choices->rows(),
             // An object, so a key with none stays `{}` in JSON.
             'modelSelected' => (object) ($key?->role->modelAbilities() ?? []),
             'today' => now()->format('Y-m-d'),
         ]);
-    }
-
-    /**
-     * The permissions a key can hold on a model, one row each. One with a
-     * narrower form carries it as `own`, and the form offers None, that or All.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function modelRows(): array
-    {
-        $labels = KeyAbility::entries();
-        $narrower = KeyAbility::narrower();
-        $rows = [];
-
-        foreach (array_diff_key($labels, array_flip($narrower)) as $ability => $label) {
-            $row = ['key' => $ability, 'label' => $label];
-
-            if (isset($narrower[$ability])) {
-                $row['own'] = ['key' => $narrower[$ability], 'label' => $labels[$narrower[$ability]]];
-                $row['choices'] = $ability === Ability::ENTRIES_VIEW
-                    ? ['own' => 'Published only', 'all' => 'All, drafts too']
-                    : ['own' => 'Only what it created', 'all' => 'Any entry'];
-            }
-
-            if ($ability === Ability::ENTRIES_PUBLISH) {
-                $row['needs'] = KeyAbility::WRITING;
-                $row['hint'] = 'Without this the key can change drafts only, and what it creates or restores is a draft until a person publishes it.';
-            }
-
-            $rows[] = $row;
-        }
-
-        return $rows;
     }
 
     /**
@@ -295,7 +279,7 @@ class ApiKeyController extends Controller
         ], ['name.unique' => 'Another key of this site has this name. Pick one that tells them apart.']);
 
         $files = array_values(array_unique($data['files']));
-        $models = $this->models($data['models']);
+        $models = $this->choices->ticked($data['models']);
 
         if ($files === [] && $models === []) {
             throw ValidationException::withMessages(['models' => 'Give the key at least one permission.']);
@@ -311,32 +295,6 @@ class ApiKeyController extends Controller
             'models' => $models,
             'expires_at' => $this->expiry($data['expires_on'], $key),
         ];
-    }
-
-    /**
-     * @param  array<int|string, list<string>>  $asked
-     * @return array<int, list<string>>
-     */
-    private function models(array $asked): array
-    {
-        $known = SchemaModel::query()->where('status', SchemaModel::ACTIVE)->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $models = [];
-
-        foreach ($asked as $id => $abilities) {
-            $abilities = KeyAbility::tidy($abilities);
-
-            if ($abilities === []) {
-                continue;
-            }
-
-            if (! ctype_digit((string) $id) || ! in_array((int) $id, $known, true)) {
-                throw ValidationException::withMessages(['models' => 'One of those models is not on this site.']);
-            }
-
-            $models[(int) $id] = $abilities;
-        }
-
-        return $models;
     }
 
     /**

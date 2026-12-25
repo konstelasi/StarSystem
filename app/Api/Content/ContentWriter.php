@@ -121,14 +121,19 @@ final class ContentWriter
     }
 
     /**
+     * @param  int|null  $version  The version the caller last read, or null to trash whatever happened since.
      * @return array{data: array<string, mixed>}
      */
-    public function trash(ApiCaller $caller, string $name, int $id): array
+    public function trash(ApiCaller $caller, string $name, int $id, ?int $version = null): array
     {
         [$view, $model, $by] = $this->open($caller, $name, Ability::ENTRIES_TRASH);
         $entry = $this->entry($view, $model, $id, Ability::ENTRIES_TRASH);
 
         if (! $this->entries->isTrashed($entry)) {
+            if ($version !== null && $version !== $this->entries->version($entry)) {
+                throw $this->conflict($view, $model, $entry);
+            }
+
             $this->saved(fn () => $this->entries->trash($model, $entry, $by->id));
         }
 

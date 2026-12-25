@@ -33,9 +33,10 @@ final class ContentFiles
      * One page of files, newest first.
      *
      * @param  array<string, mixed>  $query  Any of NAMES, as an app would send them.
+     * @param  string|null  $text  Part of a name or a description. The HTTP addresses don't offer it.
      * @return array{data: list<array<string, mixed>>, next_cursor: string|null}
      */
-    public function list(ApiCaller $caller, array $query = []): array
+    public function list(ApiCaller $caller, array $query = [], ?string $text = null): array
     {
         $this->expect($caller, Ability::MEDIA_VIEW);
 
@@ -53,7 +54,7 @@ final class ContentFiles
             throw Refusal::query('kind', 'kind is one of '.implode(', ', FileKind::ALL).'.');
         }
 
-        $list = (string) json_encode(['files', $folder, $kind]);
+        $list = (string) json_encode(['files', $folder, $kind, ...($text === null ? [] : [$text])]);
         $files = File::query()->orderByDesc('id');
 
         if (isset($query['cursor'])) {
@@ -69,6 +70,11 @@ final class ContentFiles
 
         if ($kind !== null) {
             FileKind::constrain($files, [$kind]);
+        }
+
+        if ($text !== null) {
+            $like = '%'.addcslashes($text, '\\%_').'%';
+            $files->where(fn ($either) => $either->where('original_name', 'like', $like)->orWhere('alt', 'like', $like));
         }
 
         // One more than asked for tells whether there is another page.

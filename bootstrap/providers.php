@@ -3,6 +3,7 @@
 use App\Access\AccessServiceProvider;
 use App\Activity\ActivityServiceProvider;
 use App\Ai\AiServiceProvider;
+use App\AiApps\AiAppsServiceProvider;
 use App\Api\ApiServiceProvider;
 use App\Files\FilesServiceProvider;
 use App\Frontend\FrontendServiceProvider;
@@ -31,6 +32,7 @@ return [
     DistributionServiceProvider::class,
     BuilderServiceProvider::class,
     EntriesServiceProvider::class,
+    AiAppsServiceProvider::class,
     PublicAccessServiceProvider::class,
     AiServiceProvider::class,
     ApiServiceProvider::class,
