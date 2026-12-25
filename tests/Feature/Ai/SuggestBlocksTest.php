@@ -4,9 +4,16 @@ namespace Tests\Feature\Ai;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Blocks\BlockField;
+use App\Blocks\BlockType;
+use App\Blocks\BlockTypeRegistry;
+use App\Blocks\BlockTypes;
+use App\Hooks\HookRegistry;
+use App\Hooks\Owner;
 use App\Models\Role;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\Site;
 use App\Models\SiteUser;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
@@ -140,6 +147,54 @@ class SuggestBlocksTest extends TestCase
 
         $data = json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true);
         $this->assertSame(['text', 'quote'], array_column($data['blocks'], 'type'));
+    }
+
+    public function test_a_type_this_site_is_not_offered_is_neither_asked_for_nor_taken()
+    {
+        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop', ['block_type']), fn () => app(BlockTypes::class)->add('shop.offer', new class extends BlockType
+        {
+            public function key(): string
+            {
+                return 'shop.offer';
+            }
+
+            public function label(): string
+            {
+                return 'Offer';
+            }
+
+            public function description(): string
+            {
+                return 'One thing that is for sale.';
+            }
+
+            public function icon(): string
+            {
+                return 'blocks';
+            }
+
+            public function fields(): array
+            {
+                return [new BlockField('name', 'Name', 'text')];
+            }
+
+            public function offered(Site $site): bool
+            {
+                return false;
+            }
+        }));
+        $this->app->forgetInstance(BlockTypeRegistry::class);
+        $this->answers([
+            $this->block('shop.offer', ['name' => 'Bread']),
+            $this->block('text', ['body' => '<p>Bread.</p>']),
+        ]);
+
+        $this->ask($this->field())->assertOk()
+            ->assertJsonCount(1, 'blocks')
+            ->assertJsonPath('blocks.0.type', 'text');
+
+        $data = json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true);
+        $this->assertNotContains('shop.offer', array_column($data['blocks'], 'type'));
     }
 
     public function test_html_loses_pictures_scripts_and_links_the_request_does_not_name()

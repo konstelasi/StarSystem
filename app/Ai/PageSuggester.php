@@ -9,6 +9,7 @@ use App\Blocks\BlockType;
 use App\Blocks\BlockTypeRegistry;
 use App\Entries\HtmlCleaner;
 use App\Models\SchemaField;
+use App\Sites\CurrentSite;
 use Illuminate\Support\Str;
 
 /**
@@ -16,7 +17,7 @@ use Illuminate\Support\Str;
  *
  * Only texts are asked for. The model has seen no picture, so the person
  * chooses those. Each block and value in the answer is checked against the
- * types the field allows, and nothing is saved here.
+ * types that may be added to the field on this site, and nothing is saved here.
  */
 class PageSuggester
 {
@@ -27,6 +28,7 @@ class PageSuggester
     public function __construct(
         private readonly Assistant $assistant,
         private readonly BlockTypeRegistry $types,
+        private readonly CurrentSite $site,
         private readonly HtmlCleaner $cleaner,
     ) {}
 
@@ -72,7 +74,8 @@ class PageSuggester
     }
 
     /**
-     * The types that may be added to this field and have a text to write.
+     * The types that may be added to this field on this site and have a text
+     * to write.
      *
      * @return array<string, BlockType>
      */
@@ -81,7 +84,7 @@ class PageSuggester
         $allowed = array_filter((array) ($field->settings['allowed'] ?? []), is_string(...));
 
         return array_filter(
-            $this->types->all(),
+            $this->types->offered($this->site->get()),
             fn (BlockType $type) => ($allowed === [] || in_array($type->key(), $allowed, true)) && $this->texts($type) !== [],
         );
     }
