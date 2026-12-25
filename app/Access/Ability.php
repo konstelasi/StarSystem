@@ -91,6 +91,8 @@ final class Ability
 
     public const ACTIVITY_VIEW = 'activity.view';
 
+    public const IMPORT_RUN = 'import.run';
+
     /**
      * The form of an ability that covers only the entries the account
      * created, for each ability that has one. Holding the full ability covers
@@ -164,6 +166,7 @@ final class Ability
             'System' => [
                 self::HEALTH_VIEW => 'See the Health page',
                 self::ACTIVITY_VIEW => 'See the activity log',
+                self::IMPORT_RUN => 'Import from WordPress',
             ],
         ];
     }

@@ -75,6 +75,12 @@ final class ActivityAction
 
     public const ACCOUNT_DELETED = 'account.deleted';
 
+    public const IMPORT_STARTED = 'import.started';
+
+    public const IMPORT_FINISHED = 'import.finished';
+
+    public const IMPORT_UNDONE = 'import.undone';
+
     /**
      * The actions by area, each with its label.
      *
@@ -119,6 +125,11 @@ final class ActivityAction
                 self::MODEL_MADE_PUBLIC => 'Opened a model to everyone',
                 self::MODEL_MADE_PRIVATE => 'Made a model private',
                 self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
+            ],
+            'Import' => [
+                self::IMPORT_STARTED => 'Started an import from WordPress',
+                self::IMPORT_FINISHED => 'Finished an import from WordPress',
+                self::IMPORT_UNDONE => 'Undid an import from WordPress',
             ],
             'Account' => [
                 self::ACCOUNT_UPDATED => 'Changed their profile',
