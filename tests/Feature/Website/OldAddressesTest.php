@@ -69,7 +69,7 @@ class OldAddressesTest extends TestCase
         $this->assertStringContainsString('max-age=0', (string) $moved->headers->get('Cache-Control'));
         $this->assertStringContainsString('must-revalidate', (string) $moved->headers->get('Cache-Control'));
         $this->assertSame([], $moved->headers->getCookies());
-        $this->leadsTo('/story.md', '/about');
+        $this->leadsTo('/story.md', '/about.md');
 
         // Renamed again, the first address goes straight to the last.
         $rename($pages, $story, 'who');
@@ -115,6 +115,10 @@ class OldAddressesTest extends TestCase
         $this->leadsTo('/who', '/blog/hello');
         $this->visit('/shop?a=1')->assertStatus(301)->assertHeader('Location', 'https://shop.example.com/?a=1#open');
         $this->visit('/blog/twin')->assertOk();
+
+        // Asked for as Markdown, a page here stays Markdown. Another website has no such version.
+        $this->leadsTo('/who.md', '/blog/hello.md');
+        $this->visit('/shop.md')->assertStatus(301)->assertHeader('Location', 'https://shop.example.com/#open');
 
         // A page that is found asks nothing about old addresses.
         $asked = [];

@@ -9,6 +9,7 @@ use Illuminate\Http\Response;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\MainAddress;
 use Modules\Frontend\OldAddresses;
 use Modules\Frontend\PageRenderer;
 
@@ -28,6 +29,7 @@ class FrontendController extends Controller
         private readonly FrontendSettings $settings,
         private readonly AddressConflicts $conflicts,
         private readonly OldAddresses $oldAddresses,
+        private readonly MainAddress $mainAddress,
     ) {}
 
     public function home(Request $request): Response
@@ -68,7 +70,7 @@ class FrontendController extends Controller
         // A page that exists always wins, so old addresses are asked about
         // only when there is none.
         if (! $match->found() && ($address = $this->oldAddresses->leadsTo($page ?? $path)) !== null) {
-            return $this->movedTo($request, $address, $headers);
+            return $this->movedTo($request, $page === null ? $address : $this->markdownAt($address), $headers);
         }
 
         if ($match->found() && ($page !== null || ($offered && $this->prefersMarkdown($request)))) {
@@ -95,6 +97,23 @@ class FrontendController extends Controller
         }
 
         return response('', 301, [...$headers, 'Location' => $fragment === null ? $address : "{$address}#{$fragment}"]);
+    }
+
+    /**
+     * The Markdown version of where an old address leads. A line the owner
+     * wrote may name another website, a file or a place on a page, which have
+     * none, so those are kept as they are.
+     */
+    private function markdownAt(string $address): string
+    {
+        $plain = strpbrk($address, '?#') === false && ! str_ends_with($address, '.md');
+        $path = $plain ? $this->oldAddresses->ownPath($address) : null;
+
+        if ($path === null || ! $this->router->resolve($path)->found()) {
+            return $address;
+        }
+
+        return $path === '' ? $this->mainAddress->to('index.md') : $this->mainAddress->markdown(rtrim($address, '/'));
     }
 
     /**
