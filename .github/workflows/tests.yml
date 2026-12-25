@@ -54,6 +54,9 @@ jobs:
       DB_DATABASE: starsystem_testing
       DB_USERNAME: starsystem
       DB_PASSWORD: secret
+      # No module is switched on by the migrations, so every test starts
+      # without one.
+      STARSYSTEM_ENABLE_BUNDLED: false
 
     steps:
       - name: Checkout code

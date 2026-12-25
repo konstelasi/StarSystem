@@ -2,6 +2,7 @@
 
 use App\Access\AccessServiceProvider;
 use App\Activity\ActivityServiceProvider;
+use App\Ai\AiServiceProvider;
 use App\Files\FilesServiceProvider;
 use App\Frontend\FrontendServiceProvider;
 use App\Hooks\HooksServiceProvider;
@@ -11,6 +12,8 @@ use App\Providers\BuilderServiceProvider;
 use App\Providers\DistributionServiceProvider;
 use App\Providers\EntriesServiceProvider;
 use App\Providers\FortifyServiceProvider;
+use App\Providers\ImportServiceProvider;
+use App\PublicAccess\PublicAccessServiceProvider;
 use App\Schema\SchemaServiceProvider;
 use App\StarDust\StarDustServiceProvider;
 
@@ -27,5 +30,8 @@ return [
     DistributionServiceProvider::class,
     BuilderServiceProvider::class,
     EntriesServiceProvider::class,
+    PublicAccessServiceProvider::class,
+    AiServiceProvider::class,
     FrontendServiceProvider::class,
+    ImportServiceProvider::class,
 ];

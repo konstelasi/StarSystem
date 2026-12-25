@@ -5,6 +5,7 @@ namespace Tests\Feature\Frontend;
 use App\Frontend\FrontendRoute;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
@@ -42,15 +43,20 @@ class FrontendCheckTest extends TestCase
         // Drained once, so every field is ready and a refusal below is ours and not StarDust's.
         $this->drain();
 
-        $this->site->update(['settings' => ['frontend' => ['routes' => [
-            (new FrontendRoute($posts->id, 'blog', $this->field($posts, 'slug'), $this->field($posts, 'title'), $this->field($posts, 'published'), true, null, 'Blog'))->toArray(),
-        ]]]]);
+        $this->site->update(['settings' => [
+            'frontend' => ['routes' => [
+                (new FrontendRoute($posts->id, 'blog', $this->field($posts, 'slug'), $this->field($posts, 'title'), true, null, 'Blog'))->toArray(),
+            ]],
+            'public_access' => ['models' => [
+                (new PublicModel($posts->id, $this->field($posts, 'published')))->toArray(),
+            ]],
+        ]]);
 
         $manager = app(SchemaManager::class);
 
         // The address field, the title field and the published switch cannot be removed.
-        foreach (['slug' => 'the address of its entries', 'title' => 'the title of its entries', 'published' => 'the switch that publishes an entry'] as $key => $role) {
-            $this->assertRefused($manager, $posts, $key, fn (array $fields) => array_values(array_filter($fields, fn (FieldSpec $f) => $f->key !== $key)), "is used as {$role} on the Site page, so it can't be removed.");
+        foreach (['slug' => 'is used as the address of its entries on the Site page', 'title' => 'is used as the title of its entries on the Site page', 'published' => 'publishes the entries of this model'] as $key => $use) {
+            $this->assertRefused($manager, $posts, $key, fn (array $fields) => array_values(array_filter($fields, fn (FieldSpec $f) => $f->key !== $key)), "{$use}, so it can't be removed.");
         }
 
         // Nor can their type change.

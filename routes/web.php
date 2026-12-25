@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\InviteController;
 use App\Http\Controllers\Admin\KeepingTimeController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
+use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
 use App\Http\Controllers\Admin\SiteSettingsController;
@@ -38,6 +39,13 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     // How long activity rows and trash are kept, for every site.
     Route::put('admin/activity/keeping', [KeepingTimeController::class, 'activity'])->middleware('can:manage-install')->name('admin.activity.keeping');
     Route::put('admin/health/trash', [KeepingTimeController::class, 'trash'])->middleware('can:manage-install')->name('admin.health.trash');
+
+    // Which models anyone may read without signing in.
+    Route::prefix('admin/public-access')->name('admin.public-access.')->controller(PublicAccessController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:'.Ability::PUBLIC_ACCESS_VIEW)->name('index');
+        Route::put('{model}', 'update')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('update')->whereNumber('model');
+        Route::delete('{model}', 'destroy')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('destroy')->whereNumber('model');
+    });
 
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {
