@@ -87,6 +87,14 @@ class DefaultThemeTest extends TestCase
         $this->assertMatchesRegularExpression('~<footer class="site-footer">\s*<p>My site</p>~', $html);
     }
 
+    public function test_a_language_written_right_to_left_turns_the_page()
+    {
+        $html = fn (string $locale) => $this->render('home', ['entry' => null, 'site' => ['name' => 'My site', 'locale' => $locale, 'url' => 'https://site.test']]);
+
+        $this->assertStringContainsString('<html lang="ar" dir="rtl">', $html('ar'));
+        $this->assertStringContainsString('<html lang="id">', $html('id'));
+    }
+
     public function test_the_layout_leaves_out_what_it_has_nothing_for()
     {
         $html = $this->render('home', ['entry' => null, 'menu' => [], 'page' => ['title' => 'My site', 'description' => '', 'url' => '']]);

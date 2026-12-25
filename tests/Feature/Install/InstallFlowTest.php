@@ -301,6 +301,7 @@ class InstallFlowTest extends TestCase
             'password' => 'A-long-Passw0rd!',
             'password_confirmation' => 'A-long-Passw0rd!',
             'timezone' => 'Asia/Jakarta',
+            'locale' => 'id',
             'site_kind' => 'headless',
         ])
             ->assertOk()
@@ -322,6 +323,7 @@ class InstallFlowTest extends TestCase
         $this->assertSame('Sunrise Bakery', $site->name);
         $this->assertSame(['bakery.example'], $site->domains);
         $this->assertSame('Asia/Jakarta', $site->timezone);
+        $this->assertSame('id', $site->locale);
 
         $env = $this->env();
         $this->assertStringStartsWith('base64:', $env['APP_KEY']);
