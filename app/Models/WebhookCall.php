@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $attempts
  * @property CarbonImmutable $next_at
  * @property CarbonImmutable|null $sending_until
+ * @property int|null $waits_for The model that has to finish changing first.
  */
 class WebhookCall extends Model
 {
@@ -27,7 +28,7 @@ class WebhookCall extends Model
 
     protected $table = 'ss_webhook_calls';
 
-    protected $fillable = ['webhook_id', 'changed', 'more', 'attempts', 'next_at', 'sending_until'];
+    protected $fillable = ['webhook_id', 'changed', 'more', 'attempts', 'next_at', 'sending_until', 'waits_for'];
 
     protected $attributes = ['more' => false, 'attempts' => 0];
 
@@ -38,6 +39,7 @@ class WebhookCall extends Model
             'changed' => 'array',
             'more' => 'boolean',
             'attempts' => 'integer',
+            'waits_for' => 'integer',
             'next_at' => 'datetime',
             'sending_until' => 'datetime',
         ];
