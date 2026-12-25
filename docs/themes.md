@@ -25,7 +25,7 @@ themes/my-theme/
     └── style.css
 ```
 
-`theme.json` needs `name` (at most 100 characters), `version` such as `1.0.0` and `requires.starsystem`, the versions of StarSystem the theme works with. `description` and `author` are optional and show on the Website page. A theme that asks for `^0.1` works with every 0.1 release and not with 0.2, so raise it once you have tried the theme on a newer one.
+`theme.json` needs `name` (at most 100 characters), `version` such as `1.0.0` and `requires.starsystem`, the versions of StarSystem the theme works with. `description` and `author` are optional. The Website page shows them where it lists themes to choose from, so with one theme installed it usually shows only the name. A theme that asks for `^0.1` works with every 0.1 release and not with 0.2, so raise it once you have tried the theme on a newer one.
 
 | Template | Shown for                         | Variables of its own                                       |
 | :------- | :-------------------------------- | :--------------------------------------------------------- |
