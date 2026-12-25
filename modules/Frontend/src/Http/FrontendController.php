@@ -75,7 +75,7 @@ class FrontendController extends Controller
             return $this->markdown($match, $headers);
         }
 
-        return response($this->renderer->html($match), $match->found() ? 200 : 404, $headers);
+        return response($this->renderer->html($match, sent: $request->query('sent') === '1'), $match->found() ? 200 : 404, $headers);
     }
 
     /**
