@@ -72,8 +72,8 @@ final class FileUses
                 continue;
             }
 
-            $ids = $byModel[$model->id]->pluck('entry_id')->map(fn ($id) => (int) $id)->values();
-            $total += $ids->count();
+            $ids = $byModel[$model->id]->pluck('entry_id')->map(fn ($id) => (int) $id)->values()->all();
+            $total += count($ids);
             $room = self::NAMED - count($named);
 
             if ($room === 0 || ! $this->access->allows($viewer, Ability::ENTRIES_VIEW, $model->id)) {
@@ -82,7 +82,7 @@ final class FileUses
 
             $title = $model->fields->first(fn ($field) => in_array($field->type, self::TITLE_TYPES, true))?->key;
 
-            foreach ($this->entries->getMany($model, $ids->take($room)->all()) as $entry) {
+            foreach ($this->entries->getMany($model, array_slice($ids, 0, $room)) as $entry) {
                 $named[] = [
                     'title' => EntryLinks::text($entry, $title),
                     'model' => $model->label,

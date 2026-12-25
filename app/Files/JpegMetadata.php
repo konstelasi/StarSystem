@@ -301,12 +301,16 @@ final class JpegMetadata
 
     private static function short(string $data, int $at, bool $little): ?int
     {
-        return $at < 0 || $at + 2 > strlen($data) ? null : unpack($little ? 'v' : 'n', $data, $at)[1];
+        $read = $at < 0 || $at + 2 > strlen($data) ? false : unpack($little ? 'v' : 'n', $data, $at);
+
+        return $read === false ? null : $read[1];
     }
 
     private static function long(string $data, int $at, bool $little): ?int
     {
-        return $at < 0 || $at + 4 > strlen($data) ? null : unpack($little ? 'V' : 'N', $data, $at)[1];
+        $read = $at < 0 || $at + 4 > strlen($data) ? false : unpack($little ? 'V' : 'N', $data, $at);
+
+        return $read === false ? null : $read[1];
     }
 
     /** The next marker, skipping fill and stray bytes, or null at the end of the file. */
@@ -332,7 +336,7 @@ final class JpegMetadata
         }
 
         $header = $this->take(2);
-        $length = strlen($header) === 2 ? unpack('n', $header)[1] - 2 : -1;
+        $length = (self::short($header, 0, little: false) ?? 1) - 2;
         $data = $length > 0 ? $this->take($length) : '';
 
         if ($length < 0 || strlen($data) !== $length) {
