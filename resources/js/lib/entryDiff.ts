@@ -35,9 +35,12 @@ export type FieldChange = { field: FieldSpecJson } & (
 
 /** What happened to one block of a blocks field. Places count from 1. */
 export type BlockChange = { id: string; label: string } & (
-    | { kind: 'added' | 'removed'; words: string }
+    | { kind: 'added'; words: string; hidden: boolean }
+    | { kind: 'removed'; words: string }
     | {
           kind: 'changed';
+          /** Whether visitors stopped or started seeing it, else null. */
+          visibility: 'hidden' | 'shown' | null;
           /** Both are null when the block didn't move. */
           from: number | null;
           to: number | null;
@@ -159,9 +162,20 @@ function blockChanges(
         const old = held.get(key(block));
 
         if (old === undefined) {
-            return { ...named(block), kind: 'added', words: words(block) };
+            return {
+                ...named(block),
+                kind: 'added',
+                words: words(block),
+                hidden: block.hidden === true,
+            };
         }
 
+        const visibility =
+            block.hidden === was[old].hidden
+                ? null
+                : block.hidden
+                  ? 'hidden'
+                  : 'shown';
         const oldData = was[old].data;
         const type = typeOf(block);
         const values = (type?.fields ?? [])
@@ -180,7 +194,12 @@ function blockChanges(
         const contentsChanged =
             type === undefined && !sameValue(oldData, block.data);
 
-        if (!moved.has(now) && values.length === 0 && !contentsChanged) {
+        if (
+            !moved.has(now) &&
+            visibility === null &&
+            values.length === 0 &&
+            !contentsChanged
+        ) {
             return null;
         }
 
@@ -189,6 +208,7 @@ function blockChanges(
             kind: 'changed',
             from: moved.has(now) ? old + 1 : null,
             to: moved.has(now) ? now + 1 : null,
+            visibility,
             values,
             contentsChanged,
         };

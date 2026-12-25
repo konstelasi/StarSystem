@@ -186,7 +186,8 @@ function blockLine(block: Block, names: CellNames): string {
         type === undefined
             ? plainParts(block.data)
             : blockWords(block, type, names);
-    const label = type?.label ?? block.type;
+    const name = type?.label ?? block.type;
+    const label = block.hidden ? `${name} (hidden)` : name;
 
     return words.length > 0 ? `${label}: ${words.join(', ')}` : label;
 }

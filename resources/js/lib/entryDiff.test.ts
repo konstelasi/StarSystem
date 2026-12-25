@@ -153,7 +153,37 @@ test('added and removed blocks come with their words', () => {
             kind: 'removed',
             words: 'facade.jpg, Full width',
         },
-        { id: 't', label: 'Text', kind: 'added', words: 'We bake.' },
+        {
+            id: 't',
+            label: 'Text',
+            kind: 'added',
+            words: 'We bake.',
+            hidden: false,
+        },
+    ]);
+});
+
+test('hiding a block is a change of its own, and so is showing it', () => {
+    const away = { ...text, hidden: true };
+
+    expect(blockChanges([hero, text], [hero, away])).toEqual([
+        {
+            id: 't',
+            label: 'Text',
+            kind: 'changed',
+            from: null,
+            to: null,
+            visibility: 'hidden',
+            values: [],
+            contentsChanged: false,
+        },
+    ]);
+    expect(blockChanges([away], [text])).toMatchObject([
+        { id: 't', visibility: 'shown' },
+    ]);
+    expect(blockChanges([away], [away])).toEqual([]);
+    expect(blockChanges([hero], [hero, away])).toMatchObject([
+        { id: 't', kind: 'added', hidden: true },
     ]);
 });
 
@@ -255,6 +285,7 @@ test('a block of an unknown type says only that its contents changed', () => {
             from: null,
             to: null,
             values: [],
+            visibility: null,
             contentsChanged: true,
         },
     ]);

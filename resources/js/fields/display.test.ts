@@ -196,4 +196,9 @@ test('a list shows the server words and a comparison names each block', () => {
             files: { abc: 'oven.jpg' },
         }),
     ).toBe('Hero: Open again, oven.jpg\nshop.product: Bread');
+    expect(
+        valueText(field('blocks'), [{ ...value[1], hidden: true }], {
+            blockTypes,
+        }),
+    ).toBe('shop.product (hidden): Bread');
 });

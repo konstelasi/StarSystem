@@ -65,6 +65,8 @@ export function readBlocks(stored: unknown): Block[] {
                 id,
                 type: block.type,
                 data: isObject(block.data) ? block.data : {},
+                // An absent key stays absent, or an untouched form looks changed.
+                ...(block.hidden === true ? { hidden: true as const } : {}),
             };
         });
 }
@@ -179,9 +181,23 @@ export function duplicate(blocks: Block[], index: number): Block[] {
         id: newId(blocks),
         type: block.type,
         data: JSON.parse(JSON.stringify(block.data)) as Block['data'],
+        ...(block.hidden ? { hidden: true as const } : {}),
     };
 
     return [...blocks.slice(0, index + 1), copy, ...blocks.slice(index + 1)];
+}
+
+/** The list with the block of this id hidden from visitors or shown again. */
+export function setHidden(blocks: Block[], id: string, on: boolean): Block[] {
+    return blocks.map((block) => {
+        if (block.id !== id) {
+            return block;
+        }
+
+        const { hidden: _, ...shown } = block;
+
+        return on ? { ...shown, hidden: true } : shown;
+    });
 }
 
 function count(value: unknown): number {

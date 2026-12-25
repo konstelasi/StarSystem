@@ -104,6 +104,7 @@ export type Block = {
     id: string;
     type: string;
     data: Record<string, unknown>;
+    hidden?: true; // kept, and shown to no visitor. No key when it is shown.
 };
 
 // A model a relation field can link to, with the fields that could name its

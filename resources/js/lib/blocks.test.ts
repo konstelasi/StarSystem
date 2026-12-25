@@ -6,6 +6,7 @@ import {
     needsPicture,
     newBlock,
     readBlocks,
+    setHidden,
     suggestedBlocks,
     summary,
 } from '@/lib/blocks';
@@ -166,4 +167,26 @@ test('only a required picture that is empty still needs one', () => {
     expect(
         needsPicture({ ...empty, data: { pictures: ['a-file'] } }, pictures),
     ).toBe(false);
+});
+
+test('a block is hidden by a key that is there only when it is true', () => {
+    const list = readBlocks([
+        { ...block('a'), hidden: true },
+        { ...block('b'), hidden: false },
+        block('c'),
+    ]);
+
+    expect(list.map((found) => 'hidden' in found)).toEqual([
+        true,
+        false,
+        false,
+    ]);
+    expect(duplicate(list, 0)[1].hidden).toBe(true);
+    expect('hidden' in duplicate(list, 2)[3]).toBe(false);
+
+    const hidden = setHidden(list, 'c', true);
+    expect(hidden[2].hidden).toBe(true);
+    expect(setHidden(hidden, 'c', false)).toEqual(list);
+    expect('hidden' in setHidden(list, 'a', false)[0]).toBe(false);
+    expect(list[2]).toEqual(block('c'));
 });

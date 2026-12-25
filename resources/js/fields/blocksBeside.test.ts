@@ -229,3 +229,46 @@ test('buttons of blocks with the same label say which block', () => {
 
     app.unmount();
 });
+
+test('a hidden block says so on its row and above its fields', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const blocks = [
+        {
+            id: 'aaaa1111',
+            type: 'picture',
+            data: { caption: '' },
+            hidden: true,
+        },
+        { id: 'bbbb2222', type: 'picture', data: { caption: '' } },
+    ];
+    const app = createApp({
+        render: () => h(BlocksField, { field, modelValue: blocks }),
+    });
+    app.mount(root);
+
+    const rows = [...root.querySelectorAll('[data-block-id]')];
+    const sentence = "Visitors don't see this block.";
+    expect(rows.map((row) => row.textContent?.includes('Hidden'))).toEqual([
+        true,
+        false,
+    ]);
+
+    for (const head of root.querySelectorAll<HTMLElement>(
+        '[data-part="toggle"]',
+    )) {
+        head.click();
+    }
+
+    await nextTick();
+
+    expect(rows.map((row) => row.textContent?.includes(sentence))).toEqual([
+        true,
+        false,
+    ]);
+    // Its fields can still be edited.
+    expect(rows[0].querySelector('input')?.disabled).toBe(false);
+
+    app.unmount();
+    root.remove();
+});
