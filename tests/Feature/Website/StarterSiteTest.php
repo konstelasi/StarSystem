@@ -101,6 +101,11 @@ class StarterSiteTest extends TestCase
         $entries->update($pages, $about, [...$entries->normalizeFields($pages, $entries->get($pages, $about)->fields), 'published' => 1]);
         $this->visit('/about')->assertOk()->assertSee('<a href="'.$this->address('/about').'" aria-current="page">About</a>', false);
 
+        // The Contact page has the contact form once it is online.
+        $contact = $this->site->refresh()->settings['frontend']['start']['entries']['contact'];
+        $entries->update($pages, $contact, [...$entries->normalizeFields($pages, $entries->get($pages, $contact)->fields), 'published' => 1]);
+        $this->visit('/contact')->assertOk()->assertSee('<input type="hidden" name="page" value="contact">', false);
+
         // A finished one adds nothing, and Close puts the message away.
         $this->start()->assertSessionHasNoErrors();
         $this->assertCount(3, $entries->page($pages, null)->rows);
