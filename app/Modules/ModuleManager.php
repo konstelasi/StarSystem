@@ -16,7 +16,8 @@ use Throwable;
  * Module migrations live in `<Module>/database/migrations/` and run when
  * the module is enabled, and again when an upgrade is applied; the
  * migrations table remembers which have run. Disabling keeps a module's
- * tables. Name migration files and tables after the slug
+ * tables. A table has to be named after the slug, such as
+ * `mod_example_notes`. Name the migration files after it too
  * (`2026_01_01_000000_create_mod_example_notes_table.php`), because every
  * migration shares the one migrations table.
  */
@@ -28,6 +29,7 @@ class ModuleManager
     public function __construct(
         private readonly ModuleAutoloader $autoloader,
         private readonly ComposerModules $composer,
+        private readonly ModuleTables $tables,
         private readonly Container $container,
     ) {}
 
@@ -510,7 +512,7 @@ class ModuleManager
         }
 
         try {
-            $migrator->run([$manifest->migrationsPath()]);
+            $this->tables->during($manifest, fn () => $migrator->run([$manifest->migrationsPath()]));
         } catch (Throwable $e) {
             throw new ModuleException("{$manifest->name}'s migrations failed: {$e->getMessage()}", previous: $e);
         }

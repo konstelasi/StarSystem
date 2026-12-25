@@ -3,11 +3,13 @@
 namespace Tests\Feature\Modules;
 
 use App\Models\Module;
+use App\Modules\ModuleException;
 use App\Modules\ModuleManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\InteractsWithModules;
 use Tests\TestCase;
 
@@ -52,6 +54,36 @@ class ModuleMigrationTest extends TestCase
         $this->assertFalse(DB::table('migrations')->where('migration', '2026_01_01_000000_create_mod_example_notes_table')->exists());
         $this->assertDirectoryDoesNotExist($this->modulesPath.'/Example');
         $this->assertSame(0, Module::count());
+    }
+
+    #[TestWith(["Schema::create('notes', fn (\$table) => \$table->id());", 'notes'])]
+    #[TestWith(["DB::statement('CREATE TABLE IF NOT EXISTS `ss_notes` (id int)');", 'ss_notes'])]
+    #[TestWith(["Schema::rename('nothing', 'mod_other_notes');", 'mod_other_notes'])]
+    public function test_a_table_without_the_modules_prefix_is_refused(string $statement, string $table)
+    {
+        $folder = $this->addFixtureModule('Example').'/database/migrations';
+        File::ensureDirectoryExists($folder);
+        File::put($folder.'/2026_01_02_000000_make_notes.php', "<?php
+            use Illuminate\\Support\\Facades\\DB;
+            use Illuminate\\Support\\Facades\\Schema;
+
+            return new class extends Illuminate\\Database\\Migrations\\Migration {
+                public function up(): void { {$statement} }
+            };");
+
+        try {
+            app(ModuleManager::class)->enable('example');
+            $this->fail('The module was switched on.');
+        } catch (ModuleException $e) {
+            $this->assertSame("Example's migrations failed: the table {$table} has to have a name that starts with mod_example_.", $e->getMessage());
+        }
+
+        $this->assertFalse(Schema::hasTable($table));
+        $this->assertSame(0, Module::count());
+
+        // Everything else may still make tables afterwards.
+        DB::statement('create temporary table notes (id int)');
+        DB::statement('create table if not exists migrations (id int)');
     }
 
     public function test_an_upgrade_copied_in_over_ftp_runs_its_new_migrations_when_applied()
