@@ -3,11 +3,13 @@
 namespace Modules\Frontend;
 
 use App\Entries\EntryChecks;
+use App\Entries\EntryWritten;
 use App\Modules\ModuleServiceProvider;
 use App\Schema\SchemaGuards;
 use App\Slots\DashboardSlot;
 use App\Slots\EntryFormSlot;
 use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Support\Facades\Event;
 use Modules\Frontend\Start\StartPart;
 
@@ -33,9 +35,14 @@ class FrontendServiceProvider extends ModuleServiceProvider
 
         Event::listen(RequestHandled::class, KeepOutOfSearch::class);
 
+        // A wrong line among the old addresses is named by its number, which
+        // trimming the empty lines at the top would shift.
+        TrimStrings::except('old_addresses');
+
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);
         DashboardSlot::add('frontend.start', StartPart::class);
+        EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(OldAddresses::class)->note($event));
     }
 }

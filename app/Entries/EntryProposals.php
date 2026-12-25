@@ -35,6 +35,11 @@ final class EntryProposals
     /** How many the dashboard names. */
     private const LISTED = 10;
 
+    /** How many it reads at a time to find them, and how often at most. */
+    private const READ = 100;
+
+    private const READS = 5;
+
     public function __construct(
         private readonly EntryManager $entries,
         private readonly EntryLinks $links,
@@ -236,33 +241,43 @@ final class EntryProposals
             return [];
         }
 
-        // Some may be for entries of other authors or in the trash, so more
-        // are read than are shown.
-        $rows = $waiting->with('apiKey:id,name')->whereIn('model_id', $models->keys())->orderBy('id')->limit(self::LISTED * 10)->get();
-        $entries = $rows->groupBy('model_id')->map(fn ($group, $modelId) => $this->entries->getMany($models[$modelId], array_values(array_unique($group->pluck('entry_id')->all()))));
+        // Some are for entries of other authors or in the trash, so more are
+        // read than are shown. Not all of them, so the dashboard stays quick.
         $list = [];
+        $after = 0;
 
-        foreach ($rows as $proposal) {
-            $model = $models[$proposal->model_id];
-            $entry = $entries[$proposal->model_id][$proposal->entry_id] ?? null;
+        for ($read = 1; $read <= self::READS; $read++) {
+            $rows = (clone $waiting)->with('apiKey:id,name')->whereIn('model_id', $models->keys())->where('id', '>', $after)->orderBy('id')->limit(self::READ)->get();
+            $entries = $rows->groupBy('model_id')->map(fn ($group, $modelId) => $this->entries->getMany($models[$modelId], array_values(array_unique($group->pluck('entry_id')->all()))));
 
-            if ($entry === null || $this->entries->isTrashed($entry)
-                || ! $this->access->mayOnEntry($user, Ability::ENTRIES_UPDATE, $this->entries->createdBy($entry), $model->id)) {
-                continue;
+            foreach ($rows as $proposal) {
+                $model = $models[$proposal->model_id];
+                $entry = $entries[$proposal->model_id][$proposal->entry_id] ?? null;
+
+                if ($entry === null || $this->entries->isTrashed($entry)
+                    || ! $this->access->mayOnEntry($user, Ability::ENTRIES_UPDATE, $this->entries->createdBy($entry), $model->id)) {
+                    continue;
+                }
+
+                $named = $model->fields->first(fn (SchemaField $field) => $field->type === 'text' && trim((string) ($entry->fields[$field->key] ?? '')) !== '');
+                $list[] = [
+                    'id' => $proposal->id,
+                    'key' => $proposal->apiKey->name,
+                    'model' => $model->label,
+                    'title' => EntryLinks::text($entry, $named?->key),
+                    'url' => route('admin.models.entries.edit', ['model' => $model->id, 'entry' => $entry->id], false),
+                ];
+
+                if (count($list) === self::LISTED) {
+                    return $list;
+                }
             }
 
-            $named = $model->fields->first(fn (SchemaField $field) => $field->type === 'text' && trim((string) ($entry->fields[$field->key] ?? '')) !== '');
-            $list[] = [
-                'id' => $proposal->id,
-                'key' => $proposal->apiKey->name,
-                'model' => $model->label,
-                'title' => EntryLinks::text($entry, $named?->key),
-                'url' => route('admin.models.entries.edit', ['model' => $model->id, 'entry' => $entry->id], false),
-            ];
-
-            if (count($list) === self::LISTED) {
+            if ($rows->count() < self::READ) {
                 break;
             }
+
+            $after = $rows->last()->id;
         }
 
         return $list;
