@@ -115,6 +115,61 @@ class ModelTransferTest extends TestCase
         $this->assertSame(0, SchemaModel::query()->count());
     }
 
+    public function test_a_pasted_answer_is_imported_like_a_file()
+    {
+        $json = (string) json_encode((new ModelSchema('articles', 'Articles', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+        ]))->toJson());
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->post($this->url('admin.models.import'), ['text' => $json])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)
+            ->post($this->url('admin.models.import'), ['text' => "Here it is.\n\n```json\n{$json}\n```\n\nTell me {if} you want more.", 'slug' => 'news'])
+            ->assertSessionHasNoErrors();
+
+        foreach (['articles', 'news'] as $slug) {
+            $model = SchemaModel::where('slug', $slug)->sole();
+            $this->assertSame(['title'], $model->fields()->pluck('key')->all());
+        }
+    }
+
+    public function test_a_broken_or_missing_answer_is_refused()
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->post($this->url('admin.models.import'), [])
+            ->assertSessionHasErrors(['file' => 'Choose a file or paste the answer.', 'text' => 'Choose a file or paste the answer.']);
+
+        $this->actingAs($admin)
+            ->post($this->url('admin.models.import'), ['text' => 'Sure! {"version": 1,'])
+            ->assertSessionHasErrors('text');
+
+        $this->actingAs($admin)
+            ->post($this->url('admin.models.import'), ['text' => '{"version":1,"model":{"slug":"a","label":"A"},"fields":[{"key":"x","label":"X","type":"nonsense"}]}'])
+            ->assertSessionHasErrors('text');
+
+        $this->assertSame(0, SchemaModel::query()->count());
+    }
+
+    public function test_the_instructions_are_only_for_those_who_may_import()
+    {
+        $this->actingAs($this->member([Ability::MODELS_VIEW]))
+            ->get($this->url('admin.models.index'))
+            ->assertInertia(fn ($page) => $page->where('assistantText', null));
+
+        $this->actingAs($this->member([Ability::MODELS_VIEW]))
+            ->post($this->url('admin.models.import'), ['text' => '{}'])
+            ->assertForbidden();
+
+        $this->actingAs($this->member([Ability::MODELS_VIEW, Ability::MODELS_IMPORT]))
+            ->get($this->url('admin.models.index'))
+            ->assertInertia(fn ($page) => $page->where('assistantText', fn (string $text) => str_contains($text, 'What I want to keep')));
+    }
+
     public function test_a_slug_already_in_use_in_the_file_is_rejected_as_a_slug_error()
     {
         $this->create('articles', 'Articles');

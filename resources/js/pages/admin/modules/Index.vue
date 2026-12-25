@@ -27,6 +27,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { show as guide } from '@/routes/admin/guides';
 import { create, index } from '@/routes/admin/modules';
 
 type ModuleRow = {
@@ -80,6 +81,13 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                 </Button>
             </template>
         </PageHeader>
+
+        <p class="text-sm">
+            <Link :href="guide('modules')" class="underline underline-offset-4">
+                Read the guide
+            </Link>
+            to writing one of your own.
+        </p>
 
         <Alert v-if="safeMode">
             <AlertTriangle />

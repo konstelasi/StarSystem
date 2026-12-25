@@ -47,7 +47,7 @@ Create `modules/Notes/module.json`.
 }
 ```
 
-`name` has to match the folder. `slug` is the module's name in addresses and abilities, so the ability `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) lists every key a page can have.
+`name` has to match the folder. `slug` is the module's name in addresses and abilities, so the ability `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) in StarSystem's source code lists every key a page can have.
 
 ## Write the PHP
 

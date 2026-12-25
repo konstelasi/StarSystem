@@ -4,8 +4,8 @@ namespace App\Ai;
 
 use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\FieldType;
-use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\FieldTypes\Setting;
+use App\Schema\FieldTypes\TypeCatalogue;
 use App\Schema\OptionsSource;
 use App\Schema\SchemaDiff;
 use Illuminate\Support\Str;
@@ -24,7 +24,7 @@ class FieldSuggester
 
     public function __construct(
         private readonly Assistant $assistant,
-        private readonly FieldTypeRegistry $types,
+        private readonly TypeCatalogue $types,
     ) {}
 
     /**
@@ -35,9 +35,9 @@ class FieldSuggester
      */
     public function suggest(string $modelLabel, string $description, array $existing): array
     {
-        $offered = $this->offered();
+        $offered = $this->types->offered();
 
-        $answer = $this->assistant->ask(new Prompt($this->instructions($offered), [
+        $answer = $this->assistant->ask(new Prompt($this->instructions(), [
             'model' => $modelLabel,
             'existing_fields' => $existing,
             'request' => $description,
@@ -68,20 +68,6 @@ class FieldSuggester
         }
 
         return ['fields' => $fields, 'notes' => $notes, 'uncovered' => $this->uncovered($answer['uncovered'] ?? null)];
-    }
-
-    /**
-     * The types to propose. A link to another model is left to the person,
-     * because choosing that model decides what others get to see.
-     *
-     * @return array<string, FieldType>
-     */
-    private function offered(): array
-    {
-        return array_filter(
-            $this->types->all(),
-            fn (FieldType $type) => ! in_array('model_link', array_map(fn (Setting $setting) => $setting->input, $type->settings()), true),
-        );
     }
 
     /**
@@ -258,29 +244,8 @@ class FieldSuggester
         return is_string($value) ? trim(mb_substr(Str::squish($value), 0, $length)) : '';
     }
 
-    /**
-     * @param  array<string, FieldType>  $offered
-     */
-    private function instructions(array $offered): string
+    private function instructions(): string
     {
-        $types = array_map(function (FieldType $type) {
-            $settings = [];
-
-            foreach ($type->settings() as $setting) {
-                if (! in_array($setting->input, ['options_source', 'field'], true)) {
-                    $settings[$setting->key] = trim("{$setting->label}. {$setting->help}").' '.match ($setting->input) {
-                        'boolean' => 'true or false',
-                        'number' => 'a number',
-                        'select' => 'one of '.implode(', ', array_column($setting->choices ?? [], 'value')),
-                        'string_list' => 'a list with commas between',
-                        default => 'text',
-                    };
-                }
-            }
-
-            return ['name' => $type->label(), 'can_filter' => $type->canFilter($type->resolveSettings([])), 'settings' => (object) $settings];
-        }, $offered);
-
         return 'You help a person design a content model in a content management system. A model describes one kind of entry, such as Dish or Event, and has fields. '
             .'"request" describes in the person\'s own words what an entry should hold. Propose the fields it needs, in the order a person would fill them in, and no more than it needs. '
             ."Don't repeat anything in \"existing_fields\". One entry is one item, so \"a menu with dishes and prices\" needs a dish name and a price, and not a list of dishes.\n\n"
@@ -288,7 +253,7 @@ class FieldSuggester
             .'Mark a field as required only when an entry makes no sense without it. Mark at most three fields to show in the list. Mark one as filterable only when people will sort or search by it. '
             .'Fill "options" only for a type that offers choices. List a setting only when it should differ from its usual value. '
             ."If something asked for fits none of the types, such as a link to another model, put it in \"uncovered\" as one short sentence instead of forcing it into a field.\n\n"
-            .'The types are '.json_encode($types, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            .'The types are '.json_encode($this->types->describe(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     /**
