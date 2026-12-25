@@ -51,6 +51,8 @@ final class KeyAbility
         return [
             Ability::MEDIA_VIEW => 'See files',
             Ability::MEDIA_UPLOAD => 'Upload files',
+            // Renaming and moving have no address yet, so this is all it opens.
+            Ability::MEDIA_UPDATE => 'Set the alt text of files',
         ];
     }
 

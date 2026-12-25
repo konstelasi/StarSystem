@@ -71,7 +71,7 @@ final class Refusal extends RuntimeException implements Responsable, ShouldntRep
     }
 
     /**
-     * @param  string  $permission  The word the model's description uses for it, or see_files or upload_files.
+     * @param  string  $permission  The word the model's description uses for it, or see_files, upload_files or edit_files.
      */
     public static function permission(string $permission, string $message, ?string $pointer = null): self
     {

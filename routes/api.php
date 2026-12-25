@@ -25,6 +25,7 @@ Route::prefix('api/v1')->name('api.v1.')->group(function () {
     Route::get('files', [FileController::class, 'index'])->name('files.index');
     Route::post('files', [FileController::class, 'store'])->name('files.store');
     Route::get('files/{id}', [FileController::class, 'show'])->name('files.show');
+    Route::patch('files/{id}', [FileController::class, 'update'])->name('files.update');
 });
 
 // Asked last, for every other address and method under /api, after routes a

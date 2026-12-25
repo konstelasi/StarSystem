@@ -84,6 +84,42 @@ class ApiFilesTest extends TestCase
         $this->get("http://other.test/api/v1/files/{$oven->uuid}", $other)->assertNotFound();
     }
 
+    public function test_the_alt_text_is_set_by_a_key_that_may()
+    {
+        $oven = $this->file('oven.jpg');
+        $gone = $this->file('gone.jpg');
+        $gone->delete();
+        $key = ['Authorization' => 'Bearer '.$this->token($this->person([Ability::MEDIA_UPDATE]), [Ability::MEDIA_UPDATE])];
+        $send = fn (array $body, ?string $id = null, ?array $as = null) => $this->patchJson('/api/v1/files/'.($id ?? $oven->uuid), $body, $as ?? $key);
+
+        $this->patchJson("/api/v1/files/{$oven->uuid}", ['alt' => 'x'])->assertUnauthorized();
+        $send(['alt' => 'x'], as: $this->as(Ability::MEDIA_VIEW, Ability::MEDIA_UPLOAD))->assertForbidden()->assertJsonPath('details', ['permission' => 'edit_files']);
+
+        $send(['alt' => '  A loaf in the oven  '])->assertOk()->assertJsonPath('data.alt', 'A loaf in the oven')->assertJsonPath('data.id', $oven->uuid);
+        $this->assertSame('A loaf in the oven', $oven->refresh()->alt);
+
+        foreach ([['alt' => 7], ['alt' => str_repeat('é', 1001)]] as $body) {
+            $send($body)->assertUnprocessable()->assertJsonPath('pointer', '/body/alt');
+        }
+
+        // An empty object asks for nothing, which is not the same as removing the text.
+        $this->call('PATCH', "/api/v1/files/{$oven->uuid}", server: ['CONTENT_TYPE' => 'application/json', 'HTTP_AUTHORIZATION' => $key['Authorization']], content: '{}')
+            ->assertUnprocessable()->assertJsonPath('pointer', '/body/alt');
+
+        $send(['alt' => 'x', 'name' => 'y.jpg'])->assertStatus(400)->assertJsonPath('pointer', '/body/name');
+        $this->assertSame(['oven.jpg', 'A loaf in the oven'], [$oven->refresh()->original_name, $oven->alt]);
+        $send(['alt' => str_repeat('é', 1000)])->assertOk();
+        $send(['alt' => ''])->assertOk()->assertJsonPath('data.alt', null);
+        $send(['alt' => null])->assertOk()->assertJsonPath('data.alt', null);
+        $send(['alt' => 'x'], $gone->uuid)->assertNotFound()->assertJsonPath('code', 'file_not_found');
+
+        // Another site's key can't reach the file.
+        $this->asSite($this->makeSite('other.test'));
+        config(['starsystem.multisite' => true]);
+        $other = ['Authorization' => 'Bearer '.$this->token($this->person([Ability::MEDIA_UPDATE]), [Ability::MEDIA_UPDATE], name: 'Other')];
+        $this->patchJson("http://other.test/api/v1/files/{$oven->uuid}", ['alt' => 'Theirs'], $other)->assertNotFound();
+    }
+
     public function test_a_file_is_uploaded_once()
     {
         $key = $this->as(Ability::MEDIA_UPLOAD);
