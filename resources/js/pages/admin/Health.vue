@@ -58,6 +58,8 @@ const props = defineProps<{
     };
     paths: { name: string; path: string; writable: boolean; public: boolean }[];
     tickUrlEnabled: boolean;
+    /** The address a request came through, when it is a proxy nobody named. */
+    unnamedProxy: string | null;
     /** Days trashed entries and deleted files are kept. */
     trashDays: number;
     /** Null for anyone but the install owner. */
@@ -116,6 +118,19 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
             <AlertDescription>
                 {{ server.error }} Ask your host for MySQL 8.0.13+ or MariaDB
                 10.11+.
+            </AlertDescription>
+        </Alert>
+
+        <Alert v-if="unnamedProxy">
+            <AlertTriangle />
+            <AlertTitle>Your visitors may all count as one</AlertTitle>
+            <AlertDescription>
+                This request came through {{ unnamedProxy }}, which passed it on
+                for someone else. If that is a proxy of yours, such as
+                Cloudflare or a load balancer, name its addresses in
+                TRUSTED_PROXIES in the .env file. Until then, everyone who comes
+                through it shares the limits on the contact form and the
+                sign-in.
             </AlertDescription>
         </Alert>
 

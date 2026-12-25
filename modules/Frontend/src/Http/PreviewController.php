@@ -28,9 +28,10 @@ class PreviewController extends Controller
         abort_if($found === null || $this->entries->isTrashed($found), 404);
 
         $match = $this->pages->match($model, $found) ?? abort(404);
-        $bar = $this->bar($this->pages->liveAddress($match) !== null);
+        $public = $this->pages->liveAddress($match) !== null;
 
-        return response($this->underBar($this->renderer->html($match), $bar), 200, [
+        // A form on a page visitors can't see would send to nowhere.
+        return response($this->underBar($this->renderer->html($match, closed: ! $public), $this->bar($public)), 200, [
             'Cache-Control' => 'private, no-store',
             'X-Robots-Tag' => 'noindex',
             'X-Frame-Options' => 'SAMEORIGIN',

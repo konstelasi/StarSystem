@@ -63,6 +63,8 @@ const props = defineProps<{
     assistants: boolean;
     business: BusinessForm;
     contact: ContactFields;
+    /** False when the chosen page isn't one visitors can find. */
+    contact_shown: boolean;
     /** Whether the install can send email. */
     mail: boolean;
     /** Whether the account may choose where new messages are sent. */
@@ -107,6 +109,13 @@ const form = useForm<{
     routes: props.routes.map((route) => ({ ...route })),
     old_addresses: props.oldAddresses,
 });
+
+/** The saved page's address, when visitors can't find it and it is still the one typed. */
+const missingPage = computed(() =>
+    !props.contact_shown && form.contact.page === props.contact.page
+        ? props.contact.page
+        : null,
+);
 
 /** The form sits on a page at the root, so a model has to have that address. */
 const hasRoot = computed(() => form.routes.some((row) => row.path === ''));
@@ -377,6 +386,7 @@ function save() {
                 :disabled="!editable"
                 :has-root="hasRoot"
                 :hidden-by="hidesForm"
+                :missing-page="missingPage"
                 :mail="mail"
                 :may-choose-recipient="may_choose_recipient"
             />

@@ -16,6 +16,8 @@ defineProps<{
     mayChooseRecipient: boolean;
     /** The chosen theme's name when it never prints the form. */
     hiddenBy: string | null;
+    /** The saved page's address when no published page has it. */
+    missingPage: string | null;
 }>();
 
 const contact = defineModel<ContactFields>({ required: true });
@@ -35,6 +37,12 @@ const contact = defineModel<ContactFields>({ required: true });
         <p v-if="hiddenBy" class="frontend-note" role="status">
             The theme {{ hiddenBy }} doesn't show contact forms, so visitors
             don't see it.
+        </p>
+
+        <p v-if="missingPage" class="frontend-note" role="status">
+            The contact form isn't shown, because no published page has the
+            address <code>{{ missingPage }}</code
+            >.
         </p>
 
         <div class="frontend-field">
