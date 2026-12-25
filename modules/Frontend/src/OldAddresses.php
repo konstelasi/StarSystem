@@ -341,7 +341,7 @@ final class OldAddresses
         /** @var SchemaField|null $field */
         $field = $model->fields->firstWhere('id', $route->slugField);
         $entry = $field === null ? null : $this->public->find($model, $public, $row->entry_id);
-        $slug = $entry === null || $field === null ? null : $entry->fields[$field->key] ?? null;
+        $slug = $entry === null ? null : $entry->fields[$field->key] ?? null;
 
         return is_string($slug) && $this->router->hasPage($routes, $route, $slug)
             ? $this->presenter->address($route, $slug)
