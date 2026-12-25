@@ -48,7 +48,7 @@ final class MarkdownPage
         return [
             '# '.Markdown::text($route->label),
             $this->lines($entries),
-            $next === null ? '' : Markdown::link(Markdown::inline($this->word('Older')), $more),
+            $next === null ? '' : Markdown::link(Markdown::inline($this->word($route->orderField === null ? 'Older' : 'More')), $more),
         ];
     }
 
@@ -57,9 +57,12 @@ final class MarkdownPage
      */
     private function lines(array $entries): string
     {
-        return implode("\n", array_map(fn (PresentedEntry $entry) => '- '
-            .Markdown::link(Markdown::inline(PlainText::oneLine($entry->title)), $this->address->markdown($entry->url))
-            .', '.$entry->created(), $entries));
+        return implode("\n", array_map(function (PresentedEntry $entry) {
+            $date = $entry->listedDate();
+
+            return '- '.Markdown::link(Markdown::inline(PlainText::oneLine($entry->title)), $this->address->markdown($entry->url))
+                .($date === '' ? '' : ', '.$date);
+        }, $entries));
     }
 
     /**

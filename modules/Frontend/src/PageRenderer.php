@@ -184,7 +184,7 @@ final class PageRenderer
                 [
                     'entries' => $entries,
                     'model' => ['slug' => $match->model->slug, 'label' => $match->model->label],
-                    'route' => ['label' => $match->route->label, 'path' => $match->route->path],
+                    'route' => ['label' => $match->route->label, 'path' => $match->route->path, 'newest_first' => $match->route->orderField === null],
                     'next' => $match->next === null ? null : $address.'?after='.rawurlencode($match->next),
                     'page' => $this->head->page($match, entries: $entries),
                 ],

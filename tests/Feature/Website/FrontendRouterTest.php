@@ -21,6 +21,7 @@ use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\LlmsText;
+use Modules\Frontend\PageRenderer;
 use Modules\Frontend\PresentedEntry;
 use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotSortableException;
@@ -280,7 +281,10 @@ class FrontendRouterTest extends TestCase
         }
 
         $this->order($shows, 'day', true, past: true);
-        $this->assertSame(['later', 'today'], $slugs($this->router()->resolve('shows')->page->rows));
+        $match = $this->router()->resolve('shows');
+        $this->assertSame(['later', 'today'], $slugs($match->page->rows));
+        $this->assertStringContainsString('<time datetime="2030-03-10">10 March 2030</time>', app(PageRenderer::class)->html($match));
+        $this->assertStringContainsString('/shows/today.md), 10 March 2030', app(PageRenderer::class)->markdown($match));
 
         // llms.txt and the Newest entries block read the same list.
         $llms = app(LlmsText::class)->write();
