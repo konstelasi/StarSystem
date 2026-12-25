@@ -409,7 +409,7 @@ function mark(field: SiteField): string {
                     <p class="frontend-note">
                         {{
                             menuFields(modelOf(route.model_id)).length > 0
-                                ? 'Pages with this box ticked are listed in the menu, oldest first, up to 8.'
+                                ? 'Pages with this box ticked are listed in the menu, up to 8. Set their order under Order of the menu.'
                                 : 'Add a tick box to the model and make it filterable to use this.'
                         }}
                     </p>

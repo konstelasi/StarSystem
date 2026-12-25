@@ -21,6 +21,8 @@ import type { BusinessForm } from './BusinessSection.vue';
 import ContactSection from './ContactSection.vue';
 import type { ContactFields } from './ContactSection.vue';
 import LookSection from './LookSection.vue';
+import type { MenuLine } from './menuOrder';
+import MenuSection from './MenuSection.vue';
 import OldAddressesSection from './OldAddressesSection.vue';
 import { pagesToChoose } from './sitePages';
 import type { PageList } from './sitePages';
@@ -69,6 +71,8 @@ const props = defineProps<{
     routes: SiteRoute[];
     /** The pages at the saved root address, or null when there are none to offer. */
     pages: PageList | null;
+    /** The menu after Home, as visitors get it now. */
+    menu: MenuLine[];
     /** The owner's old addresses, one a line. */
     oldAddresses: string;
     models: SiteModel[];
@@ -90,6 +94,7 @@ const form = useForm<{
     color: string;
     routes: SiteRoute[];
     old_addresses: string;
+    menu: string[];
 }>({
     theme: props.theme,
     description: props.description,
@@ -101,6 +106,7 @@ const form = useForm<{
     color: props.color ?? '',
     routes: props.routes.map((route) => ({ ...route })),
     old_addresses: props.oldAddresses,
+    menu: [],
 });
 
 /** The saved page's address, when visitors can't find it and it is still the one typed. */
@@ -268,13 +274,19 @@ async function showFirstRefusal() {
 }
 
 function save() {
-    form.transform((data) => ({
+    form.transform(({ menu, ...data }) => ({
         ...data,
         routes: data.routes.map(forSaving),
+        // Left out unless it was changed, so the saved order stays.
+        ...(menu.length > 0 ? { menu } : {}),
     })).put(props.save_url, {
         preserveScroll: true,
-        // The page comes back without the tab in its address.
-        onSuccess: keepInAddress,
+        onSuccess: () => {
+            // The page now has the saved order to show.
+            form.menu = [];
+            // And it comes back without the tab in its address.
+            keepInAddress();
+        },
         onError: () => void showFirstRefusal(),
     });
 }
@@ -412,6 +424,13 @@ function save() {
                 role="tabpanel"
                 aria-labelledby="site-tab-pages"
             >
+                <MenuSection
+                    v-model="form.menu"
+                    :lines="menu"
+                    :errors="form.errors"
+                    :disabled="!editable"
+                />
+
                 <section
                     ref="addresses"
                     class="frontend-section"
