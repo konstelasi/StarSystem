@@ -26,3 +26,13 @@ export type NavGroup = {
     label?: string;
     items: NavItem[];
 };
+
+/** A module's admin page, as the server lists it for the sidebar. */
+export type ModulePageNav = {
+    module: string;
+    key: string;
+    title: string;
+    icon: string;
+    group: 'Content' | 'Build' | 'System';
+    href: string;
+};
