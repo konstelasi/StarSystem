@@ -3,13 +3,14 @@
 use App\Access\Ability;
 use App\Http\Controllers\Admin\EntryController;
 use App\Http\Controllers\Admin\EntryVersionController;
+use App\Http\Middleware\RefuseDeletingModel;
 use Illuminate\Support\Facades\Route;
 
 // Each route asks about the model in its URL, so a role that holds an ability
 // for this model only still gets through here and nowhere else.
 $onModel = fn (string $ability) => 'can:'.$ability.',model';
 
-Route::middleware(['auth', 'site.member', 'verified'])
+Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class])
     ->prefix('admin/models/{model}/entries')
     ->name('admin.models.entries.')
     ->group(function () use ($onModel) {

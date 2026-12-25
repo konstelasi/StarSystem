@@ -111,7 +111,7 @@ final class PublishRule
     {
         $key = $this->lockedKey($model, $by);
 
-        return $key !== null && $this->ticked($trashed->fields, $key) ? $key : null;
+        return $key !== null && $this->ticked($this->entries->withSetAside($model, $trashed->fields), $key) ? $key : null;
     }
 
     /**

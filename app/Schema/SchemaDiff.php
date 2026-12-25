@@ -34,6 +34,12 @@ final class SchemaDiff
     /** StarDust's name column is VARCHAR(128). */
     public const MAX_KEY_LENGTH = 128;
 
+    /** The ss_fields column that holds a field's slot is this wide. */
+    public const MAX_LAYOUT_ID_LENGTH = 64;
+
+    /** Well inside the TEXT column helpers are stored in. */
+    public const MAX_HELPER_LENGTH = 2000;
+
     private const NUMBER_TYPES = ['int', 'numeric'];
 
     private const BUSY = [
@@ -238,6 +244,7 @@ final class SchemaDiff
         }
 
         $ids = [];
+        $tooLong = false;
         foreach ($model->layout as $block) {
             foreach ([$block['id'], ...array_column($block['slots'], 'id')] as $id) {
                 if (isset($ids[$id])) {
@@ -245,7 +252,12 @@ final class SchemaDiff
                 }
 
                 $ids[$id] = true;
+                $tooLong = $tooLong || mb_strlen($id) > self::MAX_LAYOUT_ID_LENGTH;
             }
+        }
+
+        if ($tooLong) {
+            $fail(null, 'A layout id can be at most 64 characters.');
         }
     }
 
@@ -286,6 +298,11 @@ final class SchemaDiff
 
             if (trim($field->label) === '' || mb_strlen($field->label) > 255) {
                 $fail($field->uuid, "The field {$field->key} needs a label of at most 255 characters.");
+                $valid = false;
+            }
+
+            if (mb_strlen((string) $field->helper) > self::MAX_HELPER_LENGTH) {
+                $fail($field->uuid, "\"{$name}\": the help text can be at most 2000 characters.");
                 $valid = false;
             }
 

@@ -4,20 +4,29 @@ namespace Tests\Feature\Admin;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Entries\EntryCheck;
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
 use App\Files\FileStore;
 use App\Models\Role;
+use App\Models\SchemaChange;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\Operations\RenameField;
+use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use StarDust\Read\Entry;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\ManagesTestModels;
@@ -209,6 +218,117 @@ class EntryControllerTest extends TestCase
             ->assertSessionHasErrors('fields.title');
 
         $this->assertSame('Hello', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
+    }
+
+    public function test_entries_wait_for_a_rename_that_was_only_half_recorded()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'body' => 'World']);
+        $this->drain();
+
+        $body = $model->fields()->where('key', 'body')->firstOrFail();
+        $batch = (string) Str::uuid();
+        $rename = new RenameField($body->id, $body->stardust_field_id, 'Body', 'body', 'text');
+        SchemaChange::create(['batch' => $batch, 'model_id' => $model->id, 'op' => 'rename', 'field_id' => $body->id, 'payload' => $rename->payload(), 'status' => SchemaChange::FAILED]);
+        app(StarDustService::class)->renameField($model->stardust_model_id, $body->stardust_field_id, 'text');
+        $this->drain();
+
+        $user = User::factory()->create();
+        $url = $this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]);
+
+        $this->actingAs($user)
+            ->put($url, ['fields' => ['title' => 'Changed', 'body' => '']])
+            ->assertSessionHasErrors('form');
+        $this->assertSame('World', app(EntryManager::class)->get($model, $entryId)?->fields['text']);
+
+        $this->assertSame(SaveResult::DONE, app(SchemaManager::class)->retry($batch)->status);
+
+        $this->actingAs($user)
+            ->put($url, ['fields' => ['title' => 'Changed', 'text' => 'World']])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Changed', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
+    }
+
+    public function test_an_outdated_form_never_clears_a_value_it_does_not_send()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'body' => 'World']);
+        $user = User::factory()->create();
+        $save = fn (array $fields) => $this->actingAs($user)
+            ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => $fields]);
+        $body = fn () => app(EntryManager::class)->get($model, $entryId)?->fields['body'] ?? null;
+
+        // A key the model no longer has.
+        $save(['title' => 'Changed', 'summary' => 'x'])->assertSessionHasErrors('form');
+        $this->assertSame('World', $body());
+
+        // A field the form didn't know about.
+        $save(['title' => 'Changed'])->assertSessionHasNoErrors();
+        $this->assertSame('World', $body());
+
+        // A field whose module is off.
+        $model->fields()->where('key', 'body')->update(['type' => 'gone']);
+        $save(['title' => 'Again', 'body' => ''])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('World', $body());
+
+        $model->fields()->where('key', 'body')->update(['type' => 'textarea']);
+        $save(['title' => 'Again', 'body' => null])->assertSessionHasNoErrors();
+        $this->assertNull($body());
+    }
+
+    public function test_an_entry_whose_file_was_deleted_can_still_be_saved()
+    {
+        Storage::fake('files');
+        $result = $this->manager()->createModel(new ModelSchema('articles', 'Articles', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'cover', 'Cover', 'file'),
+        ]));
+        $model = $result->model;
+        $file = app(FileStore::class)->store($this->upload('a.pdf', $this->pdfBytes()));
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'cover' => $file->uuid]);
+        app(FileStore::class)->delete($file);
+
+        $this->actingAs(User::factory()->create())
+            ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => ['title' => 'Changed', 'cover' => $file->uuid]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Changed', app(EntryManager::class)->get($model, $entryId)?->fields['title']);
+    }
+
+    public function test_one_save_of_a_model_at_a_time_passes_the_entry_checks()
+    {
+        $model = $this->create('articles', 'Articles');
+        app(EntryChecks::class)->add('nothing', new class implements EntryCheck
+        {
+            public function problems(SchemaModel $model, array $fields, ?Entry $stored): array
+            {
+                return [];
+            }
+        });
+        $lock = Cache::lock("entry-checks:{$model->id}", 60);
+        $this->assertTrue($lock->get());
+        Sleep::fake(syncWithCarbon: true);
+        $user = User::factory()->create();
+        $store = fn () => $this->actingAs($user)
+            ->post($this->url('admin.models.entries.store', ['model' => $model->id]), ['fields' => ['title' => 'Hello']]);
+
+        $store()->assertSessionHasErrors('form');
+        $this->assertSame([], app(EntryManager::class)->page($model)->rows);
+
+        $lock->release();
+
+        $store()->assertSessionHasNoErrors();
+        $this->assertCount(1, app(EntryManager::class)->page($model)->rows);
+    }
+
+    public function test_a_model_being_deleted_has_no_entry_pages()
+    {
+        $model = $this->create('articles', 'Articles');
+        $model->update(['status' => SchemaModel::DELETING]);
+        $this->actingAs(User::factory()->create());
+
+        $this->get($this->url('admin.models.entries.index', ['model' => $model->id]))->assertNotFound();
+        $this->get($this->url('admin.models.entries.create', ['model' => $model->id]))->assertNotFound();
+        $this->post($this->url('admin.models.entries.store', ['model' => $model->id]), ['fields' => ['title' => 'Hello']])->assertNotFound();
     }
 
     public function test_an_entry_of_another_model_or_site_is_not_found()

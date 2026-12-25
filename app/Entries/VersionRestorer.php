@@ -37,6 +37,7 @@ final class VersionRestorer
         private readonly EntryManager $entries,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly EntryFiles $files,
         private readonly FieldTypeRegistry $types,
         private readonly PublicAccess $access,
     ) {}
@@ -53,6 +54,12 @@ final class VersionRestorer
         $kept = [];
 
         foreach ($model->fields as $field) {
+            // A value of a type that isn't installed can't be checked, so
+            // it stays as it is.
+            if ($this->types->find($field->type) === null) {
+                continue;
+            }
+
             ['known' => $known, 'value' => $value] = $version->held($field);
 
             $reason = match (true) {
@@ -77,7 +84,7 @@ final class VersionRestorer
         $fields = [...$now, ...$this->entries->normalizeFields($model, $old)];
 
         // These two look at the entry as a whole, so they come last.
-        $problems = [...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current, $user)];
+        $problems = [...$this->files->check($model, $fields, $current), ...$this->links->check($model, $fields, $current), ...$this->checks->problems($model, $fields, $current, $user)];
 
         foreach (array_keys($problems) as $name) {
             $key = explode('.', $name)[1] ?? '';
@@ -90,7 +97,7 @@ final class VersionRestorer
 
         // A field that holds the same now as it did then has nothing to say.
         foreach ($model->fields as $field) {
-            $then = $this->entries->normalizeFields($model, [$field->key => $version->held($field)['value']])[$field->key];
+            $then = $this->entries->normalizeFields($model, [$field->key => $version->held($field)['value']])[$field->key] ?? null;
 
             if (($now[$field->key] ?? null) === $then) {
                 unset($kept[$field->key]);

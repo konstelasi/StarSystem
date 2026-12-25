@@ -77,6 +77,23 @@ class SchemaDiffTest extends TestCase
         $this->assertSame([], $metadata->fields);
     }
 
+    public function test_a_layout_id_and_a_help_text_must_fit_their_columns()
+    {
+        $current = $this->current();
+        $with = fn (int $id, int $helper) => new ModelSchema(
+            $current->slug,
+            $current->label,
+            layout: [['id' => str_repeat('s', $id), 'kind' => 'section', 'slots' => [['id' => 'main']]]],
+            fields: $this->change(self::TITLE, ['helper' => str_repeat('é', $helper)])->fields,
+        );
+
+        $this->assertSame([], $this->diff($current, $with(64, 2000))->errors);
+
+        $messages = array_column($this->diff($current, $with(65, 2001))->errors, 'message');
+
+        $this->assertSame(['A layout id can be at most 64 characters.', '"Title": the help text can be at most 2000 characters.'], $messages);
+    }
+
     public function test_a_new_key_on_the_same_uuid_is_a_rename_not_a_delete_and_an_add()
     {
         $result = $this->diff($this->current(), $this->change(self::TITLE, ['key' => 'headline']));

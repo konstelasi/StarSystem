@@ -63,6 +63,7 @@ class EntryVersionsTest extends TestCase
         $this->assertSame(4, $entries->version($entries->get($model, $id)));
         $this->assertSame(3, EntryVersion::query()->count());
 
+        $entries->trash($model, $entries->get($model, $id));
         $entries->delete($model, $entries->get($model, $id));
         $this->assertSame(0, EntryVersion::query()->count());
     }

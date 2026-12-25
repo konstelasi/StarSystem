@@ -215,7 +215,7 @@ class EntryRelationTest extends TestCase
             ->assertSessionHasErrors(['fields.author' => "Entry {$ada} can't be linked. Pick another or clear it."]);
     }
 
-    public function test_a_trashed_entry_cannot_be_newly_linked()
+    public function test_a_trashed_entry_can_be_linked()
     {
         $editor = User::factory()->create();
         $ada = $this->author('Ada Lovelace');
@@ -232,14 +232,11 @@ class EntryRelationTest extends TestCase
             ->assertRedirect();
         $this->assertSame($ada, $this->stored($linked)['author']);
 
-        // Nothing new can pick it, since the picker lists only active entries.
-        $message = "Entry {$ada} can't be linked. Pick another or clear it.";
+        // It may have gone to the trash while the picker was open.
         $this->actingAs($editor)
             ->put($this->url('admin.models.entries.update', ['model' => $this->posts->id, 'entry' => $other]), ['fields' => ['title' => 'Changed', 'author' => $ada]])
-            ->assertSessionHasErrors(['fields.author' => $message]);
-        $this->actingAs($editor)
-            ->post($this->url('admin.models.entries.store', ['model' => $this->posts->id]), ['fields' => ['title' => 'Hello', 'tags' => [$ada]]])
-            ->assertSessionHasErrors(['fields.tags' => $message]);
+            ->assertSessionHasNoErrors();
+        $this->assertSame($ada, $this->stored($other)['author']);
     }
 
     public function test_a_lone_id_is_read_as_a_list_with_several()

@@ -21,6 +21,7 @@ use App\Models\SchemaModel;
 use App\Models\User;
 use App\PublicAccess\PublishRule;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -154,6 +155,8 @@ class EntryVersionController extends Controller
 
         try {
             $latest = $this->entries->update($model, $entry, $plan['fields'], $this->user($request)->id, (int) $input['current']);
+        } catch (LockTimeoutException) {
+            return $this->back($model, $entry, 'error', 'Someone else is saving this entry. Try again in a moment.');
         } catch (EntryChangedException) {
             return $this->back($model, $entry, 'error', 'Somebody saved this entry in the meantime, so nothing was restored. Open its history again.');
         }
