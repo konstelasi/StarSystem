@@ -130,9 +130,15 @@ export function useEntryForm(
 
     /**
      * `onSaved` is for a page that stays open after a save. It runs once the
-     * page holds the entry as it was saved.
+     * page holds the entry as it was saved. `extra` is sent beside the
+     * fields.
      */
-    function submit(url: string, method: 'post' | 'put', onSaved?: () => void) {
+    function submit(
+        url: string,
+        method: 'post' | 'put',
+        onSaved?: () => void,
+        extra: Record<string, FormDataConvertible> = {},
+    ) {
         processing.value = true;
         errors.value = {};
         errorsInside.value = {};
@@ -145,6 +151,7 @@ export function useEntryForm(
                 ...(basedOn.value === undefined
                     ? {}
                     : { version: basedOn.value }),
+                ...extra,
             },
             preserveScroll: true,
             // A refused save must not rebuild the page from the stored
