@@ -85,6 +85,22 @@ class HealthTest extends TestCase
         }
     }
 
+    public function test_only_the_install_owner_reads_why_a_run_failed()
+    {
+        TickRun::create(['trigger' => 'cron', 'error' => 'RuntimeException: select secret', 'started_at' => now(), 'finished_at' => now()]);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.health'))
+            ->assertDontSee('select secret')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tick.recent.0.error', 'This run failed. Whoever installed StarSystem can see the reason.'));
+
+        $this->actingAs(User::factory()->installOwner()->create())
+            ->get(route('admin.health'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tick.recent.0.error', 'RuntimeException: select secret'));
+    }
+
     public function test_stardust_folders_are_writable_and_outside_the_public_folder()
     {
         $this->actingAs(User::factory()->create())

@@ -200,6 +200,42 @@ class ModuleAdminTest extends TestCase
         $this->assertSame(1, Module::count());
     }
 
+    public function test_a_running_module_is_disabled_before_it_is_uninstalled()
+    {
+        $this->addFixtureModule('Example');
+        app(ModuleManager::class)->enable('example');
+        $this->bootModules();
+
+        $this->asOwner()
+            ->delete(route('admin.modules.destroy', 'example'))
+            ->assertInertiaFlash('toast.message', 'Disable Example first, then uninstall it.');
+
+        $this->assertDirectoryExists($this->modulesPath.'/Example');
+        $this->assertSame(1, Module::count());
+
+        // The next request no longer loads it.
+        $this->asOwner()->post(route('admin.modules.disable', 'example'));
+        $this->bootModules();
+
+        $this->asOwner()->delete(route('admin.modules.destroy', 'example'));
+
+        $this->assertDirectoryDoesNotExist($this->modulesPath.'/Example');
+        $this->assertSame(0, Module::count());
+    }
+
+    public function test_uninstalling_leaves_no_old_copy_to_come_back()
+    {
+        $path = $this->addFixtureModule('Example');
+        // What an upgrade leaves when its clean-up is stopped.
+        File::copyDirectory($path, $this->modulesPath.'/.old-Example');
+
+        app(ModuleManager::class)->uninstall('example', deleteData: false);
+
+        $this->assertSame([], app(ModuleManager::class)->discover());
+        $this->assertDirectoryDoesNotExist($path);
+        $this->assertDirectoryDoesNotExist($this->modulesPath.'/.old-Example');
+    }
+
     private function asOwner(): static
     {
         return $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()]);

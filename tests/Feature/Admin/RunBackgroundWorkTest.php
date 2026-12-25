@@ -2,13 +2,21 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Site;
 use App\Models\TickRun;
 use App\Models\User;
+use App\Sites\CurrentSite;
+use App\StarDust\QueuedWork;
 use App\StarDust\TickPause;
 use App\StarDust\TickRunner;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Mockery\MockInterface;
+use RuntimeException;
 use StarDust\Daemon\PidFileGuard;
 use Tests\TestCase;
 
@@ -125,6 +133,83 @@ class RunBackgroundWorkTest extends TestCase
         $this->press()->assertTooManyRequests();
     }
 
+    public function test_it_works_through_queued_jobs_and_a_failing_one_does_not_fail_the_run(): void
+    {
+        config(['queue.default' => 'database']);
+        NotesTheSite::$seen = [];
+        dispatch(new Throws);
+        dispatch(new NotesTheSite);
+
+        $this->press()->assertInertiaFlash('toast.type', 'success');
+
+        // A job has no current site, as when cron runs it.
+        $this->assertSame([false], NotesTheSite::$seen);
+        $this->assertSame(0, DB::table('jobs')->count());
+        $this->assertSame(1, DB::table('failed_jobs')->count());
+        $this->assertNull(TickRun::sole()->error);
+    }
+
+    public function test_the_secret_address_works_through_queued_jobs_too(): void
+    {
+        config(['queue.default' => 'database', 'stardust.tick.secret' => 'correct-horse']);
+        NotesTheSite::$seen = [];
+        dispatch(new NotesTheSite);
+
+        $this->get('/_system/tick?key=correct-horse')->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertCount(1, NotesTheSite::$seen);
+    }
+
+    public function test_queued_jobs_wait_while_another_worker_is_on_them(): void
+    {
+        config(['queue.default' => 'database']);
+        NotesTheSite::$seen = [];
+        dispatch(new NotesTheSite);
+        $lock = Cache::lock(QueuedWork::LOCK, 60);
+        $this->assertTrue($lock->get());
+
+        try {
+            $this->press()->assertInertiaFlash('toast.message', 'There is still more to do. Press the button again to carry on.');
+            $this->artisan('schedule:run')->assertSuccessful();
+        } finally {
+            $lock->release();
+        }
+
+        $this->assertSame([], NotesTheSite::$seen);
+        $this->artisan('schedule:run')->assertSuccessful();
+        $this->assertCount(1, NotesTheSite::$seen);
+    }
+
+    public function test_a_job_past_the_time_finishes_and_no_further_one_starts(): void
+    {
+        config(['queue.default' => 'database']);
+        NotesTheSite::$seen = [];
+        dispatch(new NotesTheSite(seconds: 2));
+        dispatch(new NotesTheSite);
+
+        app(QueuedWork::class)->run(1);
+
+        $this->assertCount(1, NotesTheSite::$seen);
+        $this->assertSame(1, app(QueuedWork::class)->waiting());
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+    }
+
+    public function test_a_request_keeps_its_site_and_starts_nothing_with_little_time_left(): void
+    {
+        config(['queue.default' => 'database']);
+        $site = Site::create(['name' => 'Kept', 'domains' => ['kept.test']]);
+        app(CurrentSite::class)->set($site);
+        NotesTheSite::$seen = [];
+        dispatch(new NotesTheSite);
+
+        app(QueuedWork::class)->runInRequest(4);
+        $this->assertSame([], NotesTheSite::$seen);
+
+        app(QueuedWork::class)->runInRequest(10);
+        $this->assertSame([false], NotesTheSite::$seen);
+        $this->assertTrue($site->is(app(CurrentSite::class)->get()));
+    }
+
     private function press()
     {
         $this->owner ??= User::factory()->installOwner()->create();
@@ -141,5 +226,35 @@ class RunBackgroundWorkTest extends TestCase
         $this->mock(TickRunner::class, fn (MockInterface $mock) => $mock
             ->shouldReceive('run')
             ->andReturn(new TickRun($outcome)));
+    }
+}
+
+class NotesTheSite implements ShouldQueue
+{
+    use Queueable;
+
+    /**
+     * Whether there was a current site, once for each job that ran.
+     *
+     * @var list<bool>
+     */
+    public static array $seen = [];
+
+    public function __construct(private readonly int $seconds = 0) {}
+
+    public function handle(): void
+    {
+        sleep($this->seconds);
+        self::$seen[] = app(CurrentSite::class)->has();
+    }
+}
+
+class Throws implements ShouldQueue
+{
+    use Queueable;
+
+    public function handle(): void
+    {
+        throw new RuntimeException('This job always fails.');
     }
 }

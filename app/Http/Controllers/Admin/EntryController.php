@@ -337,7 +337,9 @@ class EntryController extends Controller
     {
         $found = $this->entryOr404($model, $entry);
 
-        if ($this->entries->isTrashed($found)) {
+        // A save that was refused comes back here, and the page stays up so the
+        // form keeps what was typed.
+        if ($this->entries->isTrashed($found) && ! $request->session()->has('errors')) {
             return $this->restoreFirst($model);
         }
 
@@ -395,9 +397,7 @@ class EntryController extends Controller
         $found = $this->entryOr404($model, $entry);
         $this->authorize($request, $model, Ability::ENTRIES_UPDATE, $found);
 
-        if ($this->entries->isTrashed($found)) {
-            return $this->restoreFirst($model);
-        }
+        $this->refuseTrashedSave($found);
 
         $basedOn = $request->validate(['version' => ['nullable', 'integer', 'min:1']])['version'] ?? null;
 
@@ -405,6 +405,7 @@ class EntryController extends Controller
             $this->writes->run($model, function () use ($request, $model, $entry, $basedOn) {
                 // Read again, so the checks see what the last holder wrote.
                 $current = $this->entryOr404($model, $entry);
+                $this->refuseTrashedSave($current);
 
                 $this->entries->update($model, $entry, $this->validated($request, $model, $current), $request->user()?->id, $basedOn === null ? null : (int) $basedOn);
             });
@@ -430,6 +431,17 @@ class EntryController extends Controller
         Inertia::flash('toast', ['type' => 'info', 'message' => 'Restore this entry to edit it.']);
 
         return to_route('admin.models.entries.trash', $model);
+    }
+
+    /**
+     * An error on the form, since a redirect to the trash would throw away
+     * what the person typed.
+     */
+    private function refuseTrashedSave(Entry $entry): void
+    {
+        if ($this->entries->isTrashed($entry)) {
+            throw ValidationException::withMessages(['form' => 'Somebody moved this entry to the trash while you were editing it, so nothing was saved. Restore it from the trash in another tab, then save again here.']);
+        }
     }
 
     /**

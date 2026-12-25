@@ -15,7 +15,7 @@ class HealthController extends Controller
     public function __invoke(Request $request, HealthReport $report, ScheduleAddresses $addresses, KeepingTimes $keeping): Response
     {
         return Inertia::render('admin/Health', [
-            ...$report->toArray(),
+            ...$report->toArray($request->user()->is_install_owner === true),
             'trashDays' => $keeping->entryTrashDays(),
             // The address carries a secret, so only the install owner gets it.
             'schedule' => $request->user()->is_install_owner
