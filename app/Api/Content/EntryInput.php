@@ -62,11 +62,13 @@ final class EntryInput
      *
      * @param  array<array-key, mixed>  $sent  By field name.
      * @param  Entry|null  $stored  Null for a new entry.
+     * @param  bool  $proposal  Whether a person decides on these values before they are saved. Whether
+     *                          publishing and the entry checks allow them is asked then, of that person.
      * @return array<string, mixed>
      *
      * @throws Refusal
      */
-    public function read(CallerView $view, SchemaModel $model, array $sent, ?Entry $stored, User $by): array
+    public function read(CallerView $view, SchemaModel $model, array $sent, ?Entry $stored, User $by, bool $proposal = false): array
     {
         $kept = $stored === null ? [] : $this->entries->normalizeFields($model, Arr::only($stored->fields, $model->fields->pluck('key')->all()));
         $errors = [];
@@ -123,7 +125,9 @@ final class EntryInput
         $new = $this->entries->normalizeFields($model, Arr::except($given, array_map(fn (array $error) => $error['field'], $errors)));
         $fields = [...$kept, ...$new];
 
-        $this->mayPublish($model, $fields, $stored, $by);
+        if (! $proposal) {
+            $this->mayPublish($model, $fields, $stored, $by);
+        }
 
         foreach ($hidden as $key) {
             if (array_key_exists($key, $new) && RelationType::ids($new[$key]) !== RelationType::ids($kept[$key] ?? null)) {
@@ -137,7 +141,7 @@ final class EntryInput
             $errors[] = self::error([substr($place, 7)], $message);
         }
 
-        if ($errors === []) {
+        if ($errors === [] && ! $proposal) {
             foreach ($this->checks->problems($model, $fields, $stored, $by) as $key => $messages) {
                 foreach ($messages as $message) {
                     $errors[] = self::error($key === '' ? [] : [$key], $message);

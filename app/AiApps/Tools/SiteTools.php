@@ -80,6 +80,7 @@ final class SiteTools implements Tools
             'create_entry' => app()->make(WritingTools::class, $with)->createEntry(...$arguments),
             'update_entry' => app()->make(WritingTools::class, $with)->updateEntry(...$arguments),
             'set_published' => app()->make(WritingTools::class, $with)->setPublished(...$arguments),
+            'propose_change' => app()->make(WritingTools::class, $with)->proposeChange(...$arguments),
             'trash_entry' => app()->make(WritingTools::class, $with)->trashEntry(...$arguments),
             'add_file_from_address' => app()->make(WritingTools::class, $with)->addFileFromAddress(...$arguments),
             default => throw Refusal::serverError(),
@@ -97,7 +98,7 @@ final class SiteTools implements Tools
         [$allowed, $word] = match ($tool) {
             'find_entries', 'read_entry' => [$may(KeyAbility::ENTRIES_VIEW_PUBLISHED) || $may(Ability::ENTRIES_VIEW), 'see_published'],
             'create_entry' => [$may(Ability::ENTRIES_CREATE), 'create'],
-            'update_entry' => [$may(Ability::ENTRIES_UPDATE), 'edit'],
+            'update_entry', 'propose_change' => [$may(Ability::ENTRIES_UPDATE), 'edit'],
             'set_published' => [$this->mayPublishSomewhere(), 'publish'],
             'trash_entry' => [$may(Ability::ENTRIES_TRASH), 'trash'],
             'find_files' => [$may(Ability::MEDIA_VIEW), 'see_files'],
