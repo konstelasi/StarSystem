@@ -4,7 +4,7 @@ namespace App\Frontend;
 
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
-use App\Schema\ModelSchema;
+use App\Schema\ModelToCheck;
 use App\Schema\SchemaGuard;
 
 /**
@@ -22,11 +22,11 @@ final class FrontendCheck implements SchemaGuard
     public function __construct(private readonly FrontendSettings $settings) {}
 
     /**
-     * @param  SchemaModel|null  $current  The model as it is saved, or null for one being created.
      * @return list<array{field_uuid: ?string, message: string}>
      */
-    public function errors(?SchemaModel $current, ModelSchema $desired): array
+    public function errors(ModelToCheck $change): array
     {
+        [$current, $desired] = [$change->current, $change->desired];
         $route = $current === null ? null : $this->route($current);
 
         if ($current === null || $route === null) {

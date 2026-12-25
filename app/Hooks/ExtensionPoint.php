@@ -2,8 +2,10 @@
 
 namespace App\Hooks;
 
+use App\Modules\SafeMode;
 use Illuminate\Contracts\Container\Container;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * A place where modules add objects of one type that core then asks, such as
@@ -80,5 +82,24 @@ abstract class ExtensionPoint
     {
         /** @var T */
         return is_string($added->extension) ? $this->container->make($added->extension) : $added->extension;
+    }
+
+    /**
+     * Notes what a module's extension threw and gives the module's name. The
+     * module stays on. What StarSystem's own throws is let through.
+     *
+     * @param  string  $what  What failed, such as "Its entry check failed".
+     *
+     * @throws Throwable
+     */
+    protected function blame(Added $added, string $what, Throwable $e): string
+    {
+        if ($added->owner === null) {
+            throw $e;
+        }
+
+        $this->container->make(SafeMode::class)->note($added->owner->slug, "{$what}: ".SafeMode::describe($e), $e);
+
+        return $added->owner->name;
     }
 }

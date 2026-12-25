@@ -8,6 +8,7 @@ use App\PublicAccess\PublicAccessGuard;
 use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
+use App\Schema\ModelToCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
@@ -30,7 +31,7 @@ class PublicAccessGuardTest extends TestCase
         $guard = $this->app->make(PublicAccessGuard::class);
 
         $change = fn (string $uuid, array $with) => array_map(fn (FieldSpec $field) => $field->uuid === $uuid ? $field->with($with) : $field, ModelSchema::fromModel($posts)->fields);
-        $errors = fn (array $fields) => $guard->errors($posts, ModelSchema::fromModel($posts)->withFields($fields));
+        $errors = fn (array $fields) => $guard->errors(new ModelToCheck($posts, ModelSchema::fromModel($posts)->withFields($fields)));
 
         // A private model can be changed freely.
         $this->assertSame([], $errors([]));
@@ -45,7 +46,7 @@ class PublicAccessGuardTest extends TestCase
         $this->assertSame($only("it can't become required."), $errors($change($switch, ['required' => true])));
         $this->assertSame([], $errors($change($switch, ['label' => 'Live', 'key' => 'live'])));
         $this->assertSame([], $errors($change($title, ['type' => 'textarea'])));
-        $this->assertSame([], $guard->errors(null, new ModelSchema('news', 'News')));
+        $this->assertSame([], $guard->errors(new ModelToCheck(null, new ModelSchema('news', 'News'))));
         $this->assertNotNull($guard->deleteProblem($posts));
 
         // Without a switch nothing about its fields matters, and it still can't be deleted.

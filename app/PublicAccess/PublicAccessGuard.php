@@ -4,7 +4,7 @@ namespace App\PublicAccess;
 
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
-use App\Schema\ModelSchema;
+use App\Schema\ModelToCheck;
 use App\Schema\SchemaGuard;
 
 /**
@@ -16,8 +16,9 @@ final class PublicAccessGuard implements SchemaGuard
 {
     public function __construct(private readonly PublicAccess $access) {}
 
-    public function errors(?SchemaModel $current, ModelSchema $desired): array
+    public function errors(ModelToCheck $change): array
     {
+        [$current, $desired] = [$change->current, $change->desired];
         $uuid = $current === null ? null : $this->access->forModel($current)?->publishedField;
 
         if ($current === null || $uuid === null) {
