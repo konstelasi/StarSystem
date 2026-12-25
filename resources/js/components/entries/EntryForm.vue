@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { useEventListener } from '@vueuse/core';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { provideEntryForm } from '@/components/entries/entryFormContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { rendererFor } from '@/fields';
@@ -108,6 +108,19 @@ useEventListener(window, 'starsystem:open-block', (event: Event) => {
     wanted.value = { field: field.key, block: id };
 });
 
+const root = useTemplateRef<HTMLElement>('root');
+
+defineExpose({
+    /** Puts the cursor in the first thing that takes it. */
+    focusFirst() {
+        root.value
+            ?.querySelector<HTMLElement>(
+                'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled), [contenteditable="true"]',
+            )
+            ?.focus();
+    },
+});
+
 /**
  * After a failed save, open the tab holding the first error and focus that
  * field, so an error on a hidden tab never looks like a save that did
@@ -171,7 +184,7 @@ watch(
         <template v-else>Add some in the model builder first.</template>
     </p>
 
-    <div v-else class="@container grid max-w-2xl gap-6">
+    <div v-else ref="root" class="@container grid max-w-2xl gap-6">
         <p v-if="lockedLabel" class="text-sm text-muted-foreground">
             You can save entries of this model but not publish them, so "{{
                 lockedLabel

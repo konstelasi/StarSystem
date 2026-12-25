@@ -1,12 +1,22 @@
-import { expect, test, vi } from 'vite-plus/test';
+// @vitest-environment page
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import { nextTick } from 'vue';
 import { useEntryForm } from '@/composables/useEntryForm';
+import { copyValues } from '@/lib/entryCopy';
+import { forgetAll, keep, kept } from '@/lib/keptText';
 import type { ModelSchemaJson } from '@/types/schema';
 
 const visit = vi.hoisted(() => vi.fn());
 
 vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
-vi.mock('@/composables/useLeaveGuard', () => ({ useLeaveGuard: () => {} }));
+const guard = vi.hoisted(() => ({ leave: () => {} }));
+
+vi.mock('@/composables/useLeaveGuard', () => ({
+    LEAVE_MESSAGE: '',
+    useLeaveGuard: (_: unknown, __: string, onLeave?: () => void) => {
+        guard.leave = onLeave ?? (() => {});
+    },
+}));
 
 const schema = {
     version: 1,
@@ -117,7 +127,7 @@ test('a page that stays open hears of a save after it has the new entry', async 
 
     expect(options.preserveState).toBe(true);
 
-    options.onSuccess();
+    options.onSuccess({ component: 'admin/entries/Edit' });
     expect(saved).not.toHaveBeenCalled();
 
     await nextTick();
@@ -186,4 +196,288 @@ test('what was said about a block follows it when another is put first', () => {
             'bbbb2222.data.title': 'Title in block 2 (Hero) is required.',
         },
     });
+});
+
+const KEY = 'starsystem.kept.1.1.new';
+const keeping = { keep: { key: KEY } };
+
+/** A new entry of `shop`, or one opened at a version. */
+function open(stored?: Record<string, unknown>, version?: number) {
+    visit.mockClear();
+
+    return useEntryForm(shop, stored, version, null, keeping);
+}
+
+/** Lets the watchers run and the wait pass. */
+async function wait(milliseconds = 1000) {
+    await nextTick();
+    vi.advanceTimersByTime(milliseconds);
+}
+
+/** Text an earlier visit left. */
+function left(fields: Record<string, unknown>, version: number | null = null) {
+    keep(KEY, {
+        at: Date.now(),
+        version,
+        fields: Object.fromEntries(
+            Object.entries(fields).map(([key, value]) => [
+                key,
+                { type: 'text', value },
+            ]),
+        ),
+        extra: {},
+    });
+}
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+test('nothing is kept on opening, and only the changed fields after a second', async () => {
+    const { updateValue, keptText } = open({ title: 'Roti', slug: 'roti' }, 4);
+
+    await wait();
+    expect(kept(KEY)).toBeNull();
+    expect(keptText.value).toBeNull();
+
+    updateValue('title', 'Bread');
+    await wait(999);
+    expect(kept(KEY)).toBeNull();
+
+    await wait(1);
+    expect(kept(KEY)?.version).toBe(4);
+    expect(kept(KEY)?.fields).toEqual({
+        title: { type: 'text', value: 'Bread' },
+    });
+
+    updateValue('title', 'Roti');
+    await wait();
+    expect(kept(KEY)).toBeNull();
+});
+
+test('earlier text waits for an answer and is put back as typed', async () => {
+    left({ title: 'Roti', slug: 'roti' });
+
+    const { values, keptText, putBack, updateValue } = open();
+
+    await wait();
+    expect(keptText.value?.savedSince).toBe(false);
+    expect(values.value.title).toBe('');
+
+    putBack();
+    expect(values.value).toEqual({ title: 'Roti', slug: 'roti' });
+    expect(keptText.value).toBeNull();
+    expect(visit).not.toHaveBeenCalled();
+
+    // The address still follows its title, as it did before.
+    updateValue('title', 'Roti sobek');
+    expect(values.value.slug).toBe('roti-sobek');
+});
+
+test('it says when the entry was saved after the text was kept', () => {
+    left({ title: 'Mine' }, 1);
+
+    const { keptText } = open({ title: 'Theirs', slug: 'roti' }, 2);
+
+    expect(keptText.value?.savedSince).toBe(true);
+});
+
+test('text the entry holds by now is not offered', () => {
+    left({ title: 'Roti' }, 1);
+
+    expect(open({ title: 'Roti' }, 2).keptText.value).toBeNull();
+    expect(kept(KEY)).toBeNull();
+});
+
+test('a field that changed type or is locked is left out', () => {
+    keep(KEY, {
+        at: Date.now(),
+        version: null,
+        fields: {
+            title: { type: 'number', value: 5 },
+            gone: { type: 'text', value: 'x' },
+            slug: { type: 'text', value: 'roti' },
+        },
+        extra: {},
+    });
+
+    const { values, putBack } = useEntryForm(
+        shop,
+        undefined,
+        undefined,
+        null,
+        keeping,
+    );
+
+    putBack();
+    expect(values.value).toEqual({ title: '', slug: 'roti' });
+
+    left({ slug: 'roti' });
+    expect(
+        useEntryForm(shop, undefined, undefined, 'slug', keeping).keptText
+            .value,
+    ).toBeNull();
+});
+
+test('earlier text stays until answered, and can be thrown away', async () => {
+    left({ slug: 'old' });
+
+    const { updateValue, keptText, discardKept } = open(
+        { title: 'Roti', slug: 'roti' },
+        1,
+    );
+
+    updateValue('title', 'Bread');
+    await wait();
+    updateValue('title', 'Roti');
+    await wait();
+    expect(kept(KEY)?.fields.slug.value).toBe('old');
+
+    discardKept();
+    expect(keptText.value).toBeNull();
+    expect(kept(KEY)).toBeNull();
+});
+
+test('throwing it away still keeps what is typed now', async () => {
+    left({ slug: 'old' });
+
+    const { updateValue, discardKept } = open(
+        { title: 'Roti', slug: 'roti' },
+        1,
+    );
+
+    updateValue('title', 'Bread');
+    discardKept();
+    await wait();
+
+    expect(Object.keys(kept(KEY)?.fields ?? {})).toEqual(['title']);
+});
+
+test('a save clears it, and only when an entries page comes back', async () => {
+    const { updateValue, submit } = open({ title: 'Roti', slug: 'roti' }, 1);
+
+    updateValue('title', 'Bread');
+    await nextTick();
+    submit('/entries/1', 'put');
+    // Kept before the request leaves, without waiting.
+    expect(kept(KEY)?.fields.title.value).toBe('Bread');
+
+    visit.mock.calls[0][1].onSuccess({ component: 'admin/entries/Edit' });
+    await wait();
+    expect(kept(KEY)).toBeNull();
+});
+
+test('a save that lands on the login page keeps the text', async () => {
+    const { updateValue, submit, takeTheirs } = open(
+        { title: 'Roti', slug: 'roti' },
+        1,
+    );
+
+    updateValue('title', 'Bread');
+    await nextTick();
+    submit('/entries/1', 'put', () => takeTheirs({ title: 'Roti' }, 1));
+    visit.mock.calls[0][1].onSuccess({ component: 'auth/Login' });
+    await wait();
+
+    expect(kept(KEY)?.fields.title.value).toBe('Bread');
+});
+
+test('leaving on purpose drops what was typed, not what waits', async () => {
+    left({ slug: 'old' });
+    open({ title: 'Roti', slug: 'roti' }, 1);
+    guard.leave();
+    expect(kept(KEY)).not.toBeNull();
+
+    const { updateValue } = open({ title: 'Roti', slug: 'roti' }, 1);
+
+    updateValue('title', 'Bread');
+    await wait();
+    guard.leave();
+    await wait();
+    expect(kept(KEY)).toBeNull();
+});
+
+test('a tab put away keeps the last keystrokes at once', async () => {
+    const { updateValue } = open();
+
+    updateValue('title', 'Roti');
+    await nextTick();
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(kept(KEY)?.fields.title.value).toBe('Roti');
+});
+
+test('nothing more is kept once somebody signed out in another tab', async () => {
+    const { updateValue } = open();
+
+    updateValue('title', 'Roti');
+    await wait(500);
+    forgetAll();
+    await wait();
+    updateValue('title', 'Roti sobek');
+    await wait();
+
+    expect(kept(KEY)).toBeNull();
+});
+
+test('blocks come back with the form', async () => {
+    const page = {
+        ...schema,
+        fields: [{ key: 'body', type: 'blocks', settings: {} }],
+    } as unknown as ModelSchemaJson;
+    const list = [{ id: 'aaaa1111', type: 'text', data: { body: 'Hi' } }];
+    const first = useEntryForm(page, { body: [] }, 1, null, keeping);
+
+    first.updateValue('body', list);
+    await wait();
+
+    const second = useEntryForm(page, { body: [] }, 1, null, keeping);
+
+    second.putBack();
+    expect(second.values.value.body).toEqual(list);
+});
+
+test('a copy keeps only what was changed, with where its blocks came from', async () => {
+    const fields = [
+        { uuid: 'a', key: 'title', type: 'text', settings: {} },
+        { uuid: 'c', key: 'body', type: 'blocks', settings: {} },
+    ];
+    const page = { ...schema, fields } as unknown as ModelSchemaJson;
+    const original = {
+        title: 'Roti',
+        body: [{ id: 'aaaa1111', type: 'text', data: { body: 'Hi' } }],
+    };
+    const openCopy = () => {
+        const copied = copyValues(page.fields, original);
+        const form = useEntryForm(page, undefined, undefined, null, {
+            filled: copied.values,
+            keep: { key: KEY, extra: () => ({ blockIds: copied.blockIds }) },
+        });
+
+        return { copied, ...form };
+    };
+    const first = openCopy();
+
+    await wait();
+    expect(first.dirty.value).toBe(true);
+    expect(kept(KEY)).toBeNull();
+
+    const blocks = first.values.value.body as { id: string }[];
+    first.updateValue('body', [{ ...blocks[0], data: { body: 'Ho' } }]);
+    await wait();
+
+    const second = openCopy();
+    const { keys, extra } = second.putBack();
+
+    expect(keys).toEqual(['body']);
+    expect(extra.blockIds).toEqual(first.copied.blockIds);
+    expect((second.values.value.body as { id: string }[])[0].id).toBe(
+        blocks[0].id,
+    );
+    expect(second.values.value.title).toBe('Roti');
 });
