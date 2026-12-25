@@ -55,6 +55,7 @@ class EntryPresenterTest extends TestCase
         $articles = $this->model('articles', [
             ...$this->basics(),
             new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'featured', 'Featured', 'checkbox'),
         ]);
         $notes = $this->model('notes', [
             ...$this->basics(),
@@ -127,6 +128,12 @@ class EntryPresenterTest extends TestCase
         // The title and address are shown by the page, and the hidden field is not offered.
         $this->assertSame(['cover', 'related', 'author', 'kind'], array_column($note->fields(), 'key'));
         $this->assertSame('internal', $note->raw('secret'));
+
+        // The box that publishes an entry is not offered either, though a theme can still ask for it.
+        $article = $presenter->present($entries->get($articles, $hello), $articles, $articlesRoute);
+        $this->assertSame(['featured'], array_column($article->fields(), 'key'));
+        $this->assertTrue($article->has('published'));
+        $this->assertNotNull($article->raw('published'));
 
         // A deleted file, another site's file and a trashed linked entry are all simply absent.
         $untitledNote = $present($untitled);

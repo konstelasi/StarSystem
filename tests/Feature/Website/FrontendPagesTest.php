@@ -101,7 +101,8 @@ class FrontendPagesTest extends TestCase
         $about->assertSee('<link rel="canonical" href="'.$this->address('/about').'">', false);
 
         // A model at an address is reached under it, and may have a template of its own.
-        $this->visit('/blog/hello')->assertOk()->assertSee('POSTS ENTRY Hello post', false)->assertSee('Post text', false);
+        // The box that published it is not part of the page.
+        $this->visit('/blog/hello')->assertOk()->assertSee('POSTS ENTRY', false)->assertSee('<h1>Hello post</h1>', false)->assertSee('Post text', false)->assertDontSee('Published');
 
         // The list shows published entries, a page at a time.
         $list = $this->visit('/blog');
@@ -128,6 +129,7 @@ class FrontendPagesTest extends TestCase
         $markdown->assertHeader('Link', '<'.$this->address('/about').'>; rel="canonical"');
         $this->assertSame("# About us\n\nWe are **small**.\n", $markdown->getContent());
         $this->assertSame("# Welcome\n\nHome text\n", $this->visit('/index.md')->assertOk()->getContent());
+        $this->assertSame("# Hello post\n\nPost text\n", $this->visit('/blog/hello.md')->assertOk()->getContent());
         $about->assertSee('<link rel="alternate" type="text/markdown" href="'.$this->address('/about.md').'">', false)->assertHeader('Vary', 'Accept');
         $this->assertStringContainsString('[Post 12]('.$this->address('/blog/post-12.md').'), ', $this->visit('/blog.md')->assertOk()->assertDontSee('Draft post')->getContent());
 
@@ -247,7 +249,7 @@ class FrontendPagesTest extends TestCase
     {
         $this->themes = sys_get_temp_dir().DIRECTORY_SEPARATOR.'starsystem-pages-'.Str::random(10);
         File::copyDirectory(base_path('themes/default'), $this->themes.'/default');
-        File::put($this->themes.'/default/views/entry-posts.blade.php', "@extends('theme::layout')\n@section('content')POSTS ENTRY {{ \$entry->title }} {!! \$entry->html('body') !!}@endsection");
+        File::put($this->themes.'/default/views/entry-posts.blade.php', "@extends('theme::layout')\n@section('content')POSTS ENTRY @include('theme::partials.entry')@endsection");
         File::put($this->themes.'/default/views/list-posts.blade.php', "@extends('theme::layout')\n@section('content')POSTS LIST {{ \$route['label'] }}@foreach (\$entries as \$item)<a class=\"post-link\" href=\"{{ \$item->url }}\">{{ \$item->title }}</a>@endforeach @if (\$next)<a href=\"{{ \$next }}\" rel=\"next\">Older</a>@endif @endsection");
 
         config(['starsystem.themes.path' => $this->themes]);
