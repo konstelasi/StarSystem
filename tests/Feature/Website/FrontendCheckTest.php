@@ -53,7 +53,7 @@ class FrontendCheckTest extends TestCase
 
         $this->site->update(['settings' => [
             'frontend' => ['routes' => [
-                (new FrontendRoute($posts->id, 'blog', $this->field($posts, 'slug'), $this->field($posts, 'title'), true, null, 'Blog'))->toArray(),
+                (new FrontendRoute($posts->id, 'blog', $this->field($posts, 'slug'), $this->field($posts, 'title'), true, null, 'Blog', menuField: $this->field($posts, 'in_menu')))->toArray(),
             ]],
             'public_access' => ['models' => [
                 (new PublicModel($posts->id, $this->field($posts, 'published')))->toArray(),
@@ -63,7 +63,7 @@ class FrontendCheckTest extends TestCase
         $manager = app(SchemaManager::class);
 
         // The address field, the title field and the published switch cannot be removed.
-        foreach (['slug' => 'is used as the address of its entries on the Site page', 'title' => 'is used as the title of its entries on the Site page', 'published' => 'publishes the entries of this model'] as $key => $use) {
+        foreach (['slug' => 'is used as the address of its entries on the Site page', 'title' => 'is used as the title of its entries on the Site page', 'published' => 'publishes the entries of this model', 'in_menu' => 'is used as the menu box on the Site page'] as $key => $use) {
             $this->assertRefused($manager, $posts, $key, fn (array $fields) => array_values(array_filter($fields, fn (FieldSpec $f) => $f->key !== $key)), "{$use}, so it can't be removed.");
         }
 
@@ -76,6 +76,7 @@ class FrontendCheckTest extends TestCase
         $this->assertRefused($manager, $posts, 'slug', fn (array $fields) => $this->change($fields, 'slug', ['filterable' => false]), 'so it must stay filterable.');
         $this->assertRefused($manager, $posts, 'published', fn (array $fields) => $this->change($fields, 'published', ['filterable' => false]), 'so it must stay filterable.');
         $this->assertRefused($manager, $posts, 'slug', fn (array $fields) => $this->change($fields, 'slug', ['required' => false]), 'so it must stay required.');
+        $this->assertRefused($manager, $posts, 'in_menu', fn (array $fields) => $this->change($fields, 'in_menu', ['filterable' => false]), 'so it must stay filterable.');
 
         // The model cannot be deleted while the site publishes it.
         try {
@@ -149,7 +150,8 @@ class FrontendCheckTest extends TestCase
 
     /**
      * A model with slug (text, required, filterable), title, published
-     * (checkbox, filterable) and summary (text area).
+     * (checkbox, filterable), in_menu (checkbox, filterable) and summary
+     * (text area).
      */
     private function model(string $slug): SchemaModel
     {
@@ -157,6 +159,7 @@ class FrontendCheckTest extends TestCase
             new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
             new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
             new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'in_menu', 'In the menu', 'checkbox', filterable: true),
             new FieldSpec((string) Str::uuid(), 'summary', 'Summary', 'textarea'),
         ]));
 

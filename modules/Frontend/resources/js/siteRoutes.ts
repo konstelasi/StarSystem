@@ -20,6 +20,8 @@ export type SiteModel = {
     slug: string;
     /** Whether anyone may read its entries, which an address needs. */
     public: boolean;
+    /** The tick box that publishes an entry, if the model has one. */
+    published_field: string | null;
     fields: SiteField[];
 };
 
@@ -34,6 +36,8 @@ export type SiteRoute = {
     /** Null lets the site choose by itself. */
     description_field: string | null;
     image_field: string | null;
+    /** The tick box that puts a page at the root address in the menu. */
+    menu_field: string | null;
 };
 
 /** Field types that can name an entry on a page. Mirrors FrontendSettings::TITLE_TYPES. */
@@ -61,6 +65,26 @@ export function descriptionFields(model: SiteModel | undefined): SiteField[] {
 
 export function imageFields(model: SiteModel | undefined): SiteField[] {
     return (model?.fields ?? []).filter((field) => field.type === 'file');
+}
+
+/** Tick boxes that can put a page in the menu, without the one that publishes it. */
+export function menuFields(model: SiteModel | undefined): SiteField[] {
+    return (model?.fields ?? []).filter(
+        (field) =>
+            field.type === 'checkbox' &&
+            field.filterable &&
+            field.uuid !== model?.published_field,
+    );
+}
+
+/**
+ * The row without the choices its address has no control for, so one made
+ * before the address changed can't block saving.
+ */
+export function forSaving(route: SiteRoute): SiteRoute {
+    return route.path === ''
+        ? { ...route, list: false }
+        : { ...route, home_slug: null, menu_field: null };
 }
 
 /** Whether a field is picked in a row but not yet usable. */
@@ -100,6 +124,7 @@ export function newRoute(
         label: model.label,
         description_field: null,
         image_field: null,
+        menu_field: null,
     };
 }
 
@@ -119,6 +144,7 @@ export function withModel(
         title_field: titleFields(model)[0]?.uuid ?? null,
         description_field: null,
         image_field: null,
+        menu_field: null,
         label:
             route.label === '' || route.label === previous?.label
                 ? model.label

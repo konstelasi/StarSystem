@@ -47,7 +47,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$site['url']` | The home page's address |
 | `$site['logo']` | The logo as a file, or null when there is none |
 | `$site['color']` | The main color, or null when the owner chose none |
-| `$menu` | A list of links, each with `label`, `url` and `current` |
+| `$menu` | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages at the root address that have the menu box ticked, then each model with a list. |
 | `$business` | The business details from the Site page, described below |
 | `$page['head']` | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>` |
 | `$page['title']` | The page's title on its own, already in `head` |
@@ -87,7 +87,7 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 | `link('author')`, `links('author')` | The linked entries that visitors may see |
 | `fields()` | Every field to show in a loop, each with `key`, `label`, `type` and `value` |
 
-`fields()` leaves out the title, the address and hidden fields. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
+`fields()` leaves out the title, the address, hidden fields, the box that publishes an entry and the box that puts it in the menu. `has()`, `text()` and `raw()` still answer for those two boxes. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
 
 A file has `url`, `name`, `mime`, `alt` and `isImage`. A picture also has `srcset`, its smaller copies for the attribute of that name, and `width` and `height` in pixels. Give the `<img>` a `sizes` and a `width` along with `srcset`, or a small picture is stretched. `srcset` is empty and the two sizes are null when StarSystem doesn't know them, so check before you print them. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
 

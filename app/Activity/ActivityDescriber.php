@@ -109,6 +109,7 @@ final class ActivityDescriber
         $language = self::string($with, 'language');
 
         return [
+            ...(($with['starter'] ?? false) === true ? ['made the starter site'] : []),
             ...($name === null ? [] : ["name set to {$name}"]),
             ...($main === null ? [] : ["main domain set to {$main}"]),
             ...($domains === [] ? [] : ['domains set to '.implode(', ', $domains)]),

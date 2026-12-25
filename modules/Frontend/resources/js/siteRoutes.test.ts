@@ -4,7 +4,9 @@ import {
     addressFromSlug,
     descriptionFields,
     entryAddress,
+    forSaving,
     imageFields,
+    menuFields,
     newRoute,
     titleFields,
     withModel,
@@ -30,6 +32,7 @@ const posts: SiteModel = {
     label: 'Posts',
     slug: 'blog_posts',
     public: true,
+    published_field: null,
     fields: [
         field('title', 'text'),
         field('slug', 'text', { filterable: true, required: true }),
@@ -75,6 +78,7 @@ test('a new row starts at an address named after the model, with the first field
         label: 'Posts',
         description_field: null,
         image_field: null,
+        menu_field: null,
     });
 });
 
@@ -106,6 +110,7 @@ test('a model with no field that can hold an address leaves it for the person to
         label: 'Bare',
         slug: 'bare',
         public: true,
+        published_field: null,
         fields: [],
     };
 
@@ -119,6 +124,7 @@ test('choosing another model swaps the fields and follows the label only while i
         label: 'Pages',
         slug: 'pages',
         public: true,
+        published_field: null,
         fields: [
             field('s', 'text', { filterable: true, required: true }),
             field('t', 'text'),
@@ -149,4 +155,30 @@ test('the line under the address shows where an entry will appear', () => {
 
     expect(entryAddress(row)).toBe('/blog-posts/address');
     expect(entryAddress({ ...row, path: '' })).toBe('/address');
+});
+
+test('the menu box is a filterable tick box other than the published one', () => {
+    expect(menuFields(posts).map((f) => f.uuid)).toEqual(['live']);
+    expect(menuFields({ ...posts, published_field: 'live' })).toEqual([]);
+    expect(menuFields(undefined)).toEqual([]);
+});
+
+test('a row is saved without what its address has no control for', () => {
+    const row = {
+        ...newRoute(posts, []),
+        list: true,
+        home_slug: 'home',
+        menu_field: 'live',
+    };
+
+    expect(forSaving(row)).toMatchObject({
+        list: true,
+        home_slug: null,
+        menu_field: null,
+    });
+    expect(forSaving({ ...row, path: '' })).toMatchObject({
+        list: false,
+        home_slug: 'home',
+        menu_field: 'live',
+    });
 });

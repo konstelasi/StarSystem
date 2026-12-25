@@ -89,6 +89,10 @@ class EntryPresenter
         $slug = $slugKey === null ? '' : $this->scalar($entry->fields[$slugKey] ?? null);
         $title = $titleKey === null ? '' : $this->scalar($entry->fields[$titleKey] ?? null);
 
+        // Only published entries are public, so a page that printed the box would always say yes.
+        $publishedField = $this->publicModels()[$model->id]->publishedField ?? null;
+        $publishedKey = $publishedField === null ? null : $this->key($model, $publishedField);
+
         return new PresentedEntry(
             id: $entry->id,
             url: $this->address($route, $slug),
@@ -96,7 +100,7 @@ class EntryPresenter
             createdAt: CarbonImmutable::instance($entry->createdAt),
             fields: $fields,
             cleaner: $this->cleaner,
-            leave: array_values(array_filter([$slugKey, $titleKey])),
+            leave: array_values(array_filter([$slugKey, $titleKey, $publishedKey, $route->menuField === null ? null : $this->key($model, $route->menuField)])),
             files: $files,
             links: $links,
             locale: $this->site->get()->locale ?: config()->string('app.locale'),

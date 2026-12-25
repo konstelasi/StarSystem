@@ -15,6 +15,7 @@ use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
 use Modules\Frontend\MarkdownPage;
+use Modules\Frontend\Menu;
 use Modules\Frontend\PageHead;
 use Modules\Frontend\PresentedEntry;
 use Modules\Frontend\SiteLogo;
@@ -38,6 +39,7 @@ class FrontendController extends Controller
         private readonly ThemeManager $themes,
         private readonly EntryPresenter $presenter,
         private readonly PageHead $head,
+        private readonly Menu $menu,
         private readonly MarkdownPage $writer,
         private readonly FrontendSettings $settings,
         private readonly AddressConflicts $conflicts,
@@ -105,7 +107,7 @@ class FrontendController extends Controller
                 'color' => $this->settings->color(),
             ],
             'theme' => $theme,
-            'menu' => $this->menu($match, $this->locale($site)),
+            'menu' => $this->menu->items($match, $this->locale($site)),
             'business' => $this->settings->business()->forTheme(),
             ...$data,
         ])->render();
@@ -221,28 +223,6 @@ class FrontendController extends Controller
         }
 
         return [$this->template($theme, ['404']), ['page' => $this->head->page($match)]];
-    }
-
-    /**
-     * The home link and a link for each published model that has a list.
-     *
-     * @return list<array{label: string, url: string, current: bool}>
-     */
-    private function menu(FrontendMatch $match, string $locale): array
-    {
-        $items = [['label' => (string) __('Home', [], $locale), 'url' => url('/'), 'current' => $match->kind === FrontendMatch::HOME]];
-
-        foreach ($match->routes as $route) {
-            if ($route->list && ! $route->isRoot()) {
-                $items[] = [
-                    'label' => $route->label,
-                    'url' => url($route->path),
-                    'current' => $match->kind === FrontendMatch::LIST && $match->route?->path === $route->path,
-                ];
-            }
-        }
-
-        return $items;
     }
 
     /**
