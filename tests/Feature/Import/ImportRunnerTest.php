@@ -9,6 +9,7 @@ use App\Files\File;
 use App\Import\WordPress\ImportRunner;
 use App\Import\WordPress\ModelPlanner;
 use App\Models\Role;
+use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
@@ -19,13 +20,15 @@ use App\Net\UrlGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Modules\Frontend\FrontendRoute;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\UsesStarDust;
+use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
 
 class ImportRunnerTest extends TestCase
 {
-    use FakeUploads, RefreshDatabase, UsesStarDust;
+    use FakeUploads, RefreshDatabase, UsesStarDust, WithWebsiteModule;
 
     private function scanned(): WordPressImport
     {
@@ -134,6 +137,40 @@ class ImportRunnerTest extends TestCase
         $this->assertSame([], $entries->page($posts)->rows);
         $this->assertCount(2, $entries->page($posts, trashed: true)->rows);
         $this->assertSame(1, File::query()->count());
+    }
+
+    public function test_a_request_that_died_leaves_one_entry_where_addresses_are_checked()
+    {
+        $this->loadWebsiteModule();
+        $posts = app(ModelPlanner::class)->create('posts', 'Posts', null)->model;
+        $this->assertNotNull($posts);
+        $this->drain();
+
+        $field = fn (string $key) => SchemaField::query()->where('model_id', $posts->id)->where('key', $key)->firstOrFail()->id;
+        $rows = [[
+            ...(new FrontendRoute($posts->id, 'blog', $field('slug'), $field('title'), false, null, $posts->label))->toArray(),
+            'published_field' => $field('published'),
+        ]];
+        $this->site->update(['settings' => ['frontend' => ['routes' => $rows], 'public_access' => ['models' => $rows]]]);
+
+        $import = $this->scanned();
+        $this->begin($import, ['post' => $posts]);
+        $this->drain();
+
+        $entries = app(EntryManager::class);
+        $slugs = fn () => collect($entries->page($posts)->rows)->pluck('fields.slug')->sort()->values()->all();
+        $this->assertSame(['hello-world', 'hello-world-11'], $slugs());
+
+        // The request died between writing the entry and noting its id.
+        $link = WordPressImportLink::query()->where('wp_id', 10)->sole();
+        $entryId = $link->entry_id;
+        $link->update(['entry_id' => null]);
+        $import->rows()->where('wp_id', 10)->update(['state' => WordPressImportRow::WAITING, 'attempts' => 1]);
+        $import->update(['status' => WordPressImport::IMPORTING]);
+        $this->run_($import);
+
+        $this->assertSame(['hello-world', 'hello-world-11'], $slugs());
+        $this->assertSame($entryId, $link->refresh()->entry_id);
     }
 
     public function test_someone_who_may_not_publish_brings_nothing_into_a_model_where_all_is_public()

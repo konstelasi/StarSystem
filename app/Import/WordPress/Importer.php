@@ -242,10 +242,10 @@ final class Importer
             return;
         }
 
-        [$values, $notes] = $this->values($import, $row, $model, $target['mapping']);
-        $slugKey = $target['mapping']['slug'] ?? null;
-
+        // An entry left by a request that died holds the address chosen then,
+        // which now counts as taken, so it is looked for under that one.
         if ($link !== null) {
+            [$values, $notes] = $this->values($import, $row, $model, $target['mapping'], $link->slug);
             $written = $this->written($model, $values);
 
             if ($written !== null) {
@@ -255,6 +255,9 @@ final class Importer
                 return;
             }
         }
+
+        [$values, $notes] = $this->values($import, $row, $model, $target['mapping']);
+        $slugKey = $target['mapping']['slug'] ?? null;
 
         // The same rules as an entry saved by hand.
         $problems = $this->checks->problems($model, $values, null, $by);
@@ -310,9 +313,10 @@ final class Importer
 
     /**
      * @param  array<string, string>  $mapping  Source => field key.
+     * @param  string|null  $heldSlug  The address to use as it is, without making it unique.
      * @return array{array<string, mixed>, list<string>}
      */
-    private function values(WordPressImport $import, WordPressImportRow $row, SchemaModel $model, array $mapping): array
+    private function values(WordPressImport $import, WordPressImportRow $row, SchemaModel $model, array $mapping, ?string $heldSlug = null): array
     {
         $post = $row->payload;
         $converted = $this->converter->convert(
@@ -385,7 +389,7 @@ final class Importer
         $slugKey = $mapping['slug'] ?? null;
 
         if ($slugKey !== null && isset($input[$slugKey])) {
-            $input[$slugKey] = $this->unique($model, $slugKey, $row, $input);
+            $input[$slugKey] = $heldSlug ?? $this->unique($model, $slugKey, $row, $input);
         }
 
         $input = AddressFill::fill($model, $input);
