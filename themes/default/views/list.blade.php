@@ -9,6 +9,9 @@
                 <li>
                     <a href="{{ $item->url }}">{{ $item->title }}</a>
                     <time datetime="{{ $item->created('Y-m-d') }}">{{ $item->created() }}</time>
+                    @if ($item->ownDescription() !== '')
+                        <p>{{ $item->ownDescription() }}</p>
+                    @endif
                 </li>
             @endforeach
         </ul>

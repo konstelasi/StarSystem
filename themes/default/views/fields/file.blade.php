@@ -1,6 +1,8 @@
 @if ($files = $entry->files($field['key']))
     <div class="field field--file">
-        <p class="field-label">{{ $field['label'] }}</p>
+        @if ($field['part'] !== 'picture')
+            <p class="field-label">{{ $field['label'] }}</p>
+        @endif
         @foreach ($files as $file)
             @if ($file->isImage)
                 {{-- The sizes follow the column in theme.css, which is 42rem wide with 1rem beside it. --}}

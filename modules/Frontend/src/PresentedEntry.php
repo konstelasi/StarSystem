@@ -289,7 +289,10 @@ final class PresentedEntry
      * and so are hidden fields, which are not meant for visitors. A theme
      * that wants one of those can still ask for it by key.
      *
-     * @return list<array{key: string, label: string, type: string, value: mixed}>
+     * "part" is "description" or "picture" for the field the address chose for
+     * it, which reads well without its label, and null for every other field.
+     *
+     * @return list<array{key: string, label: string, type: string, value: mixed, part: 'description'|'picture'|null}>
      */
     public function fields(): array
     {
@@ -297,7 +300,11 @@ final class PresentedEntry
 
         foreach ($this->fields as $key => $field) {
             if ($field['type'] !== 'hidden' && ! in_array($key, $this->leave, true)) {
-                $list[] = ['key' => $key, 'label' => $field['label'], 'type' => $field['type'], 'value' => $field['value']];
+                $list[] = ['key' => $key, 'label' => $field['label'], 'type' => $field['type'], 'value' => $field['value'], 'part' => match (true) {
+                    $key === $this->describedBy => 'description',
+                    $key === $this->picturedBy => 'picture',
+                    default => null,
+                }];
             }
         }
 
