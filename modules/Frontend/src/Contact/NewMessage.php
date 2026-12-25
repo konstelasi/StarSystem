@@ -27,6 +27,7 @@ class NewMessage extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'frontend::mail.new-message');
+        // Among the core's views, where the code check can see that it exists.
+        return new Content(text: 'mail.visitor-message');
     }
 }

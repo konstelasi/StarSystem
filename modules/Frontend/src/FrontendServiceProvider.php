@@ -34,9 +34,6 @@ class FrontendServiceProvider extends ModuleServiceProvider
         // site's language.
         $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
 
-        // The views the module renders itself, apart from the themes'.
-        $this->loadViewsFrom(__DIR__.'/../views', 'frontend');
-
         Event::listen(RequestHandled::class, KeepOutOfSearch::class);
 
         // A wrong line among the old addresses is named by its number, which
