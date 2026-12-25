@@ -2,6 +2,7 @@
 import { Head, router, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, Circle, RotateCcw } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
+import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,6 +14,8 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { updates } from '@/routes/admin';
 import { check, retry, start, step } from '@/routes/admin/updates';
@@ -74,7 +77,10 @@ const state = ref<UpdateState | null>(props.state);
 const lostContact = ref(false);
 const http = useHttp();
 const page = usePage();
-const startForm = useForm({ version: props.latest.release?.version ?? '' });
+const startForm = useForm({
+    version: props.latest.release?.version ?? '',
+    exported: false,
+});
 const checkForm = useForm({});
 
 const active = computed(
@@ -410,17 +416,30 @@ const updateError = computed(
                     <AlertTitle>The update feed looks out of date</AlertTitle>
                     <AlertDescription>{{ latest.warning }}</AlertDescription>
                 </Alert>
-                <p v-if="available" class="text-sm text-muted-foreground">
-                    Back up your database before updating. If a step fails,
-                    StarSystem puts the current version's files back by itself.
-                    It doesn't undo changes to the database, so your backup is
-                    the way back if the data itself is wrong.
-                </p>
+                <template v-if="available">
+                    <p class="text-sm text-muted-foreground">
+                        Export your database from your host's control panel
+                        before updating. If a step fails, StarSystem puts the
+                        current version's files back by itself. An update never
+                        undoes database changes, so that export is the way back
+                        if the data itself is wrong.
+                    </p>
+                    <div class="grid gap-2">
+                        <Label class="flex items-center gap-2 font-normal">
+                            <Checkbox
+                                v-model="startForm.exported"
+                                data-test="database-exported"
+                            />
+                            I exported the database
+                        </Label>
+                        <InputError :message="startForm.errors.exported" />
+                    </div>
+                </template>
                 <div class="flex flex-wrap gap-2">
                     <Button
                         v-if="available && latest.release"
                         data-test="start-update"
-                        :disabled="startForm.processing"
+                        :disabled="!startForm.exported || startForm.processing"
                         @click="startForm.post(start.url())"
                     >
                         <Spinner v-if="startForm.processing" />

@@ -72,7 +72,7 @@ class UpdateControllerTest extends TestCase
         $this->actingAs($user)->get(route('admin.updates'))
             ->assertRedirect(route('password.confirm'));
 
-        $this->actingAs($user)->post(route('admin.updates.start'), ['version' => '1.1.0'])
+        $this->actingAs($user)->post(route('admin.updates.start'), ['version' => '1.1.0', 'exported' => true])
             ->assertRedirect(route('password.confirm'));
     }
 
@@ -154,11 +154,11 @@ class UpdateControllerTest extends TestCase
             );
 
         $this->asConfirmedUser()
-            ->post(route('admin.updates.start'), ['version' => '1.1.0'])
+            ->post(route('admin.updates.start'), ['version' => '1.1.0', 'exported' => true])
             ->assertSessionHasErrors('update');
 
         $this->asConfirmedUser()
-            ->post(route('admin.updates.start'), ['version' => '1.2.0'])
+            ->post(route('admin.updates.start'), ['version' => '1.2.0', 'exported' => true])
             ->assertSessionDoesntHaveErrors();
 
         $this->assertSame('1.2.0', app(Updater::class)->state()['to']['version']);
@@ -193,9 +193,27 @@ class UpdateControllerTest extends TestCase
         config(['starsystem.updates.feed' => 'https://feed.example/release.json']);
 
         $this->asConfirmedUser()
-            ->post(route('admin.updates.start'), ['version' => '1.1.0'])
+            ->post(route('admin.updates.start'), ['version' => '1.1.0', 'exported' => true])
             ->assertRedirect(route('admin.updates'))
             ->assertSessionHasErrors('update');
+
+        $this->assertNull(app(Updater::class)->state());
+    }
+
+    public function test_starting_needs_the_owner_to_say_the_database_was_exported(): void
+    {
+        Http::fake(['https://feed.example/release.json' => Http::response($this->signedFeed([
+            'version' => '1.1.0',
+            'zip' => 'https://feed.example/starsystem-1.1.0.zip',
+            'sha256' => str_repeat('a', 64),
+        ]))]);
+        config(['starsystem.updates.feed' => 'https://feed.example/release.json']);
+
+        foreach ([[], ['exported' => false]] as $sent) {
+            $this->asConfirmedUser()
+                ->post(route('admin.updates.start'), ['version' => '1.1.0', ...$sent])
+                ->assertSessionHasErrors(['exported' => 'Tick the box to say you exported the database before updating.']);
+        }
 
         $this->assertNull(app(Updater::class)->state());
     }
@@ -210,7 +228,7 @@ class UpdateControllerTest extends TestCase
         config(['starsystem.updates.feed' => 'https://feed.example/release.json']);
 
         $this->asConfirmedUser()
-            ->post(route('admin.updates.start'), ['version' => '1.1.0'])
+            ->post(route('admin.updates.start'), ['version' => '1.1.0', 'exported' => true])
             ->assertRedirect(route('admin.updates'));
 
         $state = app(Updater::class)->state();
@@ -227,7 +245,7 @@ class UpdateControllerTest extends TestCase
         ]))]);
         config(['starsystem.updates.feed' => 'https://feed.example/release.json']);
 
-        $this->asConfirmedUser()->post(route('admin.updates.start'), ['version' => '1.1.0']);
+        $this->asConfirmedUser()->post(route('admin.updates.start'), ['version' => '1.1.0', 'exported' => true]);
 
         $user = User::factory()->installOwner()->create();
 
@@ -258,7 +276,7 @@ class UpdateControllerTest extends TestCase
         ]);
         config(['starsystem.updates.feed' => 'https://feed.example/release.json']);
 
-        $this->asConfirmedUser()->post(route('admin.updates.start'), ['version' => '1.1.0']);
+        $this->asConfirmedUser()->post(route('admin.updates.start'), ['version' => '1.1.0', 'exported' => true]);
 
         $user = User::factory()->installOwner()->create();
 
