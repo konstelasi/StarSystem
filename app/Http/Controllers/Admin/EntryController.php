@@ -9,6 +9,7 @@ use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
 use App\Entries\EntryLinks;
+use App\Entries\EntryList;
 use App\Entries\EntryManager;
 use App\Entries\EntryRestorer;
 use App\Entries\RestoredEntry;
@@ -57,14 +58,14 @@ class EntryController extends Controller
         private readonly FieldTypeRegistry $types,
     ) {}
 
-    public function index(Request $request, SchemaModel $model): Response
+    public function index(Request $request, SchemaModel $model, EntryList $list): Response
     {
-        return $this->listing($request, $model, trashed: false);
+        return $this->listing($request, $model, $list, trashed: false);
     }
 
-    public function trash(Request $request, SchemaModel $model): Response
+    public function trash(Request $request, SchemaModel $model, EntryList $list): Response
     {
-        return $this->listing($request, $model, trashed: true);
+        return $this->listing($request, $model, $list, trashed: true);
     }
 
     /**
@@ -129,7 +130,8 @@ class EntryController extends Controller
             'action' => ['label' => 'Undo', 'url' => route('admin.models.entries.restore', ['model' => $model, 'entry' => $entry], absolute: false)],
         ]);
 
-        return to_route('admin.models.entries.index', $model);
+        // Back to the list as it was, with its filters.
+        return back(fallback: route('admin.models.entries.index', $model));
     }
 
     /**
@@ -227,14 +229,14 @@ class EntryController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry deleted for good.']);
 
-        return to_route('admin.models.entries.trash', $model);
+        return back(fallback: route('admin.models.entries.trash', $model));
     }
 
     /**
      * One page at a time. "Load more" asks for the next page with `cursor`
      * and the client appends it, since `entries` is a merge prop.
      */
-    private function listing(Request $request, SchemaModel $model, bool $trashed): Response
+    private function listing(Request $request, SchemaModel $model, EntryList $list, bool $trashed): Response
     {
         $columns = $this->listColumns($model);
         $keys = $columns->pluck('key')->all();
@@ -243,9 +245,10 @@ class EntryController extends Controller
 
         // "Only mine" asks for the entries the signed-in account made.
         $mine = $request->boolean('mine');
+        $query = $list->read($model, $request->query(), $this->links->hiddenKeys($model, $this->user($request)));
 
         try {
-            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null);
+            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match);
         } catch (InvalidCursorException) {
             abort(404);
         }
@@ -287,6 +290,13 @@ class EntryController extends Controller
                 'can' => $this->can($request, $model, $entry),
             ])->values()),
             'mine' => $mine,
+            'filters' => [
+                'fields' => $query->fields,
+                'values' => (object) $query->values,
+                'state' => $query->state,
+                'hasState' => $query->publishedKey !== null,
+                'stateWaits' => $query->stateWaits,
+            ],
             'nextCursor' => $page->nextCursor?->opaque,
             'trashDays' => app(KeepingTimes::class)->entryTrashDays(),
         ]);

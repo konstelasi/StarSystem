@@ -10,6 +10,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DeleteEntryDialog from '@/components/entries/DeleteEntryDialog.vue';
+import EntryListFilters from '@/components/entries/EntryListFilters.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ import {
     trash,
 } from '@/routes/admin/models/entries';
 import { store as moveToTrash } from '@/routes/admin/models/entries/trash';
+import type { EntryFilters, FilterValues } from '@/types/entries';
 import type { FieldSpecJson, LinkLabel } from '@/types/schema';
 
 type EntryRow = {
@@ -60,6 +62,7 @@ const props = defineProps<{
     entries: EntryRow[];
     /** Whether the list is only the signed-in account's own entries. */
     mine: boolean;
+    filters: EntryFilters;
     nextCursor: string | null;
     /** How long an entry stays in the trash before it is deleted for good. */
     trashDays: number;
@@ -91,14 +94,32 @@ function loadMore() {
     });
 }
 
-/** Shows all entries again, or only the ones this account made. */
-function showMine(only: boolean) {
+/** Reads the list again, with what it is narrowed by kept in its address. */
+function show(next: {
+    mine?: boolean;
+    values?: FilterValues;
+    state?: string | null;
+}) {
+    const mine = next.mine ?? props.mine;
+    const values = next.values ?? props.filters.values;
+    const state = next.state === undefined ? props.filters.state : next.state;
+
     router.get(
         (inTrash.value ? trash(props.model.id) : index(props.model.id)).url,
-        only ? { mine: 1 } : {},
+        {
+            ...(mine ? { mine: 1 } : {}),
+            ...(state ? { state } : {}),
+            ...(Object.keys(values).length ? { f: values } : {}),
+        },
         { preserveScroll: true, preserveState: true, replace: true },
     );
 }
+
+const filtered = computed(
+    () =>
+        Object.keys(props.filters.values).length > 0 ||
+        props.filters.state !== null,
+);
 
 /** How the list words who made an entry. */
 function authorText(author: EntryRow['author']): string {
@@ -212,17 +233,21 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
             <Button
                 size="sm"
                 :variant="mine ? 'ghost' : 'secondary'"
-                @click="showMine(false)"
+                @click="show({ mine: false })"
             >
                 {{ inTrash ? 'Everything in the trash' : 'All entries' }}
             </Button>
             <Button
                 size="sm"
                 :variant="mine ? 'secondary' : 'ghost'"
-                @click="showMine(true)"
+                @click="show({ mine: true })"
             >
                 Only mine
             </Button>
+            <EntryListFilters
+                :filters="filters"
+                @apply="(values, state) => show({ values, state })"
+            />
         </div>
 
         <Card v-if="!hasFields && !inTrash">
@@ -253,14 +278,24 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                 />
                 <CardTitle>
                     {{
-                        mine
-                            ? 'None of these are yours'
-                            : inTrash
-                              ? 'The trash is empty'
-                              : 'No entries yet'
+                        filtered
+                            ? 'No entry matches these filters'
+                            : mine
+                              ? 'None of these are yours'
+                              : inTrash
+                                ? 'The trash is empty'
+                                : 'No entries yet'
                     }}
                 </CardTitle>
-                <CardDescription v-if="mine">
+                <Button
+                    v-if="filtered"
+                    variant="outline"
+                    class="mt-2"
+                    @click="show({ values: {}, state: null })"
+                >
+                    Clear filters
+                </Button>
+                <CardDescription v-else-if="mine">
                     Show all entries to see what others have made.
                 </CardDescription>
                 <CardDescription v-else-if="!inTrash">
