@@ -6,6 +6,7 @@ use App\Sites\CurrentSite;
 use finfo;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Http\File as SourceFile;
 use Illuminate\Http\UploadedFile;
 use Throwable;
 
@@ -42,12 +43,40 @@ class FileStore
         $folder = FolderPath::normalize($folder);
         $source = (string) $upload->getRealPath();
 
+        // A photo is stored as a copy without the place it was taken.
+        $cleaned = null;
+        $bytes = $upload;
+
+        if ($checked['mime'] === 'image/jpeg') {
+            $cleaned = (string) tempnam(sys_get_temp_dir(), 'ss-jpeg-');
+        }
+
+        try {
+            if ($cleaned !== null) {
+                JpegMetadata::withoutLocation($source, $cleaned);
+                $source = $cleaned;
+                $bytes = new SourceFile($cleaned);
+            }
+
+            return $this->keep($upload, $bytes, $source, $checked, $folder, $uploadedBy);
+        } finally {
+            if ($cleaned !== null) {
+                @unlink($cleaned);
+            }
+        }
+    }
+
+    /**
+     * @param  array{mime: string, extension: string}  $checked
+     */
+    private function keep(UploadedFile $upload, UploadedFile|SourceFile $bytes, string $source, array $checked, string $folder, ?int $uploadedBy): File
+    {
         [$width, $height] = $this->dimensions($source, $checked['mime']);
 
         $directory = $this->site->tenantId().'/'.now()->format('Y/m');
         $name = bin2hex(random_bytes(20)).'.'.$checked['extension'];
         try {
-            $path = $this->disk()->putFileAs($directory, $upload, $name);
+            $path = $this->disk()->putFileAs($directory, $bytes, $name);
         } catch (Throwable $e) {
             // Usually a full disk quota or an unwritable folder on a shared
             // host: logged for the admin, explained to the uploader.
@@ -65,7 +94,7 @@ class FileStore
                 'original_name' => $this->displayName($upload->getClientOriginalName(), $checked['extension']),
                 'path' => $path,
                 'mime' => $checked['mime'],
-                'size' => (int) $upload->getSize(),
+                'size' => (int) filesize($source),
                 'sha256' => (string) hash_file('sha256', $source),
                 'width' => $width,
                 'height' => $height,
@@ -212,7 +241,9 @@ class FileStore
     }
 
     /**
-     * getimagesize only reads the header, so this is cheap and needs no GD.
+     * The size as the picture is shown, so a photo stored on its side has its
+     * numbers swapped. getimagesize only reads the header, so this is cheap
+     * and needs no GD.
      *
      * @return array{0: int|null, 1: int|null}
      */
@@ -224,7 +255,14 @@ class FileStore
 
         $size = @getimagesize($path);
 
-        return $size === false ? [null, null] : [$size[0] ?: null, $size[1] ?: null];
+        if ($size === false) {
+            return [null, null];
+        }
+
+        [$width, $height] = [$size[0] ?: null, $size[1] ?: null];
+
+        // 5 to 8 are the turns by a quarter.
+        return $mime === 'image/jpeg' && JpegMetadata::orientation($path) >= 5 ? [$height, $width] : [$width, $height];
     }
 
     private function uploadError(int $code): string
