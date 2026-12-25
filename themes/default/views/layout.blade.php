@@ -17,12 +17,12 @@
     <link rel="stylesheet" href="{{ $theme->assetUrl('theme.css') }}">
 </head>
 <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main">{{ __('Skip to content', [], $site['locale']) }}</a>
 
     <header class="site-header">
         <a class="site-name" href="{{ $site['url'] }}">{{ $site['name'] }}</a>
         @if (count($menu) > 0)
-            <nav aria-label="Main">
+            <nav aria-label="{{ __('Main menu', [], $site['locale']) }}">
                 <ul>
                     @foreach ($menu as $item)
                         <li><a href="{{ $item['url'] }}"@if ($item['current']) aria-current="page"@endif>{{ $item['label'] }}</a></li>

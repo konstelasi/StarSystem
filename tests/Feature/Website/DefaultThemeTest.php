@@ -95,6 +95,21 @@ class DefaultThemeTest extends TestCase
         $this->assertStringContainsString('<html lang="id">', $html('id'));
     }
 
+    public function test_the_themes_own_words_follow_the_sites_language()
+    {
+        $site = ['name' => 'My site', 'locale' => 'id', 'url' => 'https://site.test'];
+
+        $html = $this->render('404', ['site' => $site]);
+
+        $this->assertStringContainsString('>Langsung ke isi</a>', $html);
+        $this->assertStringContainsString('aria-label="Menu utama"', $html);
+        $this->assertStringContainsString('<h1>Halaman tidak ditemukan</h1>', $html);
+        $this->assertStringContainsString('Belum ada yang diterbitkan di sini.', $this->render('home', ['entry' => null, 'site' => $site]));
+
+        // A language with no words of its own reads them in English.
+        $this->assertStringContainsString('<h1>Page not found</h1>', $this->render('404', ['site' => ['locale' => 'fr'] + $site]));
+    }
+
     public function test_the_layout_leaves_out_what_it_has_nothing_for()
     {
         $html = $this->render('home', ['entry' => null, 'menu' => [], 'page' => ['title' => 'My site', 'description' => '', 'url' => '']]);

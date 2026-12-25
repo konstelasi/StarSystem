@@ -23,6 +23,10 @@ class FrontendServiceProvider extends ModuleServiceProvider
         // never shadow /_themes.
         $this->loadRoutesFrom(__DIR__.'/../routes.php');
 
+        // The fixed words of public pages, for a theme to ask for in the
+        // site's language.
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
+
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);
