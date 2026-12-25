@@ -23,7 +23,7 @@ class FrontendSlugs implements EntryCheck
 
     public function __construct(
         private readonly FrontendSettings $settings,
-        private readonly PublicEntries $public,
+        private readonly AddressLookup $addresses,
         private readonly AddressConflicts $conflicts,
     ) {}
 
@@ -70,7 +70,7 @@ class FrontendSlugs implements EntryCheck
             }
         }
 
-        if ($this->public->slugTaken($model, $route, $slug, $stored?->id)) {
+        if ($this->addresses->taken($model, $route, $slug, $stored?->id)) {
             return [$key => ['Another entry already uses this address.']];
         }
 

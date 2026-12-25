@@ -9,8 +9,8 @@ use App\Schema\SchemaGuard;
 
 /**
  * What the builder may not do to a public model. The checkbox that publishes
- * an entry has to stay a checkbox StarDust can filter on, and the model can't
- * be deleted while visitors read it.
+ * an entry has to stay an optional checkbox StarDust can filter on, and the
+ * model can't be deleted while anyone may read it.
  */
 final class PublicAccessGuard implements SchemaGuard
 {
@@ -28,10 +28,13 @@ final class PublicAccessGuard implements SchemaGuard
         $saved = $current->fields->firstWhere('id', $uuid);
         $now = $desired->field($uuid);
 
+        $instead = ' Choose another published box, or none, under Public access first.';
+
         $message = match (true) {
-            $now === null => "\"{$saved->label}\" is the switch that publishes an entry, so it can't be removed.",
-            $now->type !== $saved->type => "\"{$saved->label}\" is the switch that publishes an entry, so its type can't change.",
-            ! $now->filterable => "\"{$saved->label}\" is the switch that publishes an entry, so it must stay filterable.",
+            $now === null => "\"{$saved->label}\" publishes the entries of this model, so it can't be removed.{$instead}",
+            $now->type !== $saved->type => "\"{$saved->label}\" publishes the entries of this model, so its type can't change.{$instead}",
+            $now->required => "\"{$saved->label}\" publishes the entries of this model, so it can't become required.{$instead}",
+            ! $now->filterable => "\"{$saved->label}\" publishes the entries of this model, so it must stay filterable.{$instead}",
             default => null,
         };
 
@@ -40,6 +43,6 @@ final class PublicAccessGuard implements SchemaGuard
 
     public function deleteProblem(SchemaModel $model): ?string
     {
-        return $this->access->forModel($model) === null ? null : 'The site makes this model public. Stop that first.';
+        return $this->access->forModel($model) === null ? null : 'Anyone can read the entries of this model. Make it private under Public access first.';
     }
 }

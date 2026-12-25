@@ -4,6 +4,7 @@ import {
     Activity,
     Blocks,
     Download,
+    Eye,
     FileText,
     Globe,
     Images,
@@ -34,6 +35,7 @@ import { index as keys } from '@/routes/admin/keys';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
+import { index as publicAccess } from '@/routes/admin/public-access';
 import { index as roles } from '@/routes/admin/roles';
 import { index as site } from '@/routes/admin/site';
 import { index as users } from '@/routes/admin/users';
@@ -102,6 +104,12 @@ const groups = computed<NavGroup[]>(() => {
                     icon: Blocks,
                     activeWhen: isModelsPage,
                     ability: 'models.view',
+                },
+                {
+                    title: 'Public access',
+                    href: publicAccess(),
+                    icon: Eye,
+                    ability: 'public_access.view',
                 },
                 {
                     title: 'Site',

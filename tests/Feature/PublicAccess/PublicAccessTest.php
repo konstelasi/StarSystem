@@ -59,6 +59,7 @@ class PublicAccessTest extends TestCase
         $this->assertSame("The field that marks an entry as published wasn't found. Pick another, or none.", $problem($posts->id, $this->field($pages, 'published')));
         $this->assertSame('"Title" isn\'t a checkbox. Pick a checkbox field, or none.', $problem($posts->id, $this->field($posts, 'title')));
         $this->assertSame('Make "Featured" filterable in the builder so unpublished entries can be left out.', $problem($posts->id, $this->field($posts, 'featured')));
+        $this->assertSame('"Agreed" is required, so it is ticked on every entry and there could be no drafts. Pick another, or none.', $problem($posts->id, $this->field($posts, 'agreed')));
         $this->assertNull($problem($posts->id));
 
         // Each model is saved on its own and the rest of the settings stay.
@@ -88,6 +89,14 @@ class PublicAccessTest extends TestCase
         $this->assertSame([], $this->access()->models());
         $this->assertSame("This model doesn't exist or is being deleted.", $problem($posts->id));
         $this->asSite($this->site);
+
+        // A switch that is no longer a checkbox, however that came to be, makes the model private.
+        SchemaField::query()->where('id', $this->field($posts, 'published'))->update(['type' => 'text']);
+        $this->assertNull($this->access()->forModel($posts));
+        $this->assertSame([$posts->id => '"Published" isn\'t a checkbox. Pick a checkbox field, or none.'], $this->access()->lost());
+        SchemaField::query()->where('id', $this->field($posts, 'published'))->update(['type' => 'checkbox']);
+        $this->assertSame([], $this->access()->lost());
+        $this->assertNotNull($this->access()->forModel($posts));
 
         // A model whose switch is gone is private again, since its drafts could no longer be told apart.
         SchemaField::query()->where('id', $this->field($posts, 'published'))->delete();
@@ -119,6 +128,7 @@ class PublicAccessTest extends TestCase
             new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
             new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
             new FieldSpec((string) Str::uuid(), 'featured', 'Featured', 'checkbox'),
+            new FieldSpec((string) Str::uuid(), 'agreed', 'Agreed', 'checkbox', required: true),
         ]));
 
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
