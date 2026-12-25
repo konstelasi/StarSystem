@@ -79,6 +79,12 @@ final class ActivityAction
 
     public const SITE_UPDATED = 'site.updated';
 
+    public const MODEL_MADE_PUBLIC = 'public_access.opened';
+
+    public const MODEL_MADE_PRIVATE = 'public_access.closed';
+
+    public const PUBLISHED_BOX_CHANGED = 'public_access.box_changed';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
@@ -138,6 +144,9 @@ final class ActivityAction
             ],
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
+                self::MODEL_MADE_PUBLIC => 'Opened a model to everyone',
+                self::MODEL_MADE_PRIVATE => 'Made a model private',
+                self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
             ],
             'Account' => [
                 self::ACCOUNT_UPDATED => 'Changed their profile',

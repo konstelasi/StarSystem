@@ -4,9 +4,11 @@ import {
     Activity,
     Blocks,
     Download,
+    Eye,
     FileText,
     Globe,
     Images,
+    KeyRound,
     LayoutGrid,
     Puzzle,
     ScrollText,
@@ -29,9 +31,11 @@ import {
 import { useAbilities } from '@/composables/useAbilities';
 import { dashboard } from '@/routes';
 import { activity, files, health, updates } from '@/routes/admin';
+import { index as keys } from '@/routes/admin/keys';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
+import { index as publicAccess } from '@/routes/admin/public-access';
 import { index as roles } from '@/routes/admin/roles';
 import { index as site } from '@/routes/admin/site';
 import { index as users } from '@/routes/admin/users';
@@ -102,6 +106,12 @@ const groups = computed<NavGroup[]>(() => {
                     ability: 'models.view',
                 },
                 {
+                    title: 'Public access',
+                    href: publicAccess(),
+                    icon: Eye,
+                    ability: 'public_access.view',
+                },
+                {
                     title: 'Site',
                     href: site(),
                     icon: Globe,
@@ -141,6 +151,13 @@ const groups = computed<NavGroup[]>(() => {
                     href: roles(),
                     icon: ShieldCheck,
                     ability: 'roles.view',
+                    matchPrefix: true,
+                },
+                {
+                    title: 'API keys',
+                    href: keys(),
+                    icon: KeyRound,
+                    ability: 'keys.view',
                     matchPrefix: true,
                 },
                 {

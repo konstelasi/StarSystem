@@ -2,10 +2,12 @@
 
 use App\Access\Ability;
 use App\Http\Controllers\Admin\ActivityController;
+use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InviteController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
+use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
@@ -31,6 +33,13 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
+
+    // Which models anyone may read without signing in.
+    Route::prefix('admin/public-access')->name('admin.public-access.')->controller(PublicAccessController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:'.Ability::PUBLIC_ACCESS_VIEW)->name('index');
+        Route::put('{model}', 'update')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('update')->whereNumber('model');
+        Route::delete('{model}', 'destroy')->middleware('can:'.Ability::PUBLIC_ACCESS_UPDATE)->name('destroy')->whereNumber('model');
+    });
 
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {
@@ -75,6 +84,22 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
             Route::put('{role}', 'update')->middleware('can:'.Ability::ROLES_UPDATE)->name('update');
             Route::delete('{role}', 'destroy')->middleware('can:'.Ability::ROLES_DELETE)->name('destroy');
             Route::post('{role}/duplicate', 'duplicate')->middleware('can:'.Ability::ROLES_CREATE)->name('duplicate');
+        });
+
+    // The keys outside programs use. A new secret is worth a password.
+    Route::middleware(RequirePassword::class)
+        ->prefix('admin/keys')
+        ->name('admin.keys.')
+        ->controller(ApiKeyController::class)
+        ->group(function () {
+            Route::get('/', 'index')->middleware('can:'.Ability::KEYS_VIEW)->name('index');
+            Route::get('create', 'create')->middleware('can:'.Ability::KEYS_CREATE)->name('create');
+            Route::post('/', 'store')->middleware('can:'.Ability::KEYS_CREATE)->name('store');
+            Route::get('{key}', 'show')->middleware('can:'.Ability::KEYS_VIEW)->name('show')->whereNumber('key');
+            Route::get('{key}/edit', 'edit')->middleware('can:'.Ability::KEYS_UPDATE)->name('edit')->whereNumber('key');
+            Route::put('{key}', 'update')->middleware('can:'.Ability::KEYS_UPDATE)->name('update')->whereNumber('key');
+            Route::post('{key}/rotate', 'rotate')->middleware('can:'.Ability::KEYS_UPDATE)->name('rotate')->whereNumber('key');
+            Route::delete('{key}', 'revoke')->middleware('can:'.Ability::KEYS_REVOKE)->name('revoke')->whereNumber('key');
         });
 
     // Updating replaces the program's files for every site, so it belongs to

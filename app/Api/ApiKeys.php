@@ -273,6 +273,27 @@ class ApiKeys
             ->get();
     }
 
+    /**
+     * The same, by the id of each person who knows any.
+     *
+     * @param  list<int>  $userIds
+     * @return array<int, list<ApiKey>>
+     */
+    public function knownByPerson(array $userIds): array
+    {
+        $known = [];
+
+        foreach ($this->knownTo($userIds)->load('secrets') as $key) {
+            $people = $key->secrets->filter(fn (ApiKeySecret $secret) => $secret->isLive())->pluck('issued_to')->push($key->created_by);
+
+            foreach (array_intersect($userIds, $people->all()) as $id) {
+                $known[$id][] = $key;
+            }
+        }
+
+        return $known;
+    }
+
     private function issue(ApiKey $key, User $actor): string
     {
         $publicId = Str::random(self::ID_LENGTH);

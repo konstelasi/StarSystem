@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { UserMinus } from '@lucide/vue';
 import { ref } from 'vue';
+import KnownKeysNote from '@/components/keys/KnownKeysNote.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,8 +16,13 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { destroy } from '@/routes/admin/users/bulk';
+import type { KnownKeys } from '@/types/keys';
 
-const props = defineProps<{ ids: number[] }>();
+const props = defineProps<{
+    ids: number[];
+    /** Those of the selected people who know a working API key. */
+    knowing: { id: number; name: string; keys: KnownKeys }[];
+}>();
 
 const emit = defineEmits<{ done: [] }>();
 
@@ -60,6 +66,13 @@ function remove() {
                     remove is left as they are.
                 </DialogDescription>
             </DialogHeader>
+
+            <KnownKeysNote
+                v-for="member in knowing"
+                :key="member.id"
+                :keys="member.keys"
+                :who="member.name"
+            />
 
             <DialogFooter class="mt-6 gap-2">
                 <DialogClose as-child>

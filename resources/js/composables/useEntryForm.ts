@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { toast } from 'vue-sonner';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { formValue, initialValue } from '@/fields/values';
 import type { ModelSchemaJson } from '@/types/schema';
@@ -11,11 +12,14 @@ import type { ModelSchemaJson } from '@/types/schema';
  * unsaved changes asks first.
  *
  * `stored` is an existing entry's values as the server keeps them; without
- * it every field starts as a new entry's would.
+ * it every field starts as a new entry's would, except that a published box
+ * this person may not tick (`publishLocked`) starts unticked whatever its
+ * default.
  */
 export function useEntryForm(
     schema: ModelSchemaJson,
     stored?: Record<string, unknown>,
+    publishLocked: string | null = null,
 ) {
     const values = ref<Record<string, unknown>>(
         Object.fromEntries(
@@ -23,7 +27,9 @@ export function useEntryForm(
                 field.key,
                 stored
                     ? formValue(field, stored[field.key])
-                    : initialValue(field),
+                    : field.key === publishLocked
+                      ? false
+                      : initialValue(field),
             ]),
         ),
     );
@@ -52,6 +58,8 @@ export function useEntryForm(
                 for (const [key, message] of Object.entries(serverErrors)) {
                     if (key.startsWith('fields.')) {
                         mapped[key.slice('fields.'.length)] = message;
+                    } else {
+                        toast.error(message);
                     }
                 }
 
