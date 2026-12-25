@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\Operations\RenameField;
+use App\Schema\OptionsSource;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use App\Sites\CurrentSite;
@@ -274,6 +275,26 @@ class EntryControllerTest extends TestCase
         $model->fields()->where('key', 'body')->update(['type' => 'textarea']);
         $save(['title' => 'Again', 'body' => null])->assertSessionHasNoErrors();
         $this->assertNull($body());
+    }
+
+    public function test_a_choice_removed_from_the_list_stays_with_the_entries_that_hold_it()
+    {
+        $options = OptionsSource::static([['value' => 'news', 'label' => 'News']]);
+        $model = $this->manager()->createModel(new ModelSchema('articles', 'Articles', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'kind', 'Kind', 'select', ['options' => $options]),
+            new FieldSpec((string) Str::uuid(), 'tags', 'Tags', 'checkboxes', ['options' => $options]),
+        ]))->model;
+        $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'kind' => 'gone', 'tags' => ['gone', 'news']]);
+        $user = User::factory()->create();
+        $save = fn (array $fields) => $this->actingAs($user)
+            ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => $fields]);
+
+        $save(['title' => 'Changed', 'kind' => 'gone', 'tags' => ['gone']])->assertSessionHasNoErrors();
+        $this->assertSame('gone', app(EntryManager::class)->get($model, $entryId)?->fields['kind']);
+
+        // Only what the entry holds, so another unlisted value is refused.
+        $save(['title' => 'Changed', 'kind' => 'other', 'tags' => ['other']])->assertSessionHasErrors(['fields.kind', 'fields.tags.0']);
     }
 
     public function test_an_entry_whose_file_was_deleted_can_still_be_saved()
@@ -644,7 +665,7 @@ class EntryControllerTest extends TestCase
     {
         $authors = $this->create('authors', 'Authors');
         $posts = $this->create('posts', 'Posts');
-        $link = fn (string $key) => ['link' => ['model' => $authors->id, 'label_field' => $this->fieldId($authors, $key)], 'multiple' => false];
+        $link = fn (string $key) => ['target' => ['model' => $authors->id, 'label_field' => $this->fieldId($authors, $key)], 'multiple' => false];
 
         // Both link to Authors. The author is named by the title, the reviewer by the body.
         $schema = ModelSchema::fromModel($posts);
@@ -833,7 +854,7 @@ class EntryControllerTest extends TestCase
         $authors = $this->create('authors', 'Authors');
         $posts = $this->create('posts', 'Posts');
         $title = (string) $authors->fields()->where('key', 'title')->value('id');
-        $link = fn (bool $multiple) => ['link' => ['model' => $authors->id, 'label_field' => $title], 'multiple' => $multiple];
+        $link = fn (bool $multiple) => ['target' => ['model' => $authors->id, 'label_field' => $title], 'multiple' => $multiple];
 
         $schema = ModelSchema::fromModel($posts);
         $result = app(SchemaManager::class)->save($posts, $schema->withFields([

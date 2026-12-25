@@ -468,7 +468,7 @@ class SchemaManagerTest extends TestCase
         $this->assertSame(['operations', 'errors'], array_keys($preview));
         $this->assertSame(['metadata', 'delete', 'rename'], array_column($preview['operations'], 'op'));
         foreach ($preview['operations'] as $operation) {
-            $this->assertSame(['op', 'field_uuid', 'summary', 'affects_existing_data', 'destructive'], array_keys($operation));
+            $this->assertSame(['op', 'field_uuid', 'summary', 'note', 'affects_existing_data', 'destructive'], array_keys($operation));
             $this->assertIsString($operation['summary']);
             $this->assertIsBool($operation['affects_existing_data']);
             $this->assertIsBool($operation['destructive']);
@@ -605,13 +605,13 @@ class SchemaManagerTest extends TestCase
         $posts = $this->posts();
 
         // The builder's select sends the model as text.
-        $settings = ['link' => ['model' => (string) $authors->id, 'label_field' => self::NAME], 'multiple' => false];
+        $settings = ['target' => ['model' => (string) $authors->id, 'label_field' => self::NAME], 'multiple' => false];
         $result = $this->manager()->save($posts, $this->withField($this->change($posts, []), new FieldSpec(self::LINK, 'author', 'Author', 'relation', $settings)));
 
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
         $field = SchemaField::findOrFail(self::LINK);
         $this->assertSame('relation', $field->type);
-        $this->assertSame($authors->id, $field->settings['link']['model'] ?? null);
+        $this->assertSame($authors->id, $field->settings['target']['model'] ?? null);
         $this->assertSame('int', $this->stardustState($posts, 'author')['declared_type']);
 
         $this->drain();
@@ -777,7 +777,7 @@ class SchemaManagerTest extends TestCase
         $result = $this->save($posts, [self::LINK => ['settings' => $this->linkTo($editors, labelField: $this->nameOf($editors))]]);
 
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
-        $this->assertSame($editors->id, SchemaField::findOrFail(self::LINK)->settings['link']['model'] ?? null);
+        $this->assertSame($editors->id, SchemaField::findOrFail(self::LINK)->settings['target']['model'] ?? null);
     }
 
     public function test_a_field_cannot_switch_to_or_from_a_relation_once_there_are_entries()
@@ -868,18 +868,18 @@ class SchemaManagerTest extends TestCase
     public function test_a_self_link_on_a_new_field_passes()
     {
         $authors = $this->authors();
-        $mentor = new FieldSpec(self::LINK, 'mentor', 'Mentor', 'relation', ['link' => ['model' => $authors->id, 'label_field' => self::NAME]]);
+        $mentor = new FieldSpec(self::LINK, 'mentor', 'Mentor', 'relation', ['target' => ['model' => $authors->id, 'label_field' => self::NAME]]);
 
         // Named by a field the same save adds.
         $nickname = new FieldSpec(self::MORE, 'nickname', 'Nickname', 'text');
-        $buddy = new FieldSpec(self::EXTRA, 'buddy', 'Buddy', 'relation', ['link' => ['model' => $authors->id, 'label_field' => self::MORE]]);
+        $buddy = new FieldSpec(self::EXTRA, 'buddy', 'Buddy', 'relation', ['target' => ['model' => $authors->id, 'label_field' => self::MORE]]);
         $both = $this->withField($this->withField($this->change($authors, []), $nickname), $buddy);
         $this->assertSame([], $this->errorsOf($authors, $both));
 
         $result = $this->manager()->save($authors, $this->withField($this->change($authors, []), $mentor));
 
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
-        $this->assertSame($authors->id, SchemaField::findOrFail(self::LINK)->settings['link']['model'] ?? null);
+        $this->assertSame($authors->id, SchemaField::findOrFail(self::LINK)->settings['target']['model'] ?? null);
 
         $this->drain();
     }
@@ -887,7 +887,7 @@ class SchemaManagerTest extends TestCase
     public function test_a_copy_of_a_self_linking_model_links_to_the_original()
     {
         $authors = $this->authors();
-        $mentor = new FieldSpec(self::LINK, 'mentor', 'Mentor', 'relation', ['link' => ['model' => $authors->id, 'label_field' => self::NAME]]);
+        $mentor = new FieldSpec(self::LINK, 'mentor', 'Mentor', 'relation', ['target' => ['model' => $authors->id, 'label_field' => self::NAME]]);
         $this->manager()->save($authors, $this->withField($this->change($authors, []), $mentor));
 
         $copy = $this->manager()->duplicate($authors, 'authors_copy', 'Authors Copy');
@@ -896,7 +896,7 @@ class SchemaManagerTest extends TestCase
         $this->assertNotNull($copy->model);
         $copied = $copy->model->fields()->where('key', 'mentor')->firstOrFail();
         $this->assertNotSame(self::LINK, $copied->id);
-        $this->assertSame(['model' => $authors->id, 'label_field' => self::NAME], RelationType::link($copied->settings));
+        $this->assertSame(['model' => $authors->id, 'label_field' => self::NAME], RelationType::target($copied->settings));
 
         // It can point at the copy itself while the copy has no entries.
         $own = $this->change($copy->model, [$copied->id => ['settings' => $this->linkTo($copy->model, labelField: $this->nameOf($copy->model))]]);
@@ -1058,7 +1058,7 @@ class SchemaManagerTest extends TestCase
      */
     private function linkTo(SchemaModel $target, bool $multiple = false, ?string $labelField = self::NAME, ?int $model = null): array
     {
-        return ['link' => ['model' => $model ?? $target->id, 'label_field' => $labelField], 'multiple' => $multiple];
+        return ['target' => ['model' => $model ?? $target->id, 'label_field' => $labelField], 'multiple' => $multiple];
     }
 
     private function nameOf(SchemaModel $model): string

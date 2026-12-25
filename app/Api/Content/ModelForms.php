@@ -45,7 +45,7 @@ final class ModelForms
     public function describe(CallerView $view, SchemaModel $model): array
     {
         $public = $view->public($model);
-        $view->prepare(array_values(array_filter($model->fields->where('type', 'relation')->map(fn (SchemaField $field) => RelationType::link($field->settings)['model'])->all())));
+        $view->prepare(array_values(array_filter($model->fields->where('type', 'relation')->map(fn (SchemaField $field) => RelationType::target($field->settings)['model'])->all())));
         $indexed = $model->fields->contains('filterable', true) ? $this->lists->indexed($model) : [];
 
         return [
@@ -145,7 +145,7 @@ final class ModelForms
 
     private function linkedName(CallerView $view, SchemaField $field): ?string
     {
-        $id = RelationType::link($field->settings)['model'];
+        $id = RelationType::target($field->settings)['model'];
 
         return $id !== null && $view->caller->reaches($id) ? $view->modelById($id)?->slug : null;
     }

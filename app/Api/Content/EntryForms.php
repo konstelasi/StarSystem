@@ -95,7 +95,7 @@ final class EntryForms
         $wanted = [];
 
         foreach ($fields->where('type', 'relation') as $field) {
-            $link = RelationType::link($field->settings);
+            $link = RelationType::target($field->settings);
 
             if ($link['model'] === null) {
                 continue;

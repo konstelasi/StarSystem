@@ -74,6 +74,7 @@ class SchemaDiffTest extends TestCase
         $metadata = $result->operations[0];
         $this->assertInstanceOf(MetadataOnly::class, $metadata);
         $this->assertTrue($metadata->renamesModel());
+        $this->assertStringContainsString('content API', (string) $metadata->note());
         $this->assertSame([], $metadata->fields);
     }
 
@@ -132,6 +133,7 @@ class SchemaDiffTest extends TestCase
         $this->assertContains('delete', $this->kinds($result));
         $delete = collect($result->operations)->first(fn (Operation $op) => $op->kind() === 'delete');
         $this->assertTrue($delete?->destructive());
+        $this->assertStringContainsString('Export the model first', (string) $delete->note());
         $this->assertSame(self::BODY, $delete?->fieldUuid());
     }
 
@@ -148,6 +150,10 @@ class SchemaDiffTest extends TestCase
         $this->assertSame('string', $add->declaredType);
         $this->assertSame(['rows' => 4], $add->field['settings']);
         $this->assertSame(3, $add->field['position']);
+        $this->assertNull($add->note());
+
+        $required = $this->diff($current, $current->withFields([...$current->fields, new FieldSpec(self::NEW, 'summary', 'Summary', 'textarea', required: true)]));
+        $this->assertStringContainsString('next time it is saved', (string) $required->operations[0]->note());
     }
 
     public function test_operations_run_in_a_fixed_order()
@@ -336,7 +342,7 @@ class SchemaDiffTest extends TestCase
 
         $this->assertSame(['operations', 'errors'], array_keys($preview));
         foreach ($preview['operations'] as $operation) {
-            $this->assertSame(['op', 'field_uuid', 'summary', 'affects_existing_data', 'destructive'], array_keys($operation));
+            $this->assertSame(['op', 'field_uuid', 'summary', 'note', 'affects_existing_data', 'destructive'], array_keys($operation));
         }
 
         $refused = $this->diff($this->current(), $this->change(self::TITLE, ['key' => '_x']))->toPreview();

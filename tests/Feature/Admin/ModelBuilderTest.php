@@ -600,8 +600,8 @@ class ModelBuilderTest extends TestCase
 
         $builder = $this->member([], ['posts' => [Ability::MODELS_UPDATE]]);
         $schema = app(SchemaManager::class)->export($posts);
-        $stored = $schema['fields'][2]['settings']['link']['label_field'];
-        $schema['fields'][2]['settings']['link']['label_field'] = $authors->fields()->where('key', 'body')->value('id');
+        $stored = $schema['fields'][2]['settings']['target']['label_field'];
+        $schema['fields'][2]['settings']['target']['label_field'] = $authors->fields()->where('key', 'body')->value('id');
 
         $this->actingAs($builder)
             ->post($this->url('admin.models.builder.save', ['model' => $posts->id]), ['schema' => $schema, 'rev' => $posts->schema_rev])
@@ -609,9 +609,9 @@ class ModelBuilderTest extends TestCase
                 ->where('saved', false)
                 ->where('preview.errors.0.message', '"Author": your role can\'t view Authors entries, so it can\'t link to them.')
             );
-        $this->assertSame($stored, $posts->fields()->where('key', 'author')->firstOrFail()->settings['link']['label_field']);
+        $this->assertSame($stored, $posts->fields()->where('key', 'author')->firstOrFail()->settings['target']['label_field']);
 
-        $schema['fields'][2]['settings']['link']['label_field'] = $stored;
+        $schema['fields'][2]['settings']['target']['label_field'] = $stored;
         $schema['fields'][0]['label'] = 'Headline';
 
         $this->actingAs($builder)
@@ -688,7 +688,7 @@ class ModelBuilderTest extends TestCase
             'required' => false,
             'filterable' => false,
             'layout_slot' => null,
-            'settings' => ['link' => ['model' => $target->id, 'label_field' => $target->fields()->where('key', 'title')->value('id')], 'multiple' => false],
+            'settings' => ['target' => ['model' => $target->id, 'label_field' => $target->fields()->where('key', 'title')->value('id')], 'multiple' => false],
         ];
     }
 

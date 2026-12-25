@@ -555,7 +555,7 @@ class EntryController extends Controller
         }
 
         $rules = [];
-        foreach ($this->entries->rulesFor($model) as $key => $fieldRules) {
+        foreach ($this->entries->rulesFor($model, $stored->fields ?? []) as $key => $fieldRules) {
             if (! in_array(explode('.', $key)[0], $kept, true)) {
                 $rules["fields.{$key}"] = $fieldRules;
             }
@@ -602,7 +602,7 @@ class EntryController extends Controller
         $messages = [];
 
         foreach ($model->fields->whereIn('key', $hidden)->where('required', true) as $field) {
-            $target = RelationType::link($field->settings)['model'];
+            $target = RelationType::target($field->settings)['model'];
             $title = $target === null ? null : SchemaModel::query()->find($target)->label ?? null;
 
             $messages["fields.{$field->key}"] = 'You need View entries on '.($title ?? 'the linked model')." to fill in {$field->label}.";

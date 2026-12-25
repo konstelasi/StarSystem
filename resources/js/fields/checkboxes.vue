@@ -3,11 +3,11 @@ import { computed } from 'vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import FieldShell from '@/fields/parts/FieldShell.vue';
-import RuntimeOptionsNotice from '@/fields/parts/RuntimeOptionsNotice.vue';
 import {
     asStringList,
     optionsSourceSetting,
     staticOptions,
+    withHeld,
 } from '@/fields/support';
 import type { FieldRendererProps } from '@/fields/support';
 
@@ -15,7 +15,9 @@ const props = defineProps<FieldRendererProps>();
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
 
 const source = computed(() => optionsSourceSetting(props.field));
-const options = computed(() => staticOptions(source.value));
+const options = computed(() =>
+    withHeld(staticOptions(source.value), props.modelValue),
+);
 const selected = computed(() => asStringList(props.modelValue));
 
 const toggle = (value: string, checked: boolean) => {
@@ -23,7 +25,7 @@ const toggle = (value: string, checked: boolean) => {
 
     // Keep the stored order the same as the options' order.
     const next = checked ? [...rest, value] : rest;
-    const order = (options.value ?? []).map((option) => option.value);
+    const order = options.value.map((option) => option.value);
 
     emit(
         'update:modelValue',
@@ -39,15 +41,7 @@ const toggle = (value: string, checked: boolean) => {
         :error="error"
         label-mode="group"
     >
-        <RuntimeOptionsNotice
-            v-if="source.kind !== 'static'"
-            :source="source"
-            :described-by="describedBy"
-        />
-        <p
-            v-else-if="options?.length === 0"
-            class="text-sm text-muted-foreground"
-        >
+        <p v-if="options.length === 0" class="text-sm text-muted-foreground">
             No choices yet. Add some in the field settings.
         </p>
         <div v-else class="grid gap-2" :aria-describedby="describedBy">

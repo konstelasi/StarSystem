@@ -209,7 +209,7 @@ export function defaultLabelField(
 }
 
 /**
- * A relation's `link` setting as a ModelLink. A value half way through an
+ * A relation's `target` setting as a ModelLink. A value half way through an
  * edit, or one stored by hand, reads as nothing chosen yet.
  */
 export function toModelLink(value: unknown): ModelLink {
