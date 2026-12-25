@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import inertia from '@inertiajs/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
@@ -45,6 +46,12 @@ export default defineConfig({
     },
     test: {
         include: ['resources/js/**/*.test.ts'],
+        // `// @vitest-environment page` at the top of a test gives it a page.
+        alias: {
+            'vitest-environment-page': fileURLToPath(
+                new URL('./resources/js/testing/page.ts', import.meta.url),
+            ),
+        },
     },
     lint: {
         ignorePatterns: [
