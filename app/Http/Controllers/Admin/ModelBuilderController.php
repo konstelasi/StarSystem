@@ -44,6 +44,7 @@ class ModelBuilderController extends Controller
 
         // Closures, so the builder's poll for `states` builds only that.
         return Inertia::render('admin/models/Builder', [
+            'fieldComponents' => fn () => (object) $this->fieldTypes->components(),
             'model' => fn () => ['id' => $model->id, 'schema_rev' => $model->schema_rev],
             'fieldTypes' => fn () => $this->fieldTypes->toArray(),
             'schema' => fn () => $this->schema->export($model),
@@ -63,6 +64,7 @@ class ModelBuilderController extends Controller
     public function preview(Request $request, SchemaModel $model): Response
     {
         return Inertia::render('admin/models/Builder', [
+            'fieldComponents' => fn () => (object) $this->fieldTypes->components(),
             'preview' => $this->schema->preview($model, $this->desiredSchema($request), $this->openedRev($request), $request->user()),
         ]);
     }
@@ -80,6 +82,7 @@ class ModelBuilderController extends Controller
         $result = $this->schema->save($model, $this->desiredSchema($request), $this->openedRev($request), $request->user());
 
         return Inertia::render('admin/models/Builder', [
+            'fieldComponents' => fn () => (object) $this->fieldTypes->components(),
             'saved' => $result->succeeded(),
             'preview' => $result->preview,
             'rev' => $result->model->schema_rev ?? $model->schema_rev,

@@ -186,6 +186,26 @@ A module attaches code to an extension point while it loads, in its provider's `
 
 What you attach has a key that starts with your slug, such as `notes.check`, and a key can be taken only once. Lower numbers run first, and the number is 10 unless you give another.
 
+### A field type
+
+List the type under `field_types` in `module.json` and set `assets` and `ui`. No entry under `points` is needed. The type's key is your slug, a dot and the listed name.
+
+```php
+use App\Schema\FieldTypes\FieldTypes;
+
+$this->app->make(FieldTypes::class)->add('notes.rating', RatingType::class);
+```
+
+The class extends `App\Schema\FieldTypes\FieldType`. It answers `key()`, `label()`, `icon()`, `category()` and `storage()`, and these three as well.
+
+| Method | Answers |
+| :-- | :-- |
+| `script()` | The built `.js` file in your assets folder that draws the field. |
+| `component()` | The name that file exports the component under. |
+| `text($value, $settings)` | The value as one line of plain text, for the list of entries and for themes. |
+
+The component receives `field`, `modelValue`, `error` and `disabled`, and emits `update:modelValue`. A new entry starts it at the field's `default` setting or `null`. A type that throws, or names no script or component, is left out, and the Modules page shows why.
+
 To send the module to someone else, zip the `Notes` folder itself, so that everything in the zip sits under `Notes/`, and they add it with **Upload module** on the Modules page.
 
 ## When something is wrong

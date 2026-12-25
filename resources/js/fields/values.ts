@@ -8,6 +8,11 @@ import type { FieldSpecJson } from '@/types/schema';
 export function initialValue(field: FieldSpecJson): unknown {
     const fallback = field.settings.default;
 
+    // A module's type, whose value only its own component understands.
+    if (field.type.includes('.')) {
+        return fallback ?? null;
+    }
+
     switch (field.type) {
         case 'checkbox':
             return fallback === true;

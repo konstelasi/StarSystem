@@ -51,7 +51,7 @@ abstract class ExtensionPoint
      */
     public function add(string $key, object|string $extension, int $order = 10): void
     {
-        $this->hooks->requirePoint($this->point());
+        $this->allow($key);
 
         if (! is_a($extension, $this->type(), true)) {
             $given = is_object($extension) ? $extension::class : $extension;
@@ -60,6 +60,24 @@ abstract class ExtensionPoint
         }
 
         $this->hooks->extend(static::class, $key, $extension, $order);
+    }
+
+    /**
+     * Refuses a module whose module.json doesn't say it adds this.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function allow(string $key): void
+    {
+        $this->hooks->requirePoint($this->point());
+    }
+
+    /**
+     * The module that is loading, or null while StarSystem adds its own.
+     */
+    protected function owner(): ?Owner
+    {
+        return $this->hooks->owner();
     }
 
     /**

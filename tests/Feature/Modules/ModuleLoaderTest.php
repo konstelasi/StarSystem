@@ -2,14 +2,20 @@
 
 namespace Tests\Feature\Modules;
 
+use App\Entries\EntryManager;
 use App\Hooks\Hook;
 use App\Models\Module;
+use App\Models\SchemaField;
+use App\Models\SchemaModel;
 use App\Modules\InvalidManifest;
 use App\Modules\Manifest;
 use App\Modules\ModuleException;
 use App\Modules\ModuleManager;
+use App\Schema\FieldTypes\FieldTypeRegistry;
+use App\Schema\FieldTypes\FieldTypes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Modules\Example\Activity;
 use Modules\Example\Support\Greeting;
 use ReflectionClass;
@@ -99,8 +105,8 @@ class ModuleLoaderTest extends TestCase
 
         $this->assertSame(['example'], array_keys($loaded));
 
-        // The filter.
-        $this->assertArrayHasKey('example_rating', Hook::applyFilters('schema.field_types', []));
+        // The field type.
+        $this->assertSame(['example.rating'], array_keys(app(FieldTypes::class)->types()));
 
         // The action, with the current site.
         Hook::doAction('backend.entries:saved', 42);
@@ -151,6 +157,32 @@ class ModuleLoaderTest extends TestCase
         $this->assertStringContainsString('Sneaky attaches to entry_check, which its module.json doesn\'t list under "points".', (string) $module->last_error);
     }
 
+    public function test_a_module_field_type_is_offered_saved_checked_and_listed()
+    {
+        $this->addFixtureModule('Example');
+        $this->modules->enable('example');
+        $this->asSite($this->defaultSite());
+        $this->bootModules();
+        $types = app(FieldTypeRegistry::class);
+
+        $this->assertContains('example.rating', array_column($types->toArray(), 'key'));
+        $this->assertSame(
+            ['example.rating' => ['src' => url('_modules/example/components.js').'?v=1.0.0', 'component' => 'RatingInput']],
+            $types->components(),
+        );
+        $this->assertSame('4 of 5', $types->moduleText('example.rating', '4', []));
+        $this->assertNull($types->moduleText('text', 'Hello', []));
+
+        // Its key fits the column a saved field keeps it in, with its rules.
+        $model = SchemaModel::create(['stardust_model_id' => 1, 'slug' => 'posts', 'label' => 'Posts']);
+        SchemaField::create(['id' => (string) Str::uuid(), 'model_id' => $model->id, 'key' => 'stars', 'label' => 'Stars', 'type' => 'example.rating', 'position' => 0]);
+
+        $rules = app(EntryManager::class)->rulesFor($model->load('fields'));
+
+        $this->assertTrue(validator(['stars' => 6], $rules)->fails());
+        $this->assertTrue(validator(['stars' => 4], $rules)->passes());
+    }
+
     public function test_disabled_modules_are_not_loaded()
     {
         $this->addFixtureModule('Example');
@@ -158,7 +190,7 @@ class ModuleLoaderTest extends TestCase
         $this->modules->disable('example');
 
         $this->assertSame([], $this->bootModules()->loaded());
-        $this->assertFalse(Hook::hasFilter('schema.field_types'));
+        $this->assertSame([], app(FieldTypes::class)->types());
     }
 
     public function test_a_module_left_behind_by_a_starsystem_upgrade_is_not_loaded()

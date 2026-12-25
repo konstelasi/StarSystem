@@ -34,6 +34,8 @@ type CellOptions = {
 export type CellNames = {
     files?: Record<string, string>;
     links?: Record<string, LinkLabel>;
+    /** What a module's field type shows for this value. */
+    text?: string;
 };
 
 /**
@@ -77,6 +79,16 @@ function format(
     { locale, timeZone }: CellOptions,
     mostLinks: number,
 ): string {
+    // Without its module a value shows what plain parts it has.
+    if (field.type.includes('.')) {
+        return (
+            names.text ??
+            (typeof value === 'object'
+                ? Object.values(value as object).join(', ')
+                : String(value))
+        );
+    }
+
     switch (field.type) {
         case 'checkbox':
             return formValue(field, value) === true ? 'Yes' : 'No';

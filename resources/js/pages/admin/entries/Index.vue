@@ -41,6 +41,8 @@ type EntryRow = {
     file_names: Record<string, string>;
     /** How the entries this row links to read, by field key, then entry id. */
     links: Record<string, Record<string, LinkLabel>>;
+    /** What a module's field type shows, by field key. */
+    texts: Record<string, string>;
     created_at: string;
     trashed_at: string | null;
     /** Who made it: a name, a former member, or unknown for an old entry. */
@@ -156,6 +158,7 @@ function cell(entry: EntryRow, column: FieldSpecJson): string {
     return cellText(column, entry.values[column.key], {
         files: entry.file_names,
         links: entry.links[column.key],
+        text: entry.texts[column.key],
     });
 }
 

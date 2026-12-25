@@ -15,6 +15,7 @@ use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\Core\RelationType;
+use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,7 @@ class EntryController extends Controller
         private readonly SiteAccess $access,
         private readonly EntryLinks $links,
         private readonly EntryChecks $checks,
+        private readonly FieldTypeRegistry $types,
     ) {}
 
     public function index(Request $request, SchemaModel $model): Response
@@ -205,6 +207,10 @@ class EntryController extends Controller
                 // names of the files it appends.
                 'file_names' => (object) Arr::only($fileNames, $this->fileUuids($columns, $entry)),
                 // By field, since two fields can name one entry differently.
+                // What a module's type shows in a cell, which only PHP knows.
+                'texts' => (object) $columns->mapWithKeys(fn (SchemaField $field) => [
+                    $field->key => $this->types->moduleText($field->type, $entry->fields[$field->key] ?? null, $field->settings),
+                ])->filter(fn (?string $text) => $text !== null)->all(),
                 'links' => (object) $relations->mapWithKeys(fn (SchemaField $field) => [
                     $field->key => (object) Arr::only($links[$field->key] ?? [], EntryLinks::idsIn($field, $entry, EntryLinks::PER_CELL)),
                 ])->all(),
@@ -226,6 +232,7 @@ class EntryController extends Controller
         return Inertia::render('admin/entries/Create', [
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
+            'fieldComponents' => (object) $this->types->components(),
         ]);
     }
 
@@ -259,6 +266,7 @@ class EntryController extends Controller
         return Inertia::render('admin/entries/Edit', [
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
+            'fieldComponents' => (object) $this->types->components(),
             'entry' => [
                 'id' => $found->id,
                 // Sent back with the save, so one made from an older version
