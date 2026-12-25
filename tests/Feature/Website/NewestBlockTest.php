@@ -9,9 +9,13 @@ use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
+use App\Sites\CurrentSite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Modules\Frontend\Blocks\NewestEntries;
 use Modules\Frontend\FrontendRoute;
+use Modules\Frontend\OldAddresses;
+use Modules\Frontend\PresentedEntry;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
 use Tests\Concerns\WithWebsiteModule;
@@ -71,9 +75,10 @@ class NewestBlockTest extends TestCase
             $this->row($news, ['path' => 'news', 'list' => true, 'label' => 'News', ...$published($news)]),
         ];
         // The model at "secret" has an address and is not public.
+        $rows[] = $this->row($secret, ['path' => 'secret', 'list' => true, 'label' => 'Secret']);
         $this->site->update(['settings' => [
-            'frontend' => ['routes' => [...$rows, $this->row($secret, ['path' => 'secret', 'list' => true, 'label' => 'Secret'])]],
-            'public_access' => ['models' => $rows],
+            'frontend' => ['routes' => $rows],
+            'public_access' => ['models' => array_slice($rows, 0, 2)],
         ]]);
 
         $html = $this->get('http://'.$this->site->domains[0])->assertOk()->getContent();
@@ -94,6 +99,30 @@ class NewestBlockTest extends TestCase
         $this->assertStringContainsString('[Bread 5](http://'.$this->site->domains[0].'/news/bread-5.md)', $markdown);
         $this->assertStringNotContainsString('Which list', $markdown);
         $this->assertStringNotContainsString('Nowhere', $markdown);
+
+        // The list may be written as a person would, or pasted from the browser.
+        app(CurrentSite::class)->set($this->site);
+        $titles = function (string $address): array {
+            app(NewestEntries::class)->forget();
+
+            return array_map(fn (PresentedEntry $item) => $item->title, app(NewestEntries::class)->of($address, 2));
+        };
+        $this->assertSame(['Bread 5', 'Bread 4'], $titles('News'));
+        $this->assertSame(['Bread 5', 'Bread 4'], $titles('https://'.$this->site->domains[0].'/news/?from=menu'));
+        $this->assertSame([], $titles('Latest news'));
+
+        // The Website page gives both lists other addresses, and the blocks still name the old ones.
+        $moved = [$rows[0], [...$rows[1], 'path' => 'berita'], [...$rows[2], 'path' => 'resep']];
+        $this->site->update(['settings' => [
+            'frontend' => ['routes' => $moved],
+            'public_access' => ['models' => array_slice($rows, 0, 2)],
+        ]]);
+        app(OldAddresses::class)->noteRoutes($rows, $moved);
+
+        $html = $this->get('http://'.$this->site->domains[0])->assertOk()->getContent();
+
+        $this->assertStringContainsString('/berita/bread-5">Bread 5</a>', $html);
+        $this->assertStringNotContainsString('Secret recipe', $html);
     }
 
     private function model(string $slug, FieldSpec ...$more): SchemaModel
