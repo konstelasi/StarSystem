@@ -469,7 +469,7 @@
                     },
                     "alt": {
                         "type": "string",
-                        "maxLength": 500,
+                        "maxLength": 1000,
                         "description": "What a picture shows, for people who can not see it."
                     }
                 },

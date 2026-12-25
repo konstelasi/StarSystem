@@ -342,7 +342,10 @@ class WritingToolsTest extends TestCase
         $this->assertSame(['bread.png', 'image/png', 'Bread'], [$file['name'], $file['mime'], $file['alt']]);
         $again = $add('https://files.example.com/bread.png', ['alt' => 'Bread']);
         $this->assertSame([true, $file['id'], 1], [$again['repeated'], $again['site_content']['id'], File::query()->count()]);
-        $this->assertSame('loaf.png', $add('https://files.example.com/bread.png', ['name' => 'loaf.png'])['site_content']['name']);
+        // The alt text takes as much as update_file and the admin do.
+        $loaf = $add('https://files.example.com/bread.png', ['name' => 'loaf.png', 'alt' => str_repeat('é', 1000)])['site_content'];
+        $this->assertSame(['loaf.png', 1000], [$loaf['name'], mb_strlen($loaf['alt'])]);
+        $this->assertToolRefused($add('https://files.example.com/bread.png', ['alt' => str_repeat('é', 1001)]), 'request_malformed', '/arguments/alt');
         Http::assertSent(fn ($request) => ! $request->hasHeader('Authorization') && ! $request->hasHeader('Cookie'));
 
         foreach (['http://files.example.com/bread.png', 'https://inside.example.com/a.png', 'https://127.0.0.1/a.png', 'https://files.example.com/away.png', 'https://files.example.com/page.png', 'file:///etc/passwd'] as $address) {
