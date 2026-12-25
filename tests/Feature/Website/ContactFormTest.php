@@ -66,6 +66,9 @@ class ContactFormTest extends TestCase
         $page->assertSee('<form method="post" action="/_contact#contact-form">', false)
             ->assertSee('<input type="hidden" name="page" value="contact">', false)
             ->assertSee('We answer &lt;soon&gt;.', false);
+        // The field that catches programs is moved away without giving a
+        // right to left page something to scroll to.
+        $page->assertSee('style="position:absolute;inset-inline-start:-9999px"', false)->assertDontSee('left:-9999px', false);
         $this->assertNoCookie($page);
         $this->visit('/about')->assertOk()->assertDontSee('contact-form');
         $this->visit('/')->assertOk()->assertDontSee('contact-form');

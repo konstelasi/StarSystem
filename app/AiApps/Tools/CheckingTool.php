@@ -51,6 +51,8 @@ final class CheckingTool
         $fields = $titleKey === null ? null : [$titleKey];
         $until = now()->addMilliseconds(self::MOST_MILLISECONDS);
         $checked = 0;
+        // Counted, so that "nothing found" isn't read as "every page is fine".
+        $without = 0;
         $found = [];
 
         do {
@@ -68,7 +70,9 @@ final class CheckingTool
                 $checked++;
                 $problems = $this->problems($described, $entry['id']);
 
-                if ($problems !== null && $problems !== []) {
+                if ($problems === null) {
+                    $without++;
+                } elseif ($problems !== []) {
                     $found[] = [
                         'id' => $entry['id'],
                         'title' => self::title($entry, $titleKey),
@@ -80,7 +84,7 @@ final class CheckingTool
         } while ($cursor !== null && $checked < self::MOST_ENTRIES && now()->lessThan($until)
             && mb_strlen((string) json_encode($found, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) <= self::ROOM);
 
-        return ['checked' => $checked, 'next_cursor' => $cursor, 'site_content' => $found];
+        return ['checked' => $checked, 'without_page' => $without, 'next_cursor' => $cursor, 'site_content' => $found];
     }
 
     /**

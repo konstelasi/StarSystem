@@ -112,6 +112,14 @@ main,
     object-fit: contain;
 }
 
+/*
+ * A long word in the menu or on a button breaks. Only "anywhere" lets a flex
+ * item or an inline block get narrower than that word.
+ */
+.site-header nav {
+    min-width: 0;
+}
+
 .site-header ul {
     display: flex;
     flex-wrap: wrap;
@@ -119,6 +127,7 @@ main,
     margin: 0;
     padding: 0;
     list-style: none;
+    overflow-wrap: anywhere;
 }
 
 .site-header nav a {
@@ -459,6 +468,7 @@ figcaption {
     color: var(--bg);
     font-weight: 600;
     text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
 .block-button:hover {
@@ -490,6 +500,12 @@ figcaption {
     .gallery {
         grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
     }
+}
+
+/* Too few for a grid, so they are shown larger. */
+.gallery:not(:has(> :nth-child(3))) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    max-width: var(--wide);
 }
 
 .gallery a {

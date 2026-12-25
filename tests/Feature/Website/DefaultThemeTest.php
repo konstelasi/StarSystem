@@ -44,7 +44,7 @@ class DefaultThemeTest extends TestCase
         $manifest = ThemeManifest::load(base_path('themes/default'));
 
         $this->assertSame('Default', $manifest->name);
-        $this->assertSame('1.1.0', $manifest->version);
+        $this->assertSame('1.1.1', $manifest->version);
 
         $manager = new ThemeManager(base_path('themes'), 'default');
 
@@ -82,7 +82,7 @@ class DefaultThemeTest extends TestCase
         $this->assertStringContainsString('<title>My site</title>', $html);
         $this->assertStringContainsString('<a class="skip" href="#main">Skip to content</a>', $html);
         $this->assertStringContainsString('<main id="main">', $html);
-        $this->assertStringContainsString('href="'.url('_themes/default/theme.css').'?v=1.1.0"', $html);
+        $this->assertStringContainsString('href="'.url('_themes/default/theme.css').'?v=1.1.1"', $html);
         $this->assertStringContainsString('<a href="https://site.test/about">About</a>', $html);
         $this->assertStringContainsString('<a href="https://site.test/blog" aria-current="page">Blog</a>', $html);
         $this->assertMatchesRegularExpression('~<footer class="site-footer">\s*<p>My site</p>~', $html);
@@ -382,7 +382,8 @@ class DefaultThemeTest extends TestCase
             '<p>Bread since 1998.</p>',
             'sizes="(min-width: 54rem) 52rem, calc(100vw - 2rem)"',
             'class="picture-text picture-text--right"',
-            'sizes="(min-width: 70rem) 17rem, (min-width: 40rem) 33vw, 50vw"',
+            // A gallery of one picture.
+            'sizes="(min-width: 62rem) 60rem, calc(100vw - 2rem)"',
             '<figcaption>Sari</figcaption>',
             '<summary>Do you deliver?</summary>',
             '<li class="has-picture">',
@@ -416,6 +417,33 @@ class DefaultThemeTest extends TestCase
         $this->assertStringContainsString('prefers-color-scheme: dark', $css);
         $this->assertStringContainsString('color-scheme: light dark', $css);
         $this->assertDoesNotMatchRegularExpression('/@import|url\(|gradient/i', $css);
+    }
+
+    public function test_a_long_word_in_the_menu_or_on_a_button_breaks_instead_of_widening_the_page()
+    {
+        $css = (string) file_get_contents(base_path('themes/default/assets/theme.css'));
+
+        // Unlike the body's break-word, this counts when the narrowest width of
+        // a flex item or an inline block is worked out.
+        $this->assertMatchesRegularExpression('~^\.site-header ul \{[^}]*overflow-wrap: anywhere;~m', $css);
+        $this->assertMatchesRegularExpression('~^\.block-button \{[^}]*overflow-wrap: anywhere;~m', $css);
+        $this->assertMatchesRegularExpression('~^\.site-header nav \{[^}]*min-width: 0;~m', $css);
+    }
+
+    public function test_a_gallery_of_one_or_two_pictures_asks_for_them_at_the_size_they_are_shown()
+    {
+        foreach ([
+            1 => '(min-width: 62rem) 60rem, calc(100vw - 2rem)',
+            2 => '(min-width: 62rem) 30rem, (min-width: 40rem) 50vw, calc(100vw - 2rem)',
+            3 => '(min-width: 70rem) 17rem, (min-width: 40rem) 33vw, 50vw',
+        ] as $count => $sizes) {
+            $html = $this->blocks([$this->block('gallery', ['pictures' => ['file', array_fill(0, $count, self::FILE)]])]);
+
+            $this->assertSame($count, substr_count($html, 'sizes="'.$sizes.'"'), "{$count} pictures");
+        }
+
+        // The stylesheet shows one or two larger, as those sizes say.
+        $this->assertStringContainsString('.gallery:not(:has(> :nth-child(3))) {', (string) file_get_contents(base_path('themes/default/assets/theme.css')));
     }
 
     /**
