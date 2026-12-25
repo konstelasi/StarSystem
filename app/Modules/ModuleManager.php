@@ -408,6 +408,7 @@ class ModuleManager
         $list = [];
         $modules = $this->discover();
         $unused = array_diff_key($this->folders(), $modules);
+        $shared = (new SharedLibraries)->notices(array_values(array_filter($modules, fn (Manifest|InvalidManifest $found) => $found instanceof Manifest)));
 
         foreach ($modules as $where => $manifest) {
             if ($manifest instanceof InvalidManifest) {
@@ -418,7 +419,7 @@ class ModuleManager
 
             $row = $rows->pull($manifest->slug);
 
-            $notices = [$this->ignoredNotice($manifest->ignored)];
+            $notices = [$this->ignoredNotice($manifest->ignored), ...$shared[$manifest->slug] ?? []];
 
             foreach ($unused as $folder => $copy) {
                 if ($copy instanceof Manifest && $copy->slug === $manifest->slug) {

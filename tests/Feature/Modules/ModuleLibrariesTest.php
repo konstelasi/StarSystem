@@ -83,6 +83,24 @@ class ModuleLibrariesTest extends TestCase
         $this->assertSame(['forms'], Module::query()->pluck('slug')->all());
     }
 
+    public function test_a_library_two_modules_carry_is_named_on_both()
+    {
+        $this->addFixtureModule('Screens');
+        $this->addFixtureModule('Bundled');
+        $this->addLibrary('Forms', 'acme/calendar', ['Acme\\Calendar\\' => 'src/'], []);
+        $this->addLibrary('Screens', 'acme/calendar', ['Acme\\Calendar\\' => 'src/'], []);
+
+        // Built with a namespace of its own, so it clashes with nothing.
+        $this->addLibrary('Bundled', 'acme/calendar', ['Modules\\Bundled\\Vendor\\Acme\\Calendar\\' => 'src/'], []);
+
+        $notices = collect(app(ModuleManager::class)->overview())->pluck('notices', 'slug');
+        $expected = ['Forms and Screens both carry the library acme/calendar. PHP can hold only one copy, so the module that loads first decides which one they use.'];
+
+        $this->assertSame($expected, $notices['forms']);
+        $this->assertSame($expected, $notices['screens']);
+        $this->assertSame([], $notices['bundled']);
+    }
+
     public function test_a_library_that_fails_switches_the_module_off()
     {
         app(ModuleManager::class)->enable('forms');
