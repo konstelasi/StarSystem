@@ -101,6 +101,9 @@ class UpdateControllerTest extends TestCase
             'published_at' => '2026-02-01T00:00:00Z',
         ]))]);
         config(['starsystem.updates.feed' => 'https://feed.example/release.json']);
+        mkdir($this->base.'/themes/mine', 0775, true);
+        file_put_contents($this->base.'/themes/mine/theme.json', '{"name":"Mine","version":"1.0.0","requires":{"starsystem":"~1.0.0"}}');
+        config(['starsystem.themes.path' => $this->base.'/themes']);
 
         $this->asConfirmedUser()
             ->get(route('admin.updates'))
@@ -111,6 +114,8 @@ class UpdateControllerTest extends TestCase
                 ->where('available', true)
                 ->where('latest.release.version', '1.1.0')
                 ->where('latest.release.notes_url', 'https://github.com/acme/cms/releases/tag/v1.1.0')
+                ->has('incompatible', 1)
+                ->where('incompatible.0.folder', 'mine')
                 ->where('latest.error', null)
                 ->where('latest.warning', null)
                 ->where('state', null)

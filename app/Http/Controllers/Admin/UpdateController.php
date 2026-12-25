@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Activity\ActivityAction;
 use App\Activity\InstallLog;
 use App\Http\Controllers\Controller;
+use App\Update\CompatibilityReport;
 use App\Update\ReleaseFeed;
 use App\Update\UpdateException;
 use App\Update\Updater;
@@ -30,12 +31,14 @@ class UpdateController extends Controller
         private readonly Updater $updater,
         private readonly ReleaseFeed $feed,
         private readonly InstallLog $log,
+        private readonly CompatibilityReport $compatibility,
     ) {}
 
     public function show(): Response
     {
         $latest = $this->feed->latest();
         $current = $this->updater->currentVersion();
+        $available = $latest['release']?->newerThan($current) ?? false;
 
         return Inertia::render('admin/Updates', [
             'current' => $current,
@@ -48,7 +51,9 @@ class UpdateController extends Controller
                 'warning' => $latest['warning'],
                 'checkedAt' => $latest['checkedAt'],
             ],
-            'available' => $latest['release']?->newerThan($current) ?? false,
+            'available' => $available,
+            // Not while an update runs, when the database is changing.
+            'incompatible' => $available && ! $this->updater->running() ? $this->compatibility->for($latest['release']->version) : [],
             'state' => $this->present($this->updater->state()),
             'steps' => ['update' => Updater::STEPS, 'rollback' => Updater::ROLLBACK_STEPS],
         ]);

@@ -41,6 +41,15 @@ type UpdateState = {
     set_aside?: Record<string, string>;
 };
 
+type Incompatible = {
+    kind: 'module' | 'theme';
+    folder: string;
+    name: string;
+    version: string;
+    requires: string;
+    effect: string;
+};
+
 const props = defineProps<{
     current: string;
     latest: {
@@ -54,6 +63,7 @@ const props = defineProps<{
         checkedAt: string | null;
     };
     available: boolean;
+    incompatible: Incompatible[];
     state: UpdateState | null;
     steps: { update: string[]; rollback: string[] };
 }>();
@@ -429,6 +439,29 @@ const updateError = computed(
                     <AlertTriangle />
                     <AlertTitle>The update feed looks out of date</AlertTitle>
                     <AlertDescription>{{ latest.warning }}</AlertDescription>
+                </Alert>
+                <Alert v-if="incompatible.length" data-test="incompatible">
+                    <AlertTriangle />
+                    <AlertTitle>
+                        Not everything here accepts version
+                        {{ latest.release?.version }}
+                    </AlertTitle>
+                    <AlertDescription>
+                        <ul class="grid gap-3">
+                            <li
+                                v-for="item in incompatible"
+                                :key="`${item.kind}/${item.folder}`"
+                            >
+                                <span class="font-medium text-foreground">
+                                    {{ item.name }} {{ item.version }}
+                                </span>
+                                ({{ item.kind }} in the
+                                {{ item.folder }} folder, accepts
+                                {{ item.requires }}).
+                                {{ item.effect }}
+                            </li>
+                        </ul>
+                    </AlertDescription>
                 </Alert>
                 <template v-if="available">
                     <p class="text-sm text-muted-foreground">
