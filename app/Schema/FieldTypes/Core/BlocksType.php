@@ -40,6 +40,12 @@ class BlocksType extends FieldType
     public function settings(): array
     {
         $types = array_map(fn (BlockType $type) => $type->label(), app(BlockTypeRegistry::class)->all());
+        $times = array_count_values($types);
+
+        // Two themes may each bring a price table, and the keys tell them apart.
+        foreach ($types as $key => $label) {
+            $types[$key] = $times[$label] > 1 ? "{$label} ({$key})" : $label;
+        }
 
         return [
             Setting::choices('allowed', 'Blocks to offer', $types, 'Tick none to offer every kind.'),

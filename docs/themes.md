@@ -137,6 +137,49 @@ A hero at the top of a page is told so by `leads`, and its title has to be the `
 | `quote`        | `text`, `name`, `about`                                                                                    |
 | `question`     | `question`, and `answer`, which is rich text                                                               |
 
+The website module adds one more kind, **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the newest published entries of that list, which you use as the ones on a list page. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
+
+```blade
+@foreach ($entries as $item)
+    <a href="{{ $item->url }}">{{ $item->title }}</a>
+@endforeach
+```
+
+### Blocks of your own
+
+A theme can add kinds of block that fit its design. Each one is described in `theme.json` under `blocks` and drawn by a template in `views/blocks/`, and editors see it under **Add a block** while the site uses your theme. This is a `blocks` key with one block, a price table.
+
+```json
+"blocks": {
+    "price_table": {
+        "label": "Price table",
+        "description": "Two prices beside each other.",
+        "values": {
+            "title": { "label": "Title", "type": "text", "required": true },
+            "small": { "label": "Price of a small one", "type": "number" },
+            "large": { "label": "Price of a large one", "type": "number", "settings": { "whole": true }, "help": "Without the currency." },
+            "link": { "label": "Where to order", "type": "url", "settings": { "own_site": true } }
+        }
+    }
+}
+```
+
+Its template is `views/blocks/price_table.blade.php`.
+
+```blade
+<h2>{{ $block->text('title') }}</h2>
+<p>Small {{ $block->text('small') }}, large {{ $block->text('large') }}</p>
+@if ($block->href('link') !== '')
+    <a href="{{ $block->href('link') }}">Order</a>
+@endif
+```
+
+A theme brings up to 20 blocks, each with 1 to 20 values. A name of a block or of a value is lowercase letters, digits and underscores, and a label has up to 60 characters. A value has one of the types `text`, `textarea`, `rich_text`, `url`, `number`, `select`, `checkbox` and `file`, with the settings a field of that type takes, such as `{"accept": ["image/*"]}` for a file. A dropdown takes `{"options": {"kind": "static", "options": [{"value": "left", "label": "Left"}]}}`. A block can't take the name of one of StarSystem's own, and a block with a mistake is left out while the rest of the theme works. The Website page says why under your theme.
+
+The block is stored as `frontend.<folder>.price_table`, so the class around it is `block--frontend-<folder>-price_table`. When a site changes to another theme, blocks it already has are still drawn by your template, though nobody can add one. Keep the template to itself, since `theme::` then names the new theme and your stylesheet isn't loaded.
+
+A module can add kinds of block too. Your theme draws one of those, such as `notes.opening_hours`, with `views/blocks/notes/opening_hours.blade.php`.
+
 ## Styles, scripts and pictures
 
 Files in `assets/` are the only ones a browser can fetch. These kinds are served: `css`, `js`, `mjs`, `map`, `json`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `svg`, `ico`, `woff` and `woff2`.

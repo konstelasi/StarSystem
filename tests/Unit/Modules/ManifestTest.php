@@ -119,12 +119,12 @@ class ManifestTest extends TestCase
             ...$this->withPages([[]]),
             '$schema' => './module.schema.json',
             'manifest' => 1,
-            'points' => ['entry_check', 'view_slot'],
+            'points' => ['entry_check', 'view_slot', 'block_type'],
             'field_types' => ['date_range' => ' Date range '],
             'bundled' => false,
         ], '/tmp/Example');
 
-        $this->assertSame(['entry_check', 'view_slot'], $manifest->points);
+        $this->assertSame(['entry_check', 'view_slot', 'block_type'], $manifest->points);
         $this->assertSame(['date_range' => 'Date range'], $manifest->fieldTypes);
         $this->assertSame([], $manifest->ignored);
     }

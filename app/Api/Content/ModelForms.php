@@ -14,6 +14,7 @@ use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\Core\TextType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\OptionsSource;
+use App\Sites\CurrentSite;
 
 /**
  * Models as the content API describes them, with what this caller may do, so
@@ -42,6 +43,7 @@ final class ModelForms
         private readonly ValueForms $values,
         private readonly ListQuery $lists,
         private readonly BlockTypeRegistry $blockTypes,
+        private readonly CurrentSite $site,
     ) {}
 
     /**
@@ -144,14 +146,15 @@ final class ModelForms
     }
 
     /**
-     * The blocks a blocks field takes, each value described as a field is.
+     * The blocks a caller can add to a blocks field, each value described as a
+     * field is.
      *
      * @param  array<array-key, mixed>  $allowed  Empty for every kind.
      * @return list<array<string, mixed>>
      */
     private function blocks(CallerView $view, SchemaModel $model, array $allowed): array
     {
-        $types = array_filter($this->blockTypes->all(), fn (BlockType $type) => $allowed === [] || in_array($type->key(), $allowed, true));
+        $types = array_filter($this->blockTypes->offered($this->site->get()), fn (BlockType $type) => $allowed === [] || in_array($type->key(), $allowed, true));
 
         return array_values(array_map(fn (BlockType $type) => [
             'type' => $type->key(),

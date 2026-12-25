@@ -30,7 +30,7 @@ final class EntryFormProps
             'fieldComponents' => (object) $this->types->components(),
             'missingModules' => (object) $this->missing->modules($model->fields),
             'siteTimezone' => $this->site->get()->timezone,
-            'blockTypes' => $model->fields->contains('type', 'blocks') ? $this->blocks->toArray() : [],
+            'blockTypes' => $model->fields->contains('type', 'blocks') ? $this->blocks->forForm($this->site->get()) : [],
         ];
     }
 }

@@ -46,6 +46,8 @@ type ThemeRow = {
     description: string;
     author: string;
     shows_contact_form: boolean;
+    /** Why blocks of the theme in use are left out. Empty for the others. */
+    block_problems: string[];
 };
 
 const props = defineProps<{
@@ -286,6 +288,12 @@ function save() {
                                 v-if="theme.description"
                                 class="frontend-help"
                                 >{{ theme.description }}</span
+                            >
+                            <span
+                                v-for="line in theme.block_problems"
+                                :key="line"
+                                class="frontend-help"
+                                >{{ line }}</span
                             >
                         </span>
                     </Label>

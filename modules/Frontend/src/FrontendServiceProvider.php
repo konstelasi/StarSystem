@@ -2,6 +2,7 @@
 
 namespace Modules\Frontend;
 
+use App\Blocks\BlockTypes;
 use App\Entries\EntryChecks;
 use App\Entries\EntryWritten;
 use App\Modules\ModuleServiceProvider;
@@ -11,6 +12,9 @@ use App\Slots\EntryFormSlot;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Support\Facades\Event;
+use Modules\Frontend\Blocks\NewestBlock;
+use Modules\Frontend\Blocks\NewestEntries;
+use Modules\Frontend\Blocks\ThemeBlocks;
 use Modules\Frontend\Contact\ContactForm;
 use Modules\Frontend\Contact\HiddenFormPart;
 use Modules\Frontend\Contact\UnreadPart;
@@ -22,6 +26,8 @@ class FrontendServiceProvider extends ModuleServiceProvider
     {
         // Holds the theme of the page being drawn.
         $this->app->scoped(BlockRenderer::class);
+        // Holds the lists read for that page.
+        $this->app->scoped(NewestEntries::class);
         $this->app->singleton(ThemeManager::class, fn () => new ThemeManager(
             rtrim(config()->string('starsystem.themes.path'), '/\\'),
             config()->string('starsystem.themes.default'),
@@ -47,6 +53,8 @@ class FrontendServiceProvider extends ModuleServiceProvider
         // trimming the empty lines at the top would shift.
         TrimStrings::except('old_addresses');
 
+        $this->app->make(BlockTypes::class)->add(NewestBlock::KEY, NewestBlock::class);
+        $this->app->make(BlockTypes::class)->add('frontend.themes', ThemeBlocks::class, 20);
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
         EntryFormSlot::add('frontend.link', SiteLinkPart::class);

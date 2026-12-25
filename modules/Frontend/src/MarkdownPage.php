@@ -4,6 +4,8 @@ namespace Modules\Frontend;
 
 use App\Schema\FieldTypes\Core\UrlType;
 use App\Sites\CurrentSite;
+use Modules\Frontend\Blocks\NewestBlock;
+use Modules\Frontend\Blocks\NewestEntries;
 
 /**
  * A public page as plain Markdown, which AI assistants read more reliably
@@ -17,6 +19,7 @@ final class MarkdownPage
         private readonly HtmlToMarkdown $html,
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
+        private readonly NewestEntries $newest,
     ) {}
 
     /**
@@ -40,17 +43,23 @@ final class MarkdownPage
      */
     private function list(FrontendRoute $route, array $entries, ?string $next): array
     {
-        $lines = array_map(fn (PresentedEntry $entry) => '- '
-            .Markdown::link(Markdown::inline(PlainText::oneLine($entry->title)), $this->address->markdown($entry->url))
-            .', '.$entry->created(), $entries);
-
         $more = $this->address->markdown($this->address->to($route->path)).'?after='.rawurlencode((string) $next);
 
         return [
             '# '.Markdown::text($route->label),
-            implode("\n", $lines),
+            $this->lines($entries),
             $next === null ? '' : Markdown::link(Markdown::inline($this->word('Older')), $more),
         ];
+    }
+
+    /**
+     * @param  list<PresentedEntry>  $entries
+     */
+    private function lines(array $entries): string
+    {
+        return implode("\n", array_map(fn (PresentedEntry $entry) => '- '
+            .Markdown::link(Markdown::inline(PlainText::oneLine($entry->title)), $this->address->markdown($entry->url))
+            .', '.$entry->created(), $entries));
     }
 
     /**
@@ -129,6 +138,10 @@ final class MarkdownPage
             return $this->quote($block);
         }
 
+        if ($block->type === NewestBlock::KEY) {
+            return $this->newest($block);
+        }
+
         $parts = [];
 
         foreach ($block->fields() as $field) {
@@ -149,6 +162,22 @@ final class MarkdownPage
         }
 
         return implode("\n\n", array_filter($parts, fn (string $part) => $part !== ''));
+    }
+
+    /**
+     * The entries the page links to, in place of the values that pick them.
+     */
+    private function newest(PresentedBlock $block): string
+    {
+        $entries = $this->newest->of($block->text('list'), NewestBlock::count($block));
+
+        if ($entries === []) {
+            return '';
+        }
+
+        $title = PlainText::oneLine($block->text('title'));
+
+        return ($title === '' ? '' : '## '.Markdown::inline($title)."\n\n").$this->lines($entries);
     }
 
     private function quote(PresentedBlock $block): string

@@ -96,6 +96,7 @@ export type BlockTypeJson = {
     description: string;
     icon: string; // lucide icon name
     fields: BlockFieldJson[];
+    offered?: boolean; // false when a new block of it can't be added here
 };
 
 // One block in the value of a blocks field

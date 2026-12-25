@@ -139,7 +139,7 @@ The key needs "Set the alt text of files", and a refusal calls it `edit_files`. 
 
 ### A page made of blocks
 
-A field of type `blocks` holds a list, in the order the page shows it. Each block has a `type` and the values of that type under `data`. The model's description lists the types the field takes, and the values of each, under `settings.types`.
+A field of type `blocks` holds a list, in the order the page shows it. Each block has a `type` and the values of that type under `data`. The model's description lists the types you can add to the field on this site, and the values of each, under `settings.types`.
 
 ```bash
 curl -X PATCH http://localhost:8000/api/v1/entries/pages/3 \

@@ -8,7 +8,13 @@
         "starsystem": "^0.1"
     },
     "provider": "Modules\\Frontend\\FrontendServiceProvider",
-    "points": ["entry_check", "entry_written", "model_guard", "view_slot"],
+    "points": [
+        "entry_check",
+        "entry_written",
+        "model_guard",
+        "view_slot",
+        "block_type"
+    ],
     "bundled": true,
     "assets": "dist",
     "ui": 1,
