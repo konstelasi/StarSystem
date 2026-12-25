@@ -408,6 +408,21 @@ class UpdaterTest extends TestCase
         $updater->start($this->release('1.0.0'));
     }
 
+    public function test_starting_with_modules_from_composer_is_refused(): void
+    {
+        $this->write($this->root, 'vendor/composer/installed.php', "<?php return ['versions' => ['acme/events' => ['type' => 'starsystem-module', 'install_path' => __DIR__.'/../acme/events']]];");
+        $updater = $this->updater();
+
+        try {
+            $updater->start($this->release('1.1.0'));
+            $this->fail('The update started.');
+        } catch (UpdateException $e) {
+            $this->assertStringContainsString('(acme/events)', $e->getMessage());
+        }
+
+        $this->assertNull($updater->state());
+    }
+
     public function test_starting_while_one_is_already_running_is_refused(): void
     {
         Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
