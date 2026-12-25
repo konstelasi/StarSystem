@@ -98,6 +98,39 @@ class StartPagesTest extends TestCase
         $this->plan()->assertNotFound();
     }
 
+    public function test_a_page_is_written_without_what_nobody_said_and_saved_nowhere()
+    {
+        $this->starter();
+        $pages = $this->model();
+        $this->connectAi();
+        $this->answer(['blocks' => [
+            $this->block('hero', ['title' => 'Bread from Bandung', 'text' => 'Open 08.00 to 5. Call 0812 3456 789.']),
+            $this->block('text', ['body' => '<p>Sourdough since 1998.</p><ul><li>Mail hello+orders@bakery.example.com</li><li>See www.bakery.example.com.</li></ul>']),
+            $this->block('quote', ['text' => 'Best bread in town.', 'name' => 'A happy customer']),
+            $this->block('question', ['question' => 'Do you deliver?']),
+            $this->block('picture', ['caption' => 'Our oven']),
+        ]]);
+
+        $written = $this->write('About us')->assertOk()->json();
+
+        $this->assertSame([
+            ['type' => 'hero', 'data' => ['title' => 'Bread from Bandung', 'text' => 'Open 08.00 to 5. Call [Add a number].']],
+            ['type' => 'text', 'data' => ['body' => '<p>Sourdough since [Add a number].</p><ul><li>Mail [Add your email address]</li><li>See [Add a web address].</li></ul>']],
+        ], $written['blocks']);
+        $this->assertSame(['Sourdough since [Add a number].', 'Mail [Add your email address]', 'See [Add a web address].'], $written['read'][1]['lines']);
+        $this->assertTrue($written['gaps']);
+        $this->assertCount(3, app(EntryManager::class)->page($pages, null)->rows);
+
+        $sent = json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true);
+        $this->assertStringContainsString(self::ABOUT, $sent['request']);
+        $this->assertStringContainsString('Write the page "About us"', $sent['request']);
+        $this->assertStringContainsString('[Add your phone number]', $sent['request']);
+        $this->assertLessThanOrEqual(2000, mb_strlen($sent['request']));
+        $types = array_column($sent['blocks'], 'type');
+        $this->assertNotContains('quote', $types);
+        $this->assertNotContains('picture', $types);
+    }
+
     /**
      * A site with the starter's pages, and its owner signed in.
      */
@@ -160,6 +193,20 @@ class StartPagesTest extends TestCase
     private function plan(string $about = self::ABOUT): TestResponse
     {
         return $this->postJson($this->address('/admin/pages/frontend/start/plan'), ['about' => $about]);
+    }
+
+    /**
+     * @param  array<string, string>  $texts
+     * @return array<string, mixed>
+     */
+    private function block(string $type, array $texts): array
+    {
+        return ['type' => $type, 'texts' => array_map(fn (string $value, string $text) => ['value' => $value, 'text' => $text], array_keys($texts), $texts)];
+    }
+
+    private function write(string $title): TestResponse
+    {
+        return $this->postJson($this->address('/admin/pages/frontend/start/page'), ['about' => self::ABOUT, 'title' => $title, 'purpose' => 'Who bakes.']);
     }
 
     private function address(string $path): string

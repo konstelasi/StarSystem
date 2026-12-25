@@ -68,6 +68,7 @@ Route::middleware(['module-admin', 'can:frontend.update'])->group(function () {
 Route::middleware(['module-admin', 'can:frontend.update'])->prefix('admin/pages/frontend/start')->group(function () {
     Route::middleware(['can:'.Ability::AI_USE, 'throttle:20,1,ai-help'])->group(function () {
         Route::post('plan', [StartController::class, 'plan'])->name('frontend.start.plan');
+        Route::post('page', [StartController::class, 'page'])->name('frontend.start.page');
     });
 });
 

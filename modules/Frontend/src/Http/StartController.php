@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Modules\Frontend\Start\PageWriter;
 use Modules\Frontend\Start\SitePlanner;
 use Modules\Frontend\Start\StarterSite;
 use Modules\Frontend\Start\StarterSiteFailed;
@@ -76,6 +77,26 @@ class StartController extends Controller
         $this->starter->close();
 
         return to_route('dashboard');
+    }
+
+    public function page(Request $request, PageWriter $writer): JsonResponse
+    {
+        [, $model] = $this->writer($request);
+        $input = $request->validate([
+            'about' => $this->aboutRules(),
+            'title' => ['required', 'string', 'max:'.SitePlanner::LONGEST_TITLE],
+            'purpose' => ['nullable', 'string', 'max:'.SitePlanner::LONGEST_PURPOSE],
+            'home' => ['boolean'],
+        ], $this->aboutMessages());
+
+        return response()->json($writer->write(
+            $model,
+            $model->fields->where('key', 'body')->firstOrFail(),
+            $input['about'],
+            $input['title'],
+            (string) ($input['purpose'] ?? ''),
+            (bool) ($input['home'] ?? false),
+        ));
     }
 
     /**
