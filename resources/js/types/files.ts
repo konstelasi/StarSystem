@@ -20,6 +20,8 @@ export type StoredFile = {
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
+    /** Only in the answer to an upload, when these bytes were there already. */
+    sameAs?: { original_name: string; folder: string } | null;
 };
 
 /** App\Files\UploadLimits::toArray(). */

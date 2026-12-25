@@ -67,7 +67,8 @@ class FileApiController extends Controller
         }
 
         if (! empty($validated['q'])) {
-            $query->where('original_name', 'like', '%'.addcslashes($validated['q'], '\\%_').'%');
+            $like = '%'.addcslashes($validated['q'], '\\%_').'%';
+            $query->where(fn ($query) => $query->where('original_name', 'like', $like)->orWhere('alt', 'like', $like));
         }
 
         if (! empty($validated['kinds'])) {
@@ -129,9 +130,14 @@ class FileApiController extends Controller
             $stored[] = $file->setRelation('uploader', $user);
         }
 
-        return response()->json([
-            'data' => FileResource::collection($stored)->resolve($request),
-        ], 201);
+        // The same bytes twice are accepted, and the person is told.
+        $data = array_map(fn (File $file) => [
+            ...(new FileResource($file))->resolve($request),
+            'sameAs' => File::query()->where('sha256', $file->sha256)->where('id', '<', $file->id)->orderBy('id')->first()
+                ?->only(['original_name', 'folder']),
+        ], $stored);
+
+        return response()->json(['data' => $data], 201);
     }
 
     /**

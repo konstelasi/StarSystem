@@ -337,4 +337,29 @@ class FileApiTest extends TestCase
 
         $this->assertNotNull(File::withoutGlobalScope('site')->onlyTrashed()->find($file->id));
     }
+
+    public function test_the_same_file_again_is_accepted_with_a_notice_and_an_svg_is_explained()
+    {
+        $this->actingAs($this->user);
+        $this->stored($this->png('First.png'), 'Shop');
+
+        $this->post(route('admin.api.files.store'), ['files' => [$this->png('Again.png')]], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.0.sameAs', ['original_name' => 'First.png', 'folder' => 'Shop']);
+
+        $this->post(route('admin.api.files.store'), ['files' => [$this->upload('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')]], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['files.0' => 'Save it as a PNG or WebP picture']);
+    }
+
+    public function test_the_search_looks_in_alt_text_too()
+    {
+        $file = $this->stored($this->png('IMG_0001.png'));
+        app(FileStore::class)->describe($file, 'A wood-fired oven');
+        $this->stored($this->png('Other.png'));
+
+        $this->actingAs($this->user)
+            ->getJson(route('admin.api.files.index', ['q' => 'wood']))
+            ->assertJsonPath('data.*.name', ['IMG_0001.png']);
+    }
 }

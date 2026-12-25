@@ -19,6 +19,11 @@ class FileTypePolicy
     {
         $extension = strtolower($extension);
 
+        // Said on its own, since an SVG looks like any other picture to the person.
+        if (in_array($extension, ['svg', 'svgz'], true) || $detected === 'image/svg+xml') {
+            throw FileRejected::because('SVG pictures can\'t be uploaded, because an SVG file can carry a script that could run code in a browser. Save it as a PNG or WebP picture and upload that.');
+        }
+
         if ($this->isDenied($extension, $detected)) {
             throw FileRejected::because('This kind of file can\'t be uploaded because it could run code in a browser or on the server.');
         }
