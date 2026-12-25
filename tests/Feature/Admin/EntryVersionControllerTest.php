@@ -13,6 +13,8 @@ use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Concerns\CrossSite;
@@ -115,6 +117,25 @@ class EntryVersionControllerTest extends TestCase
         $this->asSite($this->site);
         $entries->trash($model, $now);
         $this->getJson($this->versionUrl('index', $model, $id))->assertNotFound();
+    }
+
+    public function test_a_published_entry_goes_back_only_for_whoever_may_publish()
+    {
+        $model = $this->create('articles', 'Articles');
+        $entries = app(EntryManager::class);
+        $id = $entries->create($model, ['title' => 'One', 'body' => 'First']);
+        $entries->update($model, $id, ['title' => 'Two', 'body' => 'First']);
+        app(PublicAccess::class)->put(new PublicModel($model->id, null));
+
+        $this->actingAs($this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE]));
+        $this->getJson($this->versionUrl('show', $model, $id, ['version' => 1]))->assertOk()->assertJsonPath('may_restore', false);
+        $this->post($this->versionUrl('restore', $model, $id, ['version' => 1]), ['current' => 2])->assertInertiaFlash('toast.type', 'error');
+        $this->assertSame('Two', $entries->get($model, $id)?->fields['title']);
+
+        $this->actingAs($this->memberWith([Ability::ENTRIES_VIEW, Ability::ENTRIES_UPDATE, Ability::ENTRIES_PUBLISH]));
+        $this->getJson($this->versionUrl('show', $model, $id, ['version' => 1]))->assertOk()->assertJsonPath('may_restore', true);
+        $this->post($this->versionUrl('restore', $model, $id, ['version' => 1]), ['current' => 2])->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame('One', $entries->get($model, $id)?->fields['title']);
     }
 
     public function test_only_whoever_may_manage_history_sets_how_long_it_is_kept()

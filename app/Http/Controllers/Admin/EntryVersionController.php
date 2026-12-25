@@ -18,6 +18,7 @@ use App\Models\EntryVersion;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\PublicAccess\PublishRule;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +43,7 @@ class EntryVersionController extends Controller
         private readonly VersionLimits $limits,
         private readonly EntryLinks $links,
         private readonly SiteAccess $access,
+        private readonly PublishRule $publishing,
     ) {}
 
     /**
@@ -99,7 +101,8 @@ class EntryVersionController extends Controller
         $removed = array_filter($removed, fn (array $field) => ! in_array($field['value'] ?? null, [null, '', []], true));
 
         $mayRestore = $row !== null
-            && $this->access->mayOnEntry($user, Ability::ENTRIES_UPDATE, $this->entries->createdBy($current), $model->id);
+            && $this->access->mayOnEntry($user, Ability::ENTRIES_UPDATE, $this->entries->createdBy($current), $model->id)
+            && $this->refusal($model, $current, $user) === null;
 
         $named = array_map(
             fn (array $values) => new Entry($current->id, $current->tenantId, $current->modelId, $values, $current->createdAt, null),
@@ -134,6 +137,12 @@ class EntryVersionController extends Controller
         abort_unless($this->access->mayOnEntry($this->user($request), Ability::ENTRIES_UPDATE, $this->entries->createdBy($current), $model->id), 403);
 
         $row = $this->versions->find($model, $entry, $version) ?? abort(404);
+        $refusal = $this->refusal($model, $current, $this->user($request));
+
+        if ($refusal !== null) {
+            return $this->back($model, $entry, 'error', $refusal);
+        }
+
         $plan = $this->restorer->plan($model, $current, $row, $this->user($request));
 
         try {
@@ -171,6 +180,16 @@ class EntryVersionController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'History settings saved.']);
 
         return back();
+    }
+
+    /**
+     * Why this person may not go back to any version. A published entry would
+     * change for everyone at once, which takes the ability to publish. The
+     * published box itself is never restored.
+     */
+    private function refusal(SchemaModel $model, Entry $current, User $user): ?string
+    {
+        return $this->publishing->problems($model, $current->fields, $current, $user)['publish'][0] ?? null;
     }
 
     private function back(SchemaModel $model, int $entry, string $type, string $message): RedirectResponse
