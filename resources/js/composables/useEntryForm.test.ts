@@ -290,6 +290,29 @@ test('it says when the entry was saved after the text was kept', () => {
     expect(keptText.value?.savedSince).toBe(true);
 });
 
+test('words put back from an older version go on saying so', async () => {
+    left({ title: 'Mine' }, 1);
+
+    const stored = { title: 'Theirs', slug: 'roti' };
+    const first = open(stored, 2);
+
+    first.putBack();
+    await wait();
+
+    // The tab is dropped before anything is saved.
+    const later = open(stored, 2);
+
+    expect(later.keptText.value?.savedSince).toBe(true);
+
+    // Once the form has the entry as it is now, what is typed is new.
+    later.putBack();
+    later.takeTheirs({ title: 'Newer', slug: 'roti' }, 3);
+    later.updateValue('title', 'Typed now');
+    await wait();
+
+    expect(open(stored, 3).keptText.value?.savedSince).toBe(false);
+});
+
 test('text the entry holds by now is not offered', () => {
     left({ title: 'Roti' }, 1);
 

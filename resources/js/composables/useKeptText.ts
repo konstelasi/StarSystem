@@ -55,6 +55,16 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
     const more = shallowRef(false);
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
+    // The version that words put back were typed over, while the form still
+    // counts from the one it counted from then.
+    let older: { version: number; countedFrom: number } | null = null;
+
+    /** The oldest version that anything in the form was typed over. */
+    function typedOver(): number | null {
+        return older !== null && older.countedFrom === form.version.value
+            ? older.version
+            : (form.version.value ?? null);
+    }
 
     function changed(): KeptText['fields'] {
         return Object.fromEntries(
@@ -87,7 +97,7 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
             JSON.stringify({
                 id,
                 at: Date.now(),
-                version: form.version.value ?? null,
+                version: typedOver(),
                 fields,
                 extra: keeping?.extra?.() ?? {},
             }),
@@ -256,6 +266,14 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
 
         for (const [key, { value }] of Object.entries(fields)) {
             form.values.value[key] = value;
+        }
+
+        // Kept as typed over that version, so a later visit warns as well.
+        if (text.version !== null && form.version.value !== undefined) {
+            older = {
+                version: Math.min(text.version, typedOver() ?? text.version),
+                countedFrom: form.version.value,
+            };
         }
 
         // The form holds it now, so it is this visit's own text.
