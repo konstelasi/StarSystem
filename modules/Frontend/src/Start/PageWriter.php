@@ -65,8 +65,15 @@ final class PageWriter
 
             $data = [];
             $lines = [];
+            // A link needs an address, which only the person can choose, and its
+            // words show nothing without one.
+            $linkWords = array_filter(array_map(fn (BlockField $value) => $value->linkText, $type->fields()));
 
             foreach ($type->fields() as $value) {
+                if (in_array($value->key, $linkWords, true)) {
+                    continue;
+                }
+
                 $text = $this->own($value, $block['data'][$value->key] ?? '', $said);
 
                 // Visitors read this page as soon as it is saved, so no gap may stand in it.

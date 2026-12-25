@@ -116,7 +116,8 @@ class StartPagesTest extends TestCase
         $pages = $this->model();
         $this->connectAi();
         $this->answer(['blocks' => [
-            $this->block('hero', ['title' => 'Bread from Bandung', 'text' => 'Open 08.00 to 5. Call 0812 3456 789.']),
+            // Words for a button with no address would be read here and shown nowhere.
+            $this->block('hero', ['title' => 'Bread from Bandung', 'text' => 'Open 08.00 to 5. Call 0812 3456 789.', 'button_text' => 'Order now']),
             $this->block('text', ['body' => '<p>Sourdough since 1998.</p><ul><li>Mail hello+orders@bakery.example.com</li><li>See www.bakery.example.com.</li></ul>']),
             $this->block('quote', ['text' => 'Best bread in town.', 'name' => 'A happy customer']),
             $this->block('question', ['question' => 'Do you deliver?']),
@@ -129,6 +130,7 @@ class StartPagesTest extends TestCase
             ['type' => 'hero', 'data' => ['title' => 'Bread from Bandung', 'text' => 'Open 08.00 to 5. Call [Add a number].']],
             ['type' => 'text', 'data' => ['body' => '<p>Sourdough since [Add a number].</p><ul><li>Mail [Add your email address]</li><li>See [Add a web address].</li></ul>']],
         ], $written['blocks']);
+        $this->assertSame(['Bread from Bandung', 'Open 08.00 to 5. Call [Add a number].'], $written['read'][0]['lines']);
         $this->assertSame(['Sourdough since [Add a number].', 'Mail [Add your email address]', 'See [Add a web address].'], $written['read'][1]['lines']);
         $this->assertTrue($written['gaps']);
         $this->assertCount(3, app(EntryManager::class)->page($pages, null)->rows);
