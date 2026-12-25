@@ -9,6 +9,7 @@ use Illuminate\Http\Response;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\OldAddresses;
 use Modules\Frontend\PageRenderer;
 
 /**
@@ -26,6 +27,7 @@ class FrontendController extends Controller
         private readonly PageRenderer $renderer,
         private readonly FrontendSettings $settings,
         private readonly AddressConflicts $conflicts,
+        private readonly OldAddresses $oldAddresses,
     ) {}
 
     public function home(Request $request): Response
@@ -63,11 +65,36 @@ class FrontendController extends Controller
             ...($offered ? ['Vary' => 'Accept'] : []),
         ];
 
+        // A page that exists always wins, so old addresses are asked about
+        // only when there is none.
+        if (! $match->found() && ($address = $this->oldAddresses->leadsTo($page ?? $path)) !== null) {
+            return $this->movedTo($request, $address, $headers);
+        }
+
         if ($match->found() && ($page !== null || ($offered && $this->prefersMarkdown($request)))) {
             return $this->markdown($match, $headers);
         }
 
         return response($this->renderer->html($match), $match->found() ? 200 : 404, $headers);
+    }
+
+    /**
+     * Moved for good, so a search engine updates its list, though a browser
+     * asks again each time and a mistake can be corrected. The visitor's
+     * query goes along unless the new address has one of its own.
+     *
+     * @param  array<string, string>  $headers
+     */
+    private function movedTo(Request $request, string $address, array $headers): Response
+    {
+        $query = $request->getQueryString();
+        [$address, $fragment] = array_pad(explode('#', $address, 2), 2, null);
+
+        if ($query !== null && ! str_contains($address, '?')) {
+            $address .= '?'.$query;
+        }
+
+        return response('', 301, [...$headers, 'Location' => $fragment === null ? $address : "{$address}#{$fragment}"]);
     }
 
     /**
