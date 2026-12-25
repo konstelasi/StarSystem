@@ -11,6 +11,7 @@ use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -157,6 +158,51 @@ class PageCheckTest extends TestCase
         Exceptions::assertReported(RuntimeException::class);
     }
 
+    public function test_no_more_is_asked_than_the_sentences_that_are_shown_need()
+    {
+        $settings = $this->site->settings;
+        $news = [...$settings['frontend']['routes'][0], 'path' => 'news', 'list' => true];
+        $settings['frontend']['routes'][] = $news;
+        $settings['public_access']['models'][] = $news;
+        $this->site->update(['settings' => $settings]);
+
+        $entries = app(EntryManager::class);
+        $entries->create($this->pages, ['slug' => 'home', 'title' => 'Home', 'published' => 1]);
+        $page = fn (string $slug, array $links) => $entries->create($this->pages, [
+            'slug' => $slug, 'title' => 'Links', 'published' => 1,
+            'body' => implode('', array_map(fn (string $link) => "<p><a href=\"{$link}\">Read</a></p>", $links)),
+        ]);
+        $missing = array_map(fn (int $number) => "/missing-{$number}", range(1, 20));
+        $none = $page('none', []);
+        $list = $page('listed', ['/news']);
+        $ten = $page('ten', array_slice($missing, 0, 10));
+        $twenty = $page('twenty', $missing);
+        $this->drain();
+
+        // What only a first request reads is out of the way.
+        $this->problems($none);
+
+        $this->assertSame([], $this->problems($list));
+        $this->assertSame($this->queries($none), $this->queries($list));
+
+        $this->assertCount(10, $this->problems($ten));
+        $this->assertSame($this->problems($ten), $this->problems($twenty));
+        $this->assertSame($this->queries($ten), $this->queries($twenty));
+    }
+
+    /**
+     * How many queries Laravel runs to open the form of an entry.
+     */
+    private function queries(int $entry): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->problems($entry);
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    }
+
     /**
      * What the form of the entry is given to say.
      *
@@ -167,9 +213,12 @@ class PageCheckTest extends TestCase
         $found = [];
         $path = route('admin.models.entries.edit', ['model' => $this->pages, 'entry' => $entry], absolute: false);
 
+        // The clock stands still, so a slow machine follows as many links as a fast one.
+        $this->freezeTime();
         $this->get('http://'.$this->site->domains[0].$path)->assertOk()->assertInertia(function (Assert $page) use (&$found) {
             $found = $page->toArray()['props']['hookSlots']['entry_form'][0]['props']['problems'];
         });
+        $this->travelBack();
 
         return $found;
     }

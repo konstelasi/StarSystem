@@ -19,6 +19,9 @@ class PageCheck
     /** How many different links are followed, since each asks the database. */
     private const MOST_LINKS = 20;
 
+    /** How long links are followed for, since the form is waiting. */
+    private const MOST_MILLISECONDS = 500;
+
     /** The longest address quoted in a sentence, in characters. */
     private const MOST_QUOTED = 100;
 
@@ -57,7 +60,7 @@ class PageCheck
         }
 
         return array_slice(array_values(array_unique([
-            ...$this->linkProblems($found['links'], (string) $this->oldAddresses->ownPath($page->url)),
+            ...$this->linkProblems($found['links'], (string) $this->oldAddresses->ownPath($page->url), $match->routes),
             ...$this->wordProblems($found['words']),
             ...array_map(
                 fn (string $name) => "The picture {$name} has no alternative text, which is read aloud to people who can't see it.",
@@ -122,25 +125,36 @@ class PageCheck
     /**
      * @param  list<string>  $links
      * @param  string  $own  The path of the page itself, which a draft links to before it is public.
+     * @param  list<FrontendRoute>  $routes
      * @return list<string>
      */
-    private function linkProblems(array $links, string $own): array
+    private function linkProblems(array $links, string $own, array $routes): array
     {
         $links = array_filter(array_unique($links), fn (string $link) => $link !== '' && preg_match('~\A(?:tel|mailto):~i', $link) !== 1);
         $problems = [];
+        $until = now()->addMilliseconds(self::MOST_MILLISECONDS);
 
         foreach (array_slice($links, 0, self::MOST_LINKS) as $link) {
-            $problem = $this->linkProblem($link, $own);
+            // More than this is never shown.
+            if (count($problems) === self::MOST_PROBLEMS || now()->greaterThan($until)) {
+                break;
+            }
+
+            $problem = $this->linkProblem($link, $own, $routes);
 
             if ($problem !== null) {
-                $problems[] = $problem;
+                // Two long links can be quoted the same way, which is one sentence.
+                $problems[$problem] = $problem;
             }
         }
 
-        return $problems;
+        return array_values($problems);
     }
 
-    private function linkProblem(string $link, string $own): ?string
+    /**
+     * @param  list<FrontendRoute>  $routes
+     */
+    private function linkProblem(string $link, string $own, array $routes): ?string
     {
         $quoted = PlainText::cut($link, self::MOST_QUOTED);
         $leftover = "The link {$quoted} was left over from an example.";
@@ -163,7 +177,7 @@ class PageCheck
             return preg_match('~(\A|\.)example\.(com|org)\z~', $host) === 1 ? $leftover : null;
         }
 
-        return $path === $own || $this->isThere($path) ? null : "The link {$quoted} leads to no page that visitors can open.";
+        return $path === $own || $this->isThere($path, $routes) ? null : "The link {$quoted} leads to no page that visitors can open.";
     }
 
     /**
@@ -205,8 +219,10 @@ class PageCheck
 
     /**
      * Whether a visitor who follows a path of this site gets something.
+     *
+     * @param  list<FrontendRoute>  $routes
      */
-    private function isThere(string $path): bool
+    private function isThere(string $path, array $routes): bool
     {
         $first = Str::before($path, '/');
 
@@ -216,8 +232,18 @@ class PageCheck
             return $uuid !== '' && File::query()->where('uuid', $uuid)->exists();
         }
 
-        return $this->conflicts->uses($first)
-            || $this->router->resolve($path)->found()
+        if ($this->conflicts->uses($first)) {
+            return true;
+        }
+
+        // A list is there whatever it holds, so its entries aren't read.
+        foreach ($routes as $route) {
+            if ($route->list && $route->path === $path) {
+                return true;
+            }
+        }
+
+        return $this->router->resolve($path)->found()
             || $this->oldAddresses->leadsTo($path) !== null;
     }
 
