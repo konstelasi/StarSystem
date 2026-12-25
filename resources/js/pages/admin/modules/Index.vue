@@ -285,17 +285,15 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                                 </DialogHeader>
 
                                 <Label class="flex items-start gap-3">
-                                    <Checkbox
-                                        name="delete_data"
-                                        :default-value="true"
-                                    />
+                                    <Checkbox name="delete_data" />
                                     <span class="grid gap-1">
-                                        <span>Also delete its data</span>
+                                        <span>Delete its data too</span>
                                         <span
                                             class="text-sm font-normal text-muted-foreground"
                                         >
                                             Removes the tables it created, for
-                                            every site.
+                                            every site. Left unticked, they stay
+                                            for when you add the module again.
                                         </span>
                                     </span>
                                 </Label>
