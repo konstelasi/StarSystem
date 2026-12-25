@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { ownerRecovery } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
@@ -98,4 +99,11 @@ defineProps<{
             </Button>
         </div>
     </Form>
+
+    <TextLink
+        :href="ownerRecovery()"
+        class="mt-6 block text-center text-sm text-muted-foreground"
+    >
+        Own this installation and locked out?
+    </TextLink>
 </template>

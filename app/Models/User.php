@@ -31,6 +31,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property int $session_epoch
+ * @property Carbon|null $two_factor_removed_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -80,6 +82,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_install_owner' => 'boolean',
             'is_api_key' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
+            'two_factor_removed_at' => 'datetime',
         ];
     }
 }

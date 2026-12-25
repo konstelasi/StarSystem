@@ -1,6 +1,7 @@
 <?php
 
 use App\Api\Http\IdentifyApiCaller;
+use App\Http\Middleware\EndOutdatedSessions;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
 use App\Http\Middleware\HandleAppearance;
@@ -46,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [
             ResolveSite::class,
         ], append: [
+            EndOutdatedSessions::class,
             RequireTwoFactor::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
