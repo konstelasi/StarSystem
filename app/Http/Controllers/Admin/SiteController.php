@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Access\Ability;
-use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
 use App\Frontend\FrontendRoute;
@@ -15,6 +14,7 @@ use App\Models\SchemaModel;
 use App\Models\User;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicModel;
+use App\PublicAccess\PublishRule;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +35,7 @@ class SiteController extends Controller
         private readonly ThemeManager $themes,
         private readonly FrontendSettings $settings,
         private readonly PublicAccess $public,
-        private readonly SiteAccess $access,
+        private readonly PublishRule $publishing,
         private readonly CurrentSite $site,
         private readonly StarDustService $stardust,
         private readonly ActivityLog $activity,
@@ -89,7 +89,7 @@ class SiteController extends Controller
             $access = $model->modelId === 0 ? [] : $this->public->problems($model);
 
             if ($access === [] && $model->modelId !== 0 && ! $this->mayPublish($user, $model)) {
-                $access = ['To publish it like this you need to be able to change public access and to view the entries of this model.'];
+                $access = ['To publish it like this you need to be able to change public access and to view and publish the entries of this model.'];
             }
 
             $messages = array_unique([...$problems[$position] ?? [], ...$access]);
@@ -143,7 +143,7 @@ class SiteController extends Controller
         $now = $this->public->forModel($model->modelId);
 
         return ($now !== null && $now->publishedField === $model->publishedField)
-            || ($user->can(Ability::PUBLIC_ACCESS_UPDATE) && $this->access->allows($user, Ability::ENTRIES_VIEW, $model->modelId));
+            || ($user->can(Ability::PUBLIC_ACCESS_UPDATE) && $this->publishing->mayOpen($user, $model->modelId));
     }
 
     /**

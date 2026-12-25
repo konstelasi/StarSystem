@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WritingHelp from '@/components/ai/WritingHelp.vue';
 import { Textarea } from '@/components/ui/textarea';
 import FieldShell from '@/fields/parts/FieldShell.vue';
 import { asString, numberSetting } from '@/fields/support';
@@ -24,6 +25,12 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
             :aria-invalid="invalid"
             :aria-describedby="describedBy"
             @update:model-value="emit('update:modelValue', String($event))"
+        />
+        <WritingHelp
+            :field="field"
+            :text="asString(modelValue)"
+            :disabled="disabled"
+            @accept="emit('update:modelValue', $event)"
         />
     </FieldShell>
 </template>

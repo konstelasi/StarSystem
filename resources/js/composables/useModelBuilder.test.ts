@@ -136,6 +136,22 @@ test('move between slots and within', () => {
     expect(b.schema.value.layout.length).toBe(0);
 });
 
+test('finished fields join the end and keep their keys apart', () => {
+    const b = useModelBuilder(base, types);
+    b.addFields([
+        { ...base.fields[0], uuid: 'n1', required: false },
+        { ...base.fields[2], uuid: 'n2', key: 'weight', label: 'Weight' },
+    ]);
+    expect(b.fieldsIn(null).map((x) => x.key)).toEqual([
+        'title',
+        'price',
+        'title_2',
+        'weight',
+    ]);
+    expect(b.findField('u1')!.required).toBe(true);
+    expect(b.isDirty.value).toBe(true);
+});
+
 test('unknown slots are ignored', () => {
     const b = useModelBuilder(base, types);
     b.moveField('u1', 'layout', 0);

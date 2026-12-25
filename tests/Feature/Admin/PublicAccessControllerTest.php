@@ -94,12 +94,12 @@ class PublicAccessControllerTest extends TestCase
         $this->put($this->url('update', $posts), ['published_field' => null])->assertSessionHasNoErrors();
         $this->assertSame(1, Activity::query()->where('action', ActivityAction::PUBLISHED_BOX_CHANGED)->count());
 
-        // Someone who can't view a model's entries can't open them to everyone, but can always close it.
+        // Someone who can't publish a model's entries can't open them to everyone, but can always close it.
         $keeper = Role::create(['tenant_id' => $this->site->id, 'name' => 'Keeper']);
-        $keeper->syncAbilities(['public_access.view', 'public_access.update']);
+        $keeper->syncAbilities(['public_access.view', 'public_access.update', 'entries.view']);
         $this->actingAs($this->memberAs($keeper));
         $this->get($this->url('index'))->assertInertia(fn (Assert $page) => $page->where('models.0.may_open', false));
-        $this->put($this->url('update', $orders), ['published_field' => null])->assertSessionHasErrors(['published_field' => 'You need View entries on Orders to make it public.']);
+        $this->put($this->url('update', $orders), ['published_field' => null])->assertSessionHasErrors(['published_field' => 'You need to be able to view and publish entries of Orders to make it public.']);
         $this->put($this->url('update', $posts), ['published_field' => $box])->assertSessionHasErrors('published_field');
         $this->assertNull($this->public()->forModel($orders));
         $this->delete($this->url('destroy', $posts))->assertInertiaFlash('toast.message', 'Posts is private.');

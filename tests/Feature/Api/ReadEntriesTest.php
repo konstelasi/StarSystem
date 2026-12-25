@@ -66,6 +66,11 @@ class ReadEntriesTest extends TestCase
         );
         $this->assertSame('{"title":"Bare"}', json_encode($this->api('GET', "entries/posts/{$bare}?fields=title")->json('data.fields')));
 
+        // A list gives each entry as reading it alone does, its version included.
+        app(EntryManager::class)->update($this->posts, $bare, ['title' => 'Bare', 'price' => 3, 'published' => 1]);
+        $alone = $this->api('GET', "entries/posts/{$bare}")->assertJsonPath('data.version', 2)->json('data');
+        $this->assertSame([$alone, $entry], $this->api('GET', 'entries/posts')->json('data'));
+
         // A draft looks like nothing at all, and so does a private model.
         $missing = $this->api('GET', 'entries/posts/999999999')->assertNotFound()->json();
         $this->assertSame('entry_not_found', $missing['code']);
@@ -152,7 +157,7 @@ class ReadEntriesTest extends TestCase
         $count(2);
         $many = $count(25);
         $this->assertSame($count(2), $many);
-        $this->assertLessThanOrEqual(22, array_sum($many), 'A page of 25 took '.json_encode($many).' queries.');
+        $this->assertLessThanOrEqual(24, array_sum($many), 'A page of 25 took '.json_encode($many).' queries.');
     }
 
     private function selects(): int

@@ -6,6 +6,7 @@ import {
     Bot,
     Download,
     Eye,
+    FileInput,
     FileText,
     Globe,
     Images,
@@ -14,6 +15,7 @@ import {
     Puzzle,
     ScrollText,
     ShieldCheck,
+    Sparkles,
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
@@ -30,9 +32,12 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useAbilities } from '@/composables/useAbilities';
+import { mergeModulePages } from '@/lib/modulePages';
 import { dashboard } from '@/routes';
 import { activity, files, health, updates } from '@/routes/admin';
+import { show as aiHelp } from '@/routes/admin/ai';
 import { index as aiApps } from '@/routes/admin/ai-apps';
+import { index as imports } from '@/routes/admin/import';
 import { index as keys } from '@/routes/admin/keys';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
@@ -41,7 +46,7 @@ import { index as publicAccess } from '@/routes/admin/public-access';
 import { index as roles } from '@/routes/admin/roles';
 import { index as site } from '@/routes/admin/site';
 import { index as users } from '@/routes/admin/users';
-import type { NavGroup, NavItem } from '@/types';
+import type { ModulePageNav, NavGroup, NavItem } from '@/types';
 
 type NavModel = { id: number; label: string; group: string | null };
 
@@ -143,6 +148,13 @@ const groups = computed<NavGroup[]>(() => {
                     ability: 'activity.view',
                 },
                 {
+                    title: 'Import',
+                    href: imports(),
+                    icon: FileInput,
+                    ability: 'import.run',
+                    matchPrefix: true,
+                },
+                {
                     title: 'Users',
                     href: users(),
                     icon: Users,
@@ -169,6 +181,12 @@ const groups = computed<NavGroup[]>(() => {
                     ability: 'keys.view',
                 },
                 {
+                    title: 'AI help',
+                    href: aiHelp(),
+                    icon: Sparkles,
+                    ability: 'ai.manage',
+                },
+                {
                     title: 'Updates',
                     href: updates(),
                     icon: Download,
@@ -180,7 +198,10 @@ const groups = computed<NavGroup[]>(() => {
 
     // What the account can't use stays out, and a group left empty goes
     // with it.
-    return all
+    const modulePages =
+        (page.props.modulePages as ModulePageNav[] | undefined) ?? [];
+
+    return mergeModulePages(all, modulePages)
         .map((group) => ({
             ...group,
             items: group.items.filter(

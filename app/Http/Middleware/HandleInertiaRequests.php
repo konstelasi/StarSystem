@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Access\Ability;
 use App\Access\SiteAccess;
+use App\Ai\Assistant;
 use App\Health\TickStatus;
 use App\Models\SchemaModel;
 use App\Sites\CurrentSite;
@@ -53,6 +54,7 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'backgroundWork' => fn () => $this->backgroundWork($request),
             'navModels' => fn () => $this->navModels($request),
+            'aiHelp' => fn () => $this->aiHelp($request),
         ];
     }
 
@@ -101,6 +103,15 @@ class HandleInertiaRequests extends Middleware
         }
 
         return (object) app(SiteAccess::class)->modelAbilities($user);
+    }
+
+    /**
+     * Whether to offer AI help: this site has a provider connected and the
+     * account may use it.
+     */
+    private function aiHelp(Request $request): bool
+    {
+        return $request->user()?->can(Ability::AI_USE) === true && app(CurrentSite::class)->has() && app(Assistant::class)->connected();
     }
 
     /**

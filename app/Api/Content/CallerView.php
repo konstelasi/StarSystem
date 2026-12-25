@@ -162,17 +162,15 @@ final class CallerView
      */
     public function page(SchemaModel $model, array $match, ?SortSpec $sort, ?string $cursor, int $size, bool $trashed): EntryPage
     {
+        $public = $this->public($model);
+
         try {
-            if ($this->caller->seesDrafts($model->id)) {
-                return $this->entries->page($model, $cursor, $trashed, match: $match, pageSize: $size, sort: $sort);
-            }
-
-            $public = $this->public($model);
-
-            // On a private model nothing is published.
-            return $public === null
-                ? new EntryPage([], null, $size)
-                : $this->published->page($model, $public, $cursor, $size, $match, $sort);
+            $page = match (true) {
+                $this->caller->seesDrafts($model->id) => $this->entries->page($model, $cursor, $trashed, match: $match, pageSize: $size, sort: $sort),
+                // On a private model nothing is published.
+                $public === null => new EntryPage([], null, $size),
+                default => $this->published->page($model, $public, $cursor, $size, $match, $sort),
+            };
         } catch (InvalidCursorException) {
             throw Refusal::cursor();
         } catch (FieldNotFilterableException|FieldNotIndexedException|FieldNotSortableException) {
@@ -180,5 +178,26 @@ final class CallerView
             // read without it would hold drafts.
             throw Refusal::unavailable(60);
         }
+
+        return new EntryPage($this->whole($model, $page->rows, $trashed), $page->nextCursor, $page->pageSize);
+    }
+
+    /**
+     * The same entries with everything stored on them. A page from StarDust
+     * holds the model's fields only, without the version number and the time
+     * of the last save. An entry saved in between is asked about
+     * again, and left out when it no longer belongs here.
+     *
+     * @param  list<Entry>  $rows
+     * @return list<Entry>
+     */
+    private function whole(SchemaModel $model, array $rows, bool $trashed): array
+    {
+        $whole = $rows === [] ? [] : $this->entries->getMany($model, array_map(fn (Entry $row) => $row->id, $rows));
+        $kept = array_map(fn (Entry $row) => $whole[$row->id] ?? null, $rows);
+
+        return array_values(array_filter($kept, fn (?Entry $entry) => $entry !== null
+            && $this->entries->isTrashed($entry) === $trashed
+            && $this->sees($model, $entry)));
     }
 }

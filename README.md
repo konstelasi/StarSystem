@@ -10,12 +10,14 @@ Each model then gets its **entries**, the content itself. Editors create and edi
 
 A site shows its entries to visitors through a **theme**, a folder in `themes/` with Blade templates, a stylesheet and a `theme.json`. A plain default theme ships with StarSystem. On the Site page you pick the theme and say which models are public and at which address. A model at `blog` has its entries at `/blog/their-address` and can list them at `/blog`, and a model with no address sits at the root, so an About page is `/about`. The Public access page lists every model and can open one to everyone without giving it an address, for a site whose entries are read by an app. An entry is public unless it is in the trash or, when you name a checkbox field as the published switch, that box is not ticked. Making a model public shows every field of its public entries. Rich text is cleaned of scripts before a visitor gets it, and public pages start no session and set no cookie. A theme is PHP, so themes are copied into the folder over FTP rather than installed from a page, and `STARSYSTEM_THEMES_PATH` moves that folder. An update leaves the modules and themes you added where they are.
 
+Apps read and change content over HTTP through the **content API**, without a key for what is public and with a key for the rest. The [content API guide](docs/content-api.md) shows how, with examples to copy.
+
 Access is set per site. Each site has its own roles, each made of abilities such as seeing the media library or deleting entries for good, and a person holds one role on each site they belong to. Administrator, Editor and Viewer come built in, and you can add your own. An ability can apply to every model or only to chosen ones, and editing and deleting entries can be limited to a person's own. Administrators invite people by email, pause or remove them, and can require two-factor sign-in for a role. An Activity page records sign-ins, role changes and invitations, and drops rows after 365 days, which `STARSYSTEM_ACTIVITY_KEEP_DAYS` changes.
 
 Around them sit the other parts of the admin.
 
 - The **media library** keeps each site's files in folders, with search and drag-and-drop upload. Other pages reuse its picker, the builder's file field among them.
-- **Modules** are Composer-free plugins, installed by uploading a zip. A module registers its own hooks, migrations and admin pages, and can add abilities for roles to be given. If one fails to load, StarSystem switches it off and the site keeps running.
+- **Modules** are Composer-free plugins, installed by uploading a zip. A module registers its own hooks, migrations and admin pages, and can add abilities for roles to be given. If one fails to load, StarSystem switches it off and the site keeps running. A module that ships with StarSystem is switched on as it installs, and one you add later stays off until you switch it on. Set `STARSYSTEM_ENABLE_BUNDLED=false` before installing to keep an install headless, without the website side.
 - The **updater** checks for a new release and applies it from the admin. It downloads, verifies, swaps the files and migrates, and rolls back by itself if a step fails partway.
 - **Multi-site** is off by default, so every request resolves to one site. Set `STARSYSTEM_MULTISITE=true` and each site is matched by its own domain.
 
@@ -34,6 +36,57 @@ composer dev      # serves the app, queue listener and Vite dev server together
 ```
 
 Then open the app in your browser. With no `.env` yet, or one with no `APP_KEY`, every request redirects to `/install`. The installer walks through requirements, database details, migrations and the first administrator, still with no shell.
+
+## Admin pages from a module
+
+[Build your first module](docs/modules.md) walks through one from an empty folder. A module adds pages to the admin by listing them in its `module.json`. StarSystem puts each one in the sidebar, checks who may open it, asks the module's PHP for its data and draws the module's Vue component inside the admin.
+
+```json
+{
+    "assets": "dist",
+    "abilities": { "view": "See the notes" },
+    "ui": 1,
+    "pages": [
+        {
+            "key": "notes",
+            "title": "Notes",
+            "icon": "file-text",
+            "group": "Content",
+            "ability": "view",
+            "script": "page.js",
+            "style": "page.css",
+            "component": "NotesPage",
+            "props": "Modules\\Notes\\NotesProps"
+        }
+    ]
+}
+```
+
+A module can list up to 10 pages. Each one opens at `/admin/pages/<module slug>/<key>`.
+
+| Key         | What it holds                                                                                                                                                |
+| :---------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`       | Lowercase words joined by hyphens, up to 32 characters, unique in the module.                                                                                |
+| `title`     | Up to 60 characters.                                                                                                                                         |
+| `icon`      | Optional, `puzzle` unless set. One of `globe`, `puzzle`, `file-text`, `layout-grid`, `settings`, `users`, `shield-check`, `images`, `blocks` and `activity`. |
+| `group`     | Optional, the sidebar group, `Build` unless set. One of `Content`, `Build` and `System`.                                                                     |
+| `ability`   | One of the module's own abilities, by its short name. Only accounts that hold it see the page.                                                               |
+| `script`    | A prebuilt `.js` file inside the `assets` folder.                                                                                                            |
+| `style`     | Optional, a `.css` file inside the same folder.                                                                                                              |
+| `component` | The name the script exports the page under.                                                                                                                  |
+| `props`     | A class in the module's namespace that implements `App\Modules\ModulePageProps` and returns the page's data.                                                 |
+
+### The UI contract
+
+StarSystem's stylesheet and scripts are built before your module is installed, so a page can only use what core hands to it. `ui` says which version of that set the page was built for. The current version is 1. A page built for a newer version than the install has, or for one the install no longer supports, shows a message instead of loading.
+
+Version 1 hands over these components, on `window.StarSystem.ui`: `Button`, `Checkbox`, `Input`, `InputError`, `Label`, `PageBody`, `PageHeader`, `RadioGroup`, `RadioGroupItem`, `Select`, `SelectContent`, `SelectItem`, `SelectTrigger`, `SelectValue` and `Spinner`. `Head` and `useForm` from Inertia are on `window.StarSystem.inertia`, and Vue is on `window.StarSystem.Vue`.
+
+A version 1 page uses no utility classes, because core's stylesheet holds only the classes core itself uses. It brings plain CSS that may use these colour variables: `--background`, `--foreground`, `--card`, `--card-foreground`, `--popover`, `--popover-foreground`, `--primary`, `--primary-foreground`, `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--destructive`, `--destructive-foreground`, `--success`, `--warning`, `--warning-line`, `--warning-wash`, `--border`, `--hairline`, `--input`, `--ring` and `--radius`.
+
+Adding a name to the set keeps the version. Removing or renaming a name, or changing what a component takes, raises `UI_VERSION` in `resources/js/module-kit/names.ts`, and core keeps the previous version working for one release.
+
+A module whose pages are built with Vite can use the plugin in `resources/js/module-kit/vite.ts`, which lets the source import `vue`, `@inertiajs/vue3` and `@starsystem/ui` as usual.
 
 ## Sending mail
 
