@@ -15,7 +15,12 @@ import { relativeTime } from '@/lib/time';
 import { create, index, show } from '@/routes/admin/keys';
 import type { ApiKeyRow } from '@/types/keys';
 
-defineProps<{ keys: ApiKeyRow[]; revoked: ApiKeyRow[] }>();
+defineProps<{
+    keys: ApiKeyRow[];
+    revoked: ApiKeyRow[];
+    /** Where the API of this site answers. */
+    apiUrl: string;
+}>();
 
 defineOptions({
     layout: {
@@ -54,6 +59,13 @@ const day = (iso: string) =>
                 </Button>
             </template>
         </PageHeader>
+
+        <p class="text-sm text-muted-foreground">
+            The API of this site is at
+            <code class="font-mono break-all text-foreground"
+                >{{ apiUrl }}/</code
+            >
+        </p>
 
         <p
             v-if="keys.length === 0"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { Copy, Pencil } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import KeyStatus from '@/components/keys/KeyStatus.vue';
 import RevokeKeyDialog from '@/components/keys/RevokeKeyDialog.vue';
@@ -24,6 +24,8 @@ const props = defineProps<{
     saves: KeySave[];
     /** Whether this person holds everything the key does. */
     changeable: boolean;
+    /** Where the API of this site answers. */
+    apiUrl: string;
 }>();
 
 setLayoutProps({
@@ -51,12 +53,20 @@ watch(
     { immediate: true },
 );
 
-async function copy() {
+// Put together here, so the secret is never part of a page prop.
+const command = computed(
+    () =>
+        `curl ${props.apiUrl}/models -H "Authorization: Bearer ${secret.value}"`,
+);
+
+async function copy(text: string, what: 'secret' | 'command') {
     try {
-        await navigator.clipboard.writeText(secret.value ?? '');
-        toast.success('Secret copied.');
+        await navigator.clipboard.writeText(text);
+        toast.success(`The ${what} is copied.`);
     } catch {
-        toast.error('Your browser blocked copying. Select the secret instead.');
+        toast.error(
+            `Your browser blocked copying. Select the ${what} instead.`,
+        );
     }
 }
 
@@ -119,7 +129,7 @@ const full = (iso: string | null) =>
                     aria-label="Secret"
                     @focus="($event.target as HTMLInputElement).select()"
                 />
-                <Button type="button" @click="copy">
+                <Button type="button" @click="copy(secret, 'secret')">
                     <Copy />
                     Copy
                 </Button>
@@ -130,6 +140,30 @@ const full = (iso: string | null) =>
                     >Authorization: Bearer ssk_…</code
                 >
             </p>
+
+            <div class="grid max-w-3xl gap-2 border-t pt-3">
+                <h3 class="text-sm font-medium">Try it</h3>
+                <p class="text-sm text-muted-foreground">
+                    The API is at
+                    <code class="font-mono break-all text-foreground"
+                        >{{ apiUrl }}/</code
+                    >. This command lists the models the key can reach.
+                </p>
+                <div class="flex items-start gap-2">
+                    <code
+                        class="min-w-0 flex-1 rounded-md bg-muted p-3 font-mono text-xs break-all"
+                        >{{ command }}</code
+                    >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        @click="copy(command, 'command')"
+                    >
+                        <Copy />
+                        Copy
+                    </Button>
+                </div>
+            </div>
         </section>
 
         <p

@@ -62,6 +62,7 @@ class ApiKeyController extends Controller
         return Inertia::render('admin/keys/Index', [
             'keys' => $current->map(fn (ApiKey $key) => $this->row($key, $gone))->values(),
             'revoked' => $revoked->sortByDesc('revoked_at')->map(fn (ApiKey $key) => $this->row($key, $gone))->values(),
+            'apiUrl' => url('/api/v1'),
         ]);
     }
 
@@ -102,6 +103,7 @@ class ApiKeyController extends Controller
             'saves' => $this->saves($key),
             // Someone who lacks part of what it holds may only look and revoke.
             'changeable' => $this->keys->mayChange($this->actor($request), $key),
+            'apiUrl' => url('/api/v1'),
         ]);
     }
 
