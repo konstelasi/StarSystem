@@ -224,9 +224,17 @@ final class PresentedEntry
             return '';
         }
 
-        $moment = ! ($this->fields[$key]['date_only'] ?? false) && (! is_string($value) || strlen($value) > 10);
+        return $this->write($this->dateOnly($key) ? $date : $date->setTimezone($this->timezone), $format);
+    }
 
-        return $this->write($moment ? $date->setTimezone($this->timezone) : $date, $format);
+    /**
+     * Whether the date in the field has no time of day.
+     */
+    public function dateOnly(string $key): bool
+    {
+        $value = $this->raw($key);
+
+        return ($this->fields[$key]['date_only'] ?? false) || (is_string($value) && strlen($value) <= 10);
     }
 
     /**

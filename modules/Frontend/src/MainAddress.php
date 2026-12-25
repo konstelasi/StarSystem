@@ -38,6 +38,16 @@ final class MainAddress
         return $this->of(rtrim(url('/'), '/').'/'.ltrim($path, '/'));
     }
 
+    /**
+     * Where the page at this address of ours is found as Markdown.
+     */
+    public function markdown(string $page): string
+    {
+        $page = $this->of($page);
+
+        return $page === $this->to() ? $this->to('index.md') : $page.'.md';
+    }
+
     private function origin(): string
     {
         $request = $this->request();

@@ -52,6 +52,25 @@ class EntryPresenter
 
     public function present(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
     {
+        return $this->make($entry, $model, $route, $this->files($entry, $model), $this->links($entry, $model));
+    }
+
+    /**
+     * The entry without its files and links, which take queries of their own.
+     * Enough for its title, address and chosen description, so a long list of
+     * them stays quick.
+     */
+    public function outline(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
+    {
+        return $this->make($entry, $model, $route, [], []);
+    }
+
+    /**
+     * @param  array<string, PresentedFile>  $files
+     * @param  array<string, list<PresentedLink>>  $links
+     */
+    private function make(Entry $entry, SchemaModel $model, FrontendRoute $route, array $files, array $links): PresentedEntry
+    {
         $fields = [];
 
         foreach ($model->fields as $field) {
@@ -78,8 +97,8 @@ class EntryPresenter
             fields: $fields,
             cleaner: $this->cleaner,
             leave: array_values(array_filter([$slugKey, $titleKey])),
-            files: $this->files($entry, $model),
-            links: $this->links($entry, $model),
+            files: $files,
+            links: $links,
             locale: $this->site->get()->locale ?: config()->string('app.locale'),
             timezone: $this->site->get()->timezone,
             changedAt: $this->entries->savedAt($entry),
