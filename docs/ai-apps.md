@@ -70,6 +70,8 @@ A page made of blocks doesn't have to be sent back whole. Ask the app to "correc
 
 A very long text in a block reaches the app in parts, as a long text in a field does. The site refuses a list of blocks that would cut such a text short.
 
+A block can be hidden for now, on the entry's page or by asking the app to hide it, and shown again later. Visitors don't see it. An app whose key sees drafts reads it, marked as hidden. One whose key sees only what is published doesn't get it at all, and a change it saves leaves the block in place.
+
 ## Describe the pictures that have no description
 
 The alt text of a picture is what somebody who can't see it gets instead. An app can add it to files that are already on the site, so you can ask it to "describe the pictures that have no alt text". It finds them in the list of files and saves one text at a time.
