@@ -142,6 +142,20 @@ final class PublishRule
     }
 
     /**
+     * How the admin words an entry's state, or null on a model that isn't
+     * public or has no published box, where there are no drafts to tell apart.
+     *
+     * @return 'draft'|'published'|null
+     */
+    public function state(SchemaModel $model, Entry $entry): ?string
+    {
+        $public = $this->public->forModel($model);
+        $box = $public === null ? null : $this->box($model, $public);
+
+        return $box === null ? null : ($this->ticked($entry->fields, $box->key) ? 'published' : 'draft');
+    }
+
+    /**
      * How the model is public, if it is and this account may not publish on it.
      */
     private function heldBackOn(SchemaModel $model, ?User $by): ?PublicModel

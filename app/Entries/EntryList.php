@@ -11,10 +11,12 @@ use App\StarDust\StarDustService;
 use StarDust\Filter\Ast\FilterNode;
 use StarDust\Filter\Ast\LeafNode;
 use StarDust\Filter\Ast\OrNode;
+use StarDust\Read\SortDirection;
+use StarDust\Read\SortSpec;
 use StarDust\Schema\FieldDescription;
 
 /**
- * Turns the address of an entry list into filters. A choice or a checkbox is
+ * Turns the address of an entry list into filters and an order. A choice or a checkbox is
  * matched by its value, a number or a date by a range, and a text by how it
  * begins.
  *
@@ -24,6 +26,8 @@ use StarDust\Schema\FieldDescription;
  */
 final class EntryList
 {
+    public const NEWEST = '-created_at';
+
     private const TEXT_LENGTH = 200;
 
     public function __construct(
@@ -47,6 +51,7 @@ final class EntryList
         $match = [];
         $fields = [];
         $values = [];
+        $sortable = [];
 
         foreach ($model->fields as $field) {
             $stored = $described?->field($field->key);
@@ -63,6 +68,13 @@ final class EntryList
             }
 
             $waiting = ! ($stored->isIndexed ?? false);
+
+            // A link would order by the id of what it points at, which reads
+            // as no order at all.
+            if (! $waiting && $kind !== 'link' && $field->key !== 'created_at') {
+                $sortable[] = $field->key;
+            }
+
             $given = $waiting ? null : $this->clean($kind, $field, $stored, $asked[$field->key] ?? null);
 
             if ($given !== null) {
@@ -87,7 +99,35 @@ final class EntryList
             $match[] = $state === 'published' ? LeafNode::local($publishedKey, 'eq', 1) : $this->unticked($publishedKey);
         }
 
-        return new EntryListQuery($match, $fields, $values, $state, $publishedKey, $stateWaits);
+        [$sort, $spec] = $this->order($query['sort'] ?? null, $sortable);
+
+        return new EntryListQuery($match, $fields, $values, $state, $publishedKey, $stateWaits, $sortable, $sort, $spec);
+    }
+
+    /**
+     * The order asked for, as the address names it: a field or `created_at`,
+     * with a minus in front for descending. Anything else is newest first.
+     *
+     * @param  list<string>  $sortable
+     * @return array{string, SortSpec|null}
+     */
+    private function order(mixed $asked, array $sortable): array
+    {
+        if (is_string($asked) && $asked !== self::NEWEST) {
+            $direction = str_starts_with($asked, '-') ? SortDirection::Desc : SortDirection::Asc;
+            $name = $direction === SortDirection::Desc ? substr($asked, 1) : $asked;
+
+            // Ids are handed out in the order entries are created.
+            if ($name === 'created_at') {
+                return [$asked, SortSpec::byId($direction)];
+            }
+
+            if (in_array($name, $sortable, true)) {
+                return [$asked, SortSpec::byField($name, $direction)];
+            }
+        }
+
+        return [self::NEWEST, null];
     }
 
     /**

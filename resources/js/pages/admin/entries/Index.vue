@@ -8,11 +8,14 @@ import {
     RotateCcw,
     Trash2,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import DeleteEntryDialog from '@/components/entries/DeleteEntryDialog.vue';
+import EntryBulkBar from '@/components/entries/EntryBulkBar.vue';
 import EntryListFilters from '@/components/entries/EntryListFilters.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SortButton from '@/components/SortButton.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -20,6 +23,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { cellText, EMPTY_CELL } from '@/fields/display';
@@ -51,6 +55,8 @@ type EntryRow = {
     author: { state: 'known' | 'former' | 'unknown'; name: string | null };
     /** What this account may do to this one entry. */
     can: { update: boolean; trash: boolean; restore: boolean; delete: boolean };
+    /** Null where the model has no drafts to tell apart, and in the trash. */
+    state: 'draft' | 'published' | null;
 };
 
 const props = defineProps<{
@@ -63,6 +69,10 @@ const props = defineProps<{
     /** Whether the list is only the signed-in account's own entries. */
     mine: boolean;
     filters: EntryFilters;
+    /** A field or `created_at`, with a minus in front for descending. */
+    sort: string;
+    /** The keys of the fields the list can be ordered by. */
+    sortable: string[];
     nextCursor: string | null;
     /** How long an entry stays in the trash before it is deleted for good. */
     trashDays: number;
@@ -73,6 +83,8 @@ const props = defineProps<{
 const { can } = useAbilities();
 
 const inTrash = computed(() => props.view === 'trash');
+
+const showsState = computed(() => !inTrash.value && props.filters.hasState);
 
 const loadingMore = ref(false);
 
@@ -94,15 +106,20 @@ function loadMore() {
     });
 }
 
-/** Reads the list again, with what it is narrowed by kept in its address. */
+/** The order a list has when its address names none. */
+const NEWEST = '-created_at';
+
+/** Reads the list again, with its filters and order kept in its address. */
 function show(next: {
     mine?: boolean;
     values?: FilterValues;
     state?: string | null;
+    sort?: string;
 }) {
     const mine = next.mine ?? props.mine;
     const values = next.values ?? props.filters.values;
     const state = next.state === undefined ? props.filters.state : next.state;
+    const sort = next.sort ?? props.sort;
 
     router.get(
         (inTrash.value ? trash(props.model.id) : index(props.model.id)).url,
@@ -110,6 +127,7 @@ function show(next: {
             ...(mine ? { mine: 1 } : {}),
             ...(state ? { state } : {}),
             ...(Object.keys(values).length ? { f: values } : {}),
+            ...(sort === NEWEST ? {} : { sort }),
         },
         { preserveScroll: true, preserveState: true, replace: true },
     );
@@ -148,6 +166,48 @@ function post(url: string, entryId: number) {
         },
     );
 }
+
+/** As many as the server takes at once, which is one page of the list. */
+const MOST_SELECTED = 50;
+
+const selected = ref<number[]>([]);
+
+const selectable = computed(() =>
+    props.entries.filter((entry) =>
+        inTrash.value ? entry.can.restore || entry.can.delete : entry.can.trash,
+    ),
+);
+
+const ticked = computed(() =>
+    selectable.value.filter((entry) => selected.value.includes(entry.id)),
+);
+
+const full = computed(() => ticked.value.length >= MOST_SELECTED);
+
+const allTicked = computed(
+    () =>
+        ticked.value.length > 0 &&
+        ticked.value.length ===
+            Math.min(selectable.value.length, MOST_SELECTED),
+);
+
+function toggle(id: number, on: boolean) {
+    selected.value = on
+        ? [...selected.value, id]
+        : selected.value.filter((chosen) => chosen !== id);
+}
+
+function toggleAll(on: boolean) {
+    selected.value = on
+        ? selectable.value.slice(0, MOST_SELECTED).map((entry) => entry.id)
+        : [];
+}
+
+// A tick on a row that is no longer on the screen would act unseen.
+watch(
+    () => [props.view, props.mine, props.sort, JSON.stringify(props.filters)],
+    () => (selected.value = []),
+);
 
 setLayoutProps({
     breadcrumbs: [
@@ -248,7 +308,26 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                 :filters="filters"
                 @apply="(values, state) => show({ values, state })"
             />
+            <!-- The trash has no creation column to click back to. -->
+            <Button
+                v-if="inTrash && sort !== NEWEST"
+                size="sm"
+                variant="ghost"
+                @click="show({ sort: NEWEST })"
+            >
+                Newest first
+            </Button>
         </div>
+
+        <EntryBulkBar
+            v-if="ticked.length > 0"
+            :model-id="model.id"
+            :ids="ticked.map((entry) => entry.id)"
+            :in-trash="inTrash"
+            :may-restore="ticked.some((entry) => entry.can.restore)"
+            :may-delete="ticked.some((entry) => entry.can.delete)"
+            @clear="selected = []"
+        />
 
         <Card v-if="!hasFields && !inTrash">
             <CardHeader class="items-center text-center">
@@ -311,17 +390,45 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
             <table class="w-full text-sm">
                 <thead>
                     <tr>
+                        <th v-if="selectable.length > 0" class="w-0 px-4 py-2">
+                            <Checkbox
+                                :model-value="allTicked"
+                                :aria-label="
+                                    selectable.length > MOST_SELECTED
+                                        ? `Select the first ${MOST_SELECTED} entries`
+                                        : 'Select all entries'
+                                "
+                                @update:model-value="
+                                    (on) => toggleAll(on === true)
+                                "
+                            />
+                        </th>
                         <th
                             v-for="(column, position) in columns"
                             :key="column.key"
                             class="px-4 py-2"
                             :class="{ 'max-sm:hidden': position > 0 }"
                         >
-                            {{ column.label }}
+                            <SortButton
+                                v-if="sortable.includes(column.key)"
+                                :label="column.label"
+                                :column="column.key"
+                                :sort="sort"
+                                @sort="(value) => show({ sort: value })"
+                            />
+                            <template v-else>{{ column.label }}</template>
                         </th>
+                        <th v-if="showsState" class="px-4 py-2">State</th>
                         <th class="px-4 py-2 max-md:hidden">Made by</th>
                         <th class="px-4 py-2 max-sm:hidden">
-                            {{ inTrash ? 'Trashed' : 'Created' }}
+                            <template v-if="inTrash">Trashed</template>
+                            <SortButton
+                                v-else
+                                label="Created"
+                                column="created_at"
+                                :sort="sort"
+                                @sort="(value) => show({ sort: value })"
+                            />
                         </th>
                         <th class="px-4 py-2"></th>
                     </tr>
@@ -332,6 +439,17 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                         :key="entry.id"
                         class="align-top"
                     >
+                        <td v-if="selectable.length > 0" class="px-4 py-2">
+                            <Checkbox
+                                v-if="selectable.includes(entry)"
+                                :model-value="selected.includes(entry.id)"
+                                :disabled="full && !selected.includes(entry.id)"
+                                :aria-label="`Select ${entryName(entry) ?? `entry ${entry.id}`}`"
+                                @update:model-value="
+                                    (on) => toggle(entry.id, on === true)
+                                "
+                            />
+                        </td>
                         <td
                             v-for="(column, position) in columns"
                             :key="column.key"
@@ -372,6 +490,22 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                             >
                                 {{ cell(entry, column) }}
                             </span>
+                        </td>
+                        <td v-if="showsState" class="px-4 py-2">
+                            <Badge
+                                v-if="entry.state"
+                                :variant="
+                                    entry.state === 'published'
+                                        ? 'secondary'
+                                        : 'outline'
+                                "
+                            >
+                                {{
+                                    entry.state === 'published'
+                                        ? 'Published'
+                                        : 'Draft'
+                                }}
+                            </Badge>
                         </td>
                         <td
                             class="px-4 py-2 whitespace-nowrap max-md:hidden"
