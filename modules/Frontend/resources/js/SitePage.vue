@@ -109,6 +109,13 @@ const form = useForm<{
     menu: [],
 });
 
+/** What the form was loaded with, so a page renamed meanwhile isn't undone. */
+const loaded = () => ({
+    home: props.routes.find((row) => row.path === '')?.home_slug ?? '',
+    contact: props.contact.page,
+});
+let was = loaded();
+
 /** The saved page's address, when visitors can't find it and it is still the one typed. */
 const missingPage = computed(() =>
     !props.contact_shown && form.contact.page === props.contact.page
@@ -273,21 +280,43 @@ async function showFirstRefusal() {
     first?.scrollIntoView({ block: 'center' });
 }
 
+/** The server may have kept a newer address than the form sent. */
+async function takeSaved() {
+    // The page's new props have to reach this component first.
+    await nextTick();
+    was = loaded();
+    form.contact.page = was.contact;
+
+    const root = form.routes.find((row) => row.path === '');
+
+    if (root !== undefined) {
+        root.home_slug = was.home === '' ? null : was.home;
+    }
+
+    form.defaults();
+}
+
 function save() {
     form.transform(({ menu, ...data }) => ({
         ...data,
         routes: data.routes.map(forSaving),
+        was,
         // Left out unless it was changed, so the saved order stays.
         ...(menu.length > 0 ? { menu } : {}),
     })).put(props.save_url, {
         preserveScroll: true,
-        onSuccess: () => {
+        onSuccess: async () => {
             // The page now has the saved order to show.
             form.menu = [];
             // And it comes back without the tab in its address.
             keepInAddress();
+            await takeSaved();
         },
-        onError: () => void showFirstRefusal(),
+        onError: () => {
+            void showFirstRefusal();
+            // The tab is chosen by now, and the address lost it here too.
+            keepInAddress();
+        },
     });
 }
 </script>
@@ -410,6 +439,7 @@ function save() {
                     :disabled="!editable"
                     :has-root="hasRoot"
                     :pages="choosable"
+                    :drafts="pages?.drafts === true"
                     :hidden-by="hidesForm"
                     :missing-page="missingPage"
                     :mail="mail"
@@ -470,6 +500,7 @@ function save() {
                         :models="models"
                         :choices="modelsFor(route)"
                         :pages="choosable"
+                        :drafts="pages?.drafts === true"
                         :editable="editable"
                         :error="form.errors[`routes.${position}`]"
                         :fresh="added.has(rowKeys[position])"

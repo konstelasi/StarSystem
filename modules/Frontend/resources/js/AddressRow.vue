@@ -38,6 +38,7 @@ const props = defineProps<{
     choices: SiteModel[];
     /** The pages the home page is chosen from, or null to type its address. */
     pages: RootPage[] | null;
+    drafts: boolean;
     editable: boolean;
     error?: string;
     /** Added just now, so it starts with "Set up" open. */
@@ -146,6 +147,7 @@ function mark(field: SiteField): string {
                 :id="`home-${position}`"
                 :model-value="route.home_slug ?? ''"
                 :pages="pages"
+                :drafts="drafts"
                 none="No home page"
                 placeholder="The address of the entry shown at /"
                 @update:model-value="

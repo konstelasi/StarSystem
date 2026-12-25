@@ -51,6 +51,10 @@ export default defineConfig({
         ],
         // `// @vitest-environment page` at the top of a test gives it a page.
         alias: {
+            // A built module page takes this from core, a test from its source.
+            '@starsystem/ui': fileURLToPath(
+                new URL('./resources/js/module-kit/index.ts', import.meta.url),
+            ),
             'vitest-environment-page': fileURLToPath(
                 new URL('./resources/js/testing/page.ts', import.meta.url),
             ),

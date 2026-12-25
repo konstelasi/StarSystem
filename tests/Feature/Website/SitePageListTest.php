@@ -17,6 +17,7 @@ use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Frontend\FrontendSettings;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
 use Tests\Concerns\WithWebsiteModule;
@@ -85,6 +86,7 @@ class SitePageListTest extends TestCase
         $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page
             ->where('props.pages.model_id', $pages->id)
             ->where('props.pages.complete', true)
+            ->where('props.pages.drafts', true)
             ->where('props.pages.rows', [['address' => 'soon', 'title' => 'Coming soon', 'published' => false], $welcome]));
 
         // Without the right to see the entries, only what visitors find.
@@ -94,7 +96,9 @@ class SitePageListTest extends TestCase
         SiteUser::query()->where('user_id', $watcher->id)->update(['role_id' => $role->id]);
         app(SiteAccess::class)->forget();
 
-        $this->actingAs($watcher)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.pages.rows', [$welcome]));
+        $this->actingAs($watcher)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page
+            ->where('props.pages.drafts', false)
+            ->where('props.pages.rows', [$welcome]));
 
         // Past the most a list offers, the address is typed instead.
         foreach (range(1, 99) as $number) {
@@ -104,5 +108,39 @@ class SitePageListTest extends TestCase
         $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page
             ->where('props.pages.complete', false)
             ->has('props.pages.rows', 100));
+
+        $this->assertAFormLeftOpenKeepsNewerAddresses($admin, ['model_id' => $pages->id, 'path' => '', 'slug_field' => $field('slug'), 'title_field' => $field('title'), 'label' => 'Pages']);
+    }
+
+    /**
+     * Renaming a page moves the settings that name it, which an open form doesn't hear of.
+     *
+     * @param  array<string, mixed>  $row  The row at the root address.
+     */
+    private function assertAFormLeftOpenKeepsNewerAddresses(User $admin, array $row): void
+    {
+        $settings = app(FrontendSettings::class);
+        $stored = fn (): array => [$settings->homeAddress(), $settings->contact()['page']];
+        $save = fn (string $home, string $contact, array $was, array $with = []) => $this->actingAs($admin)->put(route('frontend.site.update'), [
+            'theme' => '',
+            'routes' => [[...$row, 'home_slug' => $home]],
+            'contact' => ['page' => $contact, 'email' => '', 'note' => ''],
+            'was' => $was,
+            ...$with,
+        ])->assertSessionHasNoErrors();
+
+        $save('welcome', 'soon', ['home' => '', 'contact' => '']);
+        $this->assertSame(['welcome', 'soon'], $stored());
+
+        // Both pages are renamed while the form is open, and it then saves another color.
+        $settings->moveHomePage('welcome', 'hello');
+        $settings->moveContactPage('soon', 'reach-us');
+        $save('welcome', 'soon', ['home' => 'welcome', 'contact' => 'soon'], ['color' => '#0b5c6b']);
+        $this->assertSame(['hello', 'reach-us'], $stored());
+        $this->assertSame('#0b5c6b', $settings->color()?->hex);
+
+        // What the person did change is saved.
+        $save('about', '', ['home' => 'hello', 'contact' => 'reach-us']);
+        $this->assertSame(['about', ''], $stored());
     }
 }

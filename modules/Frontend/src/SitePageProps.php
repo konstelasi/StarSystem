@@ -112,7 +112,7 @@ final class SitePageProps implements ModulePageProps
      * model or fields are gone, or the account may see none of the pages.
      * Someone who may not see the model's entries gets the public ones only.
      *
-     * @return array{model_id: int, complete: bool, rows: list<array{address: string, title: string, published: bool}>}|null
+     * @return array{model_id: int, complete: bool, drafts: bool, rows: list<array{address: string, title: string, published: bool}>}|null
      */
     private function pages(?User $user): ?array
     {
@@ -129,7 +129,9 @@ final class SitePageProps implements ModulePageProps
         $box = $public?->publishedField === null ? null : $model->fields->firstWhere('id', $public->publishedField);
         $select = array_values(array_unique([$address->key, $title->key, ...($box === null ? [] : [$box->key])]));
 
-        if ($this->access->allows($user, Ability::ENTRIES_VIEW, $model->id)) {
+        $drafts = $this->access->allows($user, Ability::ENTRIES_VIEW, $model->id);
+
+        if ($drafts) {
             $page = $this->entries->page($model, pageSize: self::MOST_PAGES + 1, select: $select);
         } elseif ($public === null) {
             return null;
@@ -165,6 +167,7 @@ final class SitePageProps implements ModulePageProps
         return [
             'model_id' => $model->id,
             'complete' => $page->nextCursor === null && count($page->rows) <= self::MOST_PAGES,
+            'drafts' => $drafts,
             'rows' => $rows,
         ];
     }

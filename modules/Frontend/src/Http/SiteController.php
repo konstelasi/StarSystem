@@ -52,6 +52,9 @@ class SiteController extends Controller
             'contact.page' => ['nullable', 'string', 'max:120', 'regex:'.FrontendSettings::ADDRESS_PATTERN],
             'contact.email' => ['nullable', 'string', 'email', 'max:190'],
             'contact.note' => ['nullable', 'string', 'max:300'],
+            'was' => ['sometimes', 'array'],
+            'was.home' => ['nullable', 'string', 'max:120'],
+            'was.contact' => ['nullable', 'string', 'max:120'],
             'logo' => ['nullable', 'uuid'],
             'color' => ['nullable', 'string', 'regex:'.BrandColor::PATTERN],
             'routes' => ['present', 'array', 'max:50'],
@@ -78,7 +81,7 @@ class SiteController extends Controller
 
         $site = $this->site->get();
         $theme = $request->string('theme')->toString();
-        $rows = $request->array('routes');
+        $rows = $this->keepHomeAddress($request, $request->array('routes'));
         $errors = [];
 
         if ($theme !== '' && $this->themes->find($theme) === null) {
@@ -105,7 +108,7 @@ class SiteController extends Controller
         }
 
         $contact = [
-            'page' => $request->string('contact.page')->toString(),
+            'page' => $this->unlessLeftAlone($request, 'was.contact', $request->string('contact.page')->toString(), $this->settings->contact()['page']),
             'email' => $request->string('contact.email')->toString(),
             'note' => PlainText::oneLine($request->string('contact.note')->toString()),
         ];
@@ -175,6 +178,37 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Site saved.']);
 
         return to_route('admin.module-pages.show', ['module' => 'frontend', 'page' => 'site']);
+    }
+
+    /**
+     * Renaming a page moves the settings that name it, which an open form
+     * doesn't hear of. A field sent back as the form was loaded with it wasn't
+     * the person's change, so what is saved stays.
+     */
+    private function unlessLeftAlone(Request $request, string $was, string $sent, string $saved): string
+    {
+        return $request->exists($was) && $sent === $request->string($was)->toString() ? $saved : $sent;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $rows  The rows as submitted.
+     * @return array<array-key, mixed>
+     */
+    private function keepHomeAddress(Request $request, array $rows): array
+    {
+        $root = collect($this->settings->rows())->first(fn (FrontendRoute $row) => $row->isRoot());
+
+        foreach ($rows as $position => $row) {
+            $sent = FrontendRoute::fromArray(is_array($row) ? $row : []);
+
+            // Another model at the root has other pages, so its choice is the person's own.
+            if ($root !== null && $sent->isRoot() && $sent->modelId === $root->modelId) {
+                $home = $this->unlessLeftAlone($request, 'was.home', $sent->homeSlug ?? '', $root->homeSlug ?? '');
+                $rows[$position]['home_slug'] = $home === '' ? null : $home;
+            }
+        }
+
+        return $rows;
     }
 
     /**
