@@ -134,7 +134,7 @@ class InviteControllerTest extends TestCase
             [Role::ADMINISTRATOR, Role::EDITOR, Role::VIEWER],
         );
 
-        $this->actingAs($this->memberAs(Role::ADMINISTRATOR))
+        $this->actingConfirmed($this->memberAs(Role::ADMINISTRATOR))
             ->get(route('admin.users.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('roles.0.description', $lines[0])
