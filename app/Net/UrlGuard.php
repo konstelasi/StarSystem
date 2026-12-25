@@ -26,7 +26,7 @@ class UrlGuard
      */
     public function check(string $url, bool $httpsOnly = true, ?array $hosts = null): array
     {
-        if (preg_match('/[\x00-\x20\\\\\x7F]/', $url) === 1) {
+        if (! self::isPlain($url)) {
             throw new FetchRefused('The address has characters an address can\'t hold.');
         }
 
@@ -54,8 +54,7 @@ class UrlGuard
             throw new FetchRefused("{$host} is not a place files may be fetched from.");
         }
 
-        $bare = trim($host, '[]');
-        $ips = filter_var($bare, FILTER_VALIDATE_IP) ? [$bare] : $this->lookup($bare);
+        $ips = $this->addresses($host);
 
         if ($ips === []) {
             throw new FetchRefused("The name {$host} could not be looked up.");
@@ -80,6 +79,15 @@ class UrlGuard
         ];
     }
 
+    /**
+     * Whether an address holds no space, control character or backslash, which
+     * two readers of an address can take in two ways.
+     */
+    public static function isPlain(string $url): bool
+    {
+        return preg_match('/[\x00-\x20\\\\\x7F]/', $url) !== 1;
+    }
+
     public static function isPublic(string $ip): bool
     {
         if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE)) {
@@ -99,17 +107,29 @@ class UrlGuard
     }
 
     /**
+     * The IPs a host stands for, itself when it is one already, and none when
+     * the name can't be looked up. Every one of them has to pass isPublic().
+     *
      * @return list<string>
      */
-    private function lookup(string $host): array
+    public function addresses(string $host): array
     {
-        if ($this->resolve !== null) {
-            return ($this->resolve)($host);
+        $bare = trim($host, '[]');
+
+        if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
+            return [$bare];
         }
 
-        $ips = gethostbynamel($host) ?: [];
+        if ($this->resolve !== null) {
+            return ($this->resolve)($bare);
+        }
 
-        foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $record) {
+        $ips = gethostbynamel($bare) ?: [];
+
+        // Shared hosts sometimes disable this function.
+        $records = function_exists('dns_get_record') ? @dns_get_record($bare, DNS_AAAA) : false;
+
+        foreach ($records ?: [] as $record) {
             if (isset($record['ipv6'])) {
                 $ips[] = $record['ipv6'];
             }
