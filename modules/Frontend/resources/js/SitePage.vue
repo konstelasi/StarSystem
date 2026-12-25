@@ -19,6 +19,8 @@ import {
     Spinner,
 } from '@starsystem/ui';
 import { computed } from 'vue';
+import BusinessSection from './BusinessSection.vue';
+import type { BusinessForm } from './BusinessSection.vue';
 import {
     addressFields,
     descriptionFields,
@@ -52,6 +54,7 @@ const props = defineProps<{
     search: boolean;
     /** Whether each page is offered as Markdown too. */
     assistants: boolean;
+    business: BusinessForm;
     routes: SiteRoute[];
     models: SiteModel[];
     editable: boolean;
@@ -69,12 +72,14 @@ const form = useForm<{
     description: string;
     search: boolean;
     assistants: boolean;
+    business: BusinessForm;
     routes: SiteRoute[];
 }>({
     theme: props.theme,
     description: props.description,
     search: props.search,
     assistants: props.assistants,
+    business: { ...props.business },
     routes: props.routes.map((route) => ({ ...route })),
 });
 
@@ -145,7 +150,7 @@ function save() {
     <PageBody>
         <PageHeader
             title="Site"
-            description="The theme visitors see, what the site says about itself, and the address of each model on it."
+            description="The theme visitors see, what the site says about itself and the business behind it, and the address of each model on it."
         />
 
         <form class="frontend-form" @submit.prevent="save">
@@ -269,6 +274,12 @@ function save() {
                     </p>
                 </div>
             </section>
+
+            <BusinessSection
+                v-model="form.business"
+                :errors="form.errors"
+                :disabled="!editable"
+            />
 
             <section class="frontend-section" data-test="site-addresses">
                 <div class="frontend-intro">

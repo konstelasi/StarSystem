@@ -98,6 +98,7 @@ class FrontendController extends Controller
             'site' => ['name' => $site->name, 'locale' => $this->locale($site), 'url' => url('/')],
             'theme' => $theme,
             'menu' => $this->menu($match, $this->locale($site)),
+            'business' => $this->settings->business()->forTheme(),
             ...$data,
         ])->render();
 

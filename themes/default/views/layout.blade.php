@@ -33,6 +33,7 @@
 
     <footer class="site-footer">
         <p>{{ $site['name'] }}</p>
+        @include('theme::partials.contact')
     </footer>
 </body>
 </html>
