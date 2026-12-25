@@ -1,9 +1,9 @@
 <?php
 
 use App\StarDust\DailyJobs;
+use App\StarDust\QueuedWork;
 use App\StarDust\TickPause;
 use App\StarDust\TickRunner;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Schedule;
 | day, since a host's cron may come every quarter of an hour and miss any
 | given minute.
 |
+| The secret URL and the Health page button work through queued jobs too,
+| behind the same lock as the scheduled worker.
+|
 | While the tick is paused (an update is swapping files), the tick still
 | runs so it can record the pause, and queued jobs wait.
 */
@@ -35,10 +38,7 @@ if (config('stardust.profile') === 'shared') {
         ->everyMinute()
         ->withoutOverlapping(5);
 
-    Schedule::call(fn () => Artisan::call('queue:work', [
-        '--stop-when-empty' => true,
-        '--max-time' => (int) config('stardust.tick.queue_seconds'),
-    ]))
+    Schedule::call(fn (QueuedWork $queued) => $queued->run((int) config('stardust.tick.queue_seconds')))
         ->name('queue:work')
         ->everyMinute()
         ->skip(fn (TickPause $pause) => $pause->active())
