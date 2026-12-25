@@ -18,24 +18,33 @@ type Message = {
     delete_url: string;
 };
 
-defineProps<{
+const props = defineProps<{
     messages: Message[];
     /** Over the whole list, not only what is shown. */
     unread: number;
     /** When the form turned people away in the last day, having taken all it takes. */
     full_at: string | null;
     read_all_url: string;
+    /** The newest message there is, on whichever page. Null without any. */
+    newest_id: number | null;
     older_url: string | null;
     /** Null on the first page. */
     newest_url: string | null;
 }>();
 
 const form = useForm({});
+const readAll = useForm<{ up_to: number | null }>({ up_to: null });
 /** The message whose deletion is being asked about a second time. */
 const deleting = ref<number | null>(null);
 
 function markRead(url: string) {
     form.post(url, { preserveScroll: true });
+}
+
+/** Only what was there when the list was opened, so a later message stays new. */
+function markAllRead() {
+    readAll.up_to = props.newest_id;
+    readAll.post(props.read_all_url, { preserveScroll: true });
 }
 
 function remove(url: string) {
@@ -58,8 +67,8 @@ const when = (iso: string) => new Date(iso).toLocaleString();
                 <Button
                     v-if="unread > 0"
                     variant="outline"
-                    :disabled="form.processing"
-                    @click="markRead(read_all_url)"
+                    :disabled="readAll.processing"
+                    @click="markAllRead"
                 >
                     Mark all as read
                 </Button>

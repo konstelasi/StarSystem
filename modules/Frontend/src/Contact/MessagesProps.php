@@ -20,6 +20,9 @@ final class MessagesProps implements ModulePageProps
         $before = $request->query('before');
         $before = is_string($before) && ctype_digit($before) ? (int) $before : null;
 
+        // Asked before the list, so it is never newer than what the list can show.
+        $newest = VisitorMessage::query()->max('id');
+
         $rows = VisitorMessage::query()
             ->when($before !== null, fn ($query) => $query->where('id', '<', $before))
             ->orderByDesc('id')
@@ -48,6 +51,8 @@ final class MessagesProps implements ModulePageProps
             'unread' => VisitorMessage::query()->whereNull('read_at')->count(),
             // When the form last turned people away for having taken all it takes in a day.
             'full_at' => Cache::get($this->form->fullKey()),
+            // What "Mark all as read" reaches up to, whatever page is shown.
+            'newest_id' => $newest === null ? null : (int) $newest,
             'read_all_url' => route('frontend.messages.read-all', absolute: false),
             'older_url' => $rows->count() > self::PER_PAGE ? $this->url(['before' => $shown->last()?->id]) : null,
             'newest_url' => $before === null ? null : $this->url(),
