@@ -525,7 +525,11 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                 problems[entry.block.id] && 'border-destructive'
                             "
                         >
-                            <div class="flex items-center gap-1 p-1">
+                            <!-- On a phone the buttons go under the head, which
+                                 would have no room for its words beside them. -->
+                            <div
+                                class="flex flex-wrap items-center justify-end gap-1 p-1 sm:flex-nowrap"
+                            >
                                 <span
                                     v-if="!disabled"
                                     data-block-handle
@@ -539,7 +543,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                     v-bind="head(entry.block)"
                                     :is="head(entry.block).is"
                                     data-part="toggle"
-                                    class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm px-1 text-left text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-8"
+                                    class="flex min-h-11 min-w-0 grow basis-[calc(100%-2.25rem)] items-center gap-2 rounded-sm px-1 text-left text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-8 sm:basis-0"
                                 >
                                     <ChevronRight
                                         v-if="typeOf(entry.block.type)"
@@ -554,9 +558,10 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                         :name="typeOf(entry.block.type)?.icon"
                                         class="size-4 shrink-0"
                                     />
-                                    <span class="shrink-0 font-medium">{{
-                                        labelOf(entry.block)
-                                    }}</span>
+                                    <span
+                                        class="max-w-[60%] shrink-0 truncate font-medium sm:max-w-none"
+                                        >{{ labelOf(entry.block) }}</span
+                                    >
                                     <span
                                         class="truncate text-muted-foreground"
                                     >
