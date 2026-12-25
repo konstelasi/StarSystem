@@ -118,7 +118,7 @@
         {
             "name": "read_entry",
             "title": "Read an entry",
-            "description": "Returns one entry with its fields and its version, which update_entry, set_published and trash_entry need. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\".",
+            "description": "Returns one entry with its fields and its version, which update_entry, set_published and trash_entry need. A very long text comes in parts. \"cut\" then names the field and gives the position to go on from, to be sent as \"field\" and \"from\". A text inside a block is named by field, block id and value, such as \"content.k3f9a2c1.title\".",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -133,7 +133,7 @@
                     },
                     "field": {
                         "type": "string",
-                        "description": "Return only this field. Needed together with \"from\"."
+                        "description": "Return only this field, or one text inside a block, such as \"content.k3f9a2c1.title\". Needed together with \"from\"."
                     },
                     "from": {
                         "type": "integer",
