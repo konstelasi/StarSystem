@@ -62,6 +62,8 @@ export type FileUses = {
     total: number;
     /** Those this person may see, up to 20. */
     entries: { title: string; model: string; url: string }[];
+    /** The site's settings hold the file, as they do for a logo. */
+    settings: boolean;
     trashDays: number;
 };
 
