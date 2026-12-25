@@ -32,6 +32,7 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
+    Route::get('admin/activity/export', [ActivityController::class, 'export'])->middleware(['can:'.Ability::ACTIVITY_VIEW, 'throttle:6,1'])->name('admin.activity.export');
 
     // The theme the site shows and which models it publishes, and where.
     Route::prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {

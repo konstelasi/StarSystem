@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ScrollText } from '@lucide/vue';
+import { Download, ScrollText } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { activity } from '@/routes/admin';
+import { exportMethod } from '@/routes/admin/activity';
 
 type Row = {
     id: number;
@@ -49,6 +50,7 @@ const props = defineProps<{
     groups: string[];
 }>();
 
+
 defineOptions({
     layout: {
         breadcrumbs: [{ title: 'Activity', href: activity() }],
@@ -74,6 +76,18 @@ function apply(change: Partial<Filters>) {
         replace: true,
     });
 }
+
+/** The download takes the filters the list is showing. */
+const download = computed(
+    () =>
+        exportMethod({
+            query: Object.fromEntries(
+                Object.entries(props.filters).filter(
+                    ([, value]) => value !== null,
+                ),
+            ),
+        }).url,
+);
 
 const loadingMore = ref(false);
 
@@ -253,6 +267,18 @@ const failed = (row: Row) =>
                 "
             >
                 Clear
+            </Button>
+
+            <Button
+                v-if="rows.length > 0"
+                variant="outline"
+                class="ml-auto"
+                as-child
+            >
+                <a :href="download" download>
+                    <Download />
+                    Download CSV
+                </a>
             </Button>
         </div>
 
