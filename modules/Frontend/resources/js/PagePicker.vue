@@ -15,6 +15,8 @@ const props = defineProps<{
     id: string;
     /** The pages to choose from, or null when the address has to be typed. */
     pages: RootPage[] | null;
+    /** Whether the drafts are among them. */
+    drafts: boolean;
     /** The first choice, which stands for no page. */
     none: string;
     placeholder: string;
@@ -27,7 +29,9 @@ const address = defineModel<string>({ required: true });
 /** Stands for no page, since a choice can't be empty and no address starts so. */
 const NONE = '-none';
 
-const choices = computed(() => pageChoices(props.pages ?? [], address.value));
+const choices = computed(() =>
+    pageChoices(props.pages ?? [], address.value, props.drafts),
+);
 </script>
 
 <template>

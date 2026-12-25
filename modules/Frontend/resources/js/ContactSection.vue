@@ -16,6 +16,7 @@ defineProps<{
     hasRoot: boolean;
     /** The pages to choose from, or null to type the address. */
     pages: RootPage[] | null;
+    drafts: boolean;
     mail: boolean;
     mayChooseRecipient: boolean;
     /** The chosen theme's name when it never prints the form. */
@@ -55,6 +56,7 @@ const contact = defineModel<ContactFields>({ required: true });
                 id="contact-page"
                 v-model="contact.page"
                 :pages="pages"
+                :drafts="drafts"
                 none="No form"
                 placeholder="contact"
                 :disabled="disabled || !hasRoot"

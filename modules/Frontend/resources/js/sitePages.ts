@@ -14,6 +14,8 @@ export type PageList = {
     model_id: number;
     /** False when there are more pages than the list holds. */
     complete: boolean;
+    /** False when the account sees only the pages visitors can open. */
+    drafts: boolean;
     rows: RootPage[];
 };
 
@@ -47,12 +49,14 @@ export function pagesToChoose(
 }
 
 /**
- * The choices after "none". A chosen address that no page has stays in the
- * list, so saving doesn't lose it and the owner sees what is wrong.
+ * The choices after "none". A chosen address that no listed page has stays, so
+ * saving doesn't lose it. Without the drafts, the list can't tell whether a
+ * page has it.
  */
 export function pageChoices(
     pages: RootPage[],
     chosen: string,
+    drafts: boolean,
 ): { value: string; label: string }[] {
     const choices = pages.map((page) => ({
         value: page.address,
@@ -66,7 +70,9 @@ export function pageChoices(
     if (chosen !== '' && !pages.some((page) => page.address === chosen)) {
         choices.push({
             value: chosen,
-            label: `${chosen} (no page has this address)`,
+            label: drafts
+                ? `${chosen} (no page has this address)`
+                : `${chosen} (not online, or no page has it)`,
         });
     }
 

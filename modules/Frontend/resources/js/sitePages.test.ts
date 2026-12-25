@@ -5,6 +5,7 @@ import type { PageList } from './sitePages';
 const list: PageList = {
     model_id: 3,
     complete: true,
+    drafts: true,
     rows: [{ address: 'welcome', title: 'Welcome', published: true }],
 };
 
@@ -41,6 +42,7 @@ describe('pageChoices', () => {
                     { address: 'bare', title: '', published: true },
                 ],
                 'soon',
+                true,
             ),
         ).toEqual([
             { value: 'soon', label: 'Soon (soon) (draft)' },
@@ -49,10 +51,17 @@ describe('pageChoices', () => {
     });
 
     it('keeps a chosen address that no page has', () => {
-        expect(pageChoices(list.rows, 'gone')).toEqual([
+        expect(pageChoices(list.rows, 'gone', true)).toEqual([
             { value: 'welcome', label: 'Welcome (welcome)' },
             { value: 'gone', label: 'gone (no page has this address)' },
         ]);
-        expect(pageChoices(list.rows, '')).toHaveLength(1);
+        expect(pageChoices(list.rows, '', true)).toHaveLength(1);
+    });
+
+    it('does not say there is no page when drafts are left out', () => {
+        expect(pageChoices(list.rows, 'gone', false)[1]).toEqual({
+            value: 'gone',
+            label: 'gone (not online, or no page has it)',
+        });
     });
 });

@@ -86,6 +86,7 @@ class SitePageListTest extends TestCase
         $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page
             ->where('props.pages.model_id', $pages->id)
             ->where('props.pages.complete', true)
+            ->where('props.pages.drafts', true)
             ->where('props.pages.rows', [['address' => 'soon', 'title' => 'Coming soon', 'published' => false], $welcome]));
 
         // Without the right to see the entries, only what visitors find.
@@ -95,7 +96,9 @@ class SitePageListTest extends TestCase
         SiteUser::query()->where('user_id', $watcher->id)->update(['role_id' => $role->id]);
         app(SiteAccess::class)->forget();
 
-        $this->actingAs($watcher)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.pages.rows', [$welcome]));
+        $this->actingAs($watcher)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page
+            ->where('props.pages.drafts', false)
+            ->where('props.pages.rows', [$welcome]));
 
         // Past the most a list offers, the address is typed instead.
         foreach (range(1, 99) as $number) {
