@@ -137,19 +137,7 @@ final class StarterSite
         $models = [];
 
         foreach (['pages' => $this->pages(...), 'news' => $this->news(...)] as $name => $shape) {
-            $id = $this->stored()[$name] ?? null;
-
-            if ($id === null) {
-                $result = $this->schema->createModel($shape(), $user);
-
-                if (! $result->succeeded()) {
-                    throw new StarterSiteFailed((string) $result->error());
-                }
-
-                $id = $result->model->id;
-                $this->store([...$this->stored(), $name => $id]);
-            }
-
+            $id = $this->stored()[$name] ?? $this->make($name, $shape(), $user);
             $model = SchemaModel::query()->find($id);
 
             // Someone deleted it in the meantime, so they don't want this.
@@ -159,6 +147,7 @@ final class StarterSite
                 return;
             }
 
+            $this->finish($model, $shape(), $user);
             $models[$name] = $model;
         }
 
@@ -178,6 +167,68 @@ final class StarterSite
 
         $this->store([...$this->stored(), 'state' => 'done']);
         $this->activity->record(ActivityAction::SITE_UPDATED, null, ['starter' => true]);
+    }
+
+    /**
+     * Makes a model and notes its id. The name is noted first, so a round
+     * after one that was cut off knows the model it finds is the starter's own.
+     */
+    private function make(string $name, ModelSchema $schema, User $user): int
+    {
+        $model = null;
+        $result = null;
+
+        if (($this->stored()['making'] ?? null) === $name) {
+            $model = SchemaModel::query()->where('slug', $name)->first();
+        } else {
+            $this->schema->forgetPurgedModels();
+
+            // A model somebody made by hand is left alone.
+            if (($taken = $this->schema->slugProblem($name)) !== null) {
+                throw new StarterSiteFailed($taken);
+            }
+
+            $this->store([...$this->stored(), 'making' => $name]);
+        }
+
+        if ($model === null) {
+            $result = $this->schema->createModel($schema, $user);
+            $model = $result->model;
+        }
+
+        // A model whose fields failed is still noted, so they are tried again.
+        $stored = $this->stored();
+        unset($stored['making']);
+        $this->store($model === null ? $stored : [...$stored, $name => $model->id]);
+
+        if ($model === null || ($result !== null && ! $result->succeeded())) {
+            throw new StarterSiteFailed((string) $result?->error());
+        }
+
+        return $model->id;
+    }
+
+    /**
+     * Adds the fields a model is still without, when a save of them failed or
+     * the host stopped the request before it was done.
+     */
+    private function finish(SchemaModel $model, ModelSchema $schema, User $user): void
+    {
+        $unfinished = $this->schema->unfinished($model);
+
+        $result = match (true) {
+            $unfinished !== null => $this->schema->retry($unfinished['batch']),
+            $model->fields()->doesntExist() => $this->schema->save($model, $schema, by: $user),
+            default => null,
+        };
+
+        if ($result !== null) {
+            if (! $result->succeeded()) {
+                throw new StarterSiteFailed((string) $result->error());
+            }
+
+            $model->refresh();
+        }
     }
 
     private function ready(SchemaModel $model): bool
@@ -306,7 +357,7 @@ final class StarterSite
     }
 
     /**
-     * @return array{state?: string, pages?: int, news?: int, entries?: array<string, int>}
+     * @return array{state?: string, making?: string, pages?: int, news?: int, entries?: array<string, int>}
      */
     private function stored(): array
     {
