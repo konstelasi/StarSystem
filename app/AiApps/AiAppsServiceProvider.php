@@ -4,6 +4,7 @@ namespace App\AiApps;
 
 use App\AiApps\Protocol\McpServer;
 use App\AiApps\SignIn\ConnectCodes;
+use App\AiApps\Tools\SaveLog;
 use App\Update\Updater;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
@@ -28,6 +29,9 @@ class AiAppsServiceProvider extends ServiceProvider
                 $schedule->call(fn (ConnectCodes $codes) => $codes->prune())
                     ->name('ai-apps:prune-codes')
                     ->dailyAt('03:47');
+                $schedule->call(fn (SaveLog $log) => $log->prune())
+                    ->name('ai-apps:prune-saves')
+                    ->dailyAt('03:52');
             });
         }
     }

@@ -77,6 +77,11 @@ final class SiteTools implements Tools
             'find_entries' => app()->make(ReadingTools::class, $with)->findEntries(...$arguments),
             'read_entry' => app()->make(ReadingTools::class, $with)->readEntry(...$arguments),
             'find_files' => app()->make(ReadingTools::class, $with)->findFiles(...$arguments),
+            'create_entry' => app()->make(WritingTools::class, $with)->createEntry(...$arguments),
+            'update_entry' => app()->make(WritingTools::class, $with)->updateEntry(...$arguments),
+            'set_published' => app()->make(WritingTools::class, $with)->setPublished(...$arguments),
+            'trash_entry' => app()->make(WritingTools::class, $with)->trashEntry(...$arguments),
+            'add_file_from_address' => app()->make(WritingTools::class, $with)->addFileFromAddress(...$arguments),
             default => throw Refusal::serverError(),
         };
     }
