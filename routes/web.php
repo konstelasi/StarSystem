@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\InviteController;
 use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
+use App\Http\Controllers\Admin\ReleaseNoticeController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
 use App\Http\Controllers\Admin\TickSecretController;
@@ -130,6 +131,7 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
         });
 
         Route::post('check', 'check')->name('.check');
+        Route::get('notice', ReleaseNoticeController::class)->name('.notice');
         Route::post('step', 'step')->name('.step');
         Route::post('retry', 'retry')->name('.retry');
     });

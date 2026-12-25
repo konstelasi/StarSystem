@@ -5,6 +5,7 @@ import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import BackgroundWorkNotice from '@/components/BackgroundWorkNotice.vue';
 import ModuleNotice from '@/components/ModuleNotice.vue';
+import ReleaseNotice from '@/components/ReleaseNotice.vue';
 import TwoFactorRemovedNotice from '@/components/TwoFactorRemovedNotice.vue';
 import { Toaster } from '@/components/ui/sonner';
 import type { BreadcrumbItem } from '@/types';
@@ -25,6 +26,7 @@ withDefaults(defineProps<Props>(), {
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <ModuleNotice />
             <TwoFactorRemovedNotice />
+            <ReleaseNotice />
             <BackgroundWorkNotice />
             <slot />
         </AppContent>
