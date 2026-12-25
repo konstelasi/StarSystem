@@ -3,6 +3,7 @@
 namespace App\Entries;
 
 use App\Hooks\HookRegistry;
+use App\Models\EntryProposal;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Modules\SafeMode;
@@ -257,7 +258,7 @@ class EntryManager
      * @param  array<string, mixed>  $after
      * @return list<string>
      */
-    private function changedKeys(SchemaModel $model, array $before, array $after): array
+    public function changedKeys(SchemaModel $model, array $before, array $after): array
     {
         $value = fn (mixed $value) => match (true) {
             $value === '', $value === [] => null,
@@ -457,6 +458,7 @@ class EntryManager
 
             $this->stardust->deleteEntry($model->stardust_model_id, $entry->id);
             $this->versions->forget($entry->id);
+            EntryProposal::forget($entry->id);
 
             return true;
         });
@@ -469,14 +471,19 @@ class EntryManager
     }
 
     /**
-     * Removes every earlier version of an entry, and leaves the entry itself
-     * as it is. It waits for a save under way, which would keep one more.
+     * Removes every earlier version of an entry and whatever was proposed for
+     * it, and leaves the entry itself as it is. It waits for a save under way,
+     * which would keep one more.
      *
      * @return int How many versions were removed.
      */
     public function forgetVersions(int $entryId): int
     {
-        return $this->alone($entryId, fn () => $this->versions->forget($entryId));
+        return $this->alone($entryId, function () use ($entryId) {
+            EntryProposal::forget($entryId);
+
+            return $this->versions->forget($entryId);
+        });
     }
 
     /**
@@ -726,6 +733,32 @@ class EntryManager
         }
 
         return $rules;
+    }
+
+    /**
+     * A stored value the way the form would send it, which is what the rules
+     * of a field expect: a date without a time, and a list wherever the field
+     * takes several.
+     */
+    public function submitted(SchemaField $field, mixed $value): mixed
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $settings = $this->types->get($field->type)->resolveSettings($field->settings ?? []);
+
+        if ($field->type === 'datetime' && ($settings['date_only'] ?? false) && is_string($value)) {
+            return substr($value, 0, 10);
+        }
+
+        $several = $field->type === 'checkboxes' || ($settings['multiple'] ?? false) === true;
+
+        return match (true) {
+            $several && ! is_array($value) => [$value],
+            ! $several && is_array($value) && count($value) === 1 => reset($value),
+            default => $value,
+        };
     }
 
     /**

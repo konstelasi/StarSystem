@@ -12,8 +12,15 @@ import { create, index as entries } from '@/routes/admin/models/entries';
 
 type Step = { key: string; title: string; text: string; url: string };
 type NavModel = { id: number; label: string; group: string | null };
+type Proposal = {
+    id: number;
+    key: string;
+    model: string;
+    title: string;
+    url: string;
+};
 
-const props = defineProps<{ steps: Step[] }>();
+const props = defineProps<{ steps: Step[]; proposals: Proposal[] }>();
 
 defineOptions({
     layout: {
@@ -43,7 +50,10 @@ const groups = computed(() => {
 });
 
 const empty = computed(
-    () => props.steps.length === 0 && groups.value.length === 0,
+    () =>
+        props.proposals.length === 0 &&
+        props.steps.length === 0 &&
+        groups.value.length === 0,
 );
 </script>
 
@@ -55,7 +65,36 @@ const empty = computed(
 
         <HookSlot name="dashboard" />
 
-        <section v-if="steps.length" class="max-w-3xl">
+        <section v-if="proposals.length" class="max-w-3xl">
+            <h2 class="mb-1 text-base">Waiting for you</h2>
+            <ul class="divide-y border-b">
+                <li
+                    v-for="proposal in proposals"
+                    :key="proposal.id"
+                    class="flex items-center justify-between gap-4 py-3"
+                >
+                    <span class="min-w-0 text-sm break-words">
+                        {{ proposal.key }} suggests a change to "{{
+                            proposal.title
+                        }}" in {{ proposal.model }}.
+                    </span>
+                    <Button size="sm" variant="outline" as-child>
+                        <Link
+                            :href="proposal.url"
+                            :aria-label="`Look at the change to ${proposal.title}`"
+                        >
+                            Look at it
+                        </Link>
+                    </Button>
+                </li>
+            </ul>
+        </section>
+
+        <section
+            v-if="steps.length"
+            class="max-w-3xl"
+            :class="{ 'mt-4': proposals.length > 0 }"
+        >
             <h2 class="mb-1 text-base">Next steps</h2>
             <ul class="divide-y border-b">
                 <li v-for="step in steps" :key="step.key">
