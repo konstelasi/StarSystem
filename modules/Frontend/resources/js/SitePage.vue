@@ -24,6 +24,7 @@ import type { BusinessForm } from './BusinessSection.vue';
 import ContactSection from './ContactSection.vue';
 import type { ContactFields } from './ContactSection.vue';
 import LookSection from './LookSection.vue';
+import OldAddressesSection from './OldAddressesSection.vue';
 import {
     addressFields,
     descriptionFields,
@@ -70,6 +71,8 @@ const props = defineProps<{
     logo_url: string | null;
     color: string | null;
     routes: SiteRoute[];
+    /** The owner's old addresses, one a line. */
+    oldAddresses: string;
     models: SiteModel[];
     editable: boolean;
     save_url: string;
@@ -91,6 +94,7 @@ const form = useForm<{
     logo: string;
     color: string;
     routes: SiteRoute[];
+    old_addresses: string;
 }>({
     theme: props.theme,
     description: props.description,
@@ -101,6 +105,7 @@ const form = useForm<{
     logo: props.logo ?? '',
     color: props.color ?? '',
     routes: props.routes.map((route) => ({ ...route })),
+    old_addresses: props.oldAddresses,
 });
 
 /** The form sits on a page at the root, so a model has to have that address. */
@@ -690,6 +695,12 @@ function save() {
                     </Button>
                 </div>
             </section>
+
+            <OldAddressesSection
+                v-model="form.old_addresses"
+                :error="form.errors.old_addresses"
+                :disabled="!editable"
+            />
 
             <div v-if="editable">
                 <Button type="submit" :disabled="form.processing">

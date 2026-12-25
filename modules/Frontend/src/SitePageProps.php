@@ -26,6 +26,7 @@ final class SitePageProps implements ModulePageProps
         private readonly CurrentSite $site,
         private readonly StarDustService $stardust,
         private readonly SiteLogo $logo,
+        private readonly OldAddresses $oldAddresses,
     ) {}
 
     public function props(Request $request): array
@@ -59,6 +60,7 @@ final class SitePageProps implements ModulePageProps
             // Rows of models that are private for now too, or saving the page
             // would drop them.
             'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->rows()),
+            'oldAddresses' => $this->oldAddresses->list(),
             'models' => $this->models(),
             'editable' => $request->user()?->can('frontend.update') ?? false,
             'save_url' => route('frontend.site.update', absolute: false),

@@ -124,6 +124,10 @@
     line-height: 1.5;
 }
 
+.frontend-lines {
+    font-family: ui-monospace, monospace;
+}
+
 .frontend-textarea::placeholder {
     color: var(--muted-foreground);
 }

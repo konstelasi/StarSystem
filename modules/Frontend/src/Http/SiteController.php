@@ -15,13 +15,15 @@ use Modules\Frontend\BrandColor;
 use Modules\Frontend\Business;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\FrontendSettings;
+use Modules\Frontend\OldAddresses;
 use Modules\Frontend\PlainText;
 use Modules\Frontend\SiteLogo;
 use Modules\Frontend\ThemeManager;
 
 /**
  * Saves the Site page: the theme, the logo and color, what the site says about itself and the
- * business behind it, the contact form and the address table. Which models are public is chosen under Public access.
+ * business behind it, the contact form, the address table and the old addresses. Which models are public is
+ * chosen under Public access.
  */
 class SiteController extends Controller
 {
@@ -30,6 +32,7 @@ class SiteController extends Controller
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
         private readonly ActivityLog $activity,
+        private readonly OldAddresses $oldAddresses,
     ) {}
 
     public function update(Request $request): RedirectResponse
@@ -53,6 +56,7 @@ class SiteController extends Controller
             'color' => ['nullable', 'string', 'regex:'.BrandColor::PATTERN],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
+            'old_addresses' => ['sometimes', 'nullable', 'string', 'max:200000'],
         ], messages: [
             'contact.page.regex' => "Write the page's address in lowercase letters, digits and single hyphens.",
             'color.regex' => 'Write the color as # and six digits or letters from a to f, such as #0b5c6b.',
@@ -64,6 +68,7 @@ class SiteController extends Controller
             'business.links' => 'links',
             'contact.email' => 'email',
             'contact.note' => 'sentence',
+            'old_addresses' => 'old addresses',
         ]);
 
         $site = $this->site->get();
@@ -110,6 +115,13 @@ class SiteController extends Controller
             $errors["routes.{$position}"] = implode(' ', array_unique($messages));
         }
 
+        $lines = $request->exists('old_addresses') ? $request->string('old_addresses')->toString() : null;
+        $lineProblem = $lines === null ? null : ($this->oldAddresses->problems($lines)[0] ?? null);
+
+        if ($lineProblem !== null) {
+            $errors['old_addresses'] = $lineProblem;
+        }
+
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -129,6 +141,11 @@ class SiteController extends Controller
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
         $this->settings->save($rows, $choices);
+        $linesBefore = $this->oldAddresses->list();
+
+        if ($lines !== null) {
+            $this->oldAddresses->replace($lines);
+        }
 
         $after = $this->addresses();
 
@@ -140,6 +157,7 @@ class SiteController extends Controller
             ...($before['business'] === $this->settings->business()->toArray() ? [] : ['business' => true]),
             ...($before['contact'] === $this->settings->contact() ? [] : ['contact' => true]),
             ...($before['addresses'] === $after ? [] : ['addresses' => array_map(fn (array $route) => '/'.$route['path'], $after)]),
+            ...($linesBefore === $this->oldAddresses->list() ? [] : ['old_addresses' => true]),
         ];
 
         if ($changes !== []) {
