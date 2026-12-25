@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { Button, PageBody, PageHeader } from '@starsystem/ui';
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 
 type Message = {
     id: number;
@@ -36,10 +36,31 @@ function markRead(url: string) {
     form.post(url, { preserveScroll: true });
 }
 
+// Each pair of buttons replaces the other, so the focus is handed over.
+async function ask(id: number | null, button: string) {
+    deleting.value = id;
+    await nextTick();
+    document.getElementById(button)?.focus();
+}
+
+// The pressed button goes with its message, so the heading takes the focus.
+async function focusHeading() {
+    await nextTick();
+    const heading = document.querySelector('h1');
+
+    if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+    }
+}
+
 function remove(url: string) {
     form.delete(url, {
         preserveScroll: true,
-        onSuccess: () => (deleting.value = null),
+        onSuccess: () => {
+            deleting.value = null;
+            void focusHeading();
+        },
     });
 }
 
@@ -100,12 +121,18 @@ const when = (iso: string) => new Date(iso).toLocaleString();
                     <template v-if="deleting === item.id">
                         <Button
                             variant="destructive"
+                            :aria-label="`Delete for good the message from ${item.name}`"
                             :disabled="form.processing"
                             @click="remove(item.delete_url)"
                         >
                             Delete for good
                         </Button>
-                        <Button variant="ghost" @click="deleting = null">
+                        <Button
+                            :id="`message-keep-${item.id}`"
+                            variant="ghost"
+                            :aria-label="`Keep the message from ${item.name}`"
+                            @click="ask(null, `message-delete-${item.id}`)"
+                        >
                             Keep
                         </Button>
                     </template>
@@ -113,12 +140,18 @@ const when = (iso: string) => new Date(iso).toLocaleString();
                         <Button
                             v-if="item.unread"
                             variant="outline"
+                            :aria-label="`Mark as read the message from ${item.name}`"
                             :disabled="form.processing"
                             @click="markRead(item.read_url)"
                         >
                             Mark as read
                         </Button>
-                        <Button variant="ghost" @click="deleting = item.id">
+                        <Button
+                            :id="`message-delete-${item.id}`"
+                            variant="ghost"
+                            :aria-label="`Delete the message from ${item.name}`"
+                            @click="ask(item.id, `message-keep-${item.id}`)"
+                        >
                             Delete
                         </Button>
                     </template>
