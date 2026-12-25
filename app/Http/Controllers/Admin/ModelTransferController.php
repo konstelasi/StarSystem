@@ -14,6 +14,7 @@ use App\Schema\SchemaException;
 use App\Schema\SchemaManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -27,7 +28,7 @@ class ModelTransferController extends Controller
 
     public function __construct(private readonly SchemaManager $schema) {}
 
-    public function export(SchemaModel $model): JsonResponse|RedirectResponse
+    public function export(Request $request, SchemaModel $model): JsonResponse|RedirectResponse
     {
         if ($model->isDeleting()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => SchemaException::text('This model is being deleted.')]);
@@ -35,7 +36,7 @@ class ModelTransferController extends Controller
             return to_route('admin.models.index');
         }
 
-        return response()->json($this->schema->export($model), 200, [
+        return response()->json($this->schema->exportFile($model, $request->user()), 200, [
             'Content-Disposition' => 'attachment; filename="'.$model->slug.'.json"',
         ]);
     }
@@ -50,7 +51,7 @@ class ModelTransferController extends Controller
         $json = $file instanceof UploadedFile ? (string) $file->get() : PastedSchema::clean((string) ($data['text'] ?? ''));
 
         try {
-            $result = $this->schema->import($json, $data['slug'] ?? null, $data['label'] ?? null, $request->user());
+            $result = $this->schema->import($json, $data['slug'] ?? null, $data['label'] ?? null, $request->user(), $request->boolean('leave_out_links'));
         } catch (InvalidSchemaException $e) {
             throw ValidationException::withMessages([$source => $e->getMessage()]);
         }
@@ -59,6 +60,8 @@ class ModelTransferController extends Controller
 
         if ($result->status === SaveResult::FAILED) {
             Inertia::flash('toast', ['type' => 'error', 'message' => (string) $result->error()]);
+        } elseif ($result->leftOut !== [] && $result->model !== null) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => SchemaException::text('Imported without these links: :list. Add them in the builder once their models are here.', ['list' => implode(', ', $result->leftOut)])]);
         }
 
         return to_route('admin.models.builder', $result->model);
