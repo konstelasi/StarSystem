@@ -36,8 +36,8 @@ final class ReleaseBuilder
      * Tracked top-level entries that a release ships.
      */
     public const SHIP = [
-        '.env.example', '.htaccess', 'LICENSE', 'VERSION', 'app', 'artisan', 'bootstrap', 'composer.json',
-        'composer.lock', 'config', 'database', 'index.php', 'modules', 'public', 'resources', 'routes',
+        '.env.example', '.htaccess', 'INSTALL.txt', 'LICENSE', 'VERSION', 'app', 'artisan', 'bootstrap', 'composer.json',
+        'composer.lock', 'config', 'database', 'docs', 'index.php', 'modules', 'public', 'resources', 'routes',
         'storage', 'themes',
     ];
 
@@ -48,7 +48,7 @@ final class ReleaseBuilder
      */
     public const SKIP = [
         '.agent', '.editorconfig', '.gitattributes', '.github', '.gitignore', '.npmrc', 'README.md',
-        'build', 'components.json', 'docker', 'docker-compose.yml', 'docs', 'package-lock.json',
+        'build', 'components.json', 'docker', 'docker-compose.yml', 'package-lock.json',
         'package.json', 'phpstan.neon', 'phpunit.xml', 'pint.json', 'pnpm-workspace.yaml', 'tests',
         'tsconfig.json', 'vite.config.ts',
     ];
@@ -296,7 +296,7 @@ final class ReleaseBuilder
     {
         foreach (self::RUNTIME_DIRS as $dir) {
             foreach ($this->files($app.DIRECTORY_SEPARATOR.$dir) as $file) {
-                if ($file->getFilename() !== '.gitignore') {
+                if (! in_array($file->getFilename(), ['.gitignore', '.htaccess'], true)) {
                     unlink($file->getPathname());
                 }
             }

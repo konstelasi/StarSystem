@@ -27,6 +27,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { show as guide } from '@/routes/admin/guides';
 import { create, index } from '@/routes/admin/modules';
 
 type ModuleRow = {
@@ -50,6 +51,7 @@ type ModuleRow = {
 defineProps<{
     modules: ModuleRow[];
     safeMode: 'env' | 'file' | null;
+    safeModeAll: boolean;
     coreVersion: string;
 }>();
 
@@ -80,13 +82,33 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
             </template>
         </PageHeader>
 
+        <p class="text-sm">
+            <Link :href="guide('modules')" class="underline underline-offset-4">
+                Read the guide
+            </Link>
+            to writing one of your own.
+        </p>
+
         <Alert v-if="safeMode">
             <AlertTriangle />
             <AlertTitle>Safe mode is on</AlertTitle>
             <AlertDescription>
-                <p>
+                <p v-if="safeModeAll">
                     No module is loaded, whatever it says below. You can still
                     disable or uninstall the module that caused trouble.
+                </p>
+                <p v-else>
+                    Only the modules that ship with StarSystem are loaded,
+                    whatever it says below. You can still disable or uninstall
+                    the module that caused trouble. If a shipped module is the
+                    fault,
+                    <template v-if="safeMode === 'file'">
+                        write <code>all</code> into the
+                        <code>safe-mode</code> file.
+                    </template>
+                    <template v-else>
+                        set <code>STARSYSTEM_SAFE_MODE=all</code>.
+                    </template>
                 </p>
                 <p v-if="safeMode === 'file'">
                     Turn safe mode off by deleting the

@@ -81,12 +81,7 @@ function format(
 ): string {
     // Without its module a value shows what plain parts it has.
     if (field.type.includes('.')) {
-        return (
-            names.text ??
-            (typeof value === 'object'
-                ? Object.values(value as object).join(', ')
-                : String(value))
-        );
+        return names.text ?? plainParts(value).join(', ');
     }
 
     switch (field.type) {
@@ -159,6 +154,15 @@ function format(
                 ? value.map(String).join(', ')
                 : String(value).replace(/\s+/g, ' ').trim();
     }
+}
+
+/** The texts and numbers in a value of any shape, in order. */
+function plainParts(value: unknown): string[] {
+    if (typeof value === 'object' && value !== null) {
+        return Object.values(value).flatMap(plainParts);
+    }
+
+    return isEmpty(value) ? [] : [String(value as string | number | boolean)];
 }
 
 /** The entry ids a relation holds, whether stored as one id or a list. */

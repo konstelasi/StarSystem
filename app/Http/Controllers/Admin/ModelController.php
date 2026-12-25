@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\Ability;
 use App\Http\Controllers\Admin\Concerns\ReportsInvalidSchema;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreModelRequest;
 use App\Models\SchemaModel;
+use App\Schema\AssistantInstructions;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaException;
@@ -25,7 +27,7 @@ class ModelController extends Controller
 
     public function __construct(private readonly SchemaManager $schema) {}
 
-    public function index(): Response
+    public function index(Request $request, AssistantInstructions $instructions): Response
     {
         $this->schema->forgetPurgedModels();
 
@@ -37,6 +39,7 @@ class ModelController extends Controller
 
         return Inertia::render('admin/models/Index', [
             'models' => $models,
+            'assistantText' => $request->user()->can(Ability::MODELS_IMPORT) ? $instructions->text() : null,
         ]);
     }
 

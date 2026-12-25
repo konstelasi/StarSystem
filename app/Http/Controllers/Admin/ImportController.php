@@ -22,6 +22,7 @@ use App\Schema\SchemaManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -172,6 +173,13 @@ class ImportController extends Controller
      * going. Everything is checked before the first model is made.
      */
     public function start(Request $request, WordPressImport $import, ModelPlanner $planner, SchemaManager $schema, PublishRule $publishing): RedirectResponse
+    {
+        // One start at a time, or two clicks would make the new models twice.
+        return Cache::lock("wp-import-start:{$import->id}", 300)
+            ->get(fn () => $this->begin($request, $import->refresh(), $planner, $schema, $publishing)) ?: abort(409);
+    }
+
+    private function begin(Request $request, WordPressImport $import, ModelPlanner $planner, SchemaManager $schema, PublishRule $publishing): RedirectResponse
     {
         abort_unless($import->status === WordPressImport::READY, 409);
 

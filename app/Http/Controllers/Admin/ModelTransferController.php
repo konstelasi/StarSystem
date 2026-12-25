@@ -8,11 +8,13 @@ use App\Http\Requests\Admin\DuplicateModelRequest;
 use App\Http\Requests\Admin\ImportModelRequest;
 use App\Models\SchemaModel;
 use App\Schema\InvalidSchemaException;
+use App\Schema\PastedSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaException;
 use App\Schema\SchemaManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -42,13 +44,18 @@ class ModelTransferController extends Controller
     {
         $data = $request->validated();
 
+        // A file wins over pasted text. Errors go to whichever was used.
+        $file = $data['file'] ?? null;
+        $source = $file instanceof UploadedFile ? 'file' : 'text';
+        $json = $file instanceof UploadedFile ? (string) $file->get() : PastedSchema::clean((string) ($data['text'] ?? ''));
+
         try {
-            $result = $this->schema->import((string) $request->file('file')?->get(), $data['slug'] ?? null, $data['label'] ?? null, $request->user());
+            $result = $this->schema->import($json, $data['slug'] ?? null, $data['label'] ?? null, $request->user());
         } catch (InvalidSchemaException $e) {
-            throw ValidationException::withMessages(['file' => $e->getMessage()]);
+            throw ValidationException::withMessages([$source => $e->getMessage()]);
         }
 
-        $this->failIfInvalid($result, 'file');
+        $this->failIfInvalid($result, $source);
 
         if ($result->status === SaveResult::FAILED) {
             Inertia::flash('toast', ['type' => 'error', 'message' => (string) $result->error()]);

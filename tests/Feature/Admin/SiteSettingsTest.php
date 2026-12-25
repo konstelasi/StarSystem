@@ -83,6 +83,22 @@ class SiteSettingsTest extends TestCase
         $this->assertSame('Toko Baru', $row->properties['name']);
     }
 
+    public function test_the_language_is_saved_and_logged_and_only_a_listed_one_is_taken()
+    {
+        $send = fn (string $locale) => $this->put('http://toko.example/admin/site-settings', ['name' => 'Toko', 'timezone' => 'UTC', 'locale' => $locale, 'domains' => ['toko.example'], 'main' => 'toko.example']);
+
+        $send('id')->assertSessionHasNoErrors();
+        $this->assertSame('id', $this->defaultSite()->locale);
+        $this->assertSame('Bahasa Indonesia', Activity::query()->where('action', ActivityAction::SITE_UPDATED)->sole()->properties['language']);
+
+        $send('xx')->assertSessionHasErrors('locale');
+
+        // A code set some other way survives a save of the page.
+        $this->defaultSite()->update(['locale' => 'su']);
+        $send('su')->assertSessionHasNoErrors();
+        $this->assertSame('su', $this->defaultSite()->locale);
+    }
+
     public function test_anything_but_a_host_name_is_refused()
     {
         foreach (['https://toko.example', 'toko.example:8080', 'toko.example/admin', 'toko example', '-toko.example', 'toko..example'] as $typed) {

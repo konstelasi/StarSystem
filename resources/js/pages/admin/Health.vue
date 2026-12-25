@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, PauseCircle } from '@lucide/vue';
 import { computed } from 'vue';
 import KeepingTimeForm from '@/components/KeepingTimeForm.vue';
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/card';
 import { useAbilities } from '@/composables/useAbilities';
 import { health } from '@/routes/admin';
+import { show as guide } from '@/routes/admin/guides';
 import { trash } from '@/routes/admin/health';
 
 type TickRun = {
@@ -125,6 +126,13 @@ function renew() {
             title="Health"
             description="Whether background work is keeping up, and what this install runs on."
         />
+
+        <p class="text-sm">
+            Moving to another host?
+            <Link :href="guide('moving')" class="underline underline-offset-4">
+                Read the guide
+            </Link>
+        </p>
 
         <Alert v-if="paused">
             <PauseCircle />

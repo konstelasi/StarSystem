@@ -51,6 +51,7 @@ final class SitePageProps implements ModulePageProps
             'models' => $this->models(),
             'editable' => $request->user()?->can('frontend.update') ?? false,
             'save_url' => route('frontend.site.update', absolute: false),
+            'guide_url' => route('admin.guides.show', 'themes', absolute: false),
             'public_access_url' => $request->user()?->can(Ability::PUBLIC_ACCESS_VIEW)
                 ? route('admin.public-access.index', absolute: false)
                 : null,

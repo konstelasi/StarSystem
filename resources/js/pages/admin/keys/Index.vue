@@ -12,10 +12,16 @@ import {
 } from '@/components/ui/collapsible';
 import { useAbilities } from '@/composables/useAbilities';
 import { relativeTime } from '@/lib/time';
+import { show as guide } from '@/routes/admin/guides';
 import { create, index, show } from '@/routes/admin/keys';
 import type { ApiKeyRow } from '@/types/keys';
 
-defineProps<{ keys: ApiKeyRow[]; revoked: ApiKeyRow[] }>();
+defineProps<{
+    keys: ApiKeyRow[];
+    revoked: ApiKeyRow[];
+    /** Where the API of this site answers. */
+    apiUrl: string;
+}>();
 
 defineOptions({
     layout: {
@@ -54,6 +60,19 @@ const day = (iso: string) =>
                 </Button>
             </template>
         </PageHeader>
+
+        <p class="text-sm text-muted-foreground">
+            The API of this site is at
+            <code class="font-mono break-all text-foreground"
+                >{{ apiUrl }}/</code
+            >.
+            <Link
+                :href="guide('content-api')"
+                class="text-foreground underline underline-offset-4"
+            >
+                Read the API guide
+            </Link>
+        </p>
 
         <p
             v-if="keys.length === 0"

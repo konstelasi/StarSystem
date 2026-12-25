@@ -4,12 +4,20 @@ namespace Tests\Feature\Api;
 
 use App\Access\Ability;
 use App\Access\KeyAbility;
+use App\Access\SiteAccess;
 use App\Api\RepeatMarks;
+use App\Entries\EntryChangedException;
 use App\Entries\EntryManager;
+use App\Entries\EntryRestorer;
 use App\Models\ApiKey;
+use App\Models\Role;
 use App\Models\SchemaModel;
+use App\Models\SiteUser;
+use App\Models\User;
+use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use StarDust\Read\Entry;
 use Tests\Concerns\MakesApiContent;
@@ -145,6 +153,33 @@ class WriteEntriesTest extends TestCase
         $this->assertSame(2, app(RepeatMarks::class)->prune());
     }
 
+    public function test_a_new_entry_without_an_address_gets_one_from_its_title()
+    {
+        $this->openBakery();
+        $title = (string) Str::uuid();
+        $pages = $this->contentModel('pages', [
+            new FieldSpec($title, 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'slug', 'Address', 'text', ['fill_from' => $title], required: true),
+        ]);
+        $key = $this->keyFor([$pages->id => self::EVERYTHING]);
+
+        $this->api('GET', 'models/pages', key: $key)->assertOk()->assertJsonPath('data.fields.1.settings.fill_from', 'title');
+
+        $id = $this->api('POST', 'entries/pages', ['fields' => ['title' => 'Crème brûlée']], $key)->assertCreated()->assertJsonPath('data.fields.slug', 'creme-brulee')->json('data.id');
+        $this->api('POST', 'entries/pages', ['fields' => ['title' => 'Other', 'slug' => 'mine']], $key)->assertCreated()->assertJsonPath('data.fields.slug', 'mine');
+        $this->assertRefused($this->api('POST', 'entries/pages', ['fields' => ['title' => '日本語']], $key), 422, 'validation_failed', '/body/fields/slug');
+
+        // Without the module of its type a value can be sent back and not changed.
+        $pages->fields()->where('key', 'slug')->update(['type' => 'web.address']);
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['title' => 'Flan', 'slug' => 'creme-brulee']], $key)->assertOk();
+        $this->assertRefused($this->api('PATCH', "entries/pages/{$id}", ['fields' => ['slug' => 'flan']], $key), 422, 'validation_failed', '/body/fields/slug');
+        $pages->fields()->where('key', 'slug')->update(['type' => 'text']);
+
+        // A later title leaves the address, and an address can't be emptied to get a new one.
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['title' => 'Custard']], $key)->assertOk()->assertJsonPath('data.fields.slug', 'creme-brulee');
+        $this->assertRefused($this->api('PATCH', "entries/pages/{$id}", ['fields' => ['slug' => null]], $key), 422, 'validation_failed', '/body/fields/slug');
+    }
+
     public function test_what_a_key_may_not_do()
     {
         $this->openBakery();
@@ -202,6 +237,56 @@ class WriteEntriesTest extends TestCase
         $stored = $this->entry($this->posts, $mine);
         $this->assertNotNull(app(EntryManager::class)->createdBy($stored));
         $this->assertNotNull(app(EntryManager::class)->updatedByKey($stored));
+    }
+
+    public function test_a_restore_decided_from_an_old_copy_writes_nothing()
+    {
+        $this->openBakery();
+        $entries = app(EntryManager::class);
+        $restorer = app(EntryRestorer::class);
+        $publisher = $this->account(Role::ADMINISTRATOR);
+        $reader = $this->account(Role::VIEWER);
+
+        // Somebody who may publish brought it back while the other waited.
+        $post = $this->add($this->posts, ['title' => 'Public', 'published' => 1]);
+        $entries->trash($this->posts, $this->entry($this->posts, $post));
+        $old = $this->entry($this->posts, $post);
+        $restorer->restore($this->posts, $old, $publisher);
+
+        $this->assertThrows(fn () => $restorer->restore($this->posts, $old, $reader), EntryChangedException::class);
+        $this->assertSame(1, (int) $this->entry($this->posts, $post)->fields['published']);
+
+        // A draft that was since restored, published and trashed again.
+        $draft = $this->add($this->posts, ['title' => 'Draft']);
+        $entries->trash($this->posts, $this->entry($this->posts, $draft));
+        $old = $this->entry($this->posts, $draft);
+        $restorer->restore($this->posts, $old, $publisher);
+        $entries->update($this->posts, $draft, ['title' => 'Draft', 'published' => 1]);
+        $entries->trash($this->posts, $this->entry($this->posts, $draft));
+
+        $this->assertThrows(fn () => $restorer->restore($this->posts, $old, $reader), EntryChangedException::class);
+        $this->assertTrue($entries->isTrashed($this->entry($this->posts, $draft)));
+    }
+
+    public function test_a_save_between_the_read_and_the_trash_stops_the_trash()
+    {
+        $this->openBakery();
+        $entries = app(EntryManager::class);
+        $post = $this->add($this->posts, ['title' => 'Read']);
+        $read = $this->entry($this->posts, $post);
+        $entries->update($this->posts, $post, ['title' => 'Saved since']);
+
+        $this->assertThrows(fn () => $entries->trash($this->posts, $read, basedOn: $entries->version($read)), EntryChangedException::class);
+        $this->assertFalse($entries->isTrashed($this->entry($this->posts, $post)));
+    }
+
+    private function account(string $role): User
+    {
+        $user = User::factory()->create();
+        SiteUser::query()->where('user_id', $user->id)->update(['role_id' => Role::builtIn($role)->id]);
+        app(SiteAccess::class)->forget();
+
+        return $user;
     }
 
     private function entry(SchemaModel $model, int $id): Entry

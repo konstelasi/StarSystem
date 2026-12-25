@@ -5,6 +5,7 @@ namespace Modules\Frontend;
 use App\Entries\EntryChecks;
 use App\Modules\ModuleServiceProvider;
 use App\Schema\SchemaGuards;
+use App\Slots\EntryFormSlot;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
 
@@ -24,9 +25,14 @@ class FrontendServiceProvider extends ModuleServiceProvider
         // never shadow /_themes.
         $this->loadRoutesFrom(__DIR__.'/../routes.php');
 
+        // The fixed words of public pages, for a theme to ask for in the
+        // site's language.
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
+
         Event::listen(RequestHandled::class, KeepOutOfSearch::class);
 
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);
+        EntryFormSlot::add('frontend.link', SiteLinkPart::class);
     }
 }

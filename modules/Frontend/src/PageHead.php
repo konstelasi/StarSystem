@@ -39,7 +39,7 @@ final class PageHead
             $match->kind === FrontendMatch::HOME => [$site, $this->homeDescription($entry), $this->address->to()],
             $entry !== null => [$entry->title, $entry->description(), $this->address->of($entry->url)],
             $match->kind === FrontendMatch::LIST && $match->route !== null => [$match->route->label, $this->listDescription($entries), $this->address->to($match->route->path)],
-            default => ['Page not found', '', ''],
+            default => [(string) __('Page not found', [], $this->site->get()->locale ?: config()->string('app.locale')), '', ''],
         };
 
         $title = $match->kind === FrontendMatch::HOME ? $site : $heading.' | '.$site;

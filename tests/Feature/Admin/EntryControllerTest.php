@@ -9,6 +9,7 @@ use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
 use App\Entries\EntryToCheck;
 use App\Files\FileStore;
+use App\Models\Module;
 use App\Models\Role;
 use App\Models\SchemaChange;
 use App\Models\SchemaModel;
@@ -130,17 +131,37 @@ class EntryControllerTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_storing_an_entry_creates_it_and_returns_to_the_list()
+    public function test_storing_an_entry_creates_it_and_opens_it()
     {
         $model = $this->create('articles', 'Articles');
 
-        $this->actingAs(User::factory()->create())
-            ->post($this->url('admin.models.entries.store', ['model' => $model->id]), ['fields' => ['title' => 'Hello']])
-            ->assertRedirect($this->url('admin.models.entries.index', ['model' => $model->id]));
+        $response = $this->actingAs(User::factory()->create())
+            ->post($this->url('admin.models.entries.store', ['model' => $model->id]), ['fields' => ['title' => 'Hello']]);
 
         $rows = app(EntryManager::class)->page($model)->rows;
         $this->assertCount(1, $rows);
         $this->assertSame('Hello', $rows[0]->fields['title']);
+        $response->assertRedirect($this->url('admin.models.entries.edit', ['model' => $model->id, 'entry' => $rows[0]->id]));
+    }
+
+    public function test_an_address_left_empty_is_made_from_the_title_once()
+    {
+        $title = (string) Str::uuid();
+        $model = $this->manager()->createModel(new ModelSchema('articles', 'Articles', fields: [
+            new FieldSpec($title, 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'slug', 'Address', 'text', ['fill_from' => $title], required: true),
+        ]))->model;
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post($this->url('admin.models.entries.store', ['model' => $model->id]), ['fields' => ['title' => 'Roti sobek', 'slug' => '']])
+            ->assertSessionHasNoErrors();
+        $entry = app(EntryManager::class)->page($model)->rows[0];
+        $this->assertSame('roti-sobek', $entry->fields['slug']);
+
+        $this->actingAs($user)
+            ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entry->id]), ['fields' => ['title' => 'Roti tawar', 'slug' => '']])
+            ->assertSessionHasErrors('fields.slug');
     }
 
     public function test_a_new_entry_records_the_signed_in_user_as_its_author()
@@ -194,15 +215,26 @@ class EntryControllerTest extends TestCase
             );
     }
 
-    public function test_updating_saves_the_values_and_keeps_the_entry_active()
+    public function test_updating_saves_the_values_and_stays_on_the_entry()
     {
         $model = $this->create('articles', 'Articles');
         $entryId = app(EntryManager::class)->create($model, ['title' => 'Hello', 'body' => 'World']);
+        $edit = $this->url('admin.models.entries.edit', ['model' => $model->id, 'entry' => $entryId]);
+        $user = User::factory()->create();
+        $this->travelTo('2027-03-05 01:00:00');
+        $this->site->update(['timezone' => 'Asia/Jakarta']);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs($user)
             ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $entryId]), ['fields' => ['title' => 'Changed', 'body' => 'World']])
-            ->assertRedirect($this->url('admin.models.entries.index', ['model' => $model->id]))
+            ->assertRedirect($edit)
             ->assertInertiaFlash('toast.message', 'Entry saved.');
+
+        $this->actingAs($user)->get($edit)->assertInertia(fn (Assert $page) => $page
+            ->where('entry.saved_at', '2027-03-05T01:00:00+00:00')
+            ->where('entry.saved_by', $user->name)
+            ->where('siteTimezone', 'Asia/Jakarta')
+            ->where('entry.version', 2)
+        );
 
         $entry = app(EntryManager::class)->get($model, $entryId);
         $this->assertSame('Changed', $entry?->fields['title']);
@@ -267,10 +299,17 @@ class EntryControllerTest extends TestCase
         $save(['title' => 'Changed'])->assertSessionHasNoErrors();
         $this->assertSame('World', $body());
 
-        // A field whose module is off.
-        $model->fields()->where('key', 'body')->update(['type' => 'gone']);
+        // A field whose module is off, even a required one.
+        Module::create(['slug' => 'events', 'name' => 'Event calendar', 'version' => '1.0.0', 'enabled' => false, 'installed_at' => now()]);
+        $model->fields()->where('key', 'body')->update(['type' => 'events.date_range', 'required' => true]);
         $save(['title' => 'Again', 'body' => ''])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame('World', $body());
+
+        foreach ([['admin.models.entries.edit', 'entry' => $entryId], ['admin.models.entries.create'], ['admin.models.builder']] as $page) {
+            $this->actingAs($user)->get($this->url(array_shift($page), ['model' => $model->id, ...$page]))->assertInertia(fn (Assert $props) => $props
+                ->where('missingModules', ['events.date_range' => 'Event calendar']));
+        }
+        $model->fields()->where('key', 'body')->update(['required' => false]);
 
         $model->fields()->where('key', 'body')->update(['type' => 'textarea']);
         $save(['title' => 'Again', 'body' => null])->assertSessionHasNoErrors();

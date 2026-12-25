@@ -139,12 +139,12 @@ class Installer
      *
      * @return array{cron: string, tickUrl: string, loginUrl: string}
      */
-    public function finish(string $siteName, string $appUrl, string $name, string $email, string $password, string $timezone = 'UTC', bool $publicPages = true): array
+    public function finish(string $siteName, string $appUrl, string $name, string $email, string $password, string $timezone = 'UTC', bool $publicPages = true, string $locale = 'en'): array
     {
         $appUrl = rtrim($appUrl, '/');
 
         // All or nothing, so a killed request leaves no half-made account.
-        DB::transaction(function () use ($siteName, $appUrl, $name, $email, $password, $timezone) {
+        DB::transaction(function () use ($siteName, $appUrl, $name, $email, $password, $timezone, $locale) {
             // Upsert, so a request that died after this line can simply be
             // repeated with the same email.
             $user = User::query()->firstOrNew(['email' => $email]);
@@ -160,6 +160,7 @@ class Installer
                 'name' => $siteName,
                 'domains' => [strtolower(parse_url($appUrl, PHP_URL_HOST) ?: 'localhost')],
                 'timezone' => $timezone,
+                'locale' => $locale,
             ]);
 
             // Also an administrator of the first site, so its user list shows them.

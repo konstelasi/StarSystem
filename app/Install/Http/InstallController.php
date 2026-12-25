@@ -7,11 +7,13 @@ use App\Install\DatabaseCredentials;
 use App\Install\DatabaseProbe;
 use App\Install\Installer;
 use App\Install\Requirements;
+use App\Sites\SiteLanguage;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -164,11 +166,13 @@ class InstallController extends Controller
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'timezone' => ['nullable', 'timezone:all_with_bc'],
             'site_kind' => ['nullable', 'in:website,headless'],
+            'locale' => ['nullable', Rule::in(array_keys(SiteLanguage::NAMES))],
         ], [], [
             'site_name' => 'site name',
             'app_url' => 'site address',
             'name' => 'your name',
             'timezone' => 'time zone',
+            'locale' => 'language',
         ]);
 
         if ($validator->fails()) {
@@ -191,6 +195,7 @@ class InstallController extends Controller
             password: $input['password'],
             timezone: $input['timezone'] ?? 'UTC',
             publicPages: ($input['site_kind'] ?? $this->siteKind()) === 'website',
+            locale: $input['locale'] ?? 'en',
         );
 
         // Rendered here rather than redirected to: from now on /install is
@@ -272,6 +277,7 @@ class InstallController extends Controller
                 'site_kind' => $this->siteKind(),
             ],
             'timezones' => DateTimeZone::listIdentifiers(),
+            'languages' => SiteLanguage::options(),
             'errors' => $this->firstErrors($errors),
         ]);
     }

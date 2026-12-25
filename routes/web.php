@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InstallLogController;
 use App\Http\Controllers\Admin\InviteController;
@@ -48,6 +49,8 @@ Route::controller(OwnerRecoveryController::class)->prefix('owner-recovery')->nam
 
 Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('admin/guides/{name}', GuideController::class)->name('admin.guides.show')->where('name', '[a-z-]+');
 
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
 

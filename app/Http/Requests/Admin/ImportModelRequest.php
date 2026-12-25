@@ -16,9 +16,22 @@ class ImportModelRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'file' => ['required', 'file', 'extensions:json', 'max:1024'],
+            'file' => ['nullable', 'required_without:text', 'file', 'extensions:json', 'max:1024'],
+            // An answer pasted from an AI assistant, instead of a file.
+            'text' => ['nullable', 'required_without:file', 'string', 'max:200000'],
             'slug' => $this->slugRules(required: false),
             'label' => $this->labelRules(required: false),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'file.required_without' => 'Choose a file or paste the answer.',
+            'text.required_without' => 'Choose a file or paste the answer.',
         ];
     }
 }

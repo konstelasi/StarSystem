@@ -134,7 +134,12 @@ final class ContentWriter
                 throw $this->conflict($view, $model, $entry);
             }
 
-            $this->saved(fn () => $this->entries->trash($model, $entry, $by->id));
+            // Compared again under the entry's lock, where no save can slip in.
+            try {
+                $this->saved(fn () => $this->entries->trash($model, $entry, $by->id, $version));
+            } catch (EntryChangedException $e) {
+                throw $this->conflict($view, $model, $e->entry);
+            }
         }
 
         return $this->answer($view, $model, $id);
@@ -150,10 +155,19 @@ final class ContentWriter
     public function restore(ApiCaller $caller, string $name, int $id): array
     {
         [$view, $model, $by] = $this->open($caller, $name, Ability::ENTRIES_RESTORE);
-        $entry = $this->entry($view, $model, $id, Ability::ENTRIES_RESTORE);
-        $restored = $this->entries->isTrashed($entry)
-            ? $this->writes->run($model, fn () => $this->takeBack($caller, $model, $entry, $by))
-            : new RestoredEntry(false, []);
+        try {
+            // Read under the lock, since who may bring it back published is
+            // decided from what it holds.
+            $restored = $this->writes->run($model, function () use ($caller, $view, $model, $by, $id) {
+                $entry = $this->entry($view, $model, $id, Ability::ENTRIES_RESTORE);
+
+                return $this->entries->isTrashed($entry)
+                    ? $this->takeBack($caller, $model, $entry, $by)
+                    : new RestoredEntry(false, []);
+            });
+        } catch (EntryChangedException) {
+            throw Refusal::unavailable(1, 'This entry is being changed by others right now. Try again shortly.');
+        }
 
         $notices = array_filter([
             $restored->asDraft ? 'Restored as unpublished, because this key may not publish.' : null,

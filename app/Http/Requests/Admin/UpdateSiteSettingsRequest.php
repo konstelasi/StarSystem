@@ -5,12 +5,14 @@ namespace App\Http\Requests\Admin;
 use App\Models\Site;
 use App\Sites\CurrentSite;
 use App\Sites\DomainName;
+use App\Sites\SiteLanguage;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * The name, domains and time zone of the current site.
+ * The name, domains, language and time zone of the current site.
  */
 class UpdateSiteSettingsRequest extends FormRequest
 {
@@ -26,6 +28,7 @@ class UpdateSiteSettingsRequest extends FormRequest
             'main' => ['required', 'string'],
             // With the older names too, since some browsers and hosts still use them.
             'timezone' => ['required', 'timezone:all_with_bc'],
+            'locale' => ['sometimes', 'required', Rule::in(array_column(SiteLanguage::options(app(CurrentSite::class)->get()->locale), 'code'))],
         ];
     }
 
@@ -37,6 +40,7 @@ class UpdateSiteSettingsRequest extends FormRequest
         return [
             'domains.required' => 'List at least one domain.',
             'timezone.timezone' => 'Choose a time zone from the list, such as Asia/Jakarta.',
+            'locale.in' => 'Choose a language from the list.',
             'domains.*.required' => 'Enter a domain, or remove this line.',
             'main.required' => 'Choose which domain is the main one.',
         ];

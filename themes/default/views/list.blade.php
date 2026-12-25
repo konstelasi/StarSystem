@@ -13,10 +13,10 @@
             @endforeach
         </ul>
     @else
-        <p>Nothing has been published here yet.</p>
+        <p>{{ __('Nothing has been published here yet.', [], $site['locale']) }}</p>
     @endif
 
     @if ($next)
-        <p class="pager"><a href="{{ $next }}" rel="next">Older</a></p>
+        <p class="pager"><a href="{{ $next }}" rel="next">{{ __('Older', [], $site['locale']) }}</a></p>
     @endif
 @endsection

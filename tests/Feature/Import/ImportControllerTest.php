@@ -12,6 +12,7 @@ use App\Models\WordPressImport;
 use App\Models\WordPressImportRow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CrossSite;
@@ -135,6 +136,10 @@ class ImportControllerTest extends TestCase
         $start(['media' => true, 'hosts' => ['elsewhere.example.com']])->assertSessionHasErrors('import');
 
         $this->assertSame(WordPressImport::READY, $import->refresh()->status);
+
+        // A second click while the first is still making the models.
+        Cache::lock("wp-import-start:{$import->id}", 60)->get();
+        $start([])->assertStatus(409);
     }
 
     public function test_another_sites_import_is_not_found()

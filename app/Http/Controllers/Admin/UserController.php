@@ -116,6 +116,7 @@ class UserController extends Controller
                 'id' => $role->id,
                 'name' => $role->name,
                 'assignable' => $this->access->canAssign($actor, $role),
+                'description' => $role->description(),
             ])->values(),
         ]);
     }

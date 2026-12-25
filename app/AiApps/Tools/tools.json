@@ -174,7 +174,7 @@
           },
           "fields": {
             "type": "object",
-            "description": "Values by field name. Required fields have to be present."
+            "description": "Values by field name. Required fields have to be present, except one with fill_from in its settings, which is made from that field when it is left out."
           }
         },
         "required": [

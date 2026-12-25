@@ -50,6 +50,16 @@ class FrontendControllerTest extends TestCase
         $this->get('/a/b/c/d')->assertNotFound()->assertSee('Page not found');
     }
 
+    public function test_the_menu_and_the_404_page_are_in_the_sites_language()
+    {
+        Site::query()->findOrFail(config()->integer('starsystem.default_site'))->update(['locale' => 'id']);
+
+        $this->get('/nothing-here')
+            ->assertNotFound()
+            ->assertSee('<title>Halaman tidak ditemukan | ', false)
+            ->assertSee('>Beranda</a>', false);
+    }
+
     public function test_an_address_starsystem_keeps_gives_the_plain_404_and_not_the_theme_page()
     {
         foreach (['/admin/nothing-here', '/api/anything', '/files/nothing', '/build/app.js', '/vendor/x', '/_modules/x/y.js'] as $path) {

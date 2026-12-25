@@ -35,9 +35,7 @@ final class VersionLimits
 
     public function save(int $days, int $count): void
     {
-        $site = $this->site->get();
-
-        $site->update(['settings' => [...($site->settings ?? []), 'entry_history' => ['days' => $days, 'count' => $count]]]);
+        $this->site->changeSettings(fn (array $settings) => [...$settings, 'entry_history' => ['days' => $days, 'count' => $count]]);
     }
 
     private function stored(string $key, int $least, int $most): ?int

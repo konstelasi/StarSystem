@@ -3,6 +3,7 @@
 namespace App\Schema;
 
 use App\Models\SchemaModel;
+use App\Schema\FieldTypes\Core\TextType;
 use Illuminate\Support\Str;
 use JsonException;
 
@@ -189,14 +190,24 @@ final class ModelSchema
 
     /**
      * The same schema with new field UUIDs. Field ids are global, so a
-     * schema copied to another model or site must not reuse them.
+     * schema copied to another model or site must not reuse them. A field
+     * that fills itself in from another one follows it to its new id.
      */
     public function withFreshUuids(): self
     {
-        return $this->withFields(array_map(
-            fn (FieldSpec $field) => $field->with(['uuid' => (string) Str::uuid()]),
-            $this->fields,
-        ));
+        $fresh = [];
+        foreach ($this->fields as $field) {
+            $fresh[$field->uuid] = (string) Str::uuid();
+        }
+
+        return $this->withFields(array_map(function (FieldSpec $field) use ($fresh) {
+            $from = $field->type === 'text' ? TextType::fillFrom($field->settings) : null;
+
+            return $field->with([
+                'uuid' => $fresh[$field->uuid],
+                'settings' => isset($fresh[$from]) ? [...$field->settings, 'fill_from' => $fresh[$from]] : $field->settings,
+            ]);
+        }, $this->fields));
     }
 
     /**

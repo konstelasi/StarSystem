@@ -2,8 +2,10 @@
 
 namespace App\Schema;
 
+use App\Schema\FieldTypes\Core\TextType;
 use App\Schema\FieldTypes\FieldType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
+use App\Schema\FieldTypes\MissingType;
 use App\Schema\Operations\AddField;
 use App\Schema\Operations\DeleteField;
 use App\Schema\Operations\Demote;
@@ -66,7 +68,7 @@ final class SchemaDiff
         };
 
         $this->checkModel($desired, $fail);
-        $resolved = $this->checkFields($desired, $fail);
+        $resolved = $this->checkFields($current, $desired, $fail);
 
         $currentByUuid = [];
         $currentPosition = [];
@@ -134,9 +136,9 @@ final class SchemaDiff
                 continue;
             }
 
-            $oldType = $this->types->find($old->type);
+            $oldType = $type instanceof MissingType ? $type : $this->types->find($old->type);
             if ($oldType === null) {
-                $fail($field->uuid, "\"{$old->label}\" uses the field type {$old->type}, which is no longer installed.");
+                $fail($field->uuid, "The module that adds \"{$old->label}\" is switched off, so its type can't change.");
 
                 continue;
             }
@@ -269,7 +271,7 @@ final class SchemaDiff
      *                                                               resolved settings, for
      *                                                               the fields that passed
      */
-    private function checkFields(ModelSchema $model, callable $fail): array
+    private function checkFields(ModelSchema $current, ModelSchema $model, callable $fail): array
     {
         $resolved = [];
         $uuids = [];
@@ -312,6 +314,16 @@ final class SchemaDiff
             }
 
             $type = $this->types->find($field->type);
+            $was = $current->field($field->uuid);
+            if ($type === null && $was?->type === $field->type) {
+                $type = new MissingType($field->type);
+
+                if ($field->settings != $was->settings || $field->filterable !== $was->filterable) {
+                    $fail($field->uuid, "The module that adds \"{$name}\" is switched off, so its settings and filtering can't change.");
+                    $valid = false;
+                }
+            }
+
             if ($type === null) {
                 $fail($field->uuid, in_array($field->type, FieldTypeRegistry::RESERVED, true)
                     ? "\"{$name}\": {$field->type} fields are not available yet."
@@ -333,6 +345,15 @@ final class SchemaDiff
 
             if ($valid) {
                 $resolved[$field->uuid] = [$type, $settings];
+            }
+        }
+
+        foreach ($model->fields as $field) {
+            $from = $field->type === 'text' ? TextType::fillFrom($field->settings) : null;
+
+            if ($from !== null && isset($resolved[$field->uuid]) && ($from === $field->uuid || $model->field($from)?->type !== 'text')) {
+                $fail($field->uuid, "\"{$field->label}\" can only fill itself in from another text field of this model. Pick one, or none, under Fill in from.");
+                unset($resolved[$field->uuid]);
             }
         }
 

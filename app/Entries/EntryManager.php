@@ -301,10 +301,13 @@ class EntryManager
      * Moves an entry to the trash, carrying every other value forward.
      *
      * @param  int|null  $by  Who is doing it, for whoever hears of the write.
+     * @param  int|null  $basedOn  The version the caller read. Null trashes whatever happened since.
+     *
+     * @throws EntryChangedException when the entry has moved on from $basedOn
      */
-    public function trash(SchemaModel $model, Entry $entry, ?int $by = null): void
+    public function trash(SchemaModel $model, Entry $entry, ?int $by = null, ?int $basedOn = null): void
     {
-        $this->alone($entry->id, fn () => $this->putInTrash($model, $entry));
+        $this->alone($entry->id, fn () => $this->putInTrash($model, $entry, $basedOn));
 
         $this->announce(new EntryWritten($model, $entry->id, EntryChange::Trashed, $by));
     }
@@ -316,6 +319,8 @@ class EntryManager
      * @param  array<string, mixed>  $instead  Values to come back with in place of the old ones, by field key.
      * @param  int|null  $keyId  The API key doing it.
      * @return array<string, string> What was left out, as text, by field label.
+     *
+     * @throws EntryChangedException when it left the trash or changed since $entry was read
      */
     public function restore(SchemaModel $model, Entry $entry, ?int $by = null, array $instead = [], ?int $keyId = null): array
     {
@@ -354,9 +359,16 @@ class EntryManager
      * Read again before it is written back, so a save that landed after the
      * caller read the entry isn't undone.
      */
-    private function putInTrash(SchemaModel $model, Entry $entry): void
+    private function putInTrash(SchemaModel $model, Entry $entry, ?int $basedOn): void
     {
-        $fields = ($this->get($model, $entry->id) ?? $entry)->fields;
+        $current = $this->get($model, $entry->id) ?? $entry;
+        $version = $this->version($current);
+
+        if ($basedOn !== null && $basedOn !== $version) {
+            throw new EntryChangedException($current, $basedOn, $version);
+        }
+
+        $fields = $current->fields;
         $fields[self::TRASH_FIELD] = CarbonImmutable::now()->getTimestamp();
 
         try {
@@ -375,12 +387,22 @@ class EntryManager
     }
 
     /**
+     * The entry has to be in the trash still, and at the version the caller
+     * read, since what it comes back with was decided from that copy.
+     *
      * @param  array<string, mixed>  $instead
      * @return array<string, string>
+     *
+     * @throws EntryChangedException
      */
     private function takeFromTrash(SchemaModel $model, Entry $entry, ?int $by, array $instead, ?int $keyId): array
     {
         $existing = $this->get($model, $entry->id) ?? $entry;
+
+        if (! $this->isTrashed($existing) || $this->version($existing) !== $this->version($entry)) {
+            throw new EntryChangedException($existing, $this->version($entry), $this->version($existing));
+        }
+
         $old = [...$this->withSetAside($model, $existing->fields), self::TRASH_FIELD => 0];
         $fields = [...$old, ...$instead];
 

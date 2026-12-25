@@ -106,12 +106,14 @@ final class ActivityDescriber
         $main = self::string($with, 'main_domain');
         $domains = self::strings($with, 'domains');
         $timezone = self::string($with, 'timezone');
+        $language = self::string($with, 'language');
 
         return [
             ...($name === null ? [] : ["name set to {$name}"]),
             ...($main === null ? [] : ["main domain set to {$main}"]),
             ...($domains === [] ? [] : ['domains set to '.implode(', ', $domains)]),
             ...($timezone === null ? [] : ["time zone set to {$timezone}"]),
+            ...($language === null ? [] : ["language set to {$language}"]),
             ...($theme === null ? [] : ["theme set to {$theme}"]),
             ...(array_key_exists('description', $with) ? [self::string($with, 'description') === null ? 'description removed' : 'description changed'] : []),
             ...(array_key_exists('search', $with) ? [$with['search'] === true ? 'search engines may list the site' : 'search engines asked not to list the site'] : []),
