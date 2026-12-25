@@ -2,10 +2,12 @@
 import { Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, onErrorCaptured, shallowRef, watch } from 'vue';
 import type { Component } from 'vue';
+import { toast } from 'vue-sonner';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
+import { ACTION_FAILED, fromAnAction } from '@/lib/moduleErrors';
 import { installModuleKit } from '@/lib/moduleKit';
 
 const props = defineProps<{
@@ -69,9 +71,15 @@ watch(
 );
 
 // A module's page that throws while drawing leaves the admin around it working.
-onErrorCaptured((error) => {
+// After a failed press the page stays, with what was typed in it.
+onErrorCaptured((error, _instance, info) => {
     console.error(error);
-    failed.value = true;
+
+    if (fromAnAction(info)) {
+        toast.error(ACTION_FAILED, { id: 'module-action' });
+    } else {
+        failed.value = true;
+    }
 
     return false;
 });

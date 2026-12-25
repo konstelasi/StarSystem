@@ -34,13 +34,10 @@ export function mergeModulePages(
             icon: moduleIcon(page.icon),
         };
 
-        // What only the install owner sees stays at the end of its group.
-        const ownerOnly = group.items.findIndex((other) => other.ownerOnly);
-        group.items.splice(
-            ownerOnly === -1 ? group.items.length : ownerOnly,
-            0,
-            item,
-        );
+        // What only the install owner sees stays at the end of its group, but
+        // such an item higher up doesn't pull the page up with it.
+        const last = group.items.findLastIndex((other) => !other.ownerOnly);
+        group.items.splice(last + 1, 0, item);
     }
 
     return merged;
