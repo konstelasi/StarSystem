@@ -138,6 +138,11 @@ final class MarkdownPage
                 continue;
             }
 
+            // The page draws no button without words, so no link stands here either.
+            if ($field['type'] === 'url' && $block->type === 'hero' && ! $block->has('button_text')) {
+                continue;
+            }
+
             $parts[] = match (true) {
                 $field['type'] === 'url' && $block->href($key) !== '' => $this->link($block->href($key), $block->linkText($key)),
                 $field['type'] === 'text' && ($key === 'title' || ($block->type === 'question' && $key === 'question')) => '## '.Markdown::inline(PlainText::oneLine($block->text($key))),

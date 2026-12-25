@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Website;
 
+use App\Blocks\Core\HeroBlock;
 use App\Files\File;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
@@ -87,6 +88,19 @@ class BlocksPageTest extends TestCase
         ]);
 
         $this->assertStringContainsString('<meta name="description" content="We bake at six.">', $html);
+    }
+
+    public function test_a_button_with_no_words_is_on_neither_the_page_nor_the_markdown()
+    {
+        $blocks = [['id' => 'aaaaaaaa', 'type' => 'hero', 'data' => ['title' => 'Open again', 'button_link' => '/contact']]];
+
+        $this->assertStringNotContainsString('block-button', $this->page($blocks));
+        $this->assertStringNotContainsString(url('contact'), app(PageRenderer::class)->markdown($this->match($blocks)));
+
+        // The form says what the two values are for.
+        $help = collect((new HeroBlock)->fields())->pluck('help', 'key');
+        $this->assertNotNull($help['button_text']);
+        $this->assertNotNull($help['button_link']);
     }
 
     public function test_a_picture_inside_a_text_stands_for_the_page()
