@@ -148,7 +148,7 @@ class FrontendControllerTest extends TestCase
     {
         Site::query()->findOrFail(config()->integer('starsystem.default_site'))->update(['theme' => 'deleted-long-ago']);
 
-        $this->get('/')->assertOk()->assertSee('theme.css?v=1.1.0', false);
+        $this->get('/')->assertOk()->assertSee('theme.css?v=1.1.1', false);
     }
 
     public function test_each_site_shows_the_theme_it_chose()
