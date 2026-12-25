@@ -83,7 +83,7 @@ The logo is a picture with the same properties as any file, and its `alt` is the
 | `href('website')`                   | The address of a URL field when a page may link to it, else an empty string                                                       |
 | `date('starts', 'j F Y')`           | A date field written out in the site's language and time zone                                                                     |
 | `created('j F Y')`                  | The day the entry was made                                                                                                        |
-| `listedDate()`                      | The date to show in a list, which is the day made, or the ordering date, or an empty string for a list ordered by anything else    |
+| `listedDate()`                      | The date to show in a list, which is the day made, or the ordering date, or an empty string for a list ordered by anything else   |
 | `description()`                     | A short plain text about the entry, from the field chosen on the Website page, else the start of its first long text              |
 | `ownDescription()`                  | The same from the chosen field only, or an empty string, for a list                                                               |
 | `picture()`                         | The picture that link previews show, as a file, or null                                                                           |
