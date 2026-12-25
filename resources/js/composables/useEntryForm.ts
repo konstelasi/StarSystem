@@ -155,6 +155,10 @@ export function useEntryForm(
                 }
             },
             onError: ({ version: outdated, ...serverErrors }) => {
+                // A browser won't put the cursor in an input that is off, so
+                // they come on before the page moves to the first mistake.
+                processing.value = false;
+
                 const sorted = sortErrors(schema, serverErrors);
 
                 errors.value = sorted.fields;
