@@ -51,11 +51,12 @@ class PageCheckForAppsTest extends TestCase
         $sentences = ['The link /nowhere leads to no page that visitors can open.', 'The page still says "[Your phone number]".'];
 
         $found = $check(['model' => 'pages']);
-        $this->assertSame([2, [$wrong], [$sentences]], [$found['checked'], array_column($found['site_content'], 'id'), array_column($found['site_content'], 'problems')]);
+        $this->assertSame([2, 0, [$wrong], [$sentences]], [$found['checked'], $found['without_page'], array_column($found['site_content'], 'id'), array_column($found['site_content'], 'problems')]);
         $this->assertSame([], $check(['model' => 'pages', 'id' => $fine])['site_content']);
 
         // A model without an address has no pages, and neither has the trash.
-        $this->assertSame([1, []], [$check(['model' => 'notes'])['checked'], $check(['model' => 'notes', 'id' => $note])['site_content']]);
+        $all = $check(['model' => 'notes']);
+        $this->assertSame([1, 1, []], [$all['checked'], $all['without_page'], $check(['model' => 'notes', 'id' => $note])['site_content']]);
         $entries = app(EntryManager::class);
         $entries->trash($pages, $entries->get($pages, $wrong));
         $this->assertSame([], $check(['model' => 'pages', 'id' => $wrong])['site_content']);

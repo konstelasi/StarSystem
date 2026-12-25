@@ -92,7 +92,7 @@ class CheckingToolTest extends TestCase
             default => [],
         };
         $first = $this->check($key, ['model' => 'notes']);
-        $this->assertSame(25, $first['checked']);
+        $this->assertSame([25, 1], [$first['checked'], $first['without_page']]);
         $this->assertSame(array_slice($newest, 0, 25), $this->asked);
         $this->assertSame([[
             'id' => $ids[26],
@@ -104,7 +104,7 @@ class CheckingToolTest extends TestCase
         // The cursor goes on where it stopped.
         $this->asked = [];
         $rest = $this->check($key, ['model' => 'notes', 'cursor' => $first['next_cursor']]);
-        $this->assertSame([2, null, [$ids[1], $ids[0]]], [$rest['checked'], $rest['next_cursor'], $this->asked]);
+        $this->assertSame([2, 0, null, [$ids[1], $ids[0]]], [$rest['checked'], $rest['without_page'], $rest['next_cursor'], $this->asked]);
         $this->assertSame(['Found at the end.'], $rest['site_content'][0]['problems']);
         $this->assertToolRefused($this->check($key, ['model' => 'notes', 'cursor' => 'x']), 'cursor_invalid', '/arguments/cursor');
 
