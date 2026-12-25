@@ -5,6 +5,6 @@
         @include('theme::partials.entry')
     @else
         <h1>{{ $site['name'] }}</h1>
-        <p>Nothing has been published here yet.</p>
+        <p>{{ __('Nothing has been published here yet.', [], $site['locale']) }}</p>
     @endif
 @endsection

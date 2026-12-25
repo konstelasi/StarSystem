@@ -2,6 +2,8 @@
 import { Form, Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import LanguageSelect from '@/components/LanguageSelect.vue';
+import type { Language } from '@/components/LanguageSelect.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TimezoneInput from '@/components/TimezoneInput.vue';
 import { Button } from '@/components/ui/button';
@@ -9,17 +11,26 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import InstallLayout from '@/layouts/InstallLayout.vue';
+import { pickLanguage } from '@/lib/language';
 import { store } from '@/routes/install/admin';
 
 defineOptions({ layout: InstallLayout });
 
-defineProps<{
+const props = defineProps<{
     defaults: { site_name: string; app_url: string; site_kind: string };
     timezones: string[];
+    languages: Language[];
 }>();
 
 /** The browser's zone, which is most likely the owner's and the site's. */
 const timezone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+
+const language = ref(
+    pickLanguage(
+        navigator.languages,
+        props.languages.map((option) => option.code),
+    ),
+);
 
 const kinds = [
     {
@@ -115,6 +126,21 @@ const kinds = [
                     :zones="timezones"
                 />
                 <InputError :message="errors.timezone" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="locale">Language</Label>
+                <LanguageSelect
+                    id="locale"
+                    v-model="language"
+                    :languages="languages"
+                />
+                <p class="text-xs text-muted-foreground">
+                    The language your content is in. Browsers, search engines
+                    and screen readers use it, and dates are written in it. The
+                    admin stays in English.
+                </p>
+                <InputError :message="errors.locale" />
             </div>
 
             <div class="grid gap-2">

@@ -114,7 +114,7 @@ class ReleaseBuilderTest extends TestCase
     public function test_it_ships_what_a_shared_host_needs(): void
     {
         foreach ([
-            'artisan', 'index.php', '.htaccess', '.env.example', 'LICENSE', 'VERSION', 'composer.json',
+            'artisan', 'index.php', '.htaccess', 'INSTALL.txt', 'storage/.htaccess', '.env.example', 'LICENSE', 'VERSION', 'composer.json',
             'public/index.php', 'public/.htaccess', 'public/build/manifest.json', 'public/build/assets/app.js',
             'vendor/autoload.php', 'bootstrap/app.php', 'bootstrap/cache/.gitignore',
             'resources/views/app.blade.php', 'routes/install.php', 'app/Install/Installer.php',

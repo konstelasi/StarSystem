@@ -1,0 +1,3 @@
+# Nothing in here is ever served by the web server, whatever folder the
+# domain points at and whether or not mod_rewrite is on.
+Require all denied

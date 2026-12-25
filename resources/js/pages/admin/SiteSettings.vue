@@ -3,6 +3,8 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { PlusCircle, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import LanguageSelect from '@/components/LanguageSelect.vue';
+import type { Language } from '@/components/LanguageSelect.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TimezoneInput from '@/components/TimezoneInput.vue';
@@ -28,6 +30,8 @@ const props = defineProps<{
     mainDomain: string | null;
     timezone: string;
     timezones: string[];
+    locale: string;
+    languages: Language[];
     /** The domain the person opened this page at. */
     currentHost: string;
     /** Whether a domain that is not listed gets "not found". */
@@ -44,11 +48,13 @@ defineOptions({
 const form = useForm<{
     name: string;
     timezone: string;
+    locale: string;
     domains: string[];
     main: number;
 }>({
     name: props.siteName,
     timezone: props.timezone,
+    locale: props.locale,
     domains: [...props.domains],
     main: 0,
 });
@@ -95,6 +101,7 @@ function save() {
     form.transform((data) => ({
         name: data.name,
         timezone: data.timezone,
+        locale: data.locale,
         domains: data.domains,
         main: data.domains[data.main] ?? '',
     })).put(update().url, {
@@ -103,6 +110,7 @@ function save() {
             form.defaults({
                 name: props.siteName,
                 timezone: props.timezone,
+                locale: props.locale,
                 domains: [...props.domains],
                 main: 0,
             });
@@ -126,7 +134,7 @@ function submit() {
     <PageBody>
         <PageHeader
             title="Site settings"
-            description="What this site is called, its time zone and its domains."
+            description="What this site is called, its language, time zone and domains."
         />
 
         <form class="grid max-w-2xl gap-8" @submit.prevent="submit">
@@ -158,6 +166,22 @@ function submit() {
                     them in your own zone.
                 </p>
                 <InputError :message="form.errors.timezone" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="locale">Language</Label>
+                <LanguageSelect
+                    id="locale"
+                    v-model="form.locale"
+                    :languages="languages"
+                    :disabled="!editable"
+                />
+                <p class="text-xs text-muted-foreground">
+                    The language your content is in. Browsers, search engines
+                    and screen readers use it, and dates are written in it. The
+                    admin stays in English.
+                </p>
+                <InputError :message="form.errors.locale" />
             </div>
 
             <section class="grid gap-3">

@@ -71,9 +71,9 @@ class FrontendController extends Controller
         // The template is rendered from its file. The layout and the partials
         // it includes are found through the "theme" namespace above.
         $html = view()->file($file, [
-            'site' => ['name' => $site->name, 'locale' => $site->locale ?: config()->string('app.locale'), 'url' => url('/')],
+            'site' => ['name' => $site->name, 'locale' => $this->locale($site), 'url' => url('/')],
             'theme' => $theme,
-            'menu' => $this->menu($match),
+            'menu' => $this->menu($match, $this->locale($site)),
             ...$data,
         ])->render();
 
@@ -82,6 +82,11 @@ class FrontendController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
         ]);
+    }
+
+    private function locale(Site $site): string
+    {
+        return $site->locale ?: config()->string('app.locale');
     }
 
     /**
@@ -127,7 +132,7 @@ class FrontendController extends Controller
             ];
         }
 
-        return [$this->template($theme, ['404']), ['page' => $this->page($title('Page not found'), '')]];
+        return [$this->template($theme, ['404']), ['page' => $this->page($title((string) __('Page not found', [], $this->locale($site))), '')]];
     }
 
     /**
@@ -143,9 +148,9 @@ class FrontendController extends Controller
      *
      * @return list<array{label: string, url: string, current: bool}>
      */
-    private function menu(FrontendMatch $match): array
+    private function menu(FrontendMatch $match, string $locale): array
     {
-        $items = [['label' => 'Home', 'url' => url('/'), 'current' => $match->kind === FrontendMatch::HOME]];
+        $items = [['label' => (string) __('Home', [], $locale), 'url' => url('/'), 'current' => $match->kind === FrontendMatch::HOME]];
 
         foreach ($match->routes as $route) {
             if ($route->list && ! $route->isRoot()) {
