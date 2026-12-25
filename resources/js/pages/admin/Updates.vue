@@ -65,6 +65,7 @@ const props = defineProps<{
     };
     available: boolean;
     incompatible: Incompatible[];
+    composerModules: Record<string, string>;
     state: UpdateState | null;
     steps: { update: string[]; rollback: string[] };
 }>();
@@ -97,6 +98,11 @@ const startForm = useForm({
     exported: false,
 });
 const checkForm = useForm({});
+
+// Composer's modules share the libraries an update here would replace.
+const updatesWithComposer = computed(
+    () => Object.keys(props.composerModules).length > 0,
+);
 
 const active = computed(
     () =>
@@ -464,7 +470,39 @@ const updateError = computed(
                         </ul>
                     </AlertDescription>
                 </Alert>
-                <template v-if="available">
+                <Alert
+                    v-if="available && updatesWithComposer"
+                    data-test="composer-modules"
+                >
+                    <AlertTriangle />
+                    <AlertTitle>Update StarSystem with Composer</AlertTitle>
+                    <AlertDescription>
+                        <p>
+                            This page can't update StarSystem, because Composer
+                            installed these modules and an update from here
+                            would replace the libraries they share with it.
+                        </p>
+                        <ul>
+                            <li
+                                v-for="(name, packageName) in composerModules"
+                                :key="packageName"
+                            >
+                                <span class="font-medium text-foreground">
+                                    {{ name }}
+                                </span>
+                                <span class="font-mono text-xs break-all">
+                                    {{ packageName }}
+                                </span>
+                            </li>
+                        </ul>
+                        <p>
+                            Update StarSystem with Composer, where you added
+                            them. To update from this page instead, remove them
+                            with Composer first.
+                        </p>
+                    </AlertDescription>
+                </Alert>
+                <template v-if="available && !updatesWithComposer">
                     <p class="text-sm text-muted-foreground">
                         Download a copy of your database below, or export it
                         from your host's control panel, before updating. If a
@@ -486,7 +524,9 @@ const updateError = computed(
                 </template>
                 <div class="flex flex-wrap gap-2">
                     <Button
-                        v-if="available && latest.release"
+                        v-if="
+                            available && latest.release && !updatesWithComposer
+                        "
                         data-test="start-update"
                         :disabled="!startForm.exported || startForm.processing"
                         @click="startForm.post(start.url())"

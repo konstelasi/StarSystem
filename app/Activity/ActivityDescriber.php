@@ -109,6 +109,7 @@ final class ActivityDescriber
         $language = self::string($with, 'language');
 
         return [
+            ...(($with['starter'] ?? false) === true ? ['made the starter site'] : []),
             ...($name === null ? [] : ["name set to {$name}"]),
             ...($main === null ? [] : ["main domain set to {$main}"]),
             ...($domains === [] ? [] : ['domains set to '.implode(', ', $domains)]),
@@ -118,6 +119,9 @@ final class ActivityDescriber
             ...(array_key_exists('description', $with) ? [self::string($with, 'description') === null ? 'description removed' : 'description changed'] : []),
             ...(array_key_exists('search', $with) ? [$with['search'] === true ? 'search engines may list the site' : 'search engines asked not to list the site'] : []),
             ...(array_key_exists('assistants', $with) ? [$with['assistants'] === true ? 'pages offered to AI assistants as plain text' : 'pages no longer offered to AI assistants as plain text'] : []),
+            ...(array_key_exists('logo', $with) ? [self::string($with, 'logo') === null ? 'logo removed' : 'logo changed'] : []),
+            ...(array_key_exists('color', $with) ? [self::string($with, 'color') === null ? 'color removed' : 'color set to '.self::string($with, 'color')] : []),
+            ...(array_key_exists('business', $with) ? ['business details changed'] : []),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
     }

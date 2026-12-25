@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Frontend\Http\CrawlerController;
 use Modules\Frontend\Http\FrontendController;
 use Modules\Frontend\Http\SiteController;
+use Modules\Frontend\Http\StartController;
 use Modules\Frontend\Http\ThemeAssetController;
 
 // Loaded by FrontendServiceProvider, so none of these exists while the module is
@@ -37,3 +38,9 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
 Route::middleware(['module-admin', 'can:frontend.update'])
     ->put('admin/pages/frontend/site', [SiteController::class, 'update'])
     ->name('frontend.site.update');
+
+// The starter site the dashboard offers on a site with no models.
+Route::middleware(['module-admin', 'can:frontend.update'])->group(function () {
+    Route::post('admin/pages/frontend/start', [StartController::class, 'store'])->middleware('throttle:60,1')->name('frontend.start');
+    Route::delete('admin/pages/frontend/start', [StartController::class, 'destroy'])->name('frontend.start.close');
+});

@@ -10,7 +10,7 @@ use App\Schema\SchemaGuard;
 /**
  * What the builder may not do to a model the site shows at an address,
  * checked when a model is saved or deleted. The address table names a model
- * and two of its fields by id, and the public pages rest on them: the
+ * and some of its fields by id, and the public pages rest on them: the
  * address field finds an entry and the title field names it. The switch that
  * keeps drafts out is PublicAccessGuard's to protect.
  *
@@ -100,6 +100,7 @@ final class FrontendCheck implements SchemaGuard
         foreach ([
             [$route->slugField, 'the address of its entries', true, true],
             [$route->titleField, 'the title of its entries', false, false],
+            [$route->menuField ?? '', 'the menu box', true, false],
         ] as [$uuid, $role, $filterable, $required]) {
             if ($uuid !== '') {
                 $uses[$uuid] = [

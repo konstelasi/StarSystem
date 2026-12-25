@@ -19,11 +19,16 @@ import {
     Spinner,
 } from '@starsystem/ui';
 import { computed } from 'vue';
+import BusinessSection from './BusinessSection.vue';
+import type { BusinessForm } from './BusinessSection.vue';
+import LookSection from './LookSection.vue';
 import {
     addressFields,
     descriptionFields,
     entryAddress,
+    forSaving,
     imageFields,
+    menuFields,
     newRoute,
     titleFields,
     withModel,
@@ -52,6 +57,10 @@ const props = defineProps<{
     search: boolean;
     /** Whether each page is offered as Markdown too. */
     assistants: boolean;
+    business: BusinessForm;
+    logo: string | null;
+    logo_url: string | null;
+    color: string | null;
     routes: SiteRoute[];
     models: SiteModel[];
     editable: boolean;
@@ -69,12 +78,18 @@ const form = useForm<{
     description: string;
     search: boolean;
     assistants: boolean;
+    business: BusinessForm;
+    logo: string;
+    color: string;
     routes: SiteRoute[];
 }>({
     theme: props.theme,
     description: props.description,
     search: props.search,
     assistants: props.assistants,
+    business: { ...props.business },
+    logo: props.logo ?? '',
+    color: props.color ?? '',
     routes: props.routes.map((route) => ({ ...route })),
 });
 
@@ -137,7 +152,10 @@ function mark(field: SiteField): string {
 }
 
 function save() {
-    form.put(props.save_url, { preserveScroll: true });
+    form.transform((data) => ({
+        ...data,
+        routes: data.routes.map(forSaving),
+    })).put(props.save_url, { preserveScroll: true });
 }
 </script>
 
@@ -145,7 +163,7 @@ function save() {
     <PageBody>
         <PageHeader
             title="Site"
-            description="The theme visitors see, what the site says about itself, and the address of each model on it."
+            description="The theme visitors see, what the site says about itself and the business behind it, and the address of each model on it."
         />
 
         <form class="frontend-form" @submit.prevent="save">
@@ -205,6 +223,14 @@ function save() {
                     </li>
                 </ul>
             </section>
+
+            <LookSection
+                v-model:logo="form.logo"
+                v-model:color="form.color"
+                :logo-url="logo_url"
+                :errors="form.errors"
+                :disabled="!editable"
+            />
 
             <section class="frontend-section" data-test="site-found">
                 <h2 class="frontend-heading">Being found</h2>
@@ -269,6 +295,12 @@ function save() {
                     </p>
                 </div>
             </section>
+
+            <BusinessSection
+                v-model="form.business"
+                :errors="form.errors"
+                :disabled="!editable"
+            />
 
             <section class="frontend-section" data-test="site-addresses">
                 <div class="frontend-intro">
@@ -554,6 +586,49 @@ function save() {
                                             : String(value))
                             "
                         />
+                    </div>
+
+                    <div v-if="route.path === ''" class="frontend-field">
+                        <Label :for="`menu-${position}`"
+                            >Box that puts a page in the menu (optional)</Label
+                        >
+                        <Select
+                            v-if="
+                                menuFields(modelOf(route.model_id)).length > 0
+                            "
+                            :model-value="route.menu_field ?? AUTOMATIC"
+                            @update:model-value="
+                                (value) => (route.menu_field = picked(value))
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`menu-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="AUTOMATIC">
+                                    None
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="field in menuFields(
+                                        modelOf(route.model_id),
+                                    )"
+                                    :key="field.uuid"
+                                    :value="field.uuid"
+                                >
+                                    {{ mark(field) }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p class="frontend-note">
+                            {{
+                                menuFields(modelOf(route.model_id)).length > 0
+                                    ? 'Pages with this box ticked are listed in the menu, oldest first, up to 8.'
+                                    : 'Add a tick box to the model and make it filterable to use this.'
+                            }}
+                        </p>
                     </div>
 
                     <InputError :message="form.errors[`routes.${position}`]" />

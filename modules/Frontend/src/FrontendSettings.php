@@ -103,6 +103,26 @@ class FrontendSettings
         return ($this->saved()['search'] ?? true) !== false;
     }
 
+    public function business(): Business
+    {
+        return Business::fromStored($this->saved()['business'] ?? null);
+    }
+
+    /**
+     * The file id of the logo, or null. The file itself can be gone.
+     */
+    public function logo(): ?string
+    {
+        $logo = $this->saved()['logo'] ?? null;
+
+        return is_string($logo) && $logo !== '' ? $logo : null;
+    }
+
+    public function color(): ?BrandColor
+    {
+        return BrandColor::from($this->saved()['color'] ?? null);
+    }
+
     /**
      * Every stored row whose model still exists, working or not, in the order
      * they were saved. What the admin edits, where routes() is what visitors
@@ -126,9 +146,8 @@ class FrontendSettings
     }
 
     /**
-     * The rows without a description or picture field that has gone or changed
-     * its type. Those two have an automatic choice to fall back on, so they
-     * never take an address down or stop a change in the builder.
+     * The rows without a description, picture or menu field that no longer
+     * fits. A page does without any of them, so they never take an address down.
      *
      * @param  list<FrontendRoute>  $rows
      * @param  array<int, array<string, SchemaField>>  $fields
@@ -139,9 +158,12 @@ class FrontendSettings
         return array_map(function (FrontendRoute $row) use ($fields) {
             $own = $fields[$row->modelId] ?? [];
 
-            return $row->describedBy(
+            $box = $own[$row->menuField ?? ''] ?? null;
+
+            return $row->withOptionalFields(
                 $this->fits($own[$row->descriptionField ?? ''] ?? null, self::DESCRIPTION_TYPES) ? $row->descriptionField : null,
                 $this->fits($own[$row->imageField ?? ''] ?? null, ['file']) ? $row->imageField : null,
+                $this->fits($box, ['checkbox']) && $box->filterable ? $row->menuField : null,
             );
         }, $rows);
     }
@@ -169,7 +191,7 @@ class FrontendSettings
         $fields = $this->fieldsByModel($ids);
         $described = [];
 
-        $public = array_flip(array_map(fn (PublicModel $row) => $row->modelId, $this->public->models()));
+        $public = array_column(array_map(fn (PublicModel $row) => $row->toArray(), $this->public->models()), 'published_field', 'model_id');
         // A model made private keeps its row, so the rest of the page can
         // still be saved.
         $kept = array_flip(array_map(fn (FrontendRoute $row) => $row->modelId, $this->rows()));
@@ -199,7 +221,7 @@ class FrontendSettings
 
             $published[$model->id] = true;
 
-            if (! isset($public[$model->id]) && ! isset($kept[$model->id])) {
+            if (! array_key_exists($model->id, $public) && ! isset($kept[$model->id])) {
                 $problems[$position][] = "This model isn't public yet. Make it public under Public access first. That also opens every field of its published entries to outside apps.";
             }
 
@@ -210,6 +232,7 @@ class FrontendSettings
                 ...$this->slugFieldProblems($route, $fields[$model->id] ?? [], $description),
                 ...$this->titleFieldProblems($route, $fields[$model->id] ?? []),
                 ...$this->optionalFieldProblems($route, $fields[$model->id] ?? []),
+                ...$this->menuFieldProblems($route, $fields[$model->id] ?? [], $description, $public[$model->id] ?? null),
                 ...$this->pageProblems($route),
             ] as $message) {
                 $problems[$position][] = $message;
@@ -224,7 +247,7 @@ class FrontendSettings
      * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
-     * @param  array{description?: string, assistants?: bool, search?: bool}  $choices  The rest of the page. What is left out stays as it is.
+     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, logo?: string|null, color?: string|null}  $choices  The rest of the page. What is left out stays as it is.
      *
      * @throws InvalidFrontendSettings
      */
@@ -374,6 +397,41 @@ class FrontendSettings
             ...($route->imageField === null || $this->fits($fields[$route->imageField] ?? null, ['file'])
                 ? [] : ['Pick a file field for the picture, or leave it on automatic.']),
         ];
+    }
+
+    /**
+     * @param  array<string, SchemaField>  $fields
+     * @return list<string>
+     */
+    private function menuFieldProblems(FrontendRoute $route, array $fields, ?ModelDescription $description, ?string $publishedField): array
+    {
+        if ($route->menuField === null) {
+            return [];
+        }
+
+        if (! $route->isRoot()) {
+            return ['Only pages at the root address can be put in the menu.'];
+        }
+
+        $field = $fields[$route->menuField] ?? null;
+
+        if ($field === null) {
+            return ['Pick a tick box for the menu, or choose none.'];
+        }
+
+        if ($field->type !== 'checkbox') {
+            return ["\"{$field->label}\" can't be used for the menu. Pick a tick box."];
+        }
+
+        if (! $field->filterable) {
+            return ["Make \"{$field->label}\" filterable in the builder so the menu can be read by it."];
+        }
+
+        if ($route->menuField === $publishedField) {
+            return ['Pick another box than the one that publishes the entry.'];
+        }
+
+        return $this->indexed($field, $description) ? [] : [$this->stillIndexing($field)];
     }
 
     /**

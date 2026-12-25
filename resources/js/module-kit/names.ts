@@ -12,6 +12,7 @@ export const UI_VERSION = 1;
 export const UI_NAMES = [
     'Button',
     'Checkbox',
+    'FilePicker',
     'Input',
     'InputError',
     'Label',

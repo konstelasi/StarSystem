@@ -45,7 +45,10 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$site['name']` | The site's name |
 | `$site['locale']` | The language code, such as `en` |
 | `$site['url']` | The home page's address |
-| `$menu` | A list of links, each with `label`, `url` and `current` |
+| `$site['logo']` | The logo as a file, or null when there is none |
+| `$site['color']` | The main color, or null when the owner chose none |
+| `$menu` | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages at the root address that have the menu box ticked, then each model with a list. |
+| `$business` | The business details from the Site page, described below |
 | `$page['head']` | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>` |
 | `$page['title']` | The page's title on its own, already in `head` |
 | `$page['description']` | The summary for search engines, which can be empty and is already in `head` |
@@ -53,6 +56,18 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$theme` | The theme. `$theme->assetUrl('style.css')` gives a file's address and `$theme->has('partials.card')` says whether a template exists |
 
 `$model` has `slug` and `label`. `$route` has `label`, the list's heading, and `path`. `$next` is the address of the next page of a list, or null on the last one.
+
+`$business` holds `address`, `phone`, `email` and `hours`, each an empty string when the owner gave none, and `links`, a list of social profiles with `label` and `url`. `address` and `hours` can have several lines. `phone_url` and `email_url` are `tel:` and `mailto:` addresses, empty when what was typed isn't a phone number or an email address, so print the text on its own then. The structured data in `$page['head']` already has these details.
+
+The logo is a picture with the same properties as any file, and its `alt` is the site's name. The Site page takes any picture for it, so size it in your styles.
+
+`$site['color']` prints as `#rrggbb`, the color as chosen. That color can be hard to read on your background, so for text ask `$site['color']->on('#ffffff')` with your background's color. It gives the color itself when the contrast reaches 4.5 to 1, and otherwise a darker or lighter shade that does. The same shade works behind text of the background's color, such as on a button.
+
+```blade
+@if ($site['color'])
+    <style>a { color: {{ $site['color']->on('#ffffff') }}; }</style>
+@endif
+```
 
 ## An entry
 
@@ -72,7 +87,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `link('author')`, `links('author')` | The linked entries that visitors may see |
 | `fields()` | Every field to show in a loop, each with `key`, `label`, `type` and `value` |
 
-`fields()` leaves out the title, the address and hidden fields. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
+`fields()` leaves out the title, the address, hidden fields, the box that publishes an entry and the box that puts it in the menu. `has()`, `text()` and `raw()` still answer for those two boxes. The default theme loops over it and includes `views/fields/` by type, such as `fields/rich_text.blade.php`. That is how that theme is built, and yours can print fields one by one.
 
 A file has `url`, `name`, `mime`, `alt` and `isImage`. A picture also has `srcset`, its smaller copies for the attribute of that name, and `width` and `height` in pixels. Give the `<img>` a `sizes` and a `width` along with `srcset`, or a small picture is stretched. `srcset` is empty and the two sizes are null when StarSystem doesn't know them, so check before you print them. A linked entry has `id`, `title` and `url`, which is null when its model has no address on the site.
 

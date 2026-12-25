@@ -9,11 +9,15 @@ use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
+use App\Entries\EntryProposals;
 use App\Entries\EntryRestorer;
 use App\Entries\RestoredEntry;
+use App\Models\EntryProposal;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\Schema\SchemaManager;
 use Closure;
+use Illuminate\Support\Arr;
 use StarDust\Exception\EntryNotFoundException;
 use StarDust\Exception\ModelDeletionInProgressException;
 use StarDust\Exception\UncoercibleSlotValueException;
@@ -39,6 +43,8 @@ final class ContentWriter
         private readonly EntryChecks $checks,
         private readonly CheckedWrites $writes,
         private readonly EntryRestorer $restorer,
+        private readonly EntryProposals $proposals,
+        private readonly SchemaManager $schema,
     ) {}
 
     /**
@@ -60,6 +66,7 @@ final class ContentWriter
     {
         [$view, $model, $by] = $this->open($caller, $name, Ability::ENTRIES_CREATE);
         $id = $this->writes->run($model, function () use ($caller, $view, $model, $by, $fields) {
+            $this->inStep($model);
             $values = $this->input->read($view, $model, $fields, null, $by);
 
             return $this->saved(fn () => $this->entries->create($model, $values, $by->id, $caller->key?->id));
@@ -88,6 +95,8 @@ final class ContentWriter
      */
     private function change(ApiCaller $caller, CallerView $view, SchemaModel $model, User $by, int $id, array $fields, ?int $version): void
     {
+        $this->inStep($model);
+
         for ($try = 1; $try <= self::TRIES; $try++) {
             $entry = $this->entry($view, $model, $id, Ability::ENTRIES_UPDATE);
 
@@ -118,6 +127,49 @@ final class ContentWriter
         }
 
         throw Refusal::unavailable(1, 'This entry is being changed by others right now. Try again shortly.');
+    }
+
+    /**
+     * Keeps a change for a person to accept, with the permission to edit and
+     * without the one to publish. Nothing of the entry changes here.
+     *
+     * @param  array<array-key, mixed>  $fields
+     * @param  int  $version  The version the change was made from.
+     */
+    public function propose(ApiCaller $caller, string $name, int $id, array $fields, int $version, ?string $reason): EntryProposal
+    {
+        [$view, $model, $by] = $this->open($caller, $name, Ability::ENTRIES_UPDATE);
+        $this->inStep($model);
+        $entry = $this->entry($view, $model, $id, Ability::ENTRIES_UPDATE);
+        $key = $caller->key ?? throw Refusal::keyRequired();
+
+        if ($this->entries->isTrashed($entry)) {
+            throw Refusal::entryInTrash();
+        }
+
+        if ($version !== $this->entries->version($entry)) {
+            throw $this->conflict($view, $model, $entry);
+        }
+
+        $values = $this->input->read($view, $model, $fields, $entry, $by, proposal: true);
+
+        if ($this->proposals->full($key->id, $id)) {
+            throw new Refusal('rate_limited', 429, EntryProposals::MOST_WAITING.' suggestions of this connection are waiting for a person. Ask them to look at those first.');
+        }
+
+        return $this->proposals->keep($model, $entry, $key->id, Arr::only($values, array_map(strval(...), array_keys($fields))), $reason)
+            ?? throw Refusal::malformed('The entry already holds these values.', '/arguments');
+    }
+
+    /**
+     * Saves and restores read the entry by the field names StarSystem knows,
+     * so they wait while StarDust already has another name for one of them.
+     */
+    private function inStep(SchemaModel $model): void
+    {
+        if ($this->schema->outOfStep($model)) {
+            throw Refusal::unavailable(60, "The last change to this model didn't finish, so entries can't be saved or restored yet. Somebody has to open the model builder and finish it.");
+        }
     }
 
     /**
@@ -161,9 +213,13 @@ final class ContentWriter
             $restored = $this->writes->run($model, function () use ($caller, $view, $model, $by, $id) {
                 $entry = $this->entry($view, $model, $id, Ability::ENTRIES_RESTORE);
 
-                return $this->entries->isTrashed($entry)
-                    ? $this->takeBack($caller, $model, $entry, $by)
-                    : new RestoredEntry(false, []);
+                if (! $this->entries->isTrashed($entry)) {
+                    return new RestoredEntry(false, []);
+                }
+
+                $this->inStep($model);
+
+                return $this->takeBack($caller, $model, $entry, $by);
             });
         } catch (EntryChangedException) {
             throw Refusal::unavailable(1, 'This entry is being changed by others right now. Try again shortly.');

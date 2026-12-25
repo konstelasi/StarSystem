@@ -137,6 +137,13 @@ function renew() {
                         It last ran {{ agoText(minutesSinceLast ?? 0) }}. There
                         is nothing you need to do.
                     </p>
+                    <p v-else-if="state === 'failing' && !schedule">
+                        <strong class="font-medium"
+                            >The last run failed.</strong
+                        >
+                        Ask whoever installed StarSystem to look into it. They
+                        can see the reason on this page.
+                    </p>
                     <p v-else-if="state === 'failing'">
                         <strong class="font-medium"
                             >The last run failed.</strong

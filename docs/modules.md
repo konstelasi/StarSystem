@@ -329,7 +329,7 @@ The component receives `field`, `modelValue`, `error` and `disabled`, and emits 
 
 Content belongs in entries. For anything else a module can make tables with Laravel migrations in `database/migrations/`. They run when the module is switched on and when an update is applied.
 
-A table's name starts with `mod_`, your slug and an underscore, such as `mod_notes_drafts`, with hyphens in the slug written as underscores. A migration that makes any other table is stopped before the table exists, and the module stays off. Name the migration files after your module as well, because all migrations share one list. In a table whose rows belong to a site, keep that site's id in a column and filter by it.
+A table's name starts with `mod_`, your slug and an underscore, such as `mod_notes_drafts`, with hyphens in the slug written as underscores. A migration that makes any other table is stopped before the table exists, and the module stays off. Name the migration files after your module as well, because all migrations share one list. A module whose migration has the same file name as one of StarSystem, or of a module that was switched on before, is refused. In a table whose rows belong to a site, keep that site's id in a column and filter by it.
 
 ## Give it to someone else
 

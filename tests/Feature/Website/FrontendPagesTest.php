@@ -101,7 +101,8 @@ class FrontendPagesTest extends TestCase
         $about->assertSee('<link rel="canonical" href="'.$this->address('/about').'">', false);
 
         // A model at an address is reached under it, and may have a template of its own.
-        $this->visit('/blog/hello')->assertOk()->assertSee('POSTS ENTRY Hello post', false)->assertSee('Post text', false);
+        // The box that published it is not part of the page.
+        $this->visit('/blog/hello')->assertOk()->assertSee('POSTS ENTRY', false)->assertSee('<h1>Hello post</h1>', false)->assertSee('Post text', false)->assertDontSee('Published');
 
         // The list shows published entries, a page at a time.
         $list = $this->visit('/blog');
@@ -128,6 +129,7 @@ class FrontendPagesTest extends TestCase
         $markdown->assertHeader('Link', '<'.$this->address('/about').'>; rel="canonical"');
         $this->assertSame("# About us\n\nWe are **small**.\n", $markdown->getContent());
         $this->assertSame("# Welcome\n\nHome text\n", $this->visit('/index.md')->assertOk()->getContent());
+        $this->assertSame("# Hello post\n\nPost text\n", $this->visit('/blog/hello.md')->assertOk()->getContent());
         $about->assertSee('<link rel="alternate" type="text/markdown" href="'.$this->address('/about.md').'">', false)->assertHeader('Vary', 'Accept');
         $this->assertStringContainsString('[Post 12]('.$this->address('/blog/post-12.md').'), ', $this->visit('/blog.md')->assertOk()->assertDontSee('Draft post')->getContent());
 
@@ -209,6 +211,81 @@ class FrontendPagesTest extends TestCase
         $this->get('http://'.$other->domains[0].'/')->assertOk()->assertSee('Nothing has been published here yet.');
     }
 
+    public function test_root_pages_with_the_menu_box_ticked_are_in_the_menu()
+    {
+        config(['starsystem.multisite' => true]);
+
+        $this->useThemeWithTemplates();
+
+        $pages = $this->model('pages');
+        $entries = app(EntryManager::class);
+        $page = fn (string $slug, int $menu = 1, int $published = 1) => $entries->create($pages, [
+            'slug' => $slug, 'title' => Str::headline($slug), 'published' => $published, 'in_menu' => $menu, 'body' => '<p>Text</p>',
+        ]);
+
+        $page('home');
+        $page('contact');
+        $page('secret', published: 0);
+        $page('unlisted', menu: 0);
+
+        foreach (range(1, 8) as $n) {
+            $page("page-{$n}");
+        }
+
+        $this->drain();
+
+        $this->store([$this->row($pages, [
+            'path' => '', 'home_slug' => 'home', 'label' => 'Pages',
+            'published_field' => $this->field($pages, 'published'),
+            'menu_field' => $this->field($pages, 'in_menu'),
+        ])]);
+
+        // Home once, then eight ticked pages oldest first. The ninth and the unticked and unpublished ones stay out.
+        $menu = ['/' => 'Home', '/contact' => 'Contact'];
+
+        foreach (range(1, 7) as $n) {
+            $menu["/page-{$n}"] = "Page {$n}";
+        }
+
+        foreach (['/' => 200, '/contact' => 200, '/unlisted' => 200, '/nothing' => 404] as $path => $status) {
+            $response = $this->visit($path)->assertStatus($status);
+            preg_match('~<nav\b.*?</nav>~s', $response->getContent(), $nav);
+            preg_match_all('~<a href="([^"]*)"[^>]*>([^<]*)</a>~', $nav[0], $links);
+
+            $this->assertSame(array_map($this->address(...), array_keys($menu)), $links[1], $path);
+            $this->assertSame(array_values($menu), $links[2], $path);
+        }
+
+        // The page the visitor is on is marked, and its box is not printed.
+        $contact = $this->visit('/contact')->assertSee('<a href="'.$this->address('/contact').'" aria-current="page">Contact</a>', false);
+        $contact->assertDontSee('In Menu');
+        $this->assertSame(1, substr_count($contact->getContent(), 'aria-current="page"'));
+        $this->assertSame("# Contact\n\nText\n", $this->visit('/contact.md')->getContent());
+    }
+
+    public function test_the_sitemap_names_a_section_whose_oldest_entries_have_no_address()
+    {
+        config(['starsystem.multisite' => true]);
+
+        $posts = $this->model('posts');
+        $entries = app(EntryManager::class);
+
+        foreach (['First', 'Second'] as $title) {
+            $entries->create($posts, ['slug' => '', 'title' => $title, 'published' => 1, 'body' => '']);
+        }
+
+        $this->drain();
+        $this->store([$this->row($posts, ['path' => 'blog', 'published_field' => $this->field($posts, 'published')])]);
+
+        $this->assertSame(['/sitemap.main.xml'], $this->locations('/sitemap.xml'));
+
+        $entries->create($posts, ['slug' => 'hello', 'title' => 'Hello post', 'published' => 1, 'body' => '']);
+        $this->drain();
+
+        $this->assertSame(['/sitemap.main.xml', '/sitemap.blog.1.xml'], $this->locations('/sitemap.xml'));
+        $this->assertSame(['/blog/hello'], $this->locations('/sitemap.blog.1.xml'));
+    }
+
     /**
      * The addresses in a sitemap file, as paths on the site.
      *
@@ -247,7 +324,7 @@ class FrontendPagesTest extends TestCase
     {
         $this->themes = sys_get_temp_dir().DIRECTORY_SEPARATOR.'starsystem-pages-'.Str::random(10);
         File::copyDirectory(base_path('themes/default'), $this->themes.'/default');
-        File::put($this->themes.'/default/views/entry-posts.blade.php', "@extends('theme::layout')\n@section('content')POSTS ENTRY {{ \$entry->title }} {!! \$entry->html('body') !!}@endsection");
+        File::put($this->themes.'/default/views/entry-posts.blade.php', "@extends('theme::layout')\n@section('content')POSTS ENTRY @include('theme::partials.entry')@endsection");
         File::put($this->themes.'/default/views/list-posts.blade.php', "@extends('theme::layout')\n@section('content')POSTS LIST {{ \$route['label'] }}@foreach (\$entries as \$item)<a class=\"post-link\" href=\"{{ \$item->url }}\">{{ \$item->title }}</a>@endforeach @if (\$next)<a href=\"{{ \$next }}\" rel=\"next\">Older</a>@endif @endsection");
 
         config(['starsystem.themes.path' => $this->themes]);
@@ -286,7 +363,7 @@ class FrontendPagesTest extends TestCase
 
     /**
      * A model with slug (text, required, filterable), title, published
-     * (checkbox, filterable) and body (rich text). Not drained.
+     * and in_menu (checkboxes, filterable) and body (rich text). Not drained.
      */
     private function model(string $slug): SchemaModel
     {
@@ -294,6 +371,7 @@ class FrontendPagesTest extends TestCase
             new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
             new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
             new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'in_menu', 'In Menu', 'checkbox', filterable: true),
             new FieldSpec((string) Str::uuid(), 'body', 'Body', 'rich_text'),
         ]));
 

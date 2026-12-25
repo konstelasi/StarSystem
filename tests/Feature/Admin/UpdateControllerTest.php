@@ -114,6 +114,7 @@ class UpdateControllerTest extends TestCase
                 ->where('available', true)
                 ->where('latest.release.version', '1.1.0')
                 ->where('latest.release.notes_url', 'https://github.com/acme/cms/releases/tag/v1.1.0')
+                ->where('composerModules', [])
                 ->has('incompatible', 1)
                 ->where('incompatible.0.folder', 'mine')
                 ->where('latest.error', null)
@@ -220,6 +221,37 @@ class UpdateControllerTest extends TestCase
                 ->post(route('admin.updates.start'), ['version' => '1.1.0', ...$sent])
                 ->assertSessionHasErrors(['exported' => 'Tick the box to say you exported the database before updating.']);
         }
+
+        $this->assertNull(app(Updater::class)->state());
+    }
+
+    public function test_the_page_names_the_composer_modules_that_stop_it_updating(): void
+    {
+        Http::fake(['https://feed.example/release.json' => Http::response($this->signedFeed([
+            'version' => '1.1.0',
+            'zip' => 'https://feed.example/starsystem-1.1.0.zip',
+            'sha256' => str_repeat('a', 64),
+        ]))]);
+        config(['starsystem.updates.feed' => 'https://feed.example/release.json']);
+        $vendor = $this->base.'/root/vendor';
+        mkdir($vendor.'/composer', 0775, true);
+        mkdir($vendor.'/acme/forms', 0775, true);
+        copy(base_path('tests/Fixtures/modules/Forms/module.json'), $vendor.'/acme/forms/module.json');
+        file_put_contents($vendor.'/composer/installed.php', '<?php return '.var_export(['versions' => [
+            'acme/forms' => ['type' => 'starsystem-module', 'install_path' => $vendor.'/acme/forms'],
+        ]], true).';');
+
+        $this->asConfirmedUser()
+            ->get(route('admin.updates'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('available', true)
+                ->where('composerModules', ['acme/forms' => 'Forms'])
+            );
+
+        $this->asConfirmedUser()
+            ->post(route('admin.updates.start'), ['version' => '1.1.0', 'exported' => true])
+            ->assertSessionHasErrors('update');
 
         $this->assertNull(app(Updater::class)->state());
     }

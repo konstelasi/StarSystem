@@ -24,6 +24,7 @@ final class SitePageProps implements ModulePageProps
         private readonly PublicAccess $public,
         private readonly CurrentSite $site,
         private readonly StarDustService $stardust,
+        private readonly SiteLogo $logo,
     ) {}
 
     public function props(Request $request): array
@@ -45,6 +46,11 @@ final class SitePageProps implements ModulePageProps
             'assistants' => $this->settings->offersMarkdown(),
             'search' => $this->settings->inSearch(),
             'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
+            'business' => $this->business(),
+            'logo' => $this->settings->logo(),
+            // The address of the chosen picture, to show what is chosen.
+            'logo_url' => $this->logo->file($site->name)?->url,
+            'color' => $this->settings->color()?->hex,
             // Rows of models that are private for now too, or saving the page
             // would drop them.
             'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->rows()),
@@ -59,6 +65,18 @@ final class SitePageProps implements ModulePageProps
     }
 
     /**
+     * The links are edited as text, one a line.
+     *
+     * @return array<string, string>
+     */
+    private function business(): array
+    {
+        $business = $this->settings->business();
+
+        return [...$business->toArray(), 'links' => implode("\n", $business->links)];
+    }
+
+    /**
      * The site's models with the fields a row can use, and whether each
      * field is indexed yet, which a row needs before it can be saved.
      *
@@ -68,7 +86,7 @@ final class SitePageProps implements ModulePageProps
     {
         $models = SchemaModel::query()->where('status', SchemaModel::ACTIVE)->orderBy('label')->get();
         $fields = SchemaField::query()->whereIn('model_id', $models->pluck('id'))->orderBy('position')->get()->groupBy('model_id');
-        $public = array_map(fn (PublicModel $model) => $model->modelId, $this->public->models());
+        $public = array_column(array_map(fn (PublicModel $model) => $model->toArray(), $this->public->models()), 'published_field', 'model_id');
 
         return $models->map(function (SchemaModel $model) use ($fields, $public) {
             $described = $this->stardust->describeModel($model->stardust_model_id);
@@ -77,7 +95,8 @@ final class SitePageProps implements ModulePageProps
                 'id' => $model->id,
                 'label' => $model->label,
                 'slug' => $model->slug,
-                'public' => in_array($model->id, $public, true),
+                'public' => array_key_exists($model->id, $public),
+                'published_field' => $public[$model->id] ?? null,
                 'fields' => ($fields[$model->id] ?? collect())->map(fn (SchemaField $field) => [
                     'uuid' => $field->id,
                     'label' => $field->label,

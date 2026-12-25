@@ -277,7 +277,19 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         </Button>
                     </Form>
 
-                    <Dialog v-if="!module.bundled && !module.package">
+                    <!-- A running module is disabled first. In safe mode, or
+                         after an error, it may show as enabled and not be
+                         running. -->
+                    <Dialog
+                        v-if="
+                            !module.bundled &&
+                            !module.package &&
+                            (!module.enabled ||
+                                module.problem ||
+                                module.lastError ||
+                                safeMode)
+                        "
+                    >
                         <DialogTrigger as-child>
                             <Button variant="destructive" class="ml-auto">
                                 Uninstall

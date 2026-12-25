@@ -4,6 +4,8 @@ namespace App\Update;
 
 use App\Models\TickRun;
 use App\Modules\ComposerModules;
+use App\Modules\InvalidManifest;
+use App\Modules\Manifest;
 use App\Modules\VersionConstraint;
 use App\StarDust\StarDustService;
 use App\StarDust\TickPause;
@@ -79,6 +81,28 @@ class Updater
     }
 
     /**
+     * The modules Composer installed here, which this updater can't work
+     * around. An update brings its own vendor/, without their packages and
+     * maybe with other versions of what they need.
+     *
+     * @return array<string, string> Module names, by package name.
+     */
+    public function composerModules(): array
+    {
+        $names = [];
+
+        foreach ((new ComposerModules($this->root.'/vendor/composer/installed.php'))->folders() as $package => $path) {
+            try {
+                $names[$package] = Manifest::load($path, $package)->name;
+            } catch (InvalidManifest) {
+                $names[$package] = $package;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function state(): ?array
@@ -109,9 +133,7 @@ class Updater
                 throw new UpdateException("StarSystem {$current} is already up to date.");
             }
 
-            // An update brings its own vendor/, without these packages and
-            // maybe with other versions of what they need.
-            $packages = array_keys((new ComposerModules($this->root.'/vendor/composer/installed.php'))->folders());
+            $packages = array_keys($this->composerModules());
 
             if ($packages !== []) {
                 throw new UpdateException('Composer installed modules here ('.implode(', ', $packages).'), and an update from this page would replace the libraries they share with StarSystem. Update StarSystem with Composer, or remove these modules first. Nothing was changed.');
