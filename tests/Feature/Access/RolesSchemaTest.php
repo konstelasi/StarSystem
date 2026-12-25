@@ -29,7 +29,7 @@ class RolesSchemaTest extends TestCase
         $editor = Role::builtIn(Role::EDITOR)->abilities();
         $viewer = Role::builtIn(Role::VIEWER)->abilities();
 
-        $this->assertCount(37, $administrator);
+        $this->assertCount(40, $administrator);
         $this->assertContains('roles.delete', $administrator);
         $this->assertContains('activity.view', $administrator);
         $this->assertContains('public_access.view', $administrator);
@@ -39,8 +39,11 @@ class RolesSchemaTest extends TestCase
         $this->assertContains('users.suspend', $administrator);
         $this->assertContains('users.sign_out', $administrator);
         $this->assertContains('users.reset_password', $administrator);
+        $this->assertContains('ai.manage', $administrator);
 
-        $this->assertCount(10, $editor);
+        $this->assertCount(11, $editor);
+        $this->assertContains('ai.use', $editor);
+        $this->assertNotContains('ai.manage', $editor);
         $this->assertContains('entries.delete', $editor);
         $this->assertContains('media.upload', $editor);
         $this->assertNotContains('models.view', $editor);

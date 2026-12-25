@@ -93,6 +93,10 @@ final class Ability
 
     public const IMPORT_RUN = 'import.run';
 
+    public const AI_USE = 'ai.use';
+
+    public const AI_MANAGE = 'ai.manage';
+
     /**
      * The form of an ability that covers only the entries the account
      * created, for each ability that has one. Holding the full ability covers
@@ -167,6 +171,10 @@ final class Ability
                 self::HEALTH_VIEW => 'See the Health page',
                 self::ACTIVITY_VIEW => 'See the activity log',
                 self::IMPORT_RUN => 'Import from WordPress',
+            ],
+            'AI help' => [
+                self::AI_USE => 'Use AI help, which sends text to the connected provider',
+                self::AI_MANAGE => 'Connect an AI provider and set its limit',
             ],
         ];
     }

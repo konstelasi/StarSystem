@@ -69,6 +69,10 @@ final class ActivityAction
 
     public const PUBLISHED_BOX_CHANGED = 'public_access.box_changed';
 
+    public const AI_CONNECTED = 'ai.connected';
+
+    public const AI_REMOVED = 'ai.removed';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
@@ -125,6 +129,8 @@ final class ActivityAction
                 self::MODEL_MADE_PUBLIC => 'Opened a model to everyone',
                 self::MODEL_MADE_PRIVATE => 'Made a model private',
                 self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
+                self::AI_CONNECTED => 'Set up AI help',
+                self::AI_REMOVED => 'Turned off AI help',
             ],
             'Import' => [
                 self::IMPORT_STARTED => 'Started an import from WordPress',
