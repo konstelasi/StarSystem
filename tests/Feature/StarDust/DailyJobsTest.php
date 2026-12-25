@@ -4,6 +4,7 @@ namespace Tests\Feature\StarDust;
 
 use App\Activity\ActivityAction;
 use App\Models\Activity;
+use App\Models\TickRun;
 use App\Sites\CurrentSite;
 use App\StarDust\DailyJobs;
 use App\StarDust\TickPause;
@@ -41,7 +42,8 @@ class DailyJobsTest extends TestCase
         config(['stardust.tick.secret' => 'correct-horse']);
         $this->expiredRow();
 
-        for ($i = 0; $i < 3; $i++) {
+        // One job per call, so more calls than there are jobs.
+        for ($i = 0; $i < 5; $i++) {
             $this->get('/_system/tick?key=correct-horse')->assertOk();
         }
 
@@ -53,11 +55,23 @@ class DailyJobsTest extends TestCase
         $this->travelTo(now()->setTime(10, 5));
         $this->expiredRow();
 
-        for ($i = 0; $i < 3; $i++) {
+        for ($i = 0; $i < 5; $i++) {
             $this->artisan('schedule:run')->assertSuccessful();
         }
 
         $this->assertSame(0, Activity::withoutGlobalScopes()->count());
+    }
+
+    public function test_old_tick_runs_are_pruned(): void
+    {
+        foreach ([31, 29] as $age) {
+            TickRun::create(['trigger' => 'cron', 'started_at' => now()->subDays($age), 'finished_at' => now()->subDays($age)]);
+        }
+
+        while (app(DailyJobs::class)->runNext() !== null) {
+        }
+
+        $this->assertSame([29], TickRun::all()->map(fn (TickRun $run) => (int) $run->started_at->diffInDays(now()))->all());
     }
 
     public function test_a_job_runs_once_a_day_and_not_while_paused(): void
