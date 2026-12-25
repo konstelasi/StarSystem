@@ -39,7 +39,7 @@ class EntryPublishTest extends TestCase
         $box = (string) Str::uuid();
         $result = $this->manager()->createModel(new ModelSchema('posts', 'Posts', fields: [
             new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
-            new FieldSpec($box, 'live', 'Live', 'checkbox'),
+            new FieldSpec($box, 'live', 'Live', 'checkbox', filterable: true),
         ]));
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
         $model = $result->model;

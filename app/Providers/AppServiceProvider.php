@@ -2,10 +2,15 @@
 
 namespace App\Providers;
 
+use App\Mail\StoredMailSettings;
+use App\Models\User;
+use App\Security\SignOutEverywhere;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -17,6 +22,11 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentSite::class);
+
+        // Settings saved on the Mail page go in before the first mailer is
+        // built, whether a request or the scheduled run asks for it.
+        $this->app->singleton(StoredMailSettings::class);
+        $this->app->resolving('mail.manager', fn () => $this->app->make(StoredMailSettings::class)->apply());
     }
 
     /**
@@ -25,6 +35,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // A session remembers the account's count it began under, so signing
+        // out everywhere works with any session driver.
+        Event::listen(Login::class, function (Login $event) {
+            if ($event->user instanceof User && request()->hasSession()) {
+                request()->session()->put(SignOutEverywhere::SESSION_KEY, (int) $event->user->session_epoch);
+            }
+        });
     }
 
     /**

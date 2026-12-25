@@ -8,9 +8,11 @@ import {
     FileInput,
     FileText,
     Globe,
+    History,
     Images,
     KeyRound,
     LayoutGrid,
+    Mail,
     Puzzle,
     ScrollText,
     ShieldCheck,
@@ -33,7 +35,15 @@ import {
 import { useAbilities } from '@/composables/useAbilities';
 import { mergeModulePages } from '@/lib/modulePages';
 import { dashboard } from '@/routes';
-import { activity, files, health, updates } from '@/routes/admin';
+import {
+    accounts,
+    activity,
+    files,
+    health,
+    installLog,
+    mail,
+    updates,
+} from '@/routes/admin';
 import { show as aiHelp } from '@/routes/admin/ai';
 import { index as imports } from '@/routes/admin/import';
 import { index as keys } from '@/routes/admin/keys';
@@ -177,6 +187,24 @@ const groups = computed<NavGroup[]>(() => {
                     href: aiHelp(),
                     icon: Sparkles,
                     ability: 'ai.manage',
+                },
+                {
+                    title: 'Install log',
+                    href: installLog(),
+                    icon: History,
+                    ownerOnly: true,
+                },
+                {
+                    title: 'Accounts',
+                    href: accounts(),
+                    icon: KeyRound,
+                    ownerOnly: true,
+                },
+                {
+                    title: 'Mail',
+                    href: mail(),
+                    icon: Mail,
+                    ownerOnly: true,
                 },
                 {
                     title: 'Updates',

@@ -1,21 +1,27 @@
 <?php
 
 use App\Access\Ability;
+use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\HealthController;
+use App\Http\Controllers\Admin\InstallLogController;
 use App\Http\Controllers\Admin\InviteController;
+use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
 use App\Http\Controllers\Admin\PublicAccessController;
+use App\Http\Controllers\Admin\ReleaseNoticeController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
+use App\Http\Controllers\Admin\TickSecretController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserBulkController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserSessionController;
 use App\Http\Controllers\Admin\UserSuspensionController;
+use App\Http\Controllers\Auth\OwnerRecoveryController;
 use App\Http\Controllers\InvitationController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
@@ -27,10 +33,23 @@ Route::middleware('throttle:20,1')->group(function () {
     Route::post('invitations/{token}', [InvitationController::class, 'accept'])->name('invitations.accept');
 });
 
+// A locked-out install owner's way back, so it needs no sign-in. See the
+// controller for what stands in for one.
+Route::controller(OwnerRecoveryController::class)->prefix('owner-recovery')->name('owner-recovery')->group(function () {
+    Route::get('/', 'show')->middleware('throttle:30,1,owner-recovery-page');
+
+    Route::middleware('throttle:10,1,owner-recovery')->group(function () {
+        Route::post('check', 'check')->name('.check');
+        Route::post('/', 'store')->name('.store');
+    });
+});
+
 Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
+
+    Route::post('admin/health/tick-secret', TickSecretController::class)->middleware(['can:manage-install', RequirePassword::class, 'throttle:6,1'])->name('admin.health.tick-secret');
 
     Route::get('admin/activity', ActivityController::class)->middleware('can:'.Ability::ACTIVITY_VIEW)->name('admin.activity');
 
@@ -102,6 +121,32 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
             Route::delete('{key}', 'revoke')->middleware('can:'.Ability::KEYS_REVOKE)->name('revoke')->whereNumber('key');
         });
 
+    // One mail server serves every site, so it is the install owner's.
+    Route::controller(MailController::class)
+        ->prefix('admin/mail')
+        ->name('admin.mail')
+        ->middleware(['can:manage-install', RequirePassword::class])
+        ->group(function () {
+            Route::get('/', 'edit');
+            Route::put('/', 'update')->name('.update');
+            Route::delete('/', 'destroy')->name('.destroy');
+            Route::post('test', 'test')->middleware('throttle:6,1')->name('.test');
+        });
+
+    Route::get('admin/install-log', InstallLogController::class)->middleware('can:manage-install')->name('admin.install-log');
+
+    // Help for someone who can't get in. It reaches the account on every
+    // site, so it is the install owner's alone.
+    Route::controller(AccountController::class)
+        ->prefix('admin/accounts')
+        ->name('admin.accounts')
+        ->middleware(['can:manage-install', RequirePassword::class])
+        ->group(function () {
+            Route::get('/', 'index');
+            Route::post('{account}/reset-link', 'resetLink')->middleware('throttle:6,1')->name('.reset-link')->whereNumber('account');
+            Route::delete('{account}/two-factor', 'removeTwoFactor')->middleware('throttle:6,1')->name('.two-factor')->whereNumber('account');
+        });
+
     // Updating replaces the program's files for every site, so it belongs to
     // the install owner alone.
     Route::controller(UpdateController::class)->prefix('admin/updates')->name('admin.updates')->middleware('can:manage-updates')->group(function () {
@@ -111,6 +156,7 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
         });
 
         Route::post('check', 'check')->name('.check');
+        Route::get('notice', ReleaseNoticeController::class)->name('.notice');
         Route::post('step', 'step')->name('.step');
         Route::post('retry', 'retry')->name('.retry');
     });

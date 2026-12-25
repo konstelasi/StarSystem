@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
+use App\PublicAccess\PublishRule;
 use App\Schema\SchemaManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -170,7 +171,7 @@ class ImportController extends Controller
      * Takes the choices, makes the models asked for and sets the import
      * going. Everything is checked before the first model is made.
      */
-    public function start(Request $request, WordPressImport $import, ModelPlanner $planner, SchemaManager $schema): RedirectResponse
+    public function start(Request $request, WordPressImport $import, ModelPlanner $planner, SchemaManager $schema, PublishRule $publishing): RedirectResponse
     {
         abort_unless($import->status === WordPressImport::READY, 409);
 
@@ -202,6 +203,13 @@ class ImportController extends Controller
 
                 if ($model === null || ! Gate::allows(Ability::ENTRIES_CREATE, $model)) {
                     $this->refuse('You can\'t add entries to the model picked for '.$type.'.');
+                }
+
+                // Where all is public and there is no box to leave unticked.
+                $public = $publishing->problems($model, [], null, $request->user())['publish'][0] ?? null;
+
+                if ($public !== null) {
+                    $this->refuse($public);
                 }
 
                 $mapping = array_filter($choice['mapping'] ?? [], is_string(...));
