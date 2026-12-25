@@ -218,7 +218,7 @@ class OwnEntriesAbilitiesTest extends TestCase
         $rows = collect($this->entryRows($this->memberAs(Role::ADMINISTRATOR)))->keyBy('key');
 
         $this->assertSame(
-            ['entries.view', 'entries.create', 'entries.update', 'entries.trash', 'entries.restore', 'entries.delete'],
+            ['entries.view', 'entries.create', 'entries.update', 'entries.trash', 'entries.restore', 'entries.delete', 'entries.publish'],
             $rows->keys()->all(),
         );
         $this->assertSame(['key' => 'entries.update_own', 'label' => 'Edit entries they created', 'held' => true], $rows['entries.update']['own']);
