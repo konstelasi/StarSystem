@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Activity\ActivityAction;
 use App\Activity\InstallLog;
-use App\Hooks\Hook;
 use App\Http\Controllers\Controller;
 use App\Modules\ModuleException;
 use App\Modules\ModuleManager;
@@ -32,9 +31,6 @@ class ModuleController extends Controller
             'modules' => $this->modules->overview(),
             'safeMode' => $safeMode->reason(),
             'coreVersion' => $this->modules->coreVersion(),
-            'hookSlots' => [
-                'backend.view:modules:index' => Hook::viewSlot('backend.view:modules:index'),
-            ],
         ]);
     }
 

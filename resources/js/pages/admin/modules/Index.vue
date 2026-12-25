@@ -2,7 +2,6 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { AlertTriangle, Puzzle, Upload } from '@lucide/vue';
 import ModuleController from '@/actions/App/Http/Controllers/Admin/ModuleController';
-import HookSlot from '@/components/HookSlot.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -98,8 +97,6 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                 </p>
             </AlertDescription>
         </Alert>
-
-        <HookSlot name="backend.view:modules:index" />
 
         <Card v-if="modules.length === 0">
             <CardHeader class="items-center text-center">

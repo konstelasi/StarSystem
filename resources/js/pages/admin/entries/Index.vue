@@ -12,6 +12,7 @@ import { computed, ref, watch } from 'vue';
 import DeleteEntryDialog from '@/components/entries/DeleteEntryDialog.vue';
 import EntryBulkBar from '@/components/entries/EntryBulkBar.vue';
 import EntryListFilters from '@/components/entries/EntryListFilters.vue';
+import HookSlot from '@/components/HookSlot.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SortButton from '@/components/SortButton.vue';
@@ -328,6 +329,7 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
             :may-delete="ticked.some((entry) => entry.can.delete)"
             @clear="selected = []"
         />
+        <HookSlot name="entry_list" />
 
         <Card v-if="!hasFields && !inTrash">
             <CardHeader class="items-center text-center">
