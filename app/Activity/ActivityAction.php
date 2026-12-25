@@ -77,6 +77,12 @@ final class ActivityAction
 
     public const AI_APP_RENEWED = 'ai_app.renewed';
 
+    public const WEBHOOK_ADDED = 'webhook.added';
+
+    public const WEBHOOK_SWITCHED = 'webhook.switched';
+
+    public const WEBHOOK_DELETED = 'webhook.deleted';
+
     public const SITE_UPDATED = 'site.updated';
 
     public const MODEL_CREATED = 'model.created';
@@ -218,6 +224,11 @@ final class ActivityAction
                 self::KEY_UPDATED => 'Changed an API key',
                 self::KEY_ROTATED => 'Gave an API key a new secret',
                 self::KEY_REVOKED => 'Revoked an API key',
+            ],
+            'Webhooks' => [
+                self::WEBHOOK_ADDED => 'Added a webhook',
+                self::WEBHOOK_SWITCHED => 'Switched a webhook on or off',
+                self::WEBHOOK_DELETED => 'Deleted a webhook',
             ],
             'AI apps' => [
                 self::AI_APPS_SWITCHED_ON => 'Let AI apps connect to the site',
