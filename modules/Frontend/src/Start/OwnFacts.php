@@ -18,6 +18,9 @@ final class OwnFacts
     /** What the visitor check reads as a gap still to fill. */
     private const GAP = '~\[\s*(?:your|insert|add|nama|isi|masukkan)(?!\p{L})~iu';
 
+    /** Digits with single separators between them, such as a phone number or a price. */
+    private const RUN = '~\d+(?:[.,:/ -]\d+)*~';
+
     public function __construct(private readonly CurrentSite $site) {}
 
     /**
@@ -34,8 +37,18 @@ final class OwnFacts
         $text = (string) preg_replace_callback('~(?:https?://|www\.)[^\s<>"\[\]]*[^\s<>"\[\].,;:!?)\']~iu', fn (array $found) => $written($found, $words['web']), $text);
         $known = array_flip($this->figures($said));
 
+        // A long number can be grouped another way than the person did. Seven
+        // digits at least, so a price or a year can't match by accident.
+        $joined = fn (string $run): string => ltrim((string) preg_replace('~\D~', '', $run), '0');
+        preg_match_all(self::RUN, $said, $runs);
+        $whole = array_flip(array_filter(array_map($joined, $runs[0]), fn (string $run) => strlen($run) >= 7));
+
         // A whole run such as a phone number goes at once.
-        return (string) preg_replace_callback('~\d+(?:[.,:/ -]\d+)*~', function (array $found) use ($known, $words) {
+        return (string) preg_replace_callback(self::RUN, function (array $found) use ($known, $whole, $joined, $words) {
+            if (isset($whole[$joined($found[0])])) {
+                return $found[0];
+            }
+
             foreach ($this->figures($found[0]) as $figure) {
                 if (! isset($known[$figure])) {
                     return $words['number'];

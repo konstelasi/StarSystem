@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Modules\Frontend\Start\OwnFacts;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\FakesAiProvider;
 use Tests\Concerns\UsesStarDust;
@@ -176,6 +177,15 @@ class StartPagesTest extends TestCase
         $this->assertFalse($written['gaps']);
         $this->write('Home', home: true)->assertUnprocessable()
             ->assertExactJson(['message' => 'Every part of the answer needed a figure or an address you did not give. Add it to the description, or write the home page yourself.']);
+    }
+
+    public function test_a_number_the_person_gave_stays_however_it_is_grouped()
+    {
+        $facts = app(OwnFacts::class);
+
+        $this->assertSame('Call 081234567890.', $facts->keep('Call 081234567890.', 'call 0812-3456-7890'));
+        $this->assertSame('Call 0812-3456-7890.', $facts->keep('Call 0812-3456-7890.', 'call 081234567890'));
+        $this->assertSame('Call [Add a number].', $facts->keep('Call 0812-3456-7891.', 'call 081234567890'));
     }
 
     public function test_a_saved_page_is_a_draft_and_only_untouched_ones_are_filled()
