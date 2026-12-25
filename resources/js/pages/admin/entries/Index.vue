@@ -3,6 +3,7 @@ import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Blocks,
+    Copy,
     FileText,
     PlusCircle,
     RotateCcw,
@@ -562,27 +563,49 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                                     :name="entryName(entry)"
                                 />
                             </template>
-                            <Button
-                                v-else-if="entry.can.trash"
-                                variant="ghost"
-                                size="sm"
-                                :disabled="busy === entry.id"
-                                :aria-label="`Move ${rowName(entry)} to the trash`"
-                                @click="
-                                    post(
-                                        moveToTrash({
-                                            model: model.id,
-                                            entry: entry.id,
-                                        }).url,
-                                        entry.id,
-                                    )
-                                "
-                            >
-                                <Trash2 />
-                                <span class="max-sm:sr-only"
-                                    >Move to trash</span
+                            <template v-else>
+                                <Button
+                                    v-if="can('entries.create', model.id)"
+                                    variant="ghost"
+                                    size="sm"
+                                    as-child
                                 >
-                            </Button>
+                                    <Link
+                                        :href="
+                                            create(model.id, {
+                                                query: { copy: entry.id },
+                                            })
+                                        "
+                                        :aria-label="`Make a copy of ${rowName(entry)}`"
+                                    >
+                                        <Copy />
+                                        <span class="max-sm:sr-only"
+                                            >Make a copy</span
+                                        >
+                                    </Link>
+                                </Button>
+                                <Button
+                                    v-if="entry.can.trash"
+                                    variant="ghost"
+                                    size="sm"
+                                    :disabled="busy === entry.id"
+                                    :aria-label="`Move ${rowName(entry)} to the trash`"
+                                    @click="
+                                        post(
+                                            moveToTrash({
+                                                model: model.id,
+                                                entry: entry.id,
+                                            }).url,
+                                            entry.id,
+                                        )
+                                    "
+                                >
+                                    <Trash2 />
+                                    <span class="max-sm:sr-only"
+                                        >Move to trash</span
+                                    >
+                                </Button>
+                            </template>
                         </td>
                     </tr>
                 </tbody>

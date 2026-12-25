@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { AlertTriangle, Save } from '@lucide/vue';
+import { AlertTriangle, Copy, Save } from '@lucide/vue';
 import { computed } from 'vue';
 import { provideWritingHelp } from '@/components/ai/writingHelpContext';
 import EntryConflict from '@/components/entries/EntryConflict.vue';
@@ -17,7 +17,7 @@ import { useAbilities } from '@/composables/useAbilities';
 import { useEntryForm } from '@/composables/useEntryForm';
 import type { EntryNames } from '@/lib/entryDiff';
 import { builder, index as models } from '@/routes/admin/models';
-import { edit, index, update } from '@/routes/admin/models/entries';
+import { create, edit, index, update } from '@/routes/admin/models/entries';
 import type { BlockTypeJson, LinkLabel, ModelSchemaJson } from '@/types/schema';
 
 const props = defineProps<{
@@ -162,6 +162,18 @@ const saveState = computed(() => {
                 >
                     {{ entry.state === 'published' ? 'Published' : 'Draft' }}
                 </Badge>
+                <Button
+                    v-if="can('entries.create', model.id)"
+                    variant="outline"
+                    as-child
+                >
+                    <Link
+                        :href="create(model.id, { query: { copy: entry.id } })"
+                    >
+                        <Copy />
+                        Make a copy
+                    </Link>
+                </Button>
                 <EntryHistory
                     :model-id="model.id"
                     :entry-id="entry.id"
