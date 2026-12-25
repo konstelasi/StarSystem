@@ -29,6 +29,15 @@ abstract class BlockType implements BringsBlocks
     }
 
     /**
+     * Whether AI help may propose a block of this type. Answer false when its
+     * texts are settings and not words for the page.
+     */
+    public function suggested(): bool
+    {
+        return true;
+    }
+
+    /**
      * The absolute path of the plain template a module ships, used when the
      * site's theme has none of its own. Null for none.
      */

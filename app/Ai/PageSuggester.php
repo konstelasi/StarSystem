@@ -74,8 +74,8 @@ class PageSuggester
     }
 
     /**
-     * The types that may be added to this field on this site and have a text
-     * to write.
+     * The types that may be added to this field on this site, may be proposed
+     * and have a text to write.
      *
      * @return array<string, BlockType>
      */
@@ -85,7 +85,7 @@ class PageSuggester
 
         return array_filter(
             $this->types->offered($this->site->get()),
-            fn (BlockType $type) => ($allowed === [] || in_array($type->key(), $allowed, true)) && $this->texts($type) !== [],
+            fn (BlockType $type) => $type->suggested() && ($allowed === [] || in_array($type->key(), $allowed, true)) && $this->texts($type) !== [],
         );
     }
 
@@ -118,6 +118,7 @@ class PageSuggester
                 'label' => $value->label,
                 'required' => $value->required,
                 'html' => $value->type === 'rich_text',
+                'max_length' => $this->maxLength($value),
             ], $this->texts($type))),
         ];
     }
@@ -157,13 +158,25 @@ class PageSuggester
         return $data === [] ? null : ['type' => $type->key(), 'data' => $data];
     }
 
+    /**
+     * Cut to the length the value allows, or the save would be refused.
+     */
     private function text(BlockField $value, string $text, string $request): string
     {
+        $max = $this->maxLength($value);
+
         return match ($value->type) {
             'rich_text' => $this->html($text, $request),
-            'text' => trim(mb_substr(Str::squish($text), 0, self::LONGEST_LINE)),
-            default => trim($text),
+            'text' => trim(mb_substr(Str::squish($text), 0, min(self::LONGEST_LINE, $max ?? self::LONGEST_LINE))),
+            default => trim(mb_substr(trim($text), 0, $max)),
         };
+    }
+
+    private function maxLength(BlockField $value): ?int
+    {
+        $max = $value->settings['max_length'] ?? null;
+
+        return is_numeric($max) ? (int) $max : null;
     }
 
     /**
@@ -218,7 +231,7 @@ class PageSuggester
         return 'You propose the blocks of one empty page in a content management system. "request" says in the person\'s own words what the page is about. '
             .'"blocks" lists the types of block there are, each with the texts it holds. Propose 3 to 8 blocks in a sensible order, and write their texts in the language of the request. '
             .'State no fact, name, number or quote that isn\'t in the request. Leave a text empty when only the person can say it. Use plain words. '
-            .'Use only the listed types and values. A value marked "html" is HTML, with only '.WritingHelp::HTML_ELEMENTS.', and with links only to addresses written in the request. '
+            .'Use only the listed types and values. A value with a "max_length" holds at most that many characters. A value marked "html" is HTML, with only '.WritingHelp::HTML_ELEMENTS.', and with links only to addresses written in the request. '
             .'Every other text is plain, with no Markdown and no HTML.';
     }
 

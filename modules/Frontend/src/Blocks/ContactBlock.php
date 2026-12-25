@@ -43,6 +43,12 @@ final class ContactBlock extends BlockType implements AddsValues
         ];
     }
 
+    // It shows on one chosen page only, so AI help leaves it to the person.
+    public function suggested(): bool
+    {
+        return false;
+    }
+
     public function template(): string
     {
         return dirname(__DIR__, 2).'/views/blocks/frontend/contact.blade.php';

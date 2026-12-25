@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
+use Illuminate\View\ViewException;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\PageRenderer;
@@ -112,6 +113,39 @@ class ThemeBlocksTest extends TestCase
         $this->assertNull(Module::where('slug', 'frontend')->sole()->last_error);
     }
 
+    public function test_a_theme_template_that_fails_costs_the_page_that_block_only()
+    {
+        $files = new Filesystem;
+        $files->ensureDirectoryExists("{$this->root}/market/views/partials");
+        $files->put("{$this->root}/market/views/partials/price.blade.php", '<p>Per loaf</p>');
+        $files->put("{$this->root}/market/views/blocks/price_table.blade.php", "@include('theme::partials.price')");
+        $files->put("{$this->root}/market/views/blocks/text.blade.php", '{{ $missing }}');
+        $price = ['id' => 'aaaaaaaa', 'type' => 'frontend.market.price_table', 'data' => ['title' => 'Bread']];
+        $text = ['id' => 'bbbbbbbb', 'type' => 'text', 'data' => ['body' => '<p>Come in.</p>']];
+        $note = fn () => (string) Module::where('slug', 'frontend')->sole()->last_error;
+
+        // The theme in use is at fault for its own template, and no module is.
+        $this->site->theme = 'market';
+        $html = $this->page([$price, $text], preview: true);
+        $this->assertStringContainsString('Per loaf', $html);
+        $this->assertStringContainsString('This block (Text) could not be shown. The reason is in the log.', $html);
+        $this->assertSame('', $note());
+
+        // The block of the former theme looks for a part the new one lacks.
+        $this->site->theme = 'default';
+        $html = $this->page([$price, $text]);
+        $this->assertStringContainsString('Come in.', $html);
+        $this->assertStringNotContainsString('price_table', $html);
+        $this->assertStringContainsString('</html>', $html);
+        $this->assertStringStartsWith('Its block type frontend.market.price_table could not be drawn: ', $note());
+
+        // Outside a block, a mistake in the theme fails the page.
+        $files->put("{$this->root}/market/views/entry-pages.blade.php", '{{ $missing }}');
+        $this->site->theme = 'market';
+        $this->expectException(ViewException::class);
+        $this->page([$text]);
+    }
+
     /**
      * @param  list<array<string, mixed>>  $blocks
      * @return list<string>
@@ -124,7 +158,7 @@ class ThemeBlocksTest extends TestCase
     /**
      * @param  list<array<string, mixed>>  $blocks
      */
-    private function page(array $blocks): string
+    private function page(array $blocks, bool $preview = false): string
     {
         $fields = collect([['slug', 'text'], ['title', 'text'], ['content', 'blocks']])->map(fn (array $field) => (new SchemaField)->forceFill([
             'id' => (string) Str::uuid(), 'key' => $field[0], 'label' => ucfirst($field[0]), 'type' => $field[1], 'settings' => [],
@@ -133,6 +167,6 @@ class ThemeBlocksTest extends TestCase
         $route = new FrontendRoute(7, '', $fields[0]->id, $fields[1]->id, false, null, 'Pages');
         $entry = new Entry(1, 1, 1, ['slug' => 'about', 'title' => 'Welcome', 'content' => $blocks], CarbonImmutable::parse('2026-10-22'), null);
 
-        return app(PageRenderer::class)->html(new FrontendMatch(FrontendMatch::ENTRY, $route, $model, $entry, routes: [$route]));
+        return app(PageRenderer::class)->html(new FrontendMatch(FrontendMatch::ENTRY, $route, $model, $entry, routes: [$route]), preview: $preview);
     }
 }

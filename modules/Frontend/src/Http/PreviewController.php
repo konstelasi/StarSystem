@@ -33,7 +33,7 @@ class PreviewController extends Controller
         $public = $this->pages->liveAddress($match) !== null;
 
         // A form on a page visitors can't see would send to nowhere.
-        $page = $this->renderer->html($match, closed: ! $public);
+        $page = $this->renderer->html($match, closed: ! $public, preview: true);
 
         if ($request->query('beside') !== '1') {
             $page = $this->underBar($page, $this->bar($public));

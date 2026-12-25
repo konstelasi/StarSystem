@@ -13,8 +13,10 @@ use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Modules\Frontend\ThemeManager;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
 use Tests\Concerns\WithWebsiteModule;
@@ -46,6 +48,9 @@ class DraftPreviewTest extends TestCase
 
     public function test_an_entry_is_previewed_by_whoever_may_view_it_and_by_nobody_else()
     {
+        $this->useThemeWithABrokenTextBlock();
+        $blocks = [['id' => 'aaaaaaaa', 'type' => 'text', 'data' => ['body' => '<p>Hello.</p>']]];
+        $broken = 'This block (Text) could not be shown.';
         $entries = app(EntryManager::class);
         $pages = $this->model('pages');
         $posts = $this->model('posts');
@@ -54,9 +59,9 @@ class DraftPreviewTest extends TestCase
         $home = $entries->create($pages, ['slug' => 'home', 'title' => 'Welcome', 'published' => 0]);
         $draft = $entries->create($pages, [
             'slug' => 'soon', 'title' => 'Opening soon', 'published' => 0,
-            'body' => '<p>We open in May.</p><script>alert(1)</script>',
+            'body' => '<p>We open in May.</p><script>alert(1)</script>', 'content' => $blocks,
         ]);
-        $about = $entries->create($pages, ['slug' => 'about', 'title' => 'About', 'published' => 1]);
+        $about = $entries->create($pages, ['slug' => 'about', 'title' => 'About', 'published' => 1, 'content' => $blocks]);
         $gone = $entries->create($pages, ['slug' => 'gone', 'title' => 'Gone', 'published' => 0]);
         $note = $entries->create($notes, ['slug' => 'note', 'title' => 'Note', 'published' => 0]);
         $this->drain();
@@ -80,6 +85,7 @@ class DraftPreviewTest extends TestCase
             ->assertSee('Opening soon')
             ->assertSee('We open in May.')
             ->assertSee(self::BAR)
+            ->assertSee($broken)
             ->assertDontSee('alert(1)', false)
             ->assertHeader('X-Robots-Tag', 'noindex')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
@@ -94,6 +100,7 @@ class DraftPreviewTest extends TestCase
         $beside = $this->get($preview($pages, $draft).'?beside=1')->assertOk()
             ->assertSee('Opening soon')
             ->assertDontSee(self::BAR)
+            ->assertSee($broken)
             ->assertHeader('X-Robots-Tag', 'noindex')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
 
@@ -101,6 +108,9 @@ class DraftPreviewTest extends TestCase
 
         // The ordinary address answers this person as it answers everyone.
         $this->get($origin.'/soon')->assertNotFound();
+
+        // A visitor only misses the block.
+        $this->get($origin.'/about')->assertOk()->assertSee('About')->assertDontSee($broken);
 
         // The home page has its own template and no heading from the entry template.
         $this->get($preview($pages, $home))->assertOk()->assertSee('Welcome')->assertSee(self::BAR);
@@ -123,6 +133,17 @@ class DraftPreviewTest extends TestCase
         $this->actingAs(User::factory()->installOwner()->create())
             ->get('http://'.$other->domains[0].route('frontend.preview', ['model' => $pages, 'entry' => $draft], absolute: false))
             ->assertNotFound();
+    }
+
+    private function useThemeWithABrokenTextBlock(): void
+    {
+        $files = new Filesystem;
+        $root = sys_get_temp_dir().'/draft-preview-'.uniqid();
+        $files->copyDirectory(base_path('themes/default'), "{$root}/default");
+        $files->ensureDirectoryExists("{$root}/default/views/blocks");
+        $files->put("{$root}/default/views/blocks/text.blade.php", '{{ $missing }}');
+        $this->app->instance(ThemeManager::class, new ThemeManager($root, 'default'));
+        $this->beforeApplicationDestroyed(fn () => $files->deleteDirectory($root));
     }
 
     private function member(Role $role): User
@@ -163,6 +184,7 @@ class DraftPreviewTest extends TestCase
             new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', required: true, filterable: true),
             new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
             new FieldSpec((string) Str::uuid(), 'body', 'Body', 'rich_text'),
+            new FieldSpec((string) Str::uuid(), 'content', 'Content', 'blocks'),
             new FieldSpec((string) Str::uuid(), 'published', 'Published', 'checkbox', filterable: true),
         ]))->model;
     }

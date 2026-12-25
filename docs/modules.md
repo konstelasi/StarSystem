@@ -384,7 +384,7 @@ $this->app->make(BlockTypes::class)->add('notes.opening_hours', OpeningHoursBloc
 <p class="multiline">{{ $block->text('hours') }}</p>
 ```
 
-A value has one of the types `text`, `textarea`, `rich_text`, `url`, `number`, `select`, `checkbox` and `file`, with the settings a field of that type takes. A theme can draw the block its own way in `views/blocks/notes/opening_hours.blade.php`, since a dot in the key is a folder there. `offered(Site $site)` can answer false to keep the type off the list of blocks an editor of that site may add. A type that throws, or whose key doesn't start with your slug, is left out, and the Modules page shows why. Turning your module off keeps the blocks already made, which visitors no longer see until it is on again.
+A value has one of the types `text`, `textarea`, `rich_text`, `url`, `number`, `select`, `checkbox` and `file`, with the settings a field of that type takes. A theme can draw the block its own way in `views/blocks/notes/opening_hours.blade.php`, since a dot in the key is a folder there. `offered(Site $site)` can answer false to keep the type off the list of blocks an editor of that site may add, and `suggested()` can answer false to keep AI help from proposing it, for a type whose texts are settings rather than words for the page. A type that throws, or whose key doesn't start with your slug, is left out, and the Modules page shows why. Turning your module off keeps the blocks already made, which visitors no longer see until it is on again. A block whose template fails is left out of its page, which stays up, and the Modules page shows why.
 
 ## Keep records of your own
 

@@ -52,6 +52,12 @@ class SuggestBlocksTest extends TestCase
         return $this->actingAs($user);
     }
 
+    private function add(string $key, BlockType $type): void
+    {
+        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop', ['block_type']), fn () => app(BlockTypes::class)->add($key, $type));
+        $this->app->forgetInstance(BlockTypeRegistry::class);
+    }
+
     /**
      * @param  array<string, mixed>  $settings
      */
@@ -129,7 +135,7 @@ class SuggestBlocksTest extends TestCase
         $this->assertSame(['Pages', 'Content', self::REQUEST], [$data['model'], $data['field'], $data['request']]);
         $this->assertSame(['hero', 'text', 'picture', 'picture_text', 'gallery', 'quote', 'question'], array_column($data['blocks'], 'type'));
         $this->assertSame(['title', 'text', 'button_text'], array_column($data['blocks'][0]['values'], 'value'));
-        $this->assertSame([['value' => 'body', 'label' => 'Text', 'required' => true, 'html' => true]], $data['blocks'][1]['values']);
+        $this->assertSame([['value' => 'body', 'label' => 'Text', 'required' => true, 'html' => true, 'max_length' => null]], $data['blocks'][1]['values']);
     }
 
     public function test_only_types_the_field_allows_are_asked_for_and_taken()
@@ -151,7 +157,7 @@ class SuggestBlocksTest extends TestCase
 
     public function test_a_type_this_site_is_not_offered_is_neither_asked_for_nor_taken()
     {
-        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop', ['block_type']), fn () => app(BlockTypes::class)->add('shop.offer', new class extends BlockType
+        $this->add('shop.offer', new class extends BlockType
         {
             public function key(): string
             {
@@ -182,8 +188,7 @@ class SuggestBlocksTest extends TestCase
             {
                 return false;
             }
-        }));
-        $this->app->forgetInstance(BlockTypeRegistry::class);
+        });
         $this->answers([
             $this->block('shop.offer', ['name' => 'Bread']),
             $this->block('text', ['body' => '<p>Bread.</p>']),
@@ -195,6 +200,82 @@ class SuggestBlocksTest extends TestCase
 
         $data = json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true);
         $this->assertNotContains('shop.offer', array_column($data['blocks'], 'type'));
+    }
+
+    public function test_settings_are_not_proposed_and_texts_keep_to_their_length()
+    {
+        $this->add('shop.finder', new class extends BlockType
+        {
+            public function key(): string
+            {
+                return 'shop.finder';
+            }
+
+            public function label(): string
+            {
+                return 'Finder';
+            }
+
+            public function description(): string
+            {
+                return 'Looks up one of your lists.';
+            }
+
+            public function icon(): string
+            {
+                return 'blocks';
+            }
+
+            public function fields(): array
+            {
+                return [new BlockField('list', 'Which list', 'text')];
+            }
+
+            public function suggested(): bool
+            {
+                return false;
+            }
+        });
+        $this->add('shop.short', new class extends BlockType
+        {
+            public function key(): string
+            {
+                return 'shop.short';
+            }
+
+            public function label(): string
+            {
+                return 'Short';
+            }
+
+            public function description(): string
+            {
+                return 'A few words.';
+            }
+
+            public function icon(): string
+            {
+                return 'blocks';
+            }
+
+            public function fields(): array
+            {
+                return [new BlockField('title', 'Title', 'text', settings: ['max_length' => 10])];
+            }
+        });
+        $this->answers([
+            $this->block('shop.finder', ['list' => 'Latest news']),
+            $this->block('shop.short', ['title' => 'Fresh bread every morning']),
+        ]);
+
+        $this->ask($this->field())->assertOk()->assertExactJson(['blocks' => [
+            ['type' => 'shop.short', 'data' => ['title' => 'Fresh brea']],
+        ]]);
+
+        $data = json_decode($this->sentToAi()['messages'][0]['content'][0]['text'], true);
+        $sent = array_column($data['blocks'], 'values', 'type');
+        $this->assertArrayNotHasKey('shop.finder', $sent);
+        $this->assertSame(10, $sent['shop.short'][0]['max_length']);
     }
 
     public function test_html_loses_pictures_scripts_and_links_the_request_does_not_name()

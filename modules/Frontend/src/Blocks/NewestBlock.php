@@ -46,6 +46,12 @@ final class NewestBlock extends BlockType implements AddsValues
         ];
     }
 
+    // Its list is an address to look up, which AI help would make up.
+    public function suggested(): bool
+    {
+        return false;
+    }
+
     public function template(): string
     {
         return dirname(__DIR__, 2).'/views/blocks/newest.blade.php';
