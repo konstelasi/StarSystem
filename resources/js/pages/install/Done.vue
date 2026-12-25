@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { Check, Copy } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import InstallLayout from '@/layouts/InstallLayout.vue';
 
 defineOptions({ layout: InstallLayout });
 
-defineProps<{
+const props = defineProps<{
     cron: string;
     tickUrl: string;
     loginUrl: string;
@@ -15,6 +15,10 @@ defineProps<{
 }>();
 
 const copied = ref<string | null>(null);
+
+// Hosting panels mostly ask for the time and the command in separate boxes,
+// where the five stars of a cron line would be an error.
+const command = computed(() => props.cron.replace(/^(\S+\s+){5}/, ''));
 
 const copy = async (key: string, text: string) => {
     try {
@@ -36,36 +40,44 @@ const copy = async (key: string, text: string) => {
                 StarSystem is installed
             </h1>
             <p class="text-sm text-muted-foreground">
-                One last thing: StarSystem does some of its work in the
-                background, such as making new fields searchable and finishing
-                imports. Your host needs to start that work once a minute.
+                One last thing. StarSystem does some work between visits, such
+                as getting new fields ready for filtering, finishing imports and
+                clearing out old trash. This is called background work, and your
+                host has to start it once a minute.
             </p>
         </header>
 
         <section class="grid gap-2 text-sm">
             <h2 class="font-medium">Add a cron job (recommended)</h2>
             <p class="text-muted-foreground">
-                In your hosting control panel, open "Cron Jobs", choose "Once
-                per minute", and paste this command. If it doesn't run, your
-                host may need the full path to PHP instead of "php", such as
-                "/usr/local/bin/php".
+                In your hosting control panel, open "Cron Jobs" (some call it
+                "Scheduled tasks"). A cron job is a command your host runs on a
+                timer. Choose once per minute, paste this into the command box
+                and save.
             </p>
             <div class="flex items-start gap-2">
                 <code
                     class="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-xs break-all"
                     data-test="cron"
-                    >{{ cron }}</code
+                    >{{ command }}</code
                 >
                 <Button
                     variant="outline"
                     size="icon"
                     :aria-label="copied === 'cron' ? 'Copied' : 'Copy'"
-                    @click="copy('cron', cron)"
+                    @click="copy('cron', command)"
                 >
                     <Check v-if="copied === 'cron'" />
                     <Copy v-else />
                 </Button>
             </div>
+            <p class="text-muted-foreground">
+                If your panel wants the time and the command as one line, put
+                <code>* * * * *</code> and a space in front of it. If the work
+                still doesn't start, your host may need the full path to PHP in
+                place of the word <code>php</code>, such as
+                <code>/usr/local/bin/php</code>.
+            </p>
         </section>
 
         <section class="grid gap-2 text-sm">
@@ -102,8 +114,8 @@ const copy = async (key: string, text: string) => {
         </section>
 
         <p class="text-sm text-muted-foreground">
-            Copy these now: this page isn't shown again. The Health page tells
-            you if background work stops running.
+            This page isn't shown again. The Health page tells you whether
+            background work is running and shows both of these again.
         </p>
 
         <Button as-child class="w-full">

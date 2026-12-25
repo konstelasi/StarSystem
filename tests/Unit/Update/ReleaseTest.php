@@ -24,6 +24,33 @@ class ReleaseTest extends TestCase
         $this->assertSame('2026-01-01T00:00:00Z', $release->publishedAt);
     }
 
+    public function test_a_github_release_download_gives_the_address_of_its_notes(): void
+    {
+        $release = new Release('1.2.3', 'https://github.com/acme/site-tool/releases/download/v1.2.3/starsystem-1.2.3.zip', self::SHA);
+
+        $this->assertSame('https://github.com/acme/site-tool/releases/tag/v1.2.3', $release->notesUrl());
+    }
+
+    #[DataProvider('zipsWithNoNotes')]
+    public function test_another_zip_address_gives_no_notes_address(string $zip): void
+    {
+        $this->assertNull((new Release('1.2.3', $zip, self::SHA))->notesUrl());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function zipsWithNoNotes(): array
+    {
+        return [
+            'another host' => ['https://cdn.example/starsystem-1.2.3.zip'],
+            'a look-alike host' => ['https://github.com.example/a/b/releases/download/v1/x.zip'],
+            'plain http' => ['http://github.com/a/b/releases/download/v1/x.zip'],
+            'not a release download' => ['https://github.com/a/b/archive/v1.zip'],
+            'a query string' => ['https://github.com/a/b/releases/download/v1/x.zip?to=elsewhere'],
+        ];
+    }
+
     public function test_a_relative_zip_url_resolves_against_the_feed(): void
     {
         $release = Release::fromFeed(

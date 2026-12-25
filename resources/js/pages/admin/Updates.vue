@@ -2,6 +2,7 @@
 import { Head, router, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, Circle, RotateCcw } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
+import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,6 +14,8 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { updates } from '@/routes/admin';
 import { check, retry, start, step } from '@/routes/admin/updates';
@@ -38,15 +41,29 @@ type UpdateState = {
     set_aside?: Record<string, string>;
 };
 
+type Incompatible = {
+    kind: 'module' | 'theme';
+    folder: string;
+    name: string;
+    version: string;
+    requires: string;
+    effect: string;
+};
+
 const props = defineProps<{
     current: string;
     latest: {
-        release: { version: string; published_at: string | null } | null;
+        release: {
+            version: string;
+            published_at: string | null;
+            notes_url: string | null;
+        } | null;
         error: string | null;
         warning: string | null;
         checkedAt: string | null;
     };
     available: boolean;
+    incompatible: Incompatible[];
     state: UpdateState | null;
     steps: { update: string[]; rollback: string[] };
 }>();
@@ -74,7 +91,10 @@ const state = ref<UpdateState | null>(props.state);
 const lostContact = ref(false);
 const http = useHttp();
 const page = usePage();
-const startForm = useForm({ version: props.latest.release?.version ?? '' });
+const startForm = useForm({
+    version: props.latest.release?.version ?? '',
+    exported: false,
+});
 const checkForm = useForm({});
 
 const active = computed(
@@ -403,6 +423,16 @@ const updateError = computed(
                         Checked {{ formatTime(latest.checkedAt) }}.
                     </template>
                 </CardDescription>
+                <a
+                    v-if="available && latest.release?.notes_url"
+                    :href="latest.release.notes_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="justify-self-start text-sm underline underline-offset-4"
+                    data-test="release-notes"
+                >
+                    Release notes for {{ latest.release.version }}
+                </a>
             </CardHeader>
             <CardContent class="flex flex-col gap-4">
                 <Alert v-if="latest.warning" data-test="feed-warning">
@@ -410,17 +440,53 @@ const updateError = computed(
                     <AlertTitle>The update feed looks out of date</AlertTitle>
                     <AlertDescription>{{ latest.warning }}</AlertDescription>
                 </Alert>
-                <p v-if="available" class="text-sm text-muted-foreground">
-                    Back up your database before updating. If a step fails,
-                    StarSystem puts the current version's files back by itself.
-                    It doesn't undo changes to the database, so your backup is
-                    the way back if the data itself is wrong.
-                </p>
+                <Alert v-if="incompatible.length" data-test="incompatible">
+                    <AlertTriangle />
+                    <AlertTitle>
+                        Not everything here accepts version
+                        {{ latest.release?.version }}
+                    </AlertTitle>
+                    <AlertDescription>
+                        <ul class="grid gap-3">
+                            <li
+                                v-for="item in incompatible"
+                                :key="`${item.kind}/${item.folder}`"
+                            >
+                                <span class="font-medium text-foreground">
+                                    {{ item.name }} {{ item.version }}
+                                </span>
+                                ({{ item.kind }} in the
+                                {{ item.folder }} folder, accepts
+                                {{ item.requires }}).
+                                {{ item.effect }}
+                            </li>
+                        </ul>
+                    </AlertDescription>
+                </Alert>
+                <template v-if="available">
+                    <p class="text-sm text-muted-foreground">
+                        Export your database from your host's control panel
+                        before updating. If a step fails, StarSystem puts the
+                        current version's files back by itself. An update never
+                        undoes database changes, so that export is the way back
+                        if the data itself is wrong.
+                    </p>
+                    <div class="grid gap-2">
+                        <Label class="flex items-center gap-2 font-normal">
+                            <Checkbox
+                                v-model="startForm.exported"
+                                data-test="database-exported"
+                            />
+                            I exported the database
+                        </Label>
+                        <InputError :message="startForm.errors.exported" />
+                    </div>
+                </template>
                 <div class="flex flex-wrap gap-2">
                     <Button
                         v-if="available && latest.release"
                         data-test="start-update"
-                        :disabled="startForm.processing"
+                        :disabled="!startForm.exported || startForm.processing"
                         @click="startForm.post(start.url())"
                     >
                         <Spinner v-if="startForm.processing" />

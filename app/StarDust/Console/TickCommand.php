@@ -13,7 +13,7 @@ class TickCommand extends Command
         {--advisories : Force the cardinality and spread samples now}
         {--trigger=manual : Recorded on the run: cron, url or manual}';
 
-    protected $description = 'Run one budgeted StarDust tick (shared profile)';
+    protected $description = 'Run one short round of background work (shared profile)';
 
     public function handle(TickRunner $runner): int
     {
@@ -29,19 +29,19 @@ class TickCommand extends Command
         }
 
         if ($run->stop_reason === TickRunner::STOP_PAUSED) {
-            $this->components->warn('Tick skipped: background work is paused while StarSystem updates.');
+            $this->components->warn('Background work skipped, because it is paused while StarSystem updates.');
 
             return self::SUCCESS;
         }
 
         if ($run->error !== null) {
-            $this->components->error("Tick failed: {$run->error}");
+            $this->components->error("Background work failed: {$run->error}");
 
             return self::FAILURE;
         }
 
         $this->components->info(sprintf(
-            'Tick complete: %d round(s) in %.1fs (budget %ds), stopped: %s.',
+            'Background work ran %d round(s) in %.1fs (budget %ds), stopped: %s.',
             $run->rounds,
             $run->elapsed_seconds,
             $run->budget_seconds,

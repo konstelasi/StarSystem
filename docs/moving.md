@@ -36,5 +36,5 @@ Your old host may have added lines of its own to the `.htaccess` files, such as 
 1. Point the domain at the new host. As before, it has to open either the StarSystem folder or its `public` folder.
 2. Make sure PHP can write to `storage` and `bootstrap/cache`.
 3. Sign in. If the domain changed on an install with more than one site, make the new one the main domain under Site settings.
-4. Set up the once-a-minute job again. The **Health** page shows the install owner the new cron line and the secret address, both for where the site now is.
-5. Stay on the Health page for a few minutes and reload it. A recent last tick means the background work runs again.
+4. Set up background work again, which is what StarSystem does between visits, such as finishing imports. Your new host has to start it once a minute. The **Health** page shows the install owner the steps, the command and the secret address, all for where the site now is. Open **How it is started** if the page doesn't show them already.
+5. Stay on the Health page for a few minutes and reload it. Background work runs again when it says **Working**. It may say so at first only because the old host ran it shortly before the move, so look in the list of recent runs for one started after you set it up.

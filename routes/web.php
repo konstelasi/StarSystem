@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\PasswordResetLinkController;
 use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\ReleaseNoticeController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\RunBackgroundWorkController;
 use App\Http\Controllers\Admin\SiteSettingsController;
 use App\Http\Controllers\Admin\TickSecretController;
 use App\Http\Controllers\Admin\TwoFactorRequirementController;
@@ -53,6 +54,8 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
     Route::get('admin/guides/{name}', GuideController::class)->name('admin.guides.show')->where('name', '[a-z-]+');
 
     Route::get('admin/health', HealthController::class)->middleware('can:'.Ability::HEALTH_VIEW)->name('admin.health');
+
+    Route::post('admin/health/run', RunBackgroundWorkController::class)->middleware(['can:manage-install', 'throttle:6,1'])->name('admin.health.run');
 
     Route::post('admin/health/tick-secret', TickSecretController::class)->middleware(['can:manage-install', RequirePassword::class, 'throttle:6,1'])->name('admin.health.tick-secret');
 

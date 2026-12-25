@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use App\Install\Http\RedirectToInstaller;
 use App\Install\Installation;
+use App\Modules\ModuleManager;
 use App\StarDust\TickPause;
+use App\Update\CompatibilityReport;
 use App\Update\Http\ConfirmNewVersion;
 use App\Update\MigrationRunner;
 use App\Update\ReleaseFeed;
@@ -27,6 +29,11 @@ class DistributionServiceProvider extends ServiceProvider
             storage_path('app/update'),
             $app->make(TickPause::class),
             $app->make(MigrationRunner::class),
+        ));
+
+        $this->app->bind(CompatibilityReport::class, fn ($app) => new CompatibilityReport(
+            base_path(),
+            $app->make(ModuleManager::class),
         ));
 
         // The note is outside the work folder, because every update empties

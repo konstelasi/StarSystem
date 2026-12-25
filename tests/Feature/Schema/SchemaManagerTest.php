@@ -915,7 +915,7 @@ class SchemaManagerTest extends TestCase
         $result = $this->manager()->import($exported, 'posts_copy');
 
         $this->assertSame(SaveResult::INVALID, $result->status);
-        $this->assertSame('"Author" links to a model or field this site doesn\'t have. Choose them again.', $result->error());
+        $this->assertSame('"Author" links to a model that this file names only by a number, and no model you can view matches it. Export the file again, or choose to leave such links out.', $result->error());
         $this->assertNull($result->model);
     }
 

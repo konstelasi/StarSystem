@@ -82,6 +82,20 @@ final readonly class Release
         return version_compare($this->version, $version, '>');
     }
 
+    /**
+     * The page with the release notes, for a release published on GitHub,
+     * whose zip address names the repository and the tag. The signature
+     * covers that address. Elsewhere there is no telling where notes are.
+     */
+    public function notesUrl(): ?string
+    {
+        $download = '#^https://github\.com/([\w.-]+/[\w.-]+)/releases/download/([\w.+-]+)/[^/?\#]+$#D';
+
+        return preg_match($download, $this->zip, $part) === 1
+            ? "https://github.com/{$part[1]}/releases/tag/{$part[2]}"
+            : null;
+    }
+
     public static function isVersion(string $version): bool
     {
         return preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/', $version) === 1;
