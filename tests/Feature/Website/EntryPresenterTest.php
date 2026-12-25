@@ -76,6 +76,7 @@ class EntryPresenterTest extends TestCase
         $entries->trash($articles, $entries->get($articles, $gone));
 
         $photo = $this->file('photo.png', 'image/png');
+        $photo->update(['width' => 1000, 'height' => 500]);
         $deleted = $this->file('old.pdf', 'application/pdf');
         $deleted->delete();
 
@@ -110,6 +111,8 @@ class EntryPresenterTest extends TestCase
         $this->assertSame($photo->url(), $note->file('cover')->url);
         $this->assertSame('photo.png', $note->file('cover')->name);
         $this->assertTrue($note->file('cover')->isImage);
+        $this->assertSame([1000, 500], [$note->file('cover')->width, $note->file('cover')->height]);
+        $this->assertSame($photo->url().'?width=400 400w, '.$photo->url().'?width=800 800w, '.$photo->url().' 1000w', $note->file('cover')->srcset);
 
         // Links keep the picked order and leave out whatever a visitor may not see.
         $this->assertSame(['Second post', 'Hello'], array_map(fn ($link) => $link->title, $note->links('related')));

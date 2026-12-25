@@ -22,6 +22,12 @@ class AddressConflicts
         'files', 'build', 'storage', 'vendor', 'up',
     ];
 
+    /**
+     * What a page may not be called, because its Markdown version would be
+     * the home page's, /index.md.
+     */
+    private const HOME = 'index';
+
     public function __construct(private readonly Router $router) {}
 
     public function uses(string $path): bool
@@ -32,7 +38,7 @@ class AddressConflicts
             return false;
         }
 
-        return $this->reserved($path) || $this->routed('/'.$path) || $this->routed('/'.$path.'/x');
+        return $path === self::HOME || $this->reserved($path) || $this->routed('/'.$path) || $this->routed('/'.$path.'/x');
     }
 
     /**

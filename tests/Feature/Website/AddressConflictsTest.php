@@ -59,6 +59,12 @@ class AddressConflictsTest extends TestCase
         $this->assertTrue($this->conflicts()->uses('shop'));
     }
 
+    public function test_the_name_of_the_home_pages_markdown_is_taken_and_a_page_that_has_it_still_shows()
+    {
+        $this->assertTrue($this->conflicts()->uses('index'));
+        $this->assertFalse($this->conflicts()->reserved('index'));
+    }
+
     public function test_a_free_address_is_not_taken()
     {
         $this->assertFalse($this->conflicts()->uses('about'));
