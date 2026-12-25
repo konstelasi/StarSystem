@@ -3,7 +3,10 @@
     <figure>
         <div class="gallery">
             @foreach ($pictures as $picture)
-                @include('frontend::partials.image', ['file' => $picture, 'sizes' => '(min-width: 44rem) 14rem, 50vw'])
+                {{-- The pictures are small here, so each leads to its whole file. The picture's text names the link. --}}
+                <a href="{{ $picture->url }}"@if ($picture->alt === '') aria-label="{{ $picture->name }}"@endif>
+                    @include('frontend::partials.image', ['file' => $picture, 'sizes' => '(min-width: 44rem) 14rem, 50vw'])
+                </a>
             @endforeach
         </div>
         @if ($block->has('caption'))

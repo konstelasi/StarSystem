@@ -160,6 +160,19 @@ class BlocksPageTest extends TestCase
         $this->assertStringContainsString('(mailto:hello@example.com)', $markdown);
     }
 
+    public function test_a_picture_in_a_gallery_links_to_its_file()
+    {
+        $described = $this->file('oven.jpg', 'image/jpeg');
+        $described->update(['alt' => 'The oven']);
+        $bare = $this->file('shop.jpg', 'image/jpeg');
+
+        $html = $this->page([['id' => 'aaaaaaaa', 'type' => 'gallery', 'data' => ['pictures' => [$described->uuid, $bare->uuid]]]]);
+
+        // The link is named by the picture's text, or by its file when it has none.
+        $this->assertMatchesRegularExpression('~<a href="'.preg_quote($described->url(), '~').'">\s*<img[^>]*alt="The oven"~', $html);
+        $this->assertMatchesRegularExpression('~<a href="'.preg_quote($bare->url(), '~').'" aria-label="shop\.jpg">\s*<img[^>]*alt=""~', $html);
+    }
+
     public function test_a_theme_draws_a_type_its_own_way()
     {
         $root = sys_get_temp_dir().'/blocks-theme-'.uniqid();
