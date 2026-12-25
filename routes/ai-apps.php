@@ -1,5 +1,6 @@
 <?php
 
+use App\AiApps\Http\ConnectController;
 use App\AiApps\Http\OnlyWhenOn;
 use App\AiApps\Http\PublicDocumentsController;
 use App\AiApps\Http\TokenController;
@@ -18,4 +19,11 @@ Route::middleware([ResolveSite::class, OnlyWhenOn::class])->group(function () {
     });
 
     Route::post('/api/mcp/token', TokenController::class)->name('ai-apps.token');
+});
+
+// Where an app sends the person's browser. Who may connect an app is asked
+// in the controller, which tells the others whom to ask.
+Route::middleware(['web', OnlyWhenOn::class, 'auth', 'site.member', 'verified'])->controller(ConnectController::class)->group(function () {
+    Route::get('/admin/connect', 'show')->name('admin.connect');
+    Route::post('/admin/connect', 'store')->name('admin.connect.store');
 });
