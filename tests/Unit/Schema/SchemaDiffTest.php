@@ -363,7 +363,7 @@ class SchemaDiffTest extends TestCase
         $result = $this->diff($current, $current->withSlug('Not a slug'));
 
         $this->assertSame(null, $result->errors[0]['field_uuid']);
-        $this->assertStringContainsString('slug', $result->errors[0]['message']);
+        $this->assertStringContainsString('address name', $result->errors[0]['message']);
     }
 
     public function test_a_duplicate_uuid_is_refused()
