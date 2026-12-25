@@ -20,9 +20,10 @@ class TickController extends Controller
     public function __invoke(Request $request, TickRunner $runner, DailyJobs $daily): JsonResponse
     {
         $secret = (string) config('stardust.tick.secret');
-        $given = (string) ($request->header('X-Tick-Key') ?? $request->query('key', ''));
+        $given = $request->header('X-Tick-Key') ?? $request->query('key');
 
-        abort_if($secret === '' || ! hash_equals($secret, $given), 404);
+        // An address can turn the key into a list, which is a wrong key too.
+        abort_if($secret === '' || ! is_string($given) || ! hash_equals($secret, $given), 404);
 
         abort_if(config('stardust.profile') === 'server', 409, 'The server profile runs the StarDust daemons instead.');
 
