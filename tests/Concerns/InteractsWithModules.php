@@ -135,6 +135,16 @@ trait InteractsWithModules
     }
 
     /**
+     * The address StarSystem gives a file in a fixture module's dist folder.
+     */
+    protected function assetUrl(string $module, string $file, string $version): string
+    {
+        $path = "{$this->modulesPath}/{$module}/dist/{$file}";
+
+        return url('_modules/'.strtolower($module).'/'.$file).'?v='.$version.'-'.hash('xxh32', filemtime($path).'.'.filesize($path));
+    }
+
+    /**
      * Loads enabled modules the way the next request would.
      */
     protected function bootModules(): ModuleLoader
