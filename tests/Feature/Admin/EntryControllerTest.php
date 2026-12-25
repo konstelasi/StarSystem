@@ -475,11 +475,18 @@ class EntryControllerTest extends TestCase
             ->assertRedirect($this->url('admin.models.entries.trash', ['model' => $model->id]))
             ->assertInertiaFlash('toast.message', 'Restore this entry to edit it.');
 
+        // A save from a form opened before the entry was trashed comes back to
+        // that form, so what was typed isn't lost.
+        $edit = $this->url('admin.models.entries.edit', ['model' => $model->id, 'entry' => $trashed]);
         $this->actingAs($user)
+            ->from($edit)
             ->put($this->url('admin.models.entries.update', ['model' => $model->id, 'entry' => $trashed]), ['fields' => ['title' => 'Changed']])
-            ->assertRedirect($this->url('admin.models.entries.trash', ['model' => $model->id]));
+            ->assertRedirect($edit)
+            ->assertSessionHasErrors('form');
+        $this->get($edit)->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/entries/Edit'));
 
         $this->assertSame('Second', app(EntryManager::class)->get($model, $trashed)?->fields['title']);
+        $this->get($edit)->assertRedirect($this->url('admin.models.entries.trash', ['model' => $model->id]));
     }
 
     public function test_deleting_for_good_removes_a_trashed_entry()

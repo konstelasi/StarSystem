@@ -4,9 +4,11 @@ namespace App\Http\Controllers\System;
 
 use App\Http\Controllers\Controller;
 use App\StarDust\DailyJobs;
+use App\StarDust\QueuedWork;
 use App\StarDust\TickRunner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use StarDust\Daemon\TickStopReason;
 
 /**
  * The tick for hosts that offer a scheduled URL fetch but no cron.
@@ -17,7 +19,7 @@ use Illuminate\Http\Request;
  */
 class TickController extends Controller
 {
-    public function __invoke(Request $request, TickRunner $runner, DailyJobs $daily): JsonResponse
+    public function __invoke(Request $request, TickRunner $runner, QueuedWork $queued, DailyJobs $daily): JsonResponse
     {
         $secret = (string) config('stardust.tick.secret');
         $given = $request->header('X-Tick-Key') ?? $request->query('key');
@@ -30,7 +32,14 @@ class TickController extends Controller
         // Finish the tick even if the fetch service gives up waiting.
         ignore_user_abort(true);
 
-        $run = $runner->run('url', (int) config('stardust.tick.url_budget'));
+        $budget = (int) config('stardust.tick.url_budget');
+        $started = microtime(true);
+        $run = $runner->run('url', $budget);
+
+        if ($run->stop_reason !== TickStopReason::LOCK_CONTENDED->value) {
+            $queued->runInRequest((int) ($budget - (microtime(true) - $started)));
+        }
+
         $daily->runNext();
 
         // A paused tick is a success: the fetch service did its job, and

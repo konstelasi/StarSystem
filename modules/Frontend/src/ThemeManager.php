@@ -15,8 +15,6 @@ use LogicException;
  */
 class ThemeManager
 {
-    private const FOLDER = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
-
     /**
      * @var array{themes: array<string, Theme>, problems: array<string, string>}|null
      */
@@ -93,7 +91,7 @@ class ThemeManager
                 continue;
             }
 
-            if (! preg_match(self::FOLDER, $entry) || strlen($entry) > 64) {
+            if (! ThemeManifest::isFolderName($entry)) {
                 $problems[$entry] = 'A theme folder is named in lowercase letters, digits and dashes, like "my-theme".';
 
                 continue;
