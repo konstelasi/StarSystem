@@ -3,18 +3,24 @@
 namespace Modules\Frontend\Http;
 
 use App\Http\Controllers\Controller;
+use App\Mail\MailSetup;
 use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Modules\Frontend\Contact\ContactForm;
+use Modules\Frontend\Contact\NewMessage;
 use Modules\Frontend\Contact\VisitorMessage;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
 use Modules\Frontend\PageRenderer;
+use Throwable;
+
+use function Illuminate\Support\defer;
 
 /**
  * Takes what a visitor sends through the contact form. Anybody can call it, so
@@ -83,14 +89,39 @@ class ContactController extends Controller
             return $this->refused($match, $typed, $this->tooMany(), 429);
         }
 
-        VisitorMessage::create([
+        $this->tell(VisitorMessage::create([
             ...$typed,
             'phone' => $typed['phone'] === '' ? null : $typed['phone'],
             'page' => $page,
             'suspicious' => preg_match_all('~https?://|(?<![/.\w])www\.~i', $typed['name']."\n".$typed['message']) > self::MOST_LINKS,
-        ]);
+        ]));
 
         return $sent;
+    }
+
+    /**
+     * Emails the owner, when an address is set and the install can send mail.
+     * It goes after the answer, so a slow mail server keeps nobody waiting, and
+     * the message is kept when sending fails.
+     */
+    private function tell(VisitorMessage $message): void
+    {
+        $to = $this->settings->contact()['email'];
+
+        if ($to === '' || $message->suspicious || ! MailSetup::configured()) {
+            return;
+        }
+
+        $siteName = $this->site->get()->name;
+
+        defer(function () use ($to, $message, $siteName): void {
+            try {
+                Mail::to($to)->send(new NewMessage($message, $siteName));
+            } catch (Throwable $e) {
+                report($e);
+                $message->update(['mail_failed' => true]);
+            }
+        });
     }
 
     /**

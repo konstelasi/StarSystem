@@ -9,11 +9,17 @@ use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Modules\Frontend\Contact\NewMessage;
 use Modules\Frontend\Contact\VisitorMessage;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Tests\Concerns\UsesStarDust;
 use Tests\Concerns\WithWebsiteModule;
 use Tests\TestCase;
@@ -127,6 +133,8 @@ class ContactFormTest extends TestCase
         $this->assertSame($kept, VisitorMessage::query()->count());
         RateLimiter::clear('contact:'.$this->site->id);
 
+        $this->assertTheOwnerIsEmailed();
+
         // The network address is kept nowhere with a message.
         $this->assertStringNotContainsString('10.0.0.', (string) json_encode(DB::table('ss_visitor_messages')->get()));
 
@@ -145,6 +153,57 @@ class ContactFormTest extends TestCase
         $this->choose('');
         $this->visit('/about')->assertDontSee('<form', false);
         $this->send(['page' => ''])->assertNotFound();
+    }
+
+    /**
+     * With no address set, or no mail on the install, nothing above sent any.
+     */
+    private function assertTheOwnerIsEmailed(): void
+    {
+        $this->choose('contact', email: 'owner@example.com');
+        $last = fn () => VisitorMessage::query()->orderByDesc('id')->firstOrFail();
+
+        // An install that only writes mail to a log reaches nobody, so none is sent.
+        Mail::fake();
+        config(['mail.default' => 'log']);
+        $this->comingFrom('10.0.1.1')->send()->assertStatus(303);
+        Mail::assertNothingOutgoing();
+
+        config(['mail.default' => 'smtp']);
+        $this->send(['name' => 'Sari & "Sons"', 'phone' => '0812', 'message' => '<b>Cake</b> for Saturday?'])->assertStatus(303);
+        Mail::assertSent(NewMessage::class, 1);
+        Mail::assertSent(NewMessage::class, function (NewMessage $mail) {
+            $mail->assertSeeInText("Name: Sari & \"Sons\"\nEmail: sari@mail.example\nPhone: 0812\n\n<b>Cake</b> for Saturday?\n\n--");
+
+            return $mail->hasTo('owner@example.com')
+                && $mail->hasReplyTo('sari@mail.example')
+                && $mail->hasSubject('New message from Sari & "Sons"');
+        });
+
+        // Likely spam is kept and not sent.
+        $this->send(['message' => str_repeat('http://spam.test ', 4)])->assertStatus(303);
+        Mail::assertSent(NewMessage::class, 1);
+        $this->assertFalse($last()->mail_failed);
+
+        // A mail server that fails loses nothing, and the list says so.
+        Mail::swap(new MailManager($this->app));
+        Mail::extend('broken', fn () => new class extends AbstractTransport
+        {
+            protected function doSend(SentMessage $message): void
+            {
+                throw new TransportException('The mail server is down.');
+            }
+
+            public function __toString(): string
+            {
+                return 'broken';
+            }
+        });
+        config(['mail.default' => 'broken', 'mail.mailers.broken' => ['transport' => 'broken']]);
+
+        $this->send(['message' => 'Still there?'])->assertStatus(303);
+        $this->assertSame(['Still there?', true], [$last()->message, $last()->mail_failed]);
+        config(['mail.default' => 'array']);
     }
 
     /**
@@ -178,10 +237,10 @@ class ContactFormTest extends TestCase
         $this->site->update(['settings' => ['frontend' => ['routes' => [$row]], 'public_access' => ['models' => [$row]]]]);
     }
 
-    private function choose(string $page, string $note = ''): void
+    private function choose(string $page, string $note = '', string $email = ''): void
     {
         $settings = $this->site->settings ?? [];
-        $settings['frontend']['contact'] = ['page' => $page, 'email' => '', 'note' => $note];
+        $settings['frontend']['contact'] = ['page' => $page, 'email' => $email, 'note' => $note];
         $this->site->update(['settings' => $settings]);
     }
 
