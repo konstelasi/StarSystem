@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import { defineAsyncComponent, useTemplateRef } from 'vue';
 import WritingHelp from '@/components/ai/WritingHelp.vue';
+import { loadRichText } from '@/fields/editors/richText/load';
 import RichTextEditor from '@/fields/editors/RichTextEditor.vue';
 import FieldShell from '@/fields/parts/FieldShell.vue';
 import { asString } from '@/fields/support';
@@ -10,6 +11,10 @@ defineProps<FieldRendererProps>();
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 const editor = useTemplateRef<InstanceType<typeof RichTextEditor>>('editor');
+
+const FormattedText = defineAsyncComponent(
+    async () => (await loadRichText()).FormattedText,
+);
 </script>
 
 <template>
@@ -33,6 +38,10 @@ const editor = useTemplateRef<InstanceType<typeof RichTextEditor>>('editor');
             :text="asString(modelValue)"
             :disabled="disabled"
             @accept="editor?.replace($event)"
-        />
+        >
+            <template #preview="{ html }">
+                <FormattedText :html="html" />
+            </template>
+        </WritingHelp>
     </FieldShell>
 </template>

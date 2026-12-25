@@ -26,6 +26,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{ accept: [text: string] }>();
 
+/** Shows a text that is HTML the way it will look, for reading only. */
+defineSlots<{ preview?: (props: { html: string }) => unknown }>();
+
 type Action = 'draft' | 'shorten' | 'improve' | 'translate';
 
 /** Same as WritingHelp::LONGEST_TEXT on the server. */
@@ -239,19 +242,42 @@ function undo() {
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div class="grid content-start gap-1.5">
                         <span class="font-medium">Now</span>
+                        <div
+                            v-if="$slots.preview && !empty"
+                            class="max-h-72 overflow-y-auto rounded-md border bg-background px-3 py-2 text-muted-foreground"
+                            tabindex="0"
+                            role="group"
+                            aria-label="Now"
+                        >
+                            <slot name="preview" :html="text" />
+                        </div>
                         <p
+                            v-else
                             class="max-h-72 overflow-y-auto rounded-md border bg-background px-3 py-2 break-words whitespace-pre-wrap text-muted-foreground"
                         >
                             {{ empty ? 'This field is empty.' : text }}
                         </p>
                     </div>
                     <div class="grid content-start gap-1.5">
-                        <Label :for="`${id}-suggestion`">Suggestion</Label>
-                        <Textarea
-                            :id="`${id}-suggestion`"
-                            v-model="suggestion"
-                            class="max-h-72 bg-background"
-                        />
+                        <template v-if="$slots.preview">
+                            <span class="font-medium">Suggestion</span>
+                            <div
+                                class="max-h-72 overflow-y-auto rounded-md border bg-background px-3 py-2"
+                                tabindex="0"
+                                role="group"
+                                aria-label="Suggestion"
+                            >
+                                <slot name="preview" :html="suggestion" />
+                            </div>
+                        </template>
+                        <template v-else>
+                            <Label :for="`${id}-suggestion`">Suggestion</Label>
+                            <Textarea
+                                :id="`${id}-suggestion`"
+                                v-model="suggestion"
+                                class="max-h-72 bg-background"
+                            />
+                        </template>
                     </div>
                 </div>
                 <p v-if="overflow" class="text-destructive">
