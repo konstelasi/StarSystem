@@ -400,17 +400,32 @@ class EntryManager
     }
 
     /**
-     * Deletes an entry for good: StarDust's delete has no restore. Callers
-     * only offer it for entries already in the trash. Its versions go too.
+     * Deletes a trashed entry for good: StarDust's delete has no restore.
+     * Its versions go too. The entry is read again first, so one that was
+     * restored since the caller read it stays.
+     *
+     * @return bool False when it was gone or no longer in the trash.
      */
-    public function delete(SchemaModel $model, Entry $entry, ?int $by = null): void
+    public function delete(SchemaModel $model, Entry $entry, ?int $by = null): bool
     {
-        $this->alone($entry->id, function () use ($model, $entry) {
+        $deleted = $this->alone($entry->id, function () use ($model, $entry) {
+            $current = $this->get($model, $entry->id);
+
+            if ($current === null || ! $this->isTrashed($current)) {
+                return false;
+            }
+
             $this->stardust->deleteEntry($model->stardust_model_id, $entry->id);
             $this->versions->forget($entry->id);
+
+            return true;
         });
 
-        $this->announce(new EntryWritten($model, $entry->id, EntryChange::Deleted, $by));
+        if ($deleted) {
+            $this->announce(new EntryWritten($model, $entry->id, EntryChange::Deleted, $by));
+        }
+
+        return $deleted;
     }
 
     /**

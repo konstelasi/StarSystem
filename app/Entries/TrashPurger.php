@@ -6,6 +6,7 @@ use App\Models\SchemaModel;
 use App\Models\Site;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Throwable;
 
 /**
@@ -82,9 +83,21 @@ class TrashPurger
                     break;
                 }
 
+                $deleted = 0;
+
                 foreach ($batch as $entry) {
-                    $this->entries->delete($model, $entry);
-                    $purged++;
+                    try {
+                        $deleted += (int) $this->entries->delete($model, $entry);
+                    } catch (LockTimeoutException) {
+                        // Somebody is writing it. The next run sees what became of it.
+                    }
+                }
+
+                $purged += $deleted;
+
+                // The next read would hand back the same entries.
+                if ($deleted === 0) {
+                    break;
                 }
             }
         } catch (Throwable $e) {

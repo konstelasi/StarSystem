@@ -100,6 +100,22 @@ class EntryManagerTest extends TestCase
         $this->assertEquals(2, $this->manager()->get($model, $whole)->fields['cost']);
     }
 
+    public function test_an_entry_restored_since_it_was_read_is_not_deleted()
+    {
+        $model = $this->registerModel('articles');
+        $id = $this->manager()->create($model, ['title' => 'Hello']);
+        $this->manager()->trash($model, $this->manager()->get($model, $id));
+        $trashed = $this->manager()->get($model, $id);
+        $this->manager()->restore($model, $trashed);
+
+        $this->assertFalse($this->manager()->delete($model, $trashed));
+        $this->assertNotNull($this->manager()->get($model, $id));
+
+        $this->manager()->trash($model, $this->manager()->get($model, $id));
+        $this->assertTrue($this->manager()->delete($model, $trashed));
+        $this->assertNull($this->manager()->get($model, $id));
+    }
+
     public function test_the_trash_field_is_filterable_and_stays_out_of_the_builder()
     {
         $model = $this->registerModel('articles');
@@ -361,6 +377,7 @@ class EntryManagerTest extends TestCase
         $ada = $this->manager()->create($authors, ['name' => 'Ada']);
         $post = $this->manager()->create($posts, ['title' => 'Hello']);
         $gone = $this->manager()->create($authors, ['name' => 'Gone']);
+        $this->manager()->trash($authors, $this->manager()->get($authors, $gone));
         $this->manager()->delete($authors, $this->manager()->get($authors, $gone));
 
         $entries = $this->manager()->getMany($authors, [$ada, $post, $gone, $post + 1000]);

@@ -19,6 +19,7 @@ use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,8 @@ use StarDust\Read\Entry;
  */
 class EntryController extends Controller
 {
+    private const BUSY = 'Someone else is saving this entry. Try again in a moment.';
+
     public function __construct(
         private readonly EntryManager $entries,
         private readonly SchemaManager $schema,
@@ -105,7 +108,11 @@ class EntryController extends Controller
         $this->authorize($request, $model, Ability::ENTRIES_TRASH, $found);
 
         if (! $this->entries->isTrashed($found)) {
-            $this->entries->trash($model, $found, $request->user()?->id);
+            try {
+                $this->entries->trash($model, $found, $request->user()?->id);
+            } catch (LockTimeoutException) {
+                return $this->busy();
+            }
         }
 
         Inertia::flash('toast', [
@@ -137,12 +144,23 @@ class EntryController extends Controller
                 return back(fallback: route('admin.models.entries.trash', $model));
             }
 
-            $left = $this->entries->restore($model, $found, $request->user()?->id);
+            try {
+                $left = $this->entries->restore($model, $found, $request->user()?->id);
+            } catch (LockTimeoutException) {
+                return $this->busy();
+            }
         }
 
         Inertia::flash('toast', $this->restoredToast($left ?? []));
 
         return back(fallback: route('admin.models.entries.trash', $model));
+    }
+
+    private function busy(): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'error', 'message' => self::BUSY]);
+
+        return back();
     }
 
     /**
@@ -175,7 +193,15 @@ class EntryController extends Controller
             return to_route('admin.models.entries.index', $model);
         }
 
-        $this->entries->delete($model, $found, $request->user()?->id);
+        try {
+            if (! $this->entries->delete($model, $found, $request->user()?->id)) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => 'Move it to the trash first.']);
+
+                return to_route('admin.models.entries.index', $model);
+            }
+        } catch (LockTimeoutException) {
+            return $this->busy();
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry deleted for good.']);
 
@@ -312,6 +338,8 @@ class EntryController extends Controller
 
         try {
             $this->entries->update($model, $entry, $this->validated($request, $model, $found), $request->user()?->id, $basedOn === null ? null : (int) $basedOn);
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['form' => self::BUSY]);
         } catch (EntryChangedException) {
             // The page that comes back holds the entry as it is now, and the
             // form still holds what was typed, so it can show both.
