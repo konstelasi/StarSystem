@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\Ability;
+use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
 use App\Frontend\FrontendRoute;
@@ -10,6 +12,7 @@ use App\Frontend\ThemeManager;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
@@ -23,7 +26,8 @@ use Inertia\Response;
 /**
  * How the site looks and what it shows: the theme, and the address table.
  * Giving a model an address here makes it public, and taking its address away
- * makes it private again.
+ * makes it private again, for an account that may do that on the Public
+ * access page.
  */
 class SiteController extends Controller
 {
@@ -31,6 +35,7 @@ class SiteController extends Controller
         private readonly ThemeManager $themes,
         private readonly FrontendSettings $settings,
         private readonly PublicAccess $public,
+        private readonly SiteAccess $access,
         private readonly CurrentSite $site,
         private readonly StarDustService $stardust,
         private readonly ActivityLog $activity,
@@ -65,6 +70,8 @@ class SiteController extends Controller
             'routes.*' => ['array'],
         ]);
 
+        /** @var User $user */
+        $user = $request->user();
         $site = $this->site->get();
         $theme = $request->string('theme')->toString();
         $rows = $request->array('routes');
@@ -80,6 +87,11 @@ class SiteController extends Controller
         foreach ($public as $position => $model) {
             // A row without a model has one thing wrong with it, already said.
             $access = $model->modelId === 0 ? [] : $this->public->problems($model);
+
+            if ($access === [] && $model->modelId !== 0 && ! $this->mayPublish($user, $model)) {
+                $access = ['To publish it like this you need to be able to change public access and to view the entries of this model.'];
+            }
+
             $messages = array_unique([...$problems[$position] ?? [], ...$access]);
 
             if ($messages !== []) {
@@ -100,8 +112,10 @@ class SiteController extends Controller
             $this->public->put($model);
         }
 
-        foreach (array_diff(array_column($before['addresses'], 'model_id'), array_column($public, 'modelId')) as $id) {
-            $this->public->forget($id);
+        if ($user->can(Ability::PUBLIC_ACCESS_UPDATE)) {
+            foreach (array_diff(array_column($before['addresses'], 'model_id'), array_column($public, 'modelId')) as $id) {
+                $this->public->forget($id);
+            }
         }
 
         $after = $this->rows();
@@ -118,6 +132,18 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Site saved.']);
 
         return to_route('admin.site.index');
+    }
+
+    /**
+     * Whether the account may have the model public in this way. Keeping it
+     * as it is gives nothing new away, so anyone who may save the page can.
+     */
+    private function mayPublish(User $user, PublicModel $model): bool
+    {
+        $now = $this->public->forModel($model->modelId);
+
+        return ($now !== null && $now->publishedField === $model->publishedField)
+            || ($user->can(Ability::PUBLIC_ACCESS_UPDATE) && $this->access->allows($user, Ability::ENTRIES_VIEW, $model->modelId));
     }
 
     /**

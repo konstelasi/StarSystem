@@ -38,7 +38,7 @@ class PublicAccessGuardTest extends TestCase
 
         $this->makePublic(new PublicModel($posts->id, $switch));
 
-        $only = fn (string $message) => [['field_uuid' => $switch, 'message' => '"Published" is the switch that publishes an entry, so '.$message]];
+        $only = fn (string $message) => [['field_uuid' => $switch, 'message' => '"Published" publishes the entries of this model, so '.$message.' Choose another published box, or none, under Public access first.']];
         $this->assertSame($only("it can't be removed."), $errors([]));
         $this->assertSame($only("its type can't change."), $errors($change($switch, ['type' => 'text'])));
         $this->assertSame($only('it must stay filterable.'), $errors($change($switch, ['filterable' => false])));

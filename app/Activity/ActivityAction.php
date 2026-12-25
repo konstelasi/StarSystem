@@ -65,11 +65,27 @@ final class ActivityAction
 
     public const HISTORY_UPDATED = 'site.history_updated';
 
+    public const MODEL_MADE_PUBLIC = 'public_access.opened';
+
+    public const MODEL_MADE_PRIVATE = 'public_access.closed';
+
+    public const PUBLISHED_BOX_CHANGED = 'public_access.box_changed';
+
+    public const AI_CONNECTED = 'ai.connected';
+
+    public const AI_REMOVED = 'ai.removed';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
 
     public const ACCOUNT_DELETED = 'account.deleted';
+
+    public const IMPORT_STARTED = 'import.started';
+
+    public const IMPORT_FINISHED = 'import.finished';
+
+    public const IMPORT_UNDONE = 'import.undone';
 
     /**
      * The actions by area, each with its label.
@@ -113,6 +129,16 @@ final class ActivityAction
             'Site' => [
                 self::SITE_UPDATED => 'Changed the site\'s theme or addresses',
                 self::HISTORY_UPDATED => 'Changed how long old versions of entries are kept',
+                self::MODEL_MADE_PUBLIC => 'Opened a model to everyone',
+                self::MODEL_MADE_PRIVATE => 'Made a model private',
+                self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
+                self::AI_CONNECTED => 'Set up AI help',
+                self::AI_REMOVED => 'Turned off AI help',
+            ],
+            'Import' => [
+                self::IMPORT_STARTED => 'Started an import from WordPress',
+                self::IMPORT_FINISHED => 'Finished an import from WordPress',
+                self::IMPORT_UNDONE => 'Undid an import from WordPress',
             ],
             'Account' => [
                 self::ACCOUNT_UPDATED => 'Changed their profile',

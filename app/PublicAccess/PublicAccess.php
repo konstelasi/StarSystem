@@ -51,6 +51,27 @@ final class PublicAccess
     }
 
     /**
+     * Why each model that was made public is private all the same, by model
+     * id. That happens when its published field is gone or has changed without
+     * the builder, such as after a repair of the database.
+     *
+     * @return array<int, string>
+     */
+    public function lost(): array
+    {
+        $working = array_map(fn (PublicModel $row) => $row->modelId, $this->models());
+        $lost = [];
+
+        foreach ($this->stored() as $row) {
+            if ($row->publishedField !== null && ! in_array($row->modelId, $working, true)) {
+                $lost[$row->modelId] = (string) $this->fieldProblem($row, SchemaField::query()->find($row->publishedField));
+            }
+        }
+
+        return $lost;
+    }
+
+    /**
      * How the model is public, or null when it is private.
      */
     public function forModel(SchemaModel|int $model): ?PublicModel

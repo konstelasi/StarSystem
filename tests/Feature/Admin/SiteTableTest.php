@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Models\Activity;
+use App\Models\Role;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\Site;
+use App\Models\SiteUser;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
@@ -101,6 +104,21 @@ class SiteTableTest extends TestCase
 
         $this->get($this->url('admin.site.index'))->assertInertia(fn (Assert $page) => $page->where('routes.0.path', 'blog')->where('routes.0.label', 'Journal')->where('routes.0.published_field', $published));
 
+        // Someone who may only save this page can move the model, but not show more of it or make it private.
+        $this->actingAs($this->memberWith(['site.view', 'site.update', 'entries.view']));
+        $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [[...$row, 'path' => 'news']]])->assertSessionHasNoErrors();
+        $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [[...$row, 'published_field' => null]]])
+            ->assertSessionHasErrors(['routes.0' => 'To publish it like this you need to be able to change public access and to view the entries of this model.']);
+        $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => []])->assertSessionHasNoErrors();
+        $this->assertCount(1, $this->site->refresh()->settings['public_access']['models']);
+
+        // Nor does the right to change public access help without the right to view the entries.
+        $this->actingAs($this->memberWith(['site.view', 'site.update', 'public_access.update']));
+        $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [[...$row, 'published_field' => null]]])->assertSessionHasErrors('routes.0');
+
+        $this->actingAs($admin);
+        $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => [$row]])->assertSessionHasNoErrors();
+
         // Clearing it stops publishing the model.
         $this->put($this->url('admin.site.update'), ['theme' => '', 'routes' => []])->assertSessionHasNoErrors();
         $this->assertSame([], $this->site->refresh()->settings['frontend']['routes']);
@@ -117,6 +135,21 @@ class SiteTableTest extends TestCase
 
         $this->put($this->url('admin.site.update', $other), ['theme' => '', 'routes' => [$row]])
             ->assertSessionHasErrors(['routes.0' => "This model doesn't exist or is being deleted."]);
+    }
+
+    /**
+     * @param  list<string>  $abilities
+     */
+    private function memberWith(array $abilities): User
+    {
+        $this->asSite($this->site);
+        $role = Role::create(['tenant_id' => $this->site->id, 'name' => implode(' ', $abilities)]);
+        $role->syncAbilities($abilities);
+        $user = User::factory()->create();
+        SiteUser::query()->where('user_id', $user->id)->update(['role_id' => $role->id]);
+        app(SiteAccess::class)->forget();
+
+        return $user;
     }
 
     private function field(SchemaModel $model, string $key): string
