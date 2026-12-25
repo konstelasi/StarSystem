@@ -6,6 +6,7 @@ use App\Sites\BelongsToSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * The provider a site's owner connected, with their own key, or with none
@@ -55,8 +56,11 @@ class AiConnection extends Model
      */
     public function key(): ?string
     {
+        // Decrypted here and not through the cast, so that the failure is in sight.
+        $stored = $this->attributes['api_key'] ?? null;
+
         try {
-            return $this->api_key;
+            return $stored === null ? null : Crypt::decryptString($stored);
         } catch (DecryptException) {
             throw AiException::because('The saved provider key can\'t be read any more. Ask whoever looks after AI help to enter it again.');
         }
