@@ -13,6 +13,7 @@ use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -546,8 +547,8 @@ class Updater
     }
 
     /**
-     * Pause the tick, wait for a tick that is already running to end, then
-     * put up the maintenance page.
+     * Pause the tick, wait for a tick or queued job that is already running
+     * to end, then put up the maintenance page.
      *
      * @param  array<string, mixed>  $state
      */
@@ -555,7 +556,7 @@ class Updater
     {
         $this->pause->pause('update');
 
-        if ($this->tickRunning()) {
+        if ($this->tickRunning() || $this->jobRunning()) {
             $state['waiting'] = 'tick';
 
             return false;
@@ -746,6 +747,24 @@ class Updater
         return TickRun::query()
             ->whereNull('finished_at')
             ->where('started_at', '>=', CarbonImmutable::now()->subSeconds($budget + 60))
+            ->exists();
+    }
+
+    /**
+     * Whether a worker holds a job of the database queue. After retry_after
+     * seconds a reservation counts as left by a dead worker, so the wait
+     * ends by itself.
+     */
+    private function jobRunning(): bool
+    {
+        if (config('queue.default') !== 'database') {
+            return false;
+        }
+
+        $queue = config()->array('queue.connections.database');
+
+        return DB::connection($queue['connection'])->table($queue['table'])
+            ->where('reserved_at', '>=', CarbonImmutable::now()->subSeconds((int) $queue['retry_after'])->getTimestamp())
             ->exists();
     }
 

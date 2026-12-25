@@ -376,6 +376,28 @@ class UpdaterTest extends TestCase
         return (string) file_get_contents($path);
     }
 
+    public function test_the_pause_waits_for_a_running_queued_job(): void
+    {
+        config(['queue.default' => 'database']);
+        Http::fake(['https://example.com/starsystem-1.1.0.zip' => Http::response($this->releaseZip('1.1.0'))]);
+
+        $updater = $this->updater();
+        $updater->start($this->release('1.1.0'));
+        $this->stepUntil($updater, 'pause');
+        $job = DB::table('jobs')->insertGetId(['queue' => 'default', 'payload' => '{}', 'attempts' => 1, 'reserved_at' => time(), 'available_at' => time(), 'created_at' => time()]);
+
+        $updater->step();
+
+        $this->assertSame('pause', $updater->state()['step']);
+        $this->assertFalse(app()->isDownForMaintenance());
+
+        // Left by a worker that died long ago.
+        DB::table('jobs')->where('id', $job)->update(['reserved_at' => time() - 3600]);
+        $updater->step();
+
+        $this->assertSame('swap', $updater->state()['step']);
+    }
+
     public function test_starting_an_older_or_equal_version_is_refused(): void
     {
         $updater = $this->updater();
