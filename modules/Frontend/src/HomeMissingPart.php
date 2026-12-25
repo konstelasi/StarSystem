@@ -3,6 +3,7 @@
 namespace Modules\Frontend;
 
 use App\Models\User;
+use App\PublicAccess\PublicAccess;
 use App\Slots\Slot;
 use App\Slots\SlotPart;
 use Modules\Frontend\Start\StarterSite;
@@ -17,6 +18,7 @@ final class HomeMissingPart implements SlotPart
         private readonly FrontendSettings $settings,
         private readonly HomePage $home,
         private readonly StarterSite $starter,
+        private readonly PublicAccess $public,
     ) {}
 
     public function script(): string
@@ -50,6 +52,8 @@ final class HomeMissingPart implements SlotPart
 
         return [
             'address' => $root->homeSlug ?? '',
+            // Published or not, visitors see no page of a private model.
+            'private' => $this->public->forModel($root->modelId) === null,
             'url' => $user->can('frontend.view')
                 ? route('admin.module-pages.show', ['module' => 'frontend', 'page' => 'site'], false)
                 : null,
