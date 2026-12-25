@@ -143,6 +143,32 @@ final class OldAddresses
     }
 
     /**
+     * Remembers the address a model had before the Site page gave it another.
+     * Such a row has the model and no entry.
+     *
+     * @param  list<array<string, mixed>>  $before  The rows of the address table before the save.
+     * @param  list<array<string, mixed>>  $after
+     */
+    public function noteRoutes(array $before, array $after): void
+    {
+        $now = array_column($after, 'path', 'model_id');
+
+        foreach ($before as ['model_id' => $model, 'path' => $path]) {
+            if ($path !== '' && isset($now[$model]) && $now[$model] !== $path) {
+                $row = OldAddress::query()->firstOrNew(['path' => $path]);
+
+                // What the owner wrote stays.
+                if ($row->target === null) {
+                    $row->fill(['model_id' => $model, 'entry_id' => null])->save();
+                }
+            }
+        }
+
+        // An address that is a model's again leads nowhere else.
+        OldAddress::query()->whereNull('entry_id')->whereNull('target')->whereIn('path', array_values($now))->delete();
+    }
+
+    /**
      * Whether anyone could read the entry while it had this address: at the
      * version given, or at an earlier one with the same address. A page is
      * often taken offline and saved before it is renamed.
@@ -360,6 +386,7 @@ final class OldAddresses
 
     /**
      * Where the entry that had this address is now, if anyone may read it.
+     * For a model's former address it is where the model's list is now.
      */
     private function presentAddress(OldAddress $row): ?string
     {
@@ -368,8 +395,12 @@ final class OldAddresses
         $model = $route === null ? null : SchemaModel::query()->find($route->modelId);
         $public = $model === null ? null : $this->access->forModel($model);
 
-        if ($route === null || $model === null || $public === null || $row->entry_id === null) {
+        if ($route === null || $model === null || $public === null) {
             return null;
+        }
+
+        if ($row->entry_id === null) {
+            return $route->list ? url($route->path) : null;
         }
 
         /** @var SchemaField|null $field */
@@ -386,8 +417,8 @@ final class OldAddresses
      * The page of the one published entry whose address is the path's last
      * part. Null when none or several have it.
      *
-     * An address under a model's own, such as "blog/hello", is looked for in
-     * that model alone. The form of the address decides, never whether a
+     * An address under a model's own, present or former, such as
+     * "blog/hello", is looked for in that model alone. The form of the address decides, never whether a
      * draft is there, which would tell that it exists.
      */
     private function sameName(string $path): ?string
@@ -402,7 +433,7 @@ final class OldAddresses
         $routes = $this->settings->routes();
         $found = [];
 
-        $under = count($segments) === 2 ? array_values(array_filter($routes, fn (FrontendRoute $route) => $route->path === $segments[0])) : [];
+        $under = count($segments) === 2 ? $this->routesAt($routes, $segments[0]) : [];
 
         foreach ($under ?: array_slice($routes, 0, self::MOST_ROUTES) as $route) {
             $model = $this->router->hasPage($routes, $route, $name) ? SchemaModel::query()->find($route->modelId) : null;
@@ -414,6 +445,27 @@ final class OldAddresses
         }
 
         return count($found) === 1 ? $found[0] : null;
+    }
+
+    /**
+     * The rows of the model that is at this address, or was before the Site
+     * page moved it.
+     *
+     * @param  list<FrontendRoute>  $routes
+     * @return list<FrontendRoute>
+     */
+    private function routesAt(array $routes, string $path): array
+    {
+        $at = array_values(array_filter($routes, fn (FrontendRoute $route) => $route->path === $path));
+
+        if ($at !== []) {
+            return $at;
+        }
+
+        $former = OldAddress::query()->where('path', $path)->whereNull('entry_id')->whereNull('target')->first();
+        $route = $former === null ? null : $this->routeOf($routes, (int) $former->model_id);
+
+        return $route === null ? [] : [$route];
     }
 
     /**

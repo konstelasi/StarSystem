@@ -148,6 +148,7 @@ class SiteController extends Controller
         }
 
         $after = $this->addresses();
+        $this->oldAddresses->noteRoutes($before['addresses'], $after);
 
         $changes = [
             ...($before['theme'] === $site->theme ? [] : ['theme' => $site->theme ?? config()->string('starsystem.themes.default')]),

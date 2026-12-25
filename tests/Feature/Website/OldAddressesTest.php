@@ -5,6 +5,7 @@ namespace Tests\Feature\Website;
 use App\Entries\EntryManager;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
@@ -194,6 +195,41 @@ class OldAddressesTest extends TestCase
         $entries->delete($pages, $entries->get($pages, $offer));
         $this->assertSame(0, OldAddress::query()->where('path', 'offer')->count());
         $this->leadsTo('/offer', '/blog/offer');
+    }
+
+    public function test_a_model_that_moves_keeps_its_old_list_address()
+    {
+        [$pages, $posts] = $this->publish();
+
+        $this->create($pages, 'home');
+        $this->create($pages, 'twin');
+        $this->create($posts, 'twin');
+        $hello = $this->create($posts, 'hello');
+        $this->drain();
+
+        $this->actingAs(User::factory()->installOwner()->create());
+        $move = fn (string $path) => $this->put('http://'.$this->site->domains[0].route('frontend.site.update', absolute: false), [
+            'theme' => '',
+            'routes' => array_map(
+                fn (array $row) => $row['model_id'] === $posts->id ? [...$row, 'path' => $path] : $row,
+                $this->site->refresh()->settings['frontend']['routes'],
+            ),
+        ])->assertSessionHasNoErrors();
+
+        $move('news');
+        $this->leadsTo('/blog', '/news');
+        $this->leadsTo('/blog/twin', '/news/twin');
+        $this->leadsTo('/blog/hello', '/news/hello');
+
+        // Offline, a post under the former address is not swapped for a page.
+        $this->save($posts, $hello, ['published' => 0]);
+        $this->visit('/blog/hello')->assertNotFound()->assertHeaderMissing('Location');
+        $this->save($posts, $hello, ['published' => 1]);
+
+        $move('blog');
+        $this->visit('/blog')->assertOk();
+        $this->leadsTo('/news', '/blog');
+        $this->leadsTo('/news/twin', '/blog/twin');
     }
 
     /**
