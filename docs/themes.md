@@ -50,7 +50,7 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$menu`                | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages of the model with no address that have the menu box ticked, then each model with a list. |
 | `$business`            | The business details from the Website page, described below                                                                                                                     |
 | `$contact`             | The contact form, ready to print with `{{ $contact }}`, on the page the owner put it on. Empty on every other page, and where a Contact form block holds the form.              |
-| `$page['head']`        | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>`                                                                          |
+| `$page['head']`        | The `<title>`, the browser tab's icon and every tag that search engines and link previews read, ready to print inside `<head>`                                                  |
 | `$page['title']`       | The page's title on its own, already in `head`                                                                                                                                  |
 | `$page['description']` | The summary for search engines, which can be empty and is already in `head`                                                                                                     |
 | `$page['url']`         | The page's own address, empty on the 404 page                                                                                                                                   |
@@ -182,6 +182,8 @@ Its template is `views/blocks/price_table.blade.php`.
 A theme brings up to 20 blocks, each with 1 to 20 values. A name of a block or of a value is lowercase letters, digits and underscores, and a label has up to 60 characters. A value has one of the types `text`, `textarea`, `rich_text`, `url`, `number`, `select`, `checkbox` and `file`, with the settings a field of that type takes, such as `{"accept": ["image/*"]}` for a file. A dropdown takes `{"options": {"kind": "static", "options": [{"value": "left", "label": "Left"}]}}`. A block can't take the name of one of StarSystem's own, and a block with a mistake is left out while the rest of the theme works. The Website page says why under your theme.
 
 The block is stored as `frontend.<folder>.price_table`, so the class around it is `block--frontend-<folder>-price_table`. When a site changes to another theme, blocks it already has are still drawn by your template, though nobody can add one. Keep the template to itself, since `theme::` then names the new theme and your stylesheet isn't loaded.
+
+The default theme has its own templates for the hero, picture, picture with text, gallery, newest entries and contact form in `views/blocks/`, so a copy of it carries them along. Its hero without a picture stands on the site's color, and its lists show the entry's `picture()` beside the title. Delete one of those files to get the plain template back.
 
 A module can add kinds of block too. Your theme draws one of those, such as `notes.opening_hours`, with `views/blocks/notes/opening_hours.blade.php`.
 

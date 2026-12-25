@@ -23,6 +23,7 @@ final class PageHead
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
         private readonly SiteLogo $logo,
+        private readonly SiteIcon $icon,
     ) {}
 
     /**
@@ -44,7 +45,8 @@ final class PageHead
         };
 
         $title = $match->kind === FrontendMatch::HOME ? $site : $heading.' | '.$site;
-        $tags = ['<title>'.e($title).'</title>'];
+        // The 404 page has the icon too, as it is the same site.
+        $tags = ['<title>'.e($title).'</title>', $this->icon->link()];
 
         if ($match->found()) {
             $picture = $this->picture($entry);

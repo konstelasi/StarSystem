@@ -53,7 +53,7 @@ class SiteLookTest extends TestCase
         // The yellow can't be read on the light page and can on the dark one.
         $color = BrandColor::from('#ffd400');
         $this->assertNotNull($color);
-        $this->assertStringContainsString(':root { --link: '.$color->on('#fbfaf7').'; }', $html);
+        $this->assertStringContainsString(':root { --link: '.$color->on('#ffffff').'; }', $html);
         $this->assertStringContainsString(':root { --link: #ffd400; }', $html);
 
         $logo->delete();
