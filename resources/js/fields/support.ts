@@ -89,24 +89,6 @@ export function toOptionsSource(value: unknown): OptionsSource {
 
     const source = value as Record<string, unknown>;
 
-    if (source.kind === 'model') {
-        return {
-            kind: 'model',
-            model: typeof source.model === 'string' ? source.model : '',
-            label_field:
-                typeof source.label_field === 'string'
-                    ? source.label_field
-                    : '',
-        };
-    }
-
-    if (source.kind === 'hook') {
-        return {
-            kind: 'hook',
-            name: typeof source.name === 'string' ? source.name : '',
-        };
-    }
-
     const options = Array.isArray(source.options) ? source.options : [];
 
     return {
@@ -125,15 +107,8 @@ export function toOptionsSource(value: unknown): OptionsSource {
     };
 }
 
-/**
- * The options a renderer can show right away. Options that come from another
- * model or from a module are only known at runtime, so they return null.
- */
-export function staticOptions(source: OptionsSource): Option[] | null {
-    if (source.kind !== 'static') {
-        return null;
-    }
-
+/** The choices a renderer can offer. */
+export function staticOptions(source: OptionsSource): Option[] {
     // Choice controls can't hold an empty value, so skip unfinished rows.
     return source.options.filter((option) => option.value !== '');
 }

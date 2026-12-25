@@ -10,7 +10,6 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import FieldShell from '@/fields/parts/FieldShell.vue';
-import RuntimeOptionsNotice from '@/fields/parts/RuntimeOptionsNotice.vue';
 import {
     asString,
     asStringList,
@@ -28,11 +27,9 @@ const emit = defineEmits<{
 
 const multiple = computed(() => booleanSetting(props.field, 'multiple'));
 const source = computed(() => optionsSourceSetting(props.field));
-const options = computed(() => {
-    const listed = staticOptions(source.value);
-
-    return listed && withHeld(listed, props.modelValue);
-});
+const options = computed(() =>
+    withHeld(staticOptions(source.value), props.modelValue),
+);
 
 const value = computed(() =>
     multiple.value
@@ -63,15 +60,7 @@ const clear = () => emit('update:modelValue', multiple.value ? [] : null);
         :field="field"
         :error="error"
     >
-        <RuntimeOptionsNotice
-            v-if="source.kind !== 'static'"
-            :source="source"
-            :described-by="describedBy"
-        />
-        <p
-            v-else-if="options?.length === 0"
-            class="text-sm text-muted-foreground"
-        >
+        <p v-if="options.length === 0" class="text-sm text-muted-foreground">
             No choices yet. Add some in the field settings.
         </p>
         <div v-else class="flex items-center gap-2">

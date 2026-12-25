@@ -153,7 +153,7 @@ class FieldTypesTest extends TestCase
             'not a colour' => ['color', [], false, 'red', false],
             'radio in options' => ['radio', $colours, false, 'red', true],
             'radio outside options' => ['radio', $colours, false, 'green', false],
-            'radio from a hook is not checked here' => ['radio', ['options' => OptionsSource::hook('menus')], false, 'anything', true],
+            'radio whose choices came from elsewhere takes any value' => ['radio', ['options' => ['kind' => 'hook', 'name' => 'menus']], false, 'anything', true],
             'select one' => ['select', $colours, false, 'blue', true],
             'select several' => ['select', [...$colours, 'multiple' => true], false, ['red', 'blue'], true],
             'select several outside options' => ['select', [...$colours, 'multiple' => true], false, ['red', 'green'], false],
@@ -223,11 +223,9 @@ class FieldTypesTest extends TestCase
         $errors = fn (mixed $options) => $registry->get('select')->settingErrors($registry->get('select')->resolveSettings(['options' => $options]));
 
         $this->assertSame([], $errors(OptionsSource::static([['value' => 'a', 'label' => 'A']])));
-        $this->assertSame([], $errors(OptionsSource::model('authors', 'name')));
-        $this->assertSame([], $errors(OptionsSource::hook('menus')));
         $this->assertNotSame([], $errors(OptionsSource::static([['value' => 'a', 'label' => 'A'], ['value' => 'a', 'label' => 'Again']])));
-        $this->assertNotSame([], $errors(['kind' => 'model', 'model' => 'authors']));
-        $this->assertNotSame([], $errors(['kind' => 'sql', 'query' => 'select 1']));
+        $this->assertNotSame([], $errors(['kind' => 'model', 'model' => 'authors', 'label_field' => 'name']));
+        $this->assertNotSame([], $errors(['kind' => 'hook', 'name' => 'menus']));
         $this->assertNotSame([], $errors('red,blue'));
     }
 
