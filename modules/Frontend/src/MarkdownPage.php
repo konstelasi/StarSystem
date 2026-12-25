@@ -48,7 +48,7 @@ final class MarkdownPage
         return [
             '# '.Markdown::text($route->label),
             implode("\n", $lines),
-            $next === null ? '' : Markdown::link('Older', $more),
+            $next === null ? '' : Markdown::link(Markdown::inline($this->word('Older')), $more),
         ];
     }
 
@@ -68,6 +68,14 @@ final class MarkdownPage
             implode("\n", array_map(fn (FrontendRoute $route) => '- '
                 .Markdown::link(Markdown::inline(PlainText::oneLine($route->label)), $this->address->markdown($this->address->to($route->path))), $lists)),
         ];
+    }
+
+    /**
+     * One of the fixed words of public pages, in the site's language.
+     */
+    private function word(string $text): string
+    {
+        return (string) __($text, [], $this->site->get()->locale ?: config()->string('app.locale'));
     }
 
     /**
@@ -99,7 +107,7 @@ final class MarkdownPage
             'relation' => implode("\n", array_map($this->related(...), $entry->links($key))),
             // The time is given with its zone, since a reader far away has another.
             'datetime' => Markdown::inline($entry->date($key, $entry->dateOnly($key) ? 'j F Y' : 'j F Y, H:i T')),
-            'checkbox' => 'Yes',
+            'checkbox' => Markdown::inline($this->word('Yes')),
             'url' => $this->link($entry->text($key)),
             default => Markdown::inline(PlainText::oneLine($entry->text($key))),
         };
