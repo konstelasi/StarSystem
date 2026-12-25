@@ -14,6 +14,8 @@ describe('tabOf', () => {
             routes: 'pages',
             'routes.0': 'pages',
             old_addresses: 'pages',
+            menu: 'pages',
+            'menu.0': 'pages',
             description: 'search',
             search: 'search',
             assistants: 'search',

@@ -198,6 +198,28 @@ class SiteControllerTest extends TestCase
         $this->assertSame('contact', $shown()['page']);
     }
 
+    public function test_the_order_of_the_menu_is_saved_and_kept_through_a_save_without_it()
+    {
+        $this->asSite($this->defaultSite());
+        $admin = $this->memberAs(Role::ADMINISTRATOR);
+        $save = fn (array $with) => $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => '', 'routes' => [], ...$with]);
+        $stored = fn () => $this->defaultSite()->settings['frontend']['menu'] ?? null;
+
+        $save(['menu' => ['list:3', 'page:12', 'list:3']])->assertSessionHasNoErrors();
+        $this->assertSame(['list:3', 'page:12'], $stored());
+        $this->assertSame(['menu' => true], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->sole()->properties);
+
+        foreach (['home', 'page:', 'entry:4', 'page:1 2', 'list:'.str_repeat('1', 65)] as $wrong) {
+            $save(['menu' => [$wrong]])->assertSessionHasErrors(['menu.0' => "The order of the menu names a line that can't be read. Reload the page and try again."]);
+        }
+
+        $save(['menu' => 'page:12'])->assertSessionHasErrors('menu');
+        $save(['menu' => array_fill(0, 61, 'page:1')])->assertSessionHasErrors('menu');
+
+        $save([])->assertSessionHasNoErrors();
+        $this->assertSame(['list:3', 'page:12'], $stored());
+    }
+
     public function test_a_table_that_is_not_an_array_of_rows_is_refused()
     {
         $this->asSite($this->defaultSite());

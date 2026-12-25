@@ -77,6 +77,38 @@
     min-width: 0;
 }
 
+.frontend-menu {
+    display: grid;
+    gap: 0.25rem;
+    max-width: 24rem;
+}
+
+.frontend-menu-line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.25rem;
+    font-size: 0.875rem;
+}
+
+.frontend-menu-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Read out and not seen, since the list itself shows the change. */
+.frontend-spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 .frontend-heading {
     font-size: 1rem;
     font-weight: 600;

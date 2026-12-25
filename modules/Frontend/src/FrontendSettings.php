@@ -27,6 +27,9 @@ class FrontendSettings
     /** The longest address, in characters. */
     public const MOST_PATH = 64;
 
+    /** How the order of the menu names a line, such as "page:12" or "list:3". */
+    public const MENU_KEY_PATTERN = '/^(page|list):[A-Za-z0-9-]{1,64}$/D';
+
     /** Field types that can name an entry on a page. */
     public const TITLE_TYPES = ['text', 'textarea', 'email', 'url'];
 
@@ -104,6 +107,21 @@ class FrontendSettings
     public function inSearch(): bool
     {
         return ($this->saved()['search'] ?? true) !== false;
+    }
+
+    /**
+     * The lines of the menu in the order chosen for them, Home left out. Empty
+     * when nobody has chosen one.
+     *
+     * @return list<string>
+     */
+    public function menu(): array
+    {
+        $keys = $this->saved()['menu'] ?? [];
+
+        return is_array($keys)
+            ? array_values(array_filter($keys, fn ($key) => is_string($key) && preg_match(self::MENU_KEY_PATTERN, $key) === 1))
+            : [];
     }
 
     /**
@@ -331,7 +349,7 @@ class FrontendSettings
      * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
-     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, contact?: array{page: string, email: string, note: string}, logo?: string|null, color?: string|null}  $choices  The rest of the page. What is left out stays as it is.
+     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, contact?: array{page: string, email: string, note: string}, logo?: string|null, color?: string|null, menu?: list<string>}  $choices  The rest of the page. What is left out stays as it is.
      *
      * @throws InvalidFrontendSettings
      */

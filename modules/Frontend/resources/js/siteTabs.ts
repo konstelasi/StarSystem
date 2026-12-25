@@ -22,7 +22,7 @@ export function tabOf(key: string): TabName {
         return 'business';
     }
 
-    if (field === 'routes' || field === 'old_addresses') {
+    if (['routes', 'menu', 'old_addresses'].includes(field)) {
         return 'pages';
     }
 
