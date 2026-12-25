@@ -31,6 +31,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { useFileBrowser } from '@/composables/useFileBrowser';
@@ -68,17 +75,48 @@ useLeaveGuard(dirty);
 /** Whether what is typed about the open file may be dropped. */
 const mayDrop = () => !dirty.value || window.confirm(LEAVE_MESSAGE);
 
+// Below this width there is no room beside the grid, so the details slide
+// over it. Decided as a file opens, so that turning a tablet keeps what is
+// typed.
+const roomBeside = () => window.matchMedia('(min-width: 64rem)').matches;
+const inSheet = ref(false);
+let opener: HTMLElement | null = null;
+
 /** Opens the details of another file, or closes them. */
 function show(file: StoredFile | null) {
-    if (file?.uuid !== selected.value?.uuid && mayDrop()) {
-        selected.value = file;
+    if (file?.uuid === selected.value?.uuid || !mayDrop()) {
+        return;
     }
+
+    if (file) {
+        inSheet.value = !roomBeside();
+        opener = document.activeElement as HTMLElement | null;
+    }
+
+    selected.value = file;
+}
+
+// The sheet has no trigger of its own to hand the focus back to.
+function returnFocus(event: Event) {
+    event.preventDefault();
+    opener?.focus();
+}
+
+function focusSheet(event: Event) {
+    // Its first field would bring up a phone's keyboard.
+    event.preventDefault();
+    (event.target as HTMLElement).focus();
 }
 
 const uploads = useFileUploads(browser.limits, (file) => {
     browser.upsert(file);
-    // A later upload must not push aside the file someone is describing.
-    selected.value ??= file;
+
+    // A later upload must not push aside the file someone is describing, nor
+    // slide a sheet over a small screen unasked.
+    if (selected.value === null && roomBeside()) {
+        inSheet.value = false;
+        selected.value = file;
+    }
 });
 
 const dropzone = useTemplateRef<InstanceType<typeof FileDropzone>>('dropzone');
@@ -361,7 +399,7 @@ function createFolder() {
             </FileDropzone>
 
             <FileDetails
-                v-if="selected"
+                v-if="selected && !inSheet"
                 ref="details"
                 :file="selected"
                 :folders="folders"
@@ -371,6 +409,33 @@ function createFolder() {
                 @close="show(null)"
             />
         </div>
+
+        <Sheet
+            :open="inSheet && selected !== null && !showingTrash"
+            @update:open="(open) => !open && show(null)"
+        >
+            <SheetContent
+                class="w-full gap-0 overflow-y-auto sm:max-w-md"
+                @open-auto-focus="focusSheet"
+                @close-auto-focus="returnFocus"
+            >
+                <SheetHeader class="sr-only">
+                    <SheetTitle>File details</SheetTitle>
+                    <SheetDescription>
+                        Change this file's name, alt text or folder.
+                    </SheetDescription>
+                </SheetHeader>
+                <FileDetails
+                    v-if="selected"
+                    ref="details"
+                    :file="selected"
+                    :folders="folders"
+                    in-sheet
+                    @updated="onUpdated"
+                    @deleted="onDeleted"
+                />
+            </SheetContent>
+        </Sheet>
 
         <Dialog v-model:open="creatingFolder">
             <DialogContent>

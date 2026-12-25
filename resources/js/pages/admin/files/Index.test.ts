@@ -187,3 +187,29 @@ test('typed text is dropped only after the person agrees', async () => {
     expect(title()).toBe('cake.jpg');
     expect(altText()!.value).toBe('');
 });
+
+const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+test('on a small screen the details slide over the grid when asked for', async () => {
+    wide = false;
+    open();
+    uploads.finish(picture('pie'));
+    await nextTick();
+    expect(title()).toBeUndefined();
+
+    await press(tile('bread'));
+    await vi.waitFor(() => expect(sheet()).not.toBeNull());
+    expect(sheet()!.querySelector('aside h2')?.textContent).toBe('bread.jpg');
+
+    await type('A loaf');
+    window.confirm = () => false;
+    const shut = [...sheet()!.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Close',
+    )!;
+    await press(shut);
+    expect(altText()!.value).toBe('A loaf');
+
+    window.confirm = () => true;
+    await press(shut);
+    await vi.waitFor(() => expect(sheet()).toBeNull());
+});
