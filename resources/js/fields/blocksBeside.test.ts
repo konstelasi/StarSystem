@@ -1,7 +1,16 @@
 // @vitest-environment page
 import { expect, test, vi } from 'vite-plus/test';
-import { createApp, h, nextTick } from 'vue';
+import {
+    computed,
+    createApp,
+    defineComponent,
+    h,
+    nextTick,
+    ref,
+    shallowRef,
+} from 'vue';
 import EntryForm from '@/components/entries/EntryForm.vue';
+import { provideEntryForm } from '@/components/entries/entryFormContext';
 import BlocksField from '@/fields/blocks.vue';
 import type {
     BlockTypeJson,
@@ -132,4 +141,91 @@ test('two fields with the same block id give the page no id twice', async () => 
 
     app.unmount();
     root.remove();
+});
+
+test('a message stays with its block and takes the cursor once', async () => {
+    Element.prototype.scrollIntoView = () => {};
+    const root = document.createElement('div');
+    document.body.append(root);
+    const picture = (id: string) => ({
+        id,
+        type: 'picture',
+        data: { caption: '' },
+    });
+    const value = shallowRef([picture('aaaa1111'), picture('bbbb2222')]);
+    const shown = ref(true);
+    const Field = defineComponent({
+        setup: () => () =>
+            shown.value
+                ? h(BlocksField, { field, modelValue: value.value })
+                : h('input', { id: 'elsewhere' }),
+    });
+    const inside = { 'bbbb2222.data.caption': 'Caption is too long.' };
+    const app = createApp(
+        defineComponent({
+            setup() {
+                provideEntryForm({
+                    links: computed(() => ({})),
+                    files: computed(() => ({})),
+                    errorsInside: ref({ content: inside }),
+                    firstError: computed(() => 'content'),
+                });
+
+                return () => h(Field);
+            },
+        }),
+    );
+    app.mount(root);
+
+    const focused = () => document.activeElement?.id;
+    await vi.waitFor(() =>
+        expect(focused()).toBe('field-content-bbbb2222-caption'),
+    );
+
+    // As when another tab is opened, the list changes and the tab reopens.
+    shown.value = false;
+    await nextTick();
+    value.value = [picture('cccc3333'), ...value.value];
+    root.querySelector<HTMLElement>('#elsewhere')!.focus();
+    shown.value = true;
+    await nextTick();
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const rows = [...root.querySelectorAll('[data-block-id]')];
+    expect(rows.map((row) => row.textContent?.includes('too long'))).toEqual([
+        false,
+        false,
+        true,
+    ]);
+    expect(focused()).not.toBe('field-content-bbbb2222-caption');
+
+    app.unmount();
+    root.remove();
+});
+
+test('buttons of blocks with the same label say which block', () => {
+    const root = document.createElement('div');
+    const value = [
+        { id: 'aaaa1111', type: 'picture', data: {} },
+        { id: 'bbbb2222', type: 'quote', data: {} },
+        { id: 'cccc3333', type: 'picture', data: {} },
+    ];
+    const app = createApp({
+        render: () => h(BlocksField, { field, modelValue: value }),
+    });
+    app.mount(root);
+
+    expect(
+        [...root.querySelectorAll('[data-part="up"]')].map((button) =>
+            button.getAttribute('aria-label'),
+        ),
+    ).toEqual([
+        'Move Picture, block 1, up',
+        'Move quote up',
+        'Move Picture, block 3, up',
+    ]);
+    expect(root.textContent).toContain("This kind of block isn't available");
+
+    app.unmount();
 });

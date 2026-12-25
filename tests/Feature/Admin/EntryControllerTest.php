@@ -620,6 +620,35 @@ class EntryControllerTest extends TestCase
             );
     }
 
+    public function test_the_list_words_a_page_of_blocks_and_is_not_sent_it()
+    {
+        $model = app(SchemaManager::class)->createModel(new ModelSchema('pages', 'Pages', fields: [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text'),
+            new FieldSpec((string) Str::uuid(), 'content', 'Content', 'blocks'),
+        ]))->model;
+        $this->assertNotNull($model);
+        $write = fn (array $blocks) => app(EntryManager::class)->create($model, ['title' => 'Home', 'content' => $blocks]);
+
+        $write([['id' => 'aaaaaaaa', 'type' => 'text', 'data' => ['body' => '<p>We open at</p><p>'.str_repeat('seven ', 30).'</p>']]]);
+        $write([['id' => 'bbbbbbbb', 'type' => 'gallery', 'data' => []], ['id' => 'cccccccc', 'type' => 'shop.product', 'data' => ['sku' => 'A1']]]);
+        $write([]);
+
+        // Newest first.
+        $rows = $this->actingAs(User::factory()->create())
+            ->get($this->url('admin.models.entries.index', ['model' => $model->id]))
+            ->assertOk()
+            ->inertiaProps('entries');
+
+        $this->assertSame([[], ['content' => '2 blocks']], [(array) $rows[0]['texts'], (array) $rows[1]['texts']]);
+        $this->assertStringStartsWith('We open at seven seven', $rows[2]['texts']['content']);
+        $this->assertStringEndsWith('…', $rows[2]['texts']['content']);
+        $this->assertLessThanOrEqual(80, mb_strlen($rows[2]['texts']['content']));
+
+        foreach ($rows as $row) {
+            $this->assertSame(['title'], array_keys($row['values']));
+        }
+    }
+
     public function test_the_list_names_linked_entries()
     {
         [$authors, $posts] = $this->authorsAndPosts();

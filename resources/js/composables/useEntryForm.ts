@@ -5,7 +5,8 @@ import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { asString, numberSetting, stringSetting } from '@/fields/support';
 import { formValue, initialValue } from '@/fields/values';
 import { ADDRESS_MAX_LENGTH, addressFrom } from '@/lib/address';
-import { sortErrors } from '@/lib/entryErrors';
+import { readBlocks } from '@/lib/blocks';
+import { insideById, sortErrors } from '@/lib/entryErrors';
 import type { ModelSchemaJson } from '@/types/schema';
 
 type Values = Record<string, unknown>;
@@ -170,6 +171,17 @@ export function useEntryForm(
                 processing.value = false;
 
                 const sorted = sortErrors(schema, serverErrors);
+
+                // Blocks are named by place, which is only right for the list
+                // as it was sent.
+                for (const { key, type } of schema.fields) {
+                    if (type === 'blocks' && sorted.inside[key]) {
+                        sorted.inside[key] = insideById(
+                            sorted.inside[key],
+                            readBlocks(values.value[key]),
+                        );
+                    }
+                }
 
                 errors.value = sorted.fields;
                 errorsInside.value = sorted.inside;

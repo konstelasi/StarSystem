@@ -239,7 +239,10 @@ class EntryController extends Controller
     private function listing(Request $request, SchemaModel $model, EntryList $list, bool $trashed): Response
     {
         $columns = $this->listColumns($model);
-        $keys = $columns->pluck('key')->all();
+        // A page of blocks is too much to send for a cell, so its words are
+        // made here and the value stays.
+        $sent = $columns->reject(fn (SchemaField $field) => $field->type === 'blocks');
+        $keys = $sent->pluck('key')->all();
 
         $cursor = $request->query('cursor');
 
@@ -255,7 +258,7 @@ class EntryController extends Controller
 
         // Full field specs, so the list can show each value by its type.
         $specs = collect(ModelSchema::fromModel($model)->fields)->keyBy(fn (FieldSpec $spec) => $spec->key);
-        $fileNames = $this->fileNames($columns, $page->rows);
+        $fileNames = $this->fileNames($sent, $page->rows);
         $authors = $this->authorNames($page->rows);
 
         // Only the list's own relation columns are named, and only the first
@@ -273,11 +276,13 @@ class EntryController extends Controller
                 'values' => Arr::only($entry->fields, $keys),
                 // Per row rather than per page, so "Load more" brings the
                 // names of the files it appends.
-                'file_names' => (object) Arr::only($fileNames, $this->fileUuids($columns, $entry)),
+                'file_names' => (object) Arr::only($fileNames, $this->fileUuids($sent, $entry)),
                 // By field, since two fields can name one entry differently.
-                // What a module's type shows in a cell, which only PHP knows.
+                // What only PHP words: a module's type and a page of blocks.
                 'texts' => (object) $columns->mapWithKeys(fn (SchemaField $field) => [
-                    $field->key => $this->types->moduleText($field->type, $entry->fields[$field->key] ?? null, $field->settings),
+                    $field->key => $field->type === 'blocks'
+                        ? $this->blocks->summary($entry->fields[$field->key] ?? null)
+                        : $this->types->moduleText($field->type, $entry->fields[$field->key] ?? null, $field->settings),
                 ])->filter(fn (?string $text) => $text !== null)->all(),
                 'links' => (object) $relations->mapWithKeys(fn (SchemaField $field) => [
                     $field->key => (object) Arr::only($links[$field->key] ?? [], EntryLinks::idsIn($field, $entry, EntryLinks::PER_CELL)),

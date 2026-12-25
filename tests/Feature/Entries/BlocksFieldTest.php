@@ -3,13 +3,20 @@
 namespace Tests\Feature\Entries;
 
 use App\Api\ApiKeys;
+use App\Blocks\BlockField;
+use App\Blocks\BlockType;
+use App\Blocks\BlockTypeRegistry;
+use App\Blocks\BlockTypes;
 use App\Entries\EntryManager;
 use App\Entries\EntryProposals;
 use App\Files\File;
 use App\Files\FileStore;
+use App\Hooks\HookRegistry;
+use App\Hooks\Owner;
 use App\Models\ApiKey;
 use App\Models\EntryVersion;
 use App\Models\SchemaModel;
+use App\Models\Site;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
@@ -241,12 +248,67 @@ class BlocksFieldTest extends TestCase
         $this->restore($then);
         $this->assertSame(['keep0001', 'gone0002'], array_column($this->body(), 'id'));
 
+        // A block of a type this site isn't offered any more, as after a
+        // change of theme. A restore puts it back, and neither a person nor a
+        // suggestion may add it.
+        $this->addTypeNotOffered();
+        $offer = ['id' => 'offr0001', 'type' => 'shop.offer', 'data' => ['name' => 'Rye']];
+        app(EntryManager::class)->update($this->pages, $this->entry, ['title' => 'Home', 'body' => [$text, $offer]]);
+        $then = $this->version();
+        $this->save([$text])->assertSessionHasNoErrors();
+        $this->save([$text, $offer])->assertSessionHasErrors(['fields.body.1' => "Block 2 (Offer) can't be used on this site."]);
+        $proposals = app(EntryProposals::class);
+        $proposal = $proposals->keep($this->pages, app(EntryManager::class)->get($this->pages, $this->entry), (int) ApiKey::query()->value('id'), ['body' => [$text, $offer]], null);
+        $this->assertSame("Block 2 (Offer) can't be used on this site.", $proposals->accept($this->pages, $this->entry, $proposal, $this->editor));
+        $proposals->dismiss($proposal, $this->editor);
+        $this->restore($then);
+        $this->assertSame(['keep0001', 'offr0001'], array_column($this->body(), 'id'));
+        app(EntryManager::class)->update($this->pages, $this->entry, ['title' => 'Home', 'body' => [$text, $gone]]);
+
         // A limit that was lowered since.
         $then = $this->version();
         $this->save([$text])->assertSessionHasNoErrors();
         $this->reshape('blocks', ['max' => 1]);
         $this->restore($then);
         $this->assertSame(['keep0001', 'gone0002'], array_column($this->body(), 'id'));
+    }
+
+    /** A type a module has, which this site is not offered. */
+    private function addTypeNotOffered(): void
+    {
+        app(HookRegistry::class)->asOwner(new Owner('shop', 'Shop', ['block_type']), fn () => app(BlockTypes::class)->add('shop.offer', new class extends BlockType
+        {
+            public function key(): string
+            {
+                return 'shop.offer';
+            }
+
+            public function label(): string
+            {
+                return 'Offer';
+            }
+
+            public function description(): string
+            {
+                return 'One thing that is for sale.';
+            }
+
+            public function icon(): string
+            {
+                return 'blocks';
+            }
+
+            public function fields(): array
+            {
+                return [new BlockField('name', 'Name', 'text')];
+            }
+
+            public function offered(Site $site): bool
+            {
+                return false;
+            }
+        }));
+        $this->app->forgetInstance(BlockTypeRegistry::class);
     }
 
     /** A rich text field has no limit, so its page can be too long once it is blocks. */

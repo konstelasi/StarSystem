@@ -10,7 +10,7 @@ import {
     Plus,
     Trash2,
 } from '@lucide/vue';
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, toRaw, useTemplateRef, watch } from 'vue';
 import SuggestBlocks from '@/components/ai/SuggestBlocks.vue';
 import { useWritingHelp } from '@/components/ai/writingHelpContext';
 import WritingHelpInBlock from '@/components/ai/WritingHelpInBlock.vue';
@@ -64,6 +64,20 @@ const types = computed(
 );
 const typeOf = (key: string) => types.value.find((type) => type.key === key);
 const labelOf = (block: Block) => typeOf(block.type)?.label ?? block.type;
+
+/**
+ * A block's name in its buttons. Its place is added when others share the
+ * label, so no two buttons of the page read the same.
+ */
+function nameOf(block: Block, index: number, after = ''): string {
+    const shared = blocks.value.some(
+        (other) => other !== block && other.type === block.type,
+    );
+
+    return shared
+        ? `${labelOf(block)}, block ${index + 1}${after}`
+        : labelOf(block);
+}
 
 /** What may be added here. */
 const offered = computed(() => {
@@ -396,9 +410,7 @@ const form = useEntryFormContext();
 
 /**
  * What a refused save said, by block id and then value key, with an empty key
- * for the block as a whole. The server names a block by its place, so the
- * places are turned into ids when the messages arrive and a message stays
- * with its block when that is moved.
+ * for the block as a whole.
  */
 const problems = ref<Record<string, Record<string, string>>>({});
 
@@ -408,8 +420,8 @@ watch(
         const found: Record<string, Record<string, string>> = {};
 
         for (const [path, message] of Object.entries(inside ?? {})) {
-            const [place, part, key] = path.split('.');
-            const block = blocks.value[Number(place)];
+            const [id, part, key] = path.split('.');
+            const block = blocks.value.find((block) => block.id === id);
 
             if (block !== undefined) {
                 (found[block.id] ??= {})[part === 'data' ? (key ?? '') : ''] ??=
@@ -431,8 +443,15 @@ watch(
             (field) => found[first.id][field.key] !== undefined,
         );
 
-        // Only when no field above this one is waiting for the person.
-        if (wrong !== undefined && form?.firstError.value === props.field.key) {
+        // Only when no field above this one is waiting for the person, and
+        // only once for each refused save.
+        if (
+            form &&
+            wrong !== undefined &&
+            form.firstError.value === props.field.key &&
+            toRaw(form.focusedInside.value) !== toRaw(inside)
+        ) {
+            form.focusedInside.value = toRaw(inside) ?? null;
             void focusInput(first.id, wrong.key);
         }
     },
@@ -520,7 +539,11 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                 problems[entry.block.id] && 'border-destructive'
                             "
                         >
-                            <div class="flex items-center gap-1 p-1">
+                            <!-- On a phone the buttons go under the head, which
+                                 would have no room for its words beside them. -->
+                            <div
+                                class="flex flex-wrap items-center justify-end gap-1 p-1 sm:flex-nowrap"
+                            >
                                 <span
                                     v-if="!disabled"
                                     data-block-handle
@@ -534,7 +557,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                     v-bind="head(entry.block)"
                                     :is="head(entry.block).is"
                                     data-part="toggle"
-                                    class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm px-1 text-left text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-8"
+                                    class="flex min-h-11 min-w-0 grow basis-[calc(100%-2.25rem)] items-center gap-2 rounded-sm px-1 text-left text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-8 sm:basis-0"
                                 >
                                     <ChevronRight
                                         v-if="typeOf(entry.block.type)"
@@ -549,9 +572,10 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                         :name="typeOf(entry.block.type)?.icon"
                                         class="size-4 shrink-0"
                                     />
-                                    <span class="shrink-0 font-medium">{{
-                                        labelOf(entry.block)
-                                    }}</span>
+                                    <span
+                                        class="max-w-[60%] shrink-0 truncate font-medium sm:max-w-none"
+                                        >{{ labelOf(entry.block) }}</span
+                                    >
                                     <span
                                         class="truncate text-muted-foreground"
                                     >
@@ -583,7 +607,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                             TOUCH,
                                             entry.index === 0 && 'opacity-40',
                                         ]"
-                                        :aria-label="`Move ${labelOf(entry.block)} up`"
+                                        :aria-label="`Move ${nameOf(entry.block, entry.index, ',')} up`"
                                         :aria-disabled="
                                             entry.index === 0 || undefined
                                         "
@@ -601,7 +625,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                             entry.index === blocks.length - 1 &&
                                                 'opacity-40',
                                         ]"
-                                        :aria-label="`Move ${labelOf(entry.block)} down`"
+                                        :aria-label="`Move ${nameOf(entry.block, entry.index, ',')} down`"
                                         :aria-disabled="
                                             entry.index === blocks.length - 1 ||
                                             undefined
@@ -617,7 +641,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                                 variant="ghost"
                                                 size="icon"
                                                 :class="TOUCH"
-                                                :aria-label="`More actions for ${labelOf(entry.block)}`"
+                                                :aria-label="`More actions for ${nameOf(entry.block, entry.index)}`"
                                             >
                                                 <Ellipsis />
                                             </Button>
@@ -659,9 +683,8 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                 v-if="!typeOf(entry.block.type)"
                                 class="px-3 pb-2 text-sm text-muted-foreground"
                             >
-                                This block comes from a module or theme that
-                                isn't there. It is kept as it is and visitors
-                                don't see it.
+                                This kind of block isn't available now. It is
+                                kept as it is, and visitors don't see it.
                             </p>
 
                             <div
@@ -707,7 +730,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                             <button
                                 type="button"
                                 class="-mb-2 flex h-11 w-16 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:h-6"
-                                :aria-label="`Add a block after ${labelOf(entry.block)}`"
+                                :aria-label="`Add a block after ${nameOf(entry.block, entry.index)}`"
                                 @click="adding = entry.index + 1"
                             >
                                 <Plus class="size-4" />
