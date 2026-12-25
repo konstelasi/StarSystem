@@ -324,6 +324,10 @@ class ZipInstaller
         }
 
         foreach ($this->modules->discover() as $folder => $existing) {
+            if ($existing instanceof Manifest && $existing->slug === $manifest->slug && $existing->package !== null) {
+                throw new ModuleException("{$existing->name} was installed with Composer, so update it with `composer update {$existing->package}`.");
+            }
+
             if ($existing instanceof Manifest && $existing->slug === $manifest->slug && $folder !== $manifest->name) {
                 throw new ModuleException("The module {$manifest->slug} is already installed in the {$folder} folder.");
             }

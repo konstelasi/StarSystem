@@ -39,10 +39,11 @@ type ModuleRow = {
     author: string;
     requires: string | null;
     bundled: boolean;
+    package: string | null;
     enabled: boolean;
     updatePending: boolean;
     problem: string | null;
-    notice: string | null;
+    notices: string[];
     lastError: string | null;
     lastErrorAt: string | null;
 };
@@ -108,7 +109,8 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                 <CardTitle>No modules yet</CardTitle>
                 <CardDescription>
                     Upload a module as a zip, or copy its folder into
-                    <code>modules/</code> over FTP.
+                    <code>modules/</code> over FTP. A module can also be
+                    installed with Composer.
                 </CardDescription>
             </CardHeader>
         </Card>
@@ -147,16 +149,19 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         {{ module.description }}
                     </CardDescription>
                     <p
-                        v-if="module.notice"
+                        v-for="notice in module.notices"
+                        :key="notice"
                         class="text-sm break-words text-muted-foreground"
                     >
-                        {{ module.notice }}
+                        {{ notice }}
                     </p>
                 </CardHeader>
 
                 <CardContent class="grid gap-3 text-sm">
                     <dl
-                        v-if="module.author || module.requires"
+                        v-if="
+                            module.author || module.requires || module.package
+                        "
                         class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1"
                     >
                         <template v-if="module.author">
@@ -166,6 +171,13 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         <template v-if="module.requires">
                             <dt class="text-muted-foreground">Needs</dt>
                             <dd>StarSystem {{ module.requires }}</dd>
+                        </template>
+                        <template v-if="module.package">
+                            <dt class="text-muted-foreground">Package</dt>
+                            <dd class="break-all">
+                                {{ module.package }}, updated and removed with
+                                Composer
+                            </dd>
                         </template>
                         <template v-if="module.updatePending">
                             <dt class="text-muted-foreground">Database</dt>
@@ -246,7 +258,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         </Button>
                     </Form>
 
-                    <Dialog v-if="!module.bundled">
+                    <Dialog v-if="!module.bundled && !module.package">
                         <DialogTrigger as-child>
                             <Button variant="destructive" class="ml-auto">
                                 Uninstall

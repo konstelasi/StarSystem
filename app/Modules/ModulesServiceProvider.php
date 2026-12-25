@@ -13,6 +13,7 @@ class ModulesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ModuleAutoloader::class);
+        $this->app->singleton(ComposerModules::class, fn () => new ComposerModules(base_path('vendor/composer/installed.php')));
         $this->app->singleton(ModuleManager::class);
         $this->app->singleton(ModuleLoader::class);
         $this->app->singleton(SafeMode::class);

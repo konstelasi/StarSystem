@@ -45,7 +45,9 @@ class ModuleLoader
             }
 
             try {
-                $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
+                if ($manifest->package === null) {
+                    $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
+                }
 
                 $provider = $this->makeProvider($manifest);
                 $this->hooks->asOwner($this->owner($manifest), fn () => $this->register($provider));
@@ -101,7 +103,7 @@ class ModuleLoader
     private function manifestFor(string $slug, string $name): ?Manifest
     {
         try {
-            $manifest = $this->modules->read($name);
+            $manifest = $this->modules->locate($slug, $name);
         } catch (InvalidManifest $e) {
             $this->safeMode->switchOff($slug, "Its files can't be loaded: {$e->getMessage()}");
 

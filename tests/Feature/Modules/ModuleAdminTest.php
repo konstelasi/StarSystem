@@ -65,7 +65,7 @@ class ModuleAdminTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('modules.0.enabled', true)
                 ->where('modules.0.problem', null)
-                ->where('modules.0.notice', "module.json has a key StarSystem doesn't know, so it was ignored: pionts.")
+                ->where('modules.0.notices', ["module.json has a key StarSystem doesn't know, so it was ignored: pionts."])
             );
     }
 

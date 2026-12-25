@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\File;
 use Throwable;
 
 /**
- * Finds modules in the modules folder and changes their state.
+ * Finds modules in the modules folder and in vendor/, and changes their
+ * state. A module that Composer installed is switched on and off here, and
+ * only Composer updates or removes it.
  *
  * Module migrations live in `<Module>/database/migrations/` and run when
  * the module is enabled, and again when an upgrade is applied; the
@@ -20,8 +22,12 @@ use Throwable;
  */
 class ModuleManager
 {
+    /** @var array<string, Manifest|InvalidManifest>|null */
+    private ?array $packages = null;
+
     public function __construct(
         private readonly ModuleAutoloader $autoloader,
+        private readonly ComposerModules $composer,
         private readonly Container $container,
     ) {}
 
@@ -46,12 +52,71 @@ class ModuleManager
     }
 
     /**
+     * Every module on this install, with its manifest or what's wrong with
+     * it. A folder is left out when a Composer package holds the same module,
+     * because Composer already loads that one's classes.
+     *
+     * @return array<string, Manifest|InvalidManifest> By package name or folder name.
+     */
+    public function discover(): array
+    {
+        $packages = $this->packages();
+
+        return $packages + array_filter(
+            $this->folders(),
+            fn (Manifest|InvalidManifest $found) => $found instanceof InvalidManifest || $this->package($found->slug) === null,
+        );
+    }
+
+    /**
+     * The module as Composer installed it, or null when Composer doesn't
+     * have it.
+     */
+    private function package(string $slug): ?Manifest
+    {
+        foreach ($this->packages() as $manifest) {
+            if ($manifest instanceof Manifest && $manifest->slug === $slug) {
+                return $manifest;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, Manifest|InvalidManifest> By package name.
+     */
+    private function packages(): array
+    {
+        if ($this->packages !== null) {
+            return $this->packages;
+        }
+
+        $found = [];
+        $slugs = [];
+
+        foreach ($this->composer->folders() as $package => $path) {
+            try {
+                $manifest = Manifest::load($path, $package);
+                $found[$package] = isset($slugs[$manifest->slug])
+                    ? new InvalidManifest("The package {$slugs[$manifest->slug]} holds the module {$manifest->slug} too, and that one is used.")
+                    : $manifest;
+                $slugs[$manifest->slug] ??= $package;
+            } catch (InvalidManifest $e) {
+                $found[$package] = $e;
+            }
+        }
+
+        return $this->packages = $found;
+    }
+
+    /**
      * Every folder in the modules folder, with its manifest or what's wrong
      * with it.
      *
      * @return array<string, Manifest|InvalidManifest> By folder name.
      */
-    public function discover(): array
+    private function folders(): array
     {
         $found = [];
 
@@ -75,6 +140,17 @@ class ModuleManager
         }
 
         return $found;
+    }
+
+    /**
+     * The module a row in the database stands for, from Composer when it has
+     * the module and from its folder otherwise.
+     *
+     * @throws InvalidManifest
+     */
+    public function locate(string $slug, string $folder): Manifest
+    {
+        return $this->package($slug) ?? $this->read($folder);
     }
 
     /**
@@ -134,7 +210,7 @@ class ModuleManager
             }
         }
 
-        throw new ModuleException("There's no module \"{$slug}\" in the modules folder.");
+        throw new ModuleException("There's no module \"{$slug}\" on this install.");
     }
 
     public function isCompatible(Manifest $manifest): bool
@@ -163,7 +239,9 @@ class ModuleManager
             throw new ModuleException($this->incompatibility($manifest));
         }
 
-        $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
+        if ($manifest->package === null) {
+            $this->autoloader->add($manifest->namespace, $manifest->sourcePath());
+        }
 
         try {
             $loads = class_exists($manifest->provider);
@@ -172,7 +250,9 @@ class ModuleManager
         }
 
         if (! $loads) {
-            throw new ModuleException("{$manifest->name}'s provider {$manifest->provider} isn't in its src/ folder.");
+            throw new ModuleException($manifest->package === null
+                ? "{$manifest->name}'s provider {$manifest->provider} isn't in its src/ folder."
+                : "{$manifest->name}'s provider {$manifest->provider} isn't among the classes Composer loads.");
         }
 
         $this->migrate($manifest);
@@ -285,6 +365,10 @@ class ModuleManager
             throw new ModuleException("{$manifest->name} is part of StarSystem, so it can be disabled but not removed.");
         }
 
+        if ($manifest->package !== null) {
+            throw new ModuleException("{$manifest->name} was installed with Composer, so remove it with `composer remove {$manifest->package}`.");
+        }
+
         if ($deleteData && is_dir($manifest->migrationsPath())) {
             // Rolling back runs the module's own migration code.
             $this->refuseInSafeMode();
@@ -313,39 +397,57 @@ class ModuleManager
     }
 
     /**
-     * Everything the admin's module list shows: every folder in modules/,
-     * and every module the database knows whose folder is gone.
+     * Everything the admin's module list shows: every module Composer
+     * installed, every folder in modules/, and every module the database
+     * knows whose files are gone.
      *
-     * @return list<array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, bundled: bool, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}>
+     * @return list<array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, bundled: bool, package: string|null, enabled: bool, updatePending: bool, problem: string|null, notices: list<string>, lastError: string|null, lastErrorAt: string|null}>
      */
     public function overview(): array
     {
         $rows = Module::query()->get()->keyBy('slug');
         $list = [];
+        $modules = $this->discover();
+        $unused = array_diff_key($this->folders(), $modules);
 
-        foreach ($this->discover() as $folder => $manifest) {
+        foreach ($modules as $where => $manifest) {
             if ($manifest instanceof InvalidManifest) {
-                $list[] = $this->entry(null, $folder, null, $manifest->getMessage());
+                $list[] = $this->entry(null, $where, null, $manifest->getMessage());
 
                 continue;
             }
 
             $row = $rows->pull($manifest->slug);
 
-            $list[] = $this->entry($manifest, $manifest->name, $row, $this->isCompatible($manifest) ? null : $this->incompatibility($manifest));
+            $notices = [$this->ignoredNotice($manifest->ignored)];
+
+            foreach ($unused as $folder => $copy) {
+                if ($copy instanceof Manifest && $copy->slug === $manifest->slug) {
+                    $notices[] = $this->unusedNotice($folder, $copy);
+                }
+            }
+
+            $list[] = $this->entry(
+                $manifest,
+                $manifest->name,
+                $row,
+                $this->isCompatible($manifest) ? null : $this->incompatibility($manifest),
+                array_values(array_filter($notices)),
+            );
         }
 
         foreach ($rows as $row) {
-            $list[] = $this->entry(null, $row->name, $row, "Its folder, modules/{$row->name}, is missing.");
+            $list[] = $this->entry(null, $row->name, $row, "Its files are gone. modules/ has no {$row->name} folder, and Composer has no package with it.");
         }
 
         return $list;
     }
 
     /**
-     * @return array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, bundled: bool, enabled: bool, updatePending: bool, problem: string|null, notice: string|null, lastError: string|null, lastErrorAt: string|null}
+     * @param  list<string>  $notices
+     * @return array{slug: string|null, name: string, version: string|null, installedVersion: string|null, description: string, author: string, requires: string|null, bundled: bool, package: string|null, enabled: bool, updatePending: bool, problem: string|null, notices: list<string>, lastError: string|null, lastErrorAt: string|null}
      */
-    private function entry(?Manifest $manifest, string $name, ?Module $row, ?string $problem): array
+    private function entry(?Manifest $manifest, string $name, ?Module $row, ?string $problem, array $notices = []): array
     {
         return [
             'slug' => $manifest->slug ?? $row?->slug,
@@ -356,10 +458,11 @@ class ModuleManager
             'author' => $manifest->author ?? '',
             'requires' => $manifest?->requires,
             'bundled' => $manifest->bundled ?? false,
+            'package' => $manifest?->package,
             'enabled' => (bool) $row?->enabled,
             'updatePending' => $manifest !== null && $row !== null && $row->enabled && $row->version !== $manifest->version,
             'problem' => $problem,
-            'notice' => $manifest === null ? null : $this->ignoredNotice($manifest->ignored),
+            'notices' => $notices,
             'lastError' => $row?->last_error,
             'lastErrorAt' => $row?->last_error_at?->toIso8601String(),
         ];
@@ -377,6 +480,16 @@ class ModuleManager
         [$what, $they] = count($keys) === 1 ? ['a key', 'it was'] : ['keys', 'they were'];
 
         return "module.json has {$what} StarSystem doesn't know, so {$they} ignored: ".implode(', ', $keys).'.';
+    }
+
+    /**
+     * A copy that ships with StarSystem isn't worth deleting, since the next
+     * update brings it back.
+     */
+    private function unusedNotice(string $folder, Manifest $copy): string
+    {
+        return "The folder modules/{$folder} holds this module too and isn't used. "
+            .($copy->bundled ? 'It is part of StarSystem and can stay.' : 'Delete that folder.');
     }
 
     /**

@@ -3,8 +3,10 @@
 namespace Tests\Concerns;
 
 use App\Models\Module;
+use App\Modules\ComposerModules;
 use App\Modules\ModuleAutoloader;
 use App\Modules\ModuleLoader;
+use App\Modules\ModuleManager;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -40,6 +42,34 @@ trait InteractsWithModules
         }
 
         return $path;
+    }
+
+    /**
+     * Copies a fixture module into a vendor folder of its own and lists it as
+     * Composer would, by package name and fixture name. The classes load
+     * from there, as they do from Composer's autoloader.
+     *
+     * @param  array<string, string>  $modules
+     */
+    protected function installWithComposer(array $modules): string
+    {
+        $vendor = $this->modulesPath.DIRECTORY_SEPARATOR.'.vendor';
+        $versions = ['acme/library' => ['type' => 'library', 'install_path' => $vendor.'/acme/library'], 'acme/replaced' => ['dev_requirement' => false]];
+
+        foreach ($modules as $package => $fixture) {
+            File::copyDirectory(base_path("tests/Fixtures/modules/{$fixture}"), "{$vendor}/{$package}");
+            File::deleteDirectory("{$vendor}/{$package}/database");
+            $versions[$package] = ['type' => 'starsystem-module', 'install_path' => "{$vendor}/composer/../{$package}"];
+            $this->app->make(ModuleAutoloader::class)->add("Modules\\{$fixture}", "{$vendor}/{$package}/src");
+        }
+
+        File::ensureDirectoryExists($vendor.'/composer');
+        File::put($vendor.'/composer/installed.php', '<?php return '.var_export(['versions' => $versions], true).';');
+
+        $this->app->instance(ComposerModules::class, new ComposerModules($vendor.'/composer/installed.php'));
+        $this->app->forgetInstance(ModuleManager::class);
+
+        return $vendor;
     }
 
     /**
