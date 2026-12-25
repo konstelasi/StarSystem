@@ -2,15 +2,19 @@
 
 namespace Tests\Feature\Entries;
 
+use App\Api\ApiKeys;
 use App\Entries\EntryManager;
+use App\Entries\EntryProposals;
 use App\Files\File;
 use App\Files\FileStore;
+use App\Models\ApiKey;
 use App\Models\EntryVersion;
 use App\Models\SchemaModel;
 use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -158,9 +162,32 @@ class BlocksFieldTest extends TestCase
                 ->where("files.{$picture->uuid}", 'photo.png')
                 ->where('blockTypes.0.key', 'hero'));
 
+        $this->namesTheFilesASuggestionAdds($text, $block);
+
         app(FileStore::class)->delete($picture);
         $this->save([$this->body()[1], $text])->assertSessionHasNoErrors();
         $this->assertSame(['pict0001', 'imported'], array_column($this->body(), 'id'));
+    }
+
+    /**
+     * The page compares a suggestion block by block, so it needs the name of a
+     * file that only the suggested blocks hold.
+     *
+     * @param  array<string, mixed>  $text
+     * @param  Closure(File): array<string, mixed>  $block
+     */
+    private function namesTheFilesASuggestionAdds(array $text, Closure $block): void
+    {
+        $suggested = app(FileStore::class)->store($this->png());
+        app(ApiKeys::class)->create($this->editor, 'Booking form', [], []);
+        $proposal = app(EntryProposals::class)->keep($this->pages, app(EntryManager::class)->get($this->pages, $this->entry), (int) ApiKey::query()->value('id'), ['body' => [$text, $block($suggested)]], null);
+
+        $this->actingAs($this->editor)->get($this->url('admin.models.entries.edit', ['model' => $this->pages->id, 'entry' => $this->entry]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('proposals', 1)
+                ->where("files.{$suggested->uuid}", 'photo.png'));
+
+        app(EntryProposals::class)->dismiss($proposal, $this->editor);
     }
 
     private function keepsWhatItsTypeStoppedListing(): void
