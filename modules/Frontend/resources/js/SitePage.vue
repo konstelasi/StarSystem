@@ -1,32 +1,32 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { PlusCircle, Trash2 } from '@lucide/vue';
-import { computed } from 'vue';
-import InputError from '@/components/InputError.vue';
-import PageBody from '@/components/PageBody.vue';
-import PageHeader from '@/components/PageHeader.vue';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
+    Button,
+    Checkbox,
+    Input,
+    InputError,
+    Label,
+    PageBody,
+    PageHeader,
+    RadioGroup,
+    RadioGroupItem,
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
+    Spinner,
+} from '@starsystem/ui';
+import { computed } from 'vue';
 import {
     addressFields,
     entryAddress,
     newRoute,
-    publishedFields,
     titleFields,
     withModel,
-} from '@/lib/siteRoutes';
-import type { SiteField, SiteModel, SiteRoute } from '@/lib/siteRoutes';
+} from './siteRoutes';
+import type { SiteField, SiteModel, SiteRoute } from './siteRoutes';
 
 type ThemeRow = {
     name: string;
@@ -46,13 +46,10 @@ const props = defineProps<{
     routes: SiteRoute[];
     models: SiteModel[];
     editable: boolean;
+    save_url: string;
+    /** Null when the account can't open the Public access page. */
+    public_access_url: string | null;
 }>();
-
-defineOptions({
-    layout: {
-        breadcrumbs: [{ title: 'Site', href: '/admin/site' }],
-    },
-});
 
 const form = useForm<{ theme: string | null; routes: SiteRoute[] }>({
     theme: props.theme,
@@ -65,20 +62,21 @@ const chosen = computed(() => form.theme ?? props.defaultTheme);
 const modelOf = (id: number | null): SiteModel | undefined =>
     props.models.find((model) => model.id === id);
 
-/** Models that no row uses yet, plus the one this row already has. */
+const used = (model: SiteModel): boolean =>
+    form.routes.some((row) => row.model_id === model.id);
+
+/** Public models that no row uses yet, plus the one this row already has. */
 const modelsFor = (route: SiteRoute) =>
     props.models.filter(
         (model) =>
-            model.id === route.model_id ||
-            !form.routes.some((other) => other.model_id === model.id),
+            model.id === route.model_id || (model.public && !used(model)),
     );
 
-const unused = computed(
-    () =>
-        props.models.filter(
-            (model) => !form.routes.some((row) => row.model_id === model.id),
-        ).length,
+const free = computed(() =>
+    props.models.filter((model) => model.public && !used(model)),
 );
+
+const anyPublic = computed(() => props.models.some((model) => model.public));
 
 function chooseTheme(name: unknown) {
     if (typeof name === 'string') {
@@ -87,10 +85,7 @@ function chooseTheme(name: unknown) {
 }
 
 function addRow() {
-    const model = props.models.find(
-        (candidate) =>
-            !form.routes.some((row) => row.model_id === candidate.id),
-    );
+    const model = free.value[0];
 
     if (model !== undefined) {
         form.routes.push(
@@ -115,47 +110,45 @@ function mark(field: SiteField): string {
     return field.indexed ? field.label : `${field.label} (still being indexed)`;
 }
 
-/** Radix selects can't hold an empty value, so "none" stands for it. */
-const NONE = 'none';
-
 function save() {
-    form.put('/admin/site', { preserveScroll: true });
+    form.put(props.save_url, { preserveScroll: true });
 }
 </script>
 
 <template>
-    <Head title="Site" />
-
     <PageBody>
         <PageHeader
             title="Site"
-            description="The theme visitors see, and which models are public at which address."
+            description="The theme visitors see, and the address of each model on the site."
         />
 
-        <form class="grid max-w-3xl gap-8" @submit.prevent="save">
-            <section class="grid gap-3" data-test="site-theme">
-                <h2 class="text-base">Theme</h2>
+        <form class="frontend-form" @submit.prevent="save">
+            <section class="frontend-section" data-test="site-theme">
+                <h2 class="frontend-heading">Theme</h2>
 
                 <RadioGroup
                     v-if="themes.length > 0"
                     :model-value="chosen"
                     :disabled="!editable"
-                    class="gap-2"
+                    class="frontend-themes"
                     aria-label="Theme"
                     @update:model-value="chooseTheme"
                 >
                     <Label
                         v-for="theme in themes"
                         :key="theme.name"
-                        class="flex items-start gap-3 rounded-md border p-3 font-normal"
+                        class="frontend-theme"
                     >
-                        <RadioGroupItem :value="theme.name" class="mt-0.5" />
-                        <span class="grid gap-0.5">
+                        <RadioGroupItem
+                            :value="theme.name"
+                            class="frontend-radio"
+                        />
+                        <span class="frontend-theme-text">
                             <span>
-                                <span class="font-medium">{{
+                                <span class="frontend-strong">{{
                                     theme.title
                                 }}</span>
-                                <span class="ml-2 text-xs text-muted-foreground"
+                                <span class="frontend-meta"
                                     >{{ theme.version
                                     }}<template v-if="theme.author">
                                         by {{ theme.author }}</template
@@ -164,22 +157,19 @@ function save() {
                             </span>
                             <span
                                 v-if="theme.description"
-                                class="text-sm text-muted-foreground"
+                                class="frontend-help"
                                 >{{ theme.description }}</span
                             >
                         </span>
                     </Label>
                 </RadioGroup>
-                <p v-else class="text-sm text-muted-foreground">
+                <p v-else class="frontend-help">
                     No theme is installed. Copy a theme folder into the themes
                     folder on the server.
                 </p>
                 <InputError :message="form.errors.theme" />
 
-                <ul
-                    v-if="broken.length > 0"
-                    class="grid gap-1 text-sm text-muted-foreground"
-                >
+                <ul v-if="broken.length > 0" class="frontend-broken">
                     <li v-for="item in broken" :key="item.folder">
                         <code>{{ item.folder }}</code> isn't used.
                         {{ item.message }}
@@ -187,39 +177,50 @@ function save() {
                 </ul>
             </section>
 
-            <section class="grid gap-4" data-test="site-addresses">
-                <div class="space-y-1">
-                    <h2 class="text-base">Addresses</h2>
-                    <p class="text-sm text-muted-foreground">
-                        A model that has a row here is public. Its entries
-                        appear under its address, so with the address
-                        <code>blog</code> an entry whose address field says
-                        <code>hello</code> is at <code>/blog/hello</code>. Give
-                        one model no address and its entries sit at the root,
-                        such as <code>/about</code>. A published model needs a
+            <section class="frontend-section" data-test="site-addresses">
+                <div class="frontend-intro">
+                    <h2 class="frontend-heading">Addresses</h2>
+                    <p class="frontend-help">
+                        Each row gives a public model an address on the site.
+                        Its entries appear under that address, so with the
+                        address <code>blog</code> an entry whose address field
+                        says <code>hello</code> is at <code>/blog/hello</code>.
+                        Give one model no address and its entries sit at the
+                        root, such as <code>/about</code>. A model needs a
                         required, filterable text field for the address.
                     </p>
                 </div>
 
-                <p
-                    v-if="models.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
+                <p v-if="models.length === 0" class="frontend-help">
                     There are no models yet. Build one under Models first.
+                </p>
+                <p v-else-if="!anyPublic" class="frontend-help">
+                    No model is public yet. Make one public under
+                    <a v-if="public_access_url" :href="public_access_url"
+                        >Public access</a
+                    ><template v-else>Public access</template> first.
                 </p>
 
                 <fieldset
                     v-for="(route, position) in form.routes"
                     :key="position"
-                    class="grid gap-4 rounded-lg border p-4"
+                    class="frontend-row"
                     :disabled="!editable"
                 >
-                    <legend class="px-1 text-sm font-medium">
+                    <legend class="frontend-legend">
                         {{ modelOf(route.model_id)?.label ?? 'Model' }}
                     </legend>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-1.5">
+                    <p
+                        v-if="modelOf(route.model_id)?.public === false"
+                        class="frontend-help"
+                    >
+                        This model is private, so this address shows nothing
+                        until it is made public under Public access.
+                    </p>
+
+                    <div class="frontend-fields">
+                        <div class="frontend-field">
                             <Label :for="`model-${position}`">Model</Label>
                             <Select
                                 :model-value="
@@ -233,7 +234,7 @@ function save() {
                             >
                                 <SelectTrigger
                                     :id="`model-${position}`"
-                                    class="w-full"
+                                    class="frontend-wide"
                                 >
                                     <SelectValue
                                         placeholder="Choose a model…"
@@ -251,10 +252,10 @@ function save() {
                             </Select>
                         </div>
 
-                        <div class="grid gap-1.5">
+                        <div class="frontend-field">
                             <Label :for="`path-${position}`">Address</Label>
-                            <div class="flex items-center gap-1">
-                                <span class="text-muted-foreground">/</span>
+                            <div class="frontend-path">
+                                <span class="frontend-slash">/</span>
                                 <Input
                                     :id="`path-${position}`"
                                     v-model="route.path"
@@ -263,13 +264,13 @@ function save() {
                                     placeholder="Leave empty for the root"
                                 />
                             </div>
-                            <p class="text-xs text-muted-foreground">
+                            <p class="frontend-note">
                                 Entries appear at
                                 <code>{{ entryAddress(route) }}</code>
                             </p>
                         </div>
 
-                        <div class="grid gap-1.5">
+                        <div class="frontend-field">
                             <Label :for="`slug-${position}`"
                                 >Field that holds the address</Label
                             >
@@ -282,7 +283,7 @@ function save() {
                             >
                                 <SelectTrigger
                                     :id="`slug-${position}`"
-                                    class="w-full"
+                                    class="frontend-wide"
                                 >
                                     <SelectValue
                                         placeholder="Choose a field…"
@@ -305,14 +306,14 @@ function save() {
                                     addressFields(modelOf(route.model_id))
                                         .length === 0
                                 "
-                                class="text-xs text-muted-foreground"
+                                class="frontend-note"
                             >
                                 This model has no required, filterable text
                                 field. Add one in the builder.
                             </p>
                         </div>
 
-                        <div class="grid gap-1.5">
+                        <div class="frontend-field">
                             <Label :for="`title-${position}`"
                                 >Field that names an entry</Label
                             >
@@ -325,7 +326,7 @@ function save() {
                             >
                                 <SelectTrigger
                                     :id="`title-${position}`"
-                                    class="w-full"
+                                    class="frontend-wide"
                                 >
                                     <SelectValue
                                         placeholder="Choose a field…"
@@ -345,48 +346,7 @@ function save() {
                             </Select>
                         </div>
 
-                        <div class="grid gap-1.5">
-                            <Label :for="`published-${position}`"
-                                >Published switch</Label
-                            >
-                            <Select
-                                :model-value="route.published_field ?? NONE"
-                                @update:model-value="
-                                    (value) =>
-                                        (route.published_field =
-                                            value === NONE
-                                                ? null
-                                                : (value as string))
-                                "
-                            >
-                                <SelectTrigger
-                                    :id="`published-${position}`"
-                                    class="w-full"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem :value="NONE">
-                                        None, every entry is public
-                                    </SelectItem>
-                                    <SelectItem
-                                        v-for="field in publishedFields(
-                                            modelOf(route.model_id),
-                                        )"
-                                        :key="field.uuid"
-                                        :value="field.uuid"
-                                    >
-                                        {{ mark(field) }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p class="text-xs text-muted-foreground">
-                                A checkbox field. An entry is public only while
-                                it is ticked.
-                            </p>
-                        </div>
-
-                        <div class="grid gap-1.5">
+                        <div class="frontend-field">
                             <Label :for="`label-${position}`"
                                 >Name in the menu</Label
                             >
@@ -398,10 +358,7 @@ function save() {
                         </div>
                     </div>
 
-                    <Label
-                        v-if="route.path !== ''"
-                        class="flex items-center gap-2 font-normal"
-                    >
+                    <Label v-if="route.path !== ''" class="frontend-check">
                         <Checkbox
                             :model-value="route.list"
                             @update:model-value="
@@ -411,7 +368,7 @@ function save() {
                         Show a list of its entries at /{{ route.path }}
                     </Label>
 
-                    <div v-else class="grid gap-1.5">
+                    <div v-else class="frontend-field">
                         <Label :for="`home-${position}`">Home page entry</Label>
                         <Input
                             :id="`home-${position}`"
@@ -439,7 +396,7 @@ function save() {
                             @click="form.routes.splice(position, 1)"
                         >
                             <Trash2 />
-                            Stop publishing this model
+                            Remove this address
                         </Button>
                     </div>
                 </fieldset>
@@ -448,11 +405,11 @@ function save() {
                     <Button
                         type="button"
                         variant="outline"
-                        :disabled="unused === 0"
+                        :disabled="free.length === 0"
                         @click="addRow"
                     >
                         <PlusCircle />
-                        Publish a model
+                        Add an address
                     </Button>
                 </div>
             </section>

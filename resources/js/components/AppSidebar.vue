@@ -8,7 +8,6 @@ import {
     Eye,
     FileInput,
     FileText,
-    Globe,
     History,
     Images,
     KeyRound,
@@ -129,16 +128,6 @@ const groups = computed<NavGroup[]>(() => {
                     icon: Eye,
                     ability: 'public_access.view',
                 },
-                ...(page.props.websiteOn
-                    ? [
-                          {
-                              title: 'Site',
-                              href: '/admin/site',
-                              icon: Globe,
-                              ability: 'site.view',
-                          },
-                      ]
-                    : []),
                 {
                     title: 'Modules',
                     href: modules(),

@@ -4,6 +4,7 @@ namespace Tests\Feature\Website;
 
 use App\Entries\EntryManager;
 use App\Models\Module;
+use App\Models\Role;
 use App\Models\SchemaModel;
 use App\Modules\ModuleAutoloader;
 use App\Modules\ModuleManager;
@@ -75,6 +76,22 @@ class WebsiteModuleTest extends TestCase
         app(ModuleManager::class)->disable('frontend');
         $migration->up();
         $this->assertFalse(Module::query()->where('slug', 'frontend')->sole()->enabled);
+    }
+
+    public function test_each_role_keeps_what_it_could_do_on_the_site_page()
+    {
+        $watcher = Role::create(['tenant_id' => $this->site->id, 'name' => 'Watcher']);
+        $watcher->syncAbilities(['site.view']);
+        $designer = Role::create(['tenant_id' => $this->site->id, 'name' => 'Designer']);
+        $designer->syncAbilities(['site.view', 'site.update']);
+        $writer = Role::create(['tenant_id' => $this->site->id, 'name' => 'Writer']);
+        $writer->syncAbilities(['entries.view']);
+
+        (require database_path('migrations/2026_12_25_170002_give_the_website_abilities_to_roles.php'))->up();
+
+        $this->assertEqualsCanonicalizing(['site.view', 'frontend.view'], $watcher->abilities());
+        $this->assertEqualsCanonicalizing(['site.view', 'site.update', 'frontend.view', 'frontend.update'], $designer->abilities());
+        $this->assertEqualsCanonicalizing(['entries.view'], $writer->abilities());
     }
 
     public function test_the_installer_has_the_last_word_on_the_module()

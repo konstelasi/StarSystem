@@ -54,9 +54,9 @@ final class ReleaseBuilder
     ];
 
     /**
-     * Front-end sources, replaced in a release by public/build.
+     * Front-end sources, replaced in a release by their built files.
      */
-    public const SKIP_PATHS = ['resources/js', 'resources/css'];
+    public const SKIP_PATHS = ['resources/js', 'resources/css', 'modules/Frontend/resources', 'modules/Frontend/vite.config.ts'];
 
     /**
      * Folders the app writes to. Only their placeholder files ship, not
@@ -76,6 +76,7 @@ final class ReleaseBuilder
      * @param  (Closure(string): void)|null  $installVendor  Fills vendor/ in the given folder.
      * @param  string  $downloadBase  Where the zip will be downloadable from, for release.json.
      * @param  string|null  $signingKey  Base64 of the release key's secret half. Without it release.json carries no signature, which installs refuse.
+     * @param  string|null  $modules  Where the built files of the bundled modules are, the checkout's modules folder by default.
      */
     public function __construct(
         private readonly string $repo,
@@ -84,6 +85,7 @@ final class ReleaseBuilder
         ?Closure $installVendor = null,
         private readonly string $downloadBase = '',
         private readonly ?string $signingKey = null,
+        private readonly ?string $modules = null,
     ) {
         $this->installVendor = $installVendor ?? $this->composerInstall(...);
     }
@@ -101,6 +103,7 @@ final class ReleaseBuilder
             $this->export($staging, $app);
             $this->prune($app);
             $this->copyAssets($app);
+            $this->copyModuleAssets($app);
 
             ($this->installVendor)($app);
             $this->assertNoDevPackages($app);
@@ -208,6 +211,38 @@ final class ReleaseBuilder
             }
 
             copy($file->getPathname(), $to);
+        }
+    }
+
+    /**
+     * A module's built files are in no commit, so they are taken from the
+     * checkout they were built in.
+     */
+    private function copyModuleAssets(string $app): void
+    {
+        foreach (glob($app.'/modules/*/module.json') ?: [] as $file) {
+            $assets = json_decode((string) file_get_contents($file), true)['assets'] ?? null;
+
+            if (! is_string($assets)) {
+                continue;
+            }
+
+            $name = basename(dirname($file));
+            $built = ($this->modules ?? $this->repo.DIRECTORY_SEPARATOR.'modules')."/{$name}/{$assets}";
+
+            if (! is_dir($built)) {
+                throw new RuntimeException("No built files for the module {$name}. Run `npm run build` first.");
+            }
+
+            foreach ($this->files($built) as $relative => $found) {
+                $to = "{$app}/modules/{$name}/{$assets}/{$relative}";
+
+                if (! is_dir(dirname($to))) {
+                    mkdir(dirname($to), 0775, true);
+                }
+
+                copy($found->getPathname(), $to);
+            }
         }
     }
 

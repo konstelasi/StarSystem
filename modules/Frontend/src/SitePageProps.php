@@ -1,0 +1,87 @@
+<?php
+
+namespace Modules\Frontend;
+
+use App\Access\Ability;
+use App\Models\SchemaField;
+use App\Models\SchemaModel;
+use App\Modules\ModulePageProps;
+use App\PublicAccess\PublicAccess;
+use App\PublicAccess\PublicModel;
+use App\Sites\CurrentSite;
+use App\StarDust\StarDustService;
+use Illuminate\Http\Request;
+
+/**
+ * What the Site page shows: the themes, and the address table with what each
+ * row can be made of.
+ */
+final class SitePageProps implements ModulePageProps
+{
+    public function __construct(
+        private readonly ThemeManager $themes,
+        private readonly FrontendSettings $settings,
+        private readonly PublicAccess $public,
+        private readonly CurrentSite $site,
+        private readonly StarDustService $stardust,
+    ) {}
+
+    public function props(Request $request): array
+    {
+        $site = $this->site->get();
+
+        return [
+            'themes' => collect($this->themes->installed())->map(fn ($theme, $folder) => [
+                'name' => $folder,
+                'title' => $theme->manifest->name,
+                'version' => $theme->manifest->version,
+                'description' => $theme->manifest->description,
+                'author' => $theme->manifest->author,
+            ])->values()->all(),
+            'broken' => collect($this->themes->problems())->map(fn ($message, $folder) => ['folder' => $folder, 'message' => $message])->values()->all(),
+            'theme' => $site->theme !== null && $this->themes->find($site->theme) !== null ? $site->theme : null,
+            'defaultTheme' => config()->string('starsystem.themes.default'),
+            // Rows of models that are private for now too, or saving the page
+            // would drop them.
+            'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->rows()),
+            'models' => $this->models(),
+            'editable' => $request->user()?->can('frontend.update') ?? false,
+            'save_url' => route('frontend.site.update', absolute: false),
+            'public_access_url' => $request->user()?->can(Ability::PUBLIC_ACCESS_VIEW)
+                ? route('admin.public-access.index', absolute: false)
+                : null,
+        ];
+    }
+
+    /**
+     * The site's models with the fields a row can use, and whether each
+     * field is indexed yet, which a row needs before it can be saved.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function models(): array
+    {
+        $models = SchemaModel::query()->where('status', SchemaModel::ACTIVE)->orderBy('label')->get();
+        $fields = SchemaField::query()->whereIn('model_id', $models->pluck('id'))->orderBy('position')->get()->groupBy('model_id');
+        $public = array_map(fn (PublicModel $model) => $model->modelId, $this->public->models());
+
+        return $models->map(function (SchemaModel $model) use ($fields, $public) {
+            $described = $this->stardust->describeModel($model->stardust_model_id);
+
+            return [
+                'id' => $model->id,
+                'label' => $model->label,
+                'slug' => $model->slug,
+                'public' => in_array($model->id, $public, true),
+                'fields' => ($fields[$model->id] ?? collect())->map(fn (SchemaField $field) => [
+                    'uuid' => $field->id,
+                    'label' => $field->label,
+                    'type' => $field->type,
+                    'filterable' => $field->filterable,
+                    'required' => $field->required,
+                    'indexed' => $described?->field($field->key)->isIndexed ?? false,
+                ])->values()->all(),
+            ];
+        })->values()->all();
+    }
+}

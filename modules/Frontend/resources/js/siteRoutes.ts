@@ -18,6 +18,8 @@ export type SiteModel = {
     id: number;
     label: string;
     slug: string;
+    /** Whether anyone may read its entries, which an address needs. */
+    public: boolean;
     fields: SiteField[];
 };
 
@@ -26,7 +28,6 @@ export type SiteRoute = {
     path: string;
     slug_field: string | null;
     title_field: string | null;
-    published_field: string | null;
     list: boolean;
     home_slug: string | null;
     label: string;
@@ -45,13 +46,6 @@ export function addressFields(model: SiteModel | undefined): SiteField[] {
 export function titleFields(model: SiteModel | undefined): SiteField[] {
     return (model?.fields ?? []).filter((field) =>
         TITLE_TYPES.includes(field.type),
-    );
-}
-
-/** Checkbox fields that can switch an entry on and off. */
-export function publishedFields(model: SiteModel | undefined): SiteField[] {
-    return (model?.fields ?? []).filter(
-        (field) => field.type === 'checkbox' && field.filterable,
     );
 }
 
@@ -87,7 +81,6 @@ export function newRoute(
         path: takenPaths.includes(path) ? '' : path,
         slug_field: addressFields(model)[0]?.uuid ?? null,
         title_field: titleFields(model)[0]?.uuid ?? null,
-        published_field: null,
         list: false,
         home_slug: null,
         label: model.label,
@@ -108,7 +101,6 @@ export function withModel(
         model_id: model.id,
         slug_field: addressFields(model)[0]?.uuid ?? null,
         title_field: titleFields(model)[0]?.uuid ?? null,
-        published_field: null,
         label:
             route.label === '' || route.label === previous?.label
                 ? model.label

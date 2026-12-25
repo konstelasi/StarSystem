@@ -66,6 +66,26 @@ class FrontendSettings
     }
 
     /**
+     * Every stored row whose model still exists, working or not, in the order
+     * they were saved. What the admin edits, where routes() is what visitors
+     * get.
+     *
+     * @return list<FrontendRoute>
+     */
+    public function rows(): array
+    {
+        $rows = array_map(FrontendRoute::fromArray(...), $this->stored());
+
+        if ($rows === []) {
+            return [];
+        }
+
+        $models = SchemaModel::query()->whereIn('id', array_map(fn (FrontendRoute $row) => $row->modelId, $rows))->pluck('id')->flip();
+
+        return array_values(array_filter($rows, fn (FrontendRoute $row) => $models->has($row->modelId)));
+    }
+
+    /**
      * What is wrong with the rows, in sentences for the admin, under the
      * position of the row each belongs to. Empty when the table is valid.
      *
@@ -79,6 +99,11 @@ class FrontendSettings
         $models = SchemaModel::query()->whereIn('id', $ids)->get()->keyBy('id');
         $fields = $this->fieldsByModel($ids);
         $described = [];
+
+        $public = array_flip(array_map(fn (PublicModel $row) => $row->modelId, $this->public->models()));
+        // A model made private keeps its row, so the rest of the page can
+        // still be saved.
+        $kept = array_flip(array_map(fn (FrontendRoute $row) => $row->modelId, $this->rows()));
 
         $problems = [];
         $taken = [];
@@ -105,6 +130,10 @@ class FrontendSettings
 
             $published[$model->id] = true;
 
+            if (! isset($public[$model->id]) && ! isset($kept[$model->id])) {
+                $problems[$position][] = "This model isn't public yet. Make it public under Public access first. That also opens every field of its published entries to outside apps.";
+            }
+
             $description = $described[$model->id] ??= $this->stardust->describeModel($model->stardust_model_id);
 
             foreach ([
@@ -121,8 +150,8 @@ class FrontendSettings
     }
 
     /**
-     * Saves the table. A row for a model that isn't public is kept and shows
-     * nothing until it is.
+     * Saves the table. A row that was stored for a model since made private is
+     * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
      *

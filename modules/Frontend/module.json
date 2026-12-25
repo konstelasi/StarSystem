@@ -9,5 +9,24 @@
     },
     "provider": "Modules\\Frontend\\FrontendServiceProvider",
     "points": ["entry_check", "model_guard"],
-    "bundled": true
+    "bundled": true,
+    "assets": "dist",
+    "ui": 1,
+    "abilities": {
+        "view": "See the site's theme and addresses",
+        "update": "Change the site's theme and addresses"
+    },
+    "pages": [
+        {
+            "key": "site",
+            "title": "Site",
+            "icon": "globe",
+            "group": "Build",
+            "ability": "view",
+            "script": "site.js",
+            "style": "site.css",
+            "component": "SitePage",
+            "props": "Modules\\Frontend\\SitePageProps"
+        }
+    ]
 }

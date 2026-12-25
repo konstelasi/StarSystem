@@ -25,6 +25,8 @@ class SiteControllerTest extends TestCase
 {
     use CrossSite, RefreshDatabase, WithWebsiteModule;
 
+    private const PAGE = '/admin/pages/frontend/site';
+
     private string $themes = '';
 
     protected function setUp(): void
@@ -38,11 +40,11 @@ class SiteControllerTest extends TestCase
     {
         $this->asSite($this->defaultSite());
 
-        $this->get(route('admin.site.index'))->assertRedirect(route('login'));
+        $this->get(self::PAGE)->assertRedirect(route('login'));
 
         foreach ([Role::EDITOR, Role::VIEWER] as $role) {
-            $this->actingAs($this->memberAs($role))->get(route('admin.site.index'))->assertForbidden();
-            $this->actingAs($this->memberAs($role))->put(route('admin.site.update'), ['theme' => '', 'routes' => []])->assertForbidden();
+            $this->actingAs($this->memberAs($role))->get(self::PAGE)->assertForbidden();
+            $this->actingAs($this->memberAs($role))->put(route('frontend.site.update'), ['theme' => '', 'routes' => []])->assertForbidden();
         }
     }
 
@@ -52,22 +54,23 @@ class SiteControllerTest extends TestCase
         $this->useThemes(['default', 'studio'], broken: ['bare']);
 
         $this->actingAs($this->memberAs(Role::ADMINISTRATOR))
-            ->get(route('admin.site.index'))
+            ->get(self::PAGE)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/site/Index')
-                ->where('themes.0.name', 'default')
-                ->where('themes.0.title', 'Default')
-                ->where('themes.0.version', '1.0.0')
-                ->where('themes.1.name', 'studio')
-                ->has('themes', 2)
-                ->where('broken.0.folder', 'bare')
-                ->where('broken.0.message', fn (string $message) => str_contains($message, 'no theme.json'))
-                ->where('theme', null)
-                ->where('defaultTheme', 'default')
-                ->where('routes', [])
-                ->where('models', [])
-                ->where('editable', true)
+                ->component('admin/modules/Page')
+                ->where('component', 'SitePage')
+                ->where('props.themes.0.name', 'default')
+                ->where('props.themes.0.title', 'Default')
+                ->where('props.themes.0.version', '1.0.0')
+                ->where('props.themes.1.name', 'studio')
+                ->has('props.themes', 2)
+                ->where('props.broken.0.folder', 'bare')
+                ->where('props.broken.0.message', fn (string $message) => str_contains($message, 'no theme.json'))
+                ->where('props.theme', null)
+                ->where('props.defaultTheme', 'default')
+                ->where('props.routes', [])
+                ->where('props.models', [])
+                ->where('props.editable', true)
             );
     }
 
@@ -78,10 +81,10 @@ class SiteControllerTest extends TestCase
         $admin = $this->memberAs(Role::ADMINISTRATOR);
 
         $this->defaultSite()->update(['theme' => 'studio']);
-        $this->actingAs($admin)->get(route('admin.site.index'))->assertInertia(fn (Assert $page) => $page->where('theme', 'studio'));
+        $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.theme', 'studio'));
 
         $this->defaultSite()->update(['theme' => 'deleted']);
-        $this->actingAs($admin)->get(route('admin.site.index'))->assertInertia(fn (Assert $page) => $page->where('theme', null));
+        $this->actingAs($admin)->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('props.theme', null));
     }
 
     public function test_someone_who_may_only_view_sees_the_page_and_cannot_save()
@@ -89,13 +92,20 @@ class SiteControllerTest extends TestCase
         $this->asSite($this->defaultSite());
 
         $role = Role::create(['tenant_id' => $this->defaultSite()->id, 'name' => 'Watcher']);
-        $role->syncAbilities(['site.view']);
+        $role->syncAbilities(['frontend.view']);
         $user = User::factory()->create();
         SiteUser::query()->where('user_id', $user->id)->update(['role_id' => $role->id]);
         app(SiteAccess::class)->forget();
 
-        $this->actingAs($user)->get(route('admin.site.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('editable', false));
-        $this->actingAs($user)->put(route('admin.site.update'), ['theme' => '', 'routes' => []])->assertForbidden();
+        $this->actingAs($user)->get(self::PAGE)->assertOk()->assertInertia(fn (Assert $page) => $page->where('props.editable', false));
+        $this->actingAs($user)->put(route('frontend.site.update'), ['theme' => '', 'routes' => []])->assertForbidden();
+
+        // The abilities for the site's name and domains don't reach this page.
+        $role->syncAbilities(['site.view', 'site.update']);
+        app(SiteAccess::class)->forget();
+
+        $this->actingAs($user)->get(self::PAGE)->assertForbidden();
+        $this->actingAs($user)->put(route('frontend.site.update'), ['theme' => '', 'routes' => []])->assertForbidden();
     }
 
     public function test_the_theme_must_be_installed_and_saving_it_is_logged()
@@ -104,11 +114,11 @@ class SiteControllerTest extends TestCase
         $this->useThemes(['default', 'studio']);
         $admin = $this->memberAs(Role::ADMINISTRATOR);
 
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => 'nowhere', 'routes' => []])->assertSessionHasErrors(['theme' => 'Pick one of the installed themes.']);
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => 'nowhere', 'routes' => []])->assertSessionHasErrors(['theme' => 'Pick one of the installed themes.']);
         $this->assertNull($this->defaultSite()->theme);
 
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => 'studio', 'routes' => []])
-            ->assertRedirect(route('admin.site.index'))
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => 'studio', 'routes' => []])
+            ->assertRedirect(route('admin.module-pages.show', ['module' => 'frontend', 'page' => 'site']))
             ->assertInertiaFlash('toast.message', 'Site saved.');
         $this->assertSame('studio', $this->defaultSite()->theme);
 
@@ -116,11 +126,11 @@ class SiteControllerTest extends TestCase
         $this->assertSame(['theme' => 'studio'], $row->properties);
 
         // Saving what is already there logs nothing more.
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => 'studio', 'routes' => []])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => 'studio', 'routes' => []])->assertSessionHasNoErrors();
         $this->assertSame(1, Activity::query()->where('action', ActivityAction::SITE_UPDATED)->count());
 
         // An empty choice goes back to the default theme.
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => '', 'routes' => []])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => '', 'routes' => []])->assertSessionHasNoErrors();
         $this->assertNull($this->defaultSite()->theme);
         $this->assertSame(['theme' => 'default'], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->latest('id')->firstOrFail()->properties);
     }
@@ -130,10 +140,10 @@ class SiteControllerTest extends TestCase
         $this->asSite($this->defaultSite());
         $admin = $this->memberAs(Role::ADMINISTRATOR);
 
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => ''])->assertSessionHasErrors('routes');
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => '', 'routes' => 'nope'])->assertSessionHasErrors('routes');
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => '', 'routes' => ['nope']])->assertSessionHasErrors('routes.0');
-        $this->actingAs($admin)->put(route('admin.site.update'), ['theme' => '', 'routes' => [[]]])->assertSessionHasErrors(['routes.0' => 'Pick a model for each address.']);
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => ''])->assertSessionHasErrors('routes');
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => '', 'routes' => 'nope'])->assertSessionHasErrors('routes');
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => '', 'routes' => ['nope']])->assertSessionHasErrors('routes.0');
+        $this->actingAs($admin)->put(route('frontend.site.update'), ['theme' => '', 'routes' => [[]]])->assertSessionHasErrors(['routes.0' => 'Pick a model for each address.']);
     }
 
     private function memberAs(string $role): User

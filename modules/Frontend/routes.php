@@ -1,6 +1,5 @@
 <?php
 
-use App\Access\Ability;
 use App\Http\Middleware\RedirectToMainDomain;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Support\Facades\Route;
@@ -27,8 +26,8 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
     Route::fallback([FrontendController::class, 'show']);
 });
 
-// The theme the site shows and which models it publishes, and where.
-Route::middleware('module-admin')->prefix('admin/site')->name('admin.site.')->controller(SiteController::class)->group(function () {
-    Route::get('/', 'index')->middleware('can:'.Ability::SITE_VIEW)->name('index');
-    Route::put('/', 'update')->middleware('can:'.Ability::SITE_UPDATE)->name('update');
-});
+// Saving the Site page. The page itself is one the module lists, so StarSystem
+// shows it.
+Route::middleware(['module-admin', 'can:frontend.update'])
+    ->put('admin/pages/frontend/site', [SiteController::class, 'update'])
+    ->name('frontend.site.update');

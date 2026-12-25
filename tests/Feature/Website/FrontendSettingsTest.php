@@ -53,12 +53,15 @@ class FrontendSettingsTest extends TestCase
         $pages = $this->pages(drain: true);
         $this->site->update(['settings' => ['two_factor_roles' => [3, 4], 'frontend' => ['other' => true]]]);
 
+        app(PublicAccess::class)->put(new PublicModel($pages->id, $this->field($pages, 'published')));
         $this->assertSame([], $this->settings()->problems([$this->row($pages, ['path' => 'blog'])]));
 
-        // Without public access an address shows nothing, so its row is not read.
         $this->settings()->save([$this->row($pages, ['path' => '/blog/', 'list' => true, 'label' => 'Journal'])]);
 
+        // Made private, the row is kept for the admin and shows nothing.
+        app(PublicAccess::class)->forget($pages->id);
         $this->assertSame([], $this->settings()->routes());
+        $this->assertCount(1, $this->settings()->rows());
 
         app(PublicAccess::class)->put(new PublicModel($pages->id, $this->field($pages, 'published')));
         $routes = $this->settings()->routes();
