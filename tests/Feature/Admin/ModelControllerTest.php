@@ -195,8 +195,20 @@ class ModelControllerTest extends TestCase
     {
         $model = $this->create('articles', 'Articles');
 
-        $this->delete($this->url('admin.models.destroy', ['model' => $model->id]))
+        $this->delete($this->url('admin.models.destroy', ['model' => $model->id]), ['name' => $model->label])
             ->assertRedirect(route('login'));
+    }
+
+    public function test_a_model_is_only_deleted_when_its_name_is_typed()
+    {
+        $model = $this->create('articles', 'Articles');
+        $user = User::factory()->create();
+        $url = $this->url('admin.models.destroy', ['model' => $model->id]);
+
+        $this->actingAs($user)->delete($url)->assertSessionHasErrors('name');
+        $this->actingAs($user)->delete($url, ['name' => 'articles'])->assertSessionHasErrors('name');
+
+        $this->assertSame(SchemaModel::ACTIVE, $model->refresh()->status);
     }
 
     public function test_deleting_a_model_marks_it_deleting_until_stardust_purges_it()
@@ -204,7 +216,7 @@ class ModelControllerTest extends TestCase
         $model = $this->create('articles', 'Articles');
 
         $this->actingAs(User::factory()->create())
-            ->delete($this->url('admin.models.destroy', ['model' => $model->id]))
+            ->delete($this->url('admin.models.destroy', ['model' => $model->id]), ['name' => $model->label])
             ->assertRedirect($this->url('admin.models.index'))
             ->assertInertiaFlash('toast.type', 'success');
 
@@ -228,10 +240,10 @@ class ModelControllerTest extends TestCase
         $model = $this->create('articles', 'Articles');
         $user = User::factory()->create();
 
-        $this->actingAs($user)->delete($this->url('admin.models.destroy', ['model' => $model->id]));
+        $this->actingAs($user)->delete($this->url('admin.models.destroy', ['model' => $model->id]), ['name' => $model->label]);
 
         $this->actingAs($user)
-            ->delete($this->url('admin.models.destroy', ['model' => $model->id]))
+            ->delete($this->url('admin.models.destroy', ['model' => $model->id]), ['name' => $model->label])
             ->assertRedirect($this->url('admin.models.index'))
             ->assertInertiaFlash('toast.type', 'error');
     }
@@ -242,7 +254,7 @@ class ModelControllerTest extends TestCase
         $other = $this->makeSite(Str::lower(Str::random(12)).'.test');
 
         $this->actingAs(User::factory()->create())
-            ->delete($this->url('admin.models.destroy', ['model' => $model->id], $other))
+            ->delete($this->url('admin.models.destroy', ['model' => $model->id], $other), ['name' => $model->label])
             ->assertNotFound();
 
         $this->assertSame(SchemaModel::ACTIVE, $model->refresh()->status);
@@ -255,7 +267,7 @@ class ModelControllerTest extends TestCase
         $this->link($posts, $authors);
 
         $this->actingAs(User::factory()->create())
-            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]))
+            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]), ['name' => $authors->label])
             ->assertRedirect($this->url('admin.models.index'))
             ->assertInertiaFlash('toast.type', 'error')
             ->assertInertiaFlash('toast.message', 'Other models link to this one: Posts through Author. Remove those fields first.');
@@ -273,7 +285,7 @@ class ModelControllerTest extends TestCase
         }
 
         $this->actingAs(User::factory()->create())
-            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]))
+            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]), ['name' => $authors->label])
             ->assertInertiaFlash('toast.message', 'Other models link to this one: Posts through Author, Posts through Editor, Posts through Reviewer. Remove those fields first.');
 
         $this->assertSame(SchemaModel::ACTIVE, $authors->refresh()->status);
@@ -285,7 +297,7 @@ class ModelControllerTest extends TestCase
         $this->link($authors, $authors, 'mentor');
 
         $this->actingAs(User::factory()->create())
-            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]))
+            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]), ['name' => $authors->label])
             ->assertInertiaFlash('toast.type', 'success');
 
         $this->assertSame(SchemaModel::DELETING, $authors->refresh()->status);
@@ -301,7 +313,7 @@ class ModelControllerTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]))
+            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]), ['name' => $authors->label])
             ->assertInertiaFlash('toast.type', 'error');
 
         $schema = ModelSchema::fromModel($posts);
@@ -309,7 +321,7 @@ class ModelControllerTest extends TestCase
         $this->assertSame(SaveResult::DONE, $result->status, (string) $result->error());
 
         $this->actingAs($user)
-            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]))
+            ->delete($this->url('admin.models.destroy', ['model' => $authors->id]), ['name' => $authors->label])
             ->assertInertiaFlash('toast.type', 'success');
 
         $this->assertSame(SchemaModel::DELETING, $authors->refresh()->status);

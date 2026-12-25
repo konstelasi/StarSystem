@@ -11,6 +11,8 @@ use App\Schema\SaveResult;
 use App\Schema\SchemaException;
 use App\Schema\SchemaManager;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,8 +55,16 @@ class ModelController extends Controller
         return to_route('admin.models.builder', $result->model);
     }
 
-    public function destroy(SchemaModel $model): RedirectResponse
+    /**
+     * Every entry goes with the model, so the person types its name. The page
+     * asks for it, and it is checked here for a request that skips the page.
+     */
+    public function destroy(Request $request, SchemaModel $model): RedirectResponse
     {
+        if (trim($request->string('name')->value()) !== trim($model->label)) {
+            throw ValidationException::withMessages(['name' => "Type {$model->label} to delete this model."]);
+        }
+
         try {
             $this->schema->deleteModel($model);
         } catch (SchemaException $e) {
