@@ -2,10 +2,15 @@
 
 namespace Tests\Feature\Files;
 
+use App\Access\Ability;
+use App\Access\SiteAccess;
 use App\Files\File;
 use App\Files\FileStore;
+use App\Models\Role;
 use App\Models\Site;
+use App\Models\SiteUser;
 use App\Models\User;
+use App\Sites\CurrentSite;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -30,6 +35,21 @@ class FileApiTest extends TestCase
         // The install owner may use every site, so these tests can move between them.
         $this->user = User::factory()->installOwner()->create();
         $this->asSite($this->defaultSite());
+    }
+
+    /**
+     * @param  list<string>  $abilities
+     */
+    private function person(array $abilities): User
+    {
+        $role = Role::create(['tenant_id' => app(CurrentSite::class)->tenantId(), 'name' => 'Looker']);
+        $role->syncAbilities($abilities);
+
+        $user = User::factory()->create();
+        SiteUser::query()->where('user_id', $user->id)->update(['role_id' => $role->id]);
+        app(SiteAccess::class)->forget();
+
+        return $user;
     }
 
     private function stored(UploadedFile $upload, string $folder = '', ?Site $site = null): File
@@ -272,5 +292,49 @@ class FileApiTest extends TestCase
         $this->assertStringStartsWith("{$siteB->id}/", $file->path);
         $this->asSite($this->defaultSite());
         $this->assertSame(0, File::query()->count());
+    }
+
+    public function test_the_trash_lists_restores_and_removes_for_good()
+    {
+        $kept = $this->stored($this->png('Kept.png'));
+        $back = $this->stored($this->png('Back.png'));
+        $gone = $this->stored($this->png('Gone.png'));
+        app(FileStore::class)->delete($back);
+        app(FileStore::class)->delete($gone);
+        $this->actingAs($this->user);
+
+        $this->getJson(route('admin.api.files.index', ['trashed' => 1]))
+            ->assertOk()
+            ->assertJsonPath('data.*.name', ['Gone.png', 'Back.png'])
+            ->assertJsonPath('data.0.thumbnail', null)
+            ->assertJsonPath('trashDays', 30);
+
+        $this->postJson(route('admin.api.files.restore', $back->uuid))->assertOk();
+        $this->deleteJson(route('admin.api.files.purge', $gone->uuid))->assertNoContent();
+        // Only a file in the trash can be removed for good.
+        $this->deleteJson(route('admin.api.files.purge', $kept->uuid))->assertNotFound();
+
+        $this->assertNull(File::withTrashed()->find($gone->id));
+        $this->disk->assertMissing($gone->path);
+        $this->disk->assertExists($kept->path);
+        $this->get($back->url())->assertOk();
+    }
+
+    public function test_the_trash_needs_the_ability_to_delete_and_stays_in_its_site()
+    {
+        $file = $this->stored($this->png());
+        app(FileStore::class)->delete($file);
+
+        $this->actingAs($this->person([Ability::MEDIA_VIEW]));
+        $this->getJson(route('admin.api.files.index', ['trashed' => 1]))->assertForbidden();
+        $this->postJson(route('admin.api.files.restore', $file->uuid))->assertForbidden();
+        $this->deleteJson(route('admin.api.files.purge', $file->uuid))->assertForbidden();
+
+        config(['starsystem.multisite' => true]);
+        $this->actingAs($this->user);
+        $this->makeSite('other.example.com');
+        $this->postJson('http://other.example.com/admin/api/files/'.$file->uuid.'/restore')->assertNotFound();
+
+        $this->assertNotNull(File::withoutGlobalScope('site')->onlyTrashed()->find($file->id));
     }
 }

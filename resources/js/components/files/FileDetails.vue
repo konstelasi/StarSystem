@@ -301,9 +301,9 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
                 <DialogHeader>
                     <DialogTitle>Delete "{{ file.name }}"?</DialogTitle>
                     <DialogDescription>
-                        Pages that link to or show this file will show a broken
-                        link or image. Deleted files are removed for good after
-                        a while.
+                        Its address stops working at once. It waits in the
+                        trash, where it can be restored, before it is removed
+                        for good.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter class="gap-2">

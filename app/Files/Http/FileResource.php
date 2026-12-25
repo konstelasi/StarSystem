@@ -38,10 +38,11 @@ class FileResource extends JsonResource
             'sha256' => $file->sha256,
             'url' => $file->url(),
             // What the library shows in place of the whole picture.
-            'thumbnail' => $file->kind() !== FileKind::IMAGE ? null : ($file->width > PictureSizes::WIDTHS[0] ? app(PictureSizes::class)->url($file, PictureSizes::WIDTHS[0]) : $file->url()),
+            'thumbnail' => $file->kind() !== FileKind::IMAGE || $file->trashed() ? null : ($file->width > PictureSizes::WIDTHS[0] ? app(PictureSizes::class)->url($file, PictureSizes::WIDTHS[0]) : $file->url()),
             'uploadedBy' => $file->uploader?->name,
             'createdAt' => $file->created_at->toIso8601String(),
             'updatedAt' => $file->updated_at->toIso8601String(),
+            'deletedAt' => $file->deleted_at?->toIso8601String(),
         ];
     }
 }

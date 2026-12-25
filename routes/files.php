@@ -30,4 +30,6 @@ Route::middleware(['web', 'auth', 'site.member', 'verified'])
         Route::post('/', 'store')->middleware('can:'.Ability::MEDIA_UPLOAD)->name('store');
         Route::patch('{uuid}', 'update')->middleware('can:'.Ability::MEDIA_UPDATE)->name('update');
         Route::delete('{uuid}', 'destroy')->middleware('can:'.Ability::MEDIA_DELETE)->name('destroy');
+        Route::post('{uuid}/restore', 'restore')->middleware('can:'.Ability::MEDIA_DELETE)->name('restore');
+        Route::delete('{uuid}/trash', 'purge')->middleware('can:'.Ability::MEDIA_DELETE)->name('purge');
     });

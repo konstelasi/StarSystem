@@ -1,4 +1,11 @@
-import { destroy, index, store, update } from '@/routes/admin/api/files';
+import {
+    destroy,
+    index,
+    purge,
+    restore,
+    store,
+    update,
+} from '@/routes/admin/api/files';
 import type {
     FileChanges,
     FileListQuery,
@@ -124,6 +131,7 @@ export function listFiles(
             uuids: query.uuids?.length ? query.uuids : undefined,
             cursor: query.cursor ?? undefined,
             per_page: query.perPage,
+            trashed: query.trashed ? 1 : undefined,
         },
     });
 
@@ -142,6 +150,19 @@ export async function updateFile(
 
 export async function deleteFile(uuid: string): Promise<void> {
     const route = destroy(uuid);
+
+    await send<void>(route.url, route.method);
+}
+
+export async function restoreFile(uuid: string): Promise<void> {
+    const route = restore(uuid);
+
+    await send<unknown>(route.url, route.method);
+}
+
+/** Removes a file in the trash for good. */
+export async function purgeFile(uuid: string): Promise<void> {
+    const route = purge(uuid);
 
     await send<void>(route.url, route.method);
 }

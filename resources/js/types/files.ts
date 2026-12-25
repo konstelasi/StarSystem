@@ -19,6 +19,7 @@ export type StoredFile = {
     uploadedBy: string | null;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string | null;
 };
 
 /** App\Files\UploadLimits::toArray(). */
@@ -39,6 +40,8 @@ export type FileListResponse = {
     folders: string[] | null;
     /** Only on the first page. */
     limits: UploadLimits | null;
+    /** How long the trash keeps a file, when it is the trash that is listed. */
+    trashDays: number | null;
 };
 
 export type FileListQuery = {
@@ -49,6 +52,7 @@ export type FileListQuery = {
     uuids?: string[];
     cursor?: string | null;
     perPage?: number;
+    trashed?: boolean;
 };
 
 export type FileChanges = {
