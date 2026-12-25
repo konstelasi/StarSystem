@@ -77,6 +77,10 @@ jobs:
         with:
           node-version: '22'
 
+      # A copy of the database is imported into a second one and compared.
+      - name: Allow the second test database
+        run: mysql -h127.0.0.1 -uroot -proot -e "GRANT ALL PRIVILEGES ON starsystem_testing_restore.* TO 'starsystem'@'%'"
+
       - name: Setup Application
         run: composer setup
 
