@@ -112,6 +112,14 @@ main,
     object-fit: contain;
 }
 
+/*
+ * A long word in the menu or on a button breaks. Only "anywhere" lets a flex
+ * item or an inline block get narrower than that word.
+ */
+.site-header nav {
+    min-width: 0;
+}
+
 .site-header ul {
     display: flex;
     flex-wrap: wrap;
@@ -119,6 +127,7 @@ main,
     margin: 0;
     padding: 0;
     list-style: none;
+    overflow-wrap: anywhere;
 }
 
 .site-header nav a {
@@ -459,6 +468,7 @@ figcaption {
     color: var(--bg);
     font-weight: 600;
     text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
 .block-button:hover {
