@@ -147,6 +147,8 @@ class FieldTypesTest extends TestCase
             'not an email' => ['email', [], false, 'nope', false],
             'url' => ['url', [], false, 'https://example.com', true],
             'not a url' => ['url', [], false, 'example', false],
+            'a script url' => ['url', [], false, 'javascript://alert(1)', false],
+            'a file url' => ['url', [], false, 'ftp://example.com/menu.pdf', false],
             'colour' => ['color', [], false, '#aabbcc', true],
             'not a colour' => ['color', [], false, 'red', false],
             'radio in options' => ['radio', $colours, false, 'red', true],
