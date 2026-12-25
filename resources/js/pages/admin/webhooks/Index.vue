@@ -174,7 +174,7 @@ function next(webhook: Webhook): string | null {
     }
 
     if (webhook.givenUp) {
-        return 'Given up after 6 tries. The next change starts anew.';
+        return 'Given up after 6 tries. The next change starts again.';
     }
 
     if (webhook.waiting === null) {
@@ -201,12 +201,12 @@ const full = computed(() => props.webhooks.length >= props.most);
     <PageBody>
         <PageHeader
             title="Webhooks"
-            description="When public content changes, StarSystem calls the addresses below, so a website that is built ahead of time can build itself again, or an automation can start."
+            description="A webhook tells another service that something on this site changed. StarSystem calls the addresses below when public content changes, so a website that is built ahead of time can build itself again, or an automation can start."
         />
 
         <p class="max-w-prose text-sm text-muted-foreground">
-            A call names what changed and holds none of the text. Changes to
-            drafts are not told.
+            A call names what changed and holds none of the text. Nothing is
+            sent when a draft changes.
             <Link
                 :href="guide('content-api')"
                 class="text-foreground underline underline-offset-4"
