@@ -42,6 +42,7 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
 // redirect to the main domain, which would lose what was typed. No page can have
 // this address, since an address holds no underscore.
 Route::post('/_contact', ContactController::class)->middleware(ResolveSite::class)->name('frontend.contact');
+Route::get('/_contact', [ContactController::class, 'show'])->middleware(ResolveSite::class)->name('frontend.contact.back');
 
 // Saving the Site page. The page itself is one the module lists, so StarSystem
 // shows it.

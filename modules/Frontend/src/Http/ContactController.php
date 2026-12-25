@@ -114,6 +114,18 @@ class ContactController extends Controller
     }
 
     /**
+     * A refused form is shown at the address it was sent to. Whoever opens that
+     * address afterwards is led to the page with the form.
+     */
+    public function show(): RedirectResponse
+    {
+        $match = $this->form->match();
+        abort_unless($this->form->isOn($match), 404, '', self::NOT_STORED);
+
+        return new RedirectResponse($this->form->pagePath($match), 303, self::NOT_STORED);
+    }
+
+    /**
      * Emails the owner, when an address is set and the install can send mail.
      * It goes after the answer, so a slow mail server keeps nobody waiting, and
      * the message is kept when sending fails.

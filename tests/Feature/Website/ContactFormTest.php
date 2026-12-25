@@ -79,6 +79,11 @@ class ContactFormTest extends TestCase
         $row = VisitorMessage::query()->sole();
         $this->assertSame([$this->site->id, 'Sari', 'sari@mail.example', null, "Do you bake for weddings?\nWe are 80.", 'contact', false], [$row->tenant_id, $row->name, $row->email, $row->phone, $row->message, $row->page, $row->suspicious]);
 
+        // A refused form is shown at the address it was sent to, which leads back to the page.
+        $back = $this->visit('/_contact')->assertStatus(303)->assertHeader('Location', '/contact');
+        $this->assertStringContainsString('no-store', (string) $back->headers->get('Cache-Control'));
+        $this->assertNoCookie($back);
+
         // A refused one comes back with what was typed, escaped, and a sentence at each field.
         $refused = $this->send(['name' => '"><script>alert(1)</script>', 'email' => 'not an address', 'message' => '</textarea><script>alert(2)</script>', 'phone' => ['x']]);
         $refused->assertStatus(422)
@@ -165,6 +170,7 @@ class ContactFormTest extends TestCase
         $this->visit('/')->assertSee('<input type="hidden" name="page" value="home">', false);
         $this->comingFrom('10.0.0.6')->send(['page' => 'home'])->assertHeader('Location', '/?sent=1#contact-form');
         $this->send()->assertNotFound();
+        $this->visit('/_contact')->assertHeader('Location', '/');
 
         // A page that isn't published, and a site with no page chosen, take nothing.
         $this->choose('contact');
@@ -172,7 +178,9 @@ class ContactFormTest extends TestCase
         $this->drain();
         $this->visit('/contact')->assertNotFound()->assertDontSee('<form', false);
         $this->send()->assertNotFound();
+        $this->visit('/_contact')->assertNotFound();
         $this->choose('');
+        $this->visit('/_contact')->assertNotFound();
         $this->visit('/about')->assertDontSee('<form', false);
         $this->send(['page' => ''])->assertNotFound();
     }
