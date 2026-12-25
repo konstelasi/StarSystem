@@ -5,11 +5,13 @@ import {
     restore,
     store,
     update,
+    uses,
 } from '@/routes/admin/api/files';
 import type {
     FileChanges,
     FileListQuery,
     FileListResponse,
+    FileUses,
     StoredFile,
     UploadLimits,
 } from '@/types/files';
@@ -136,6 +138,12 @@ export function listFiles(
     });
 
     return send<FileListResponse>(route.url, route.method);
+}
+
+export function fileUses(uuid: string): Promise<FileUses> {
+    const route = uses(uuid);
+
+    return send<FileUses>(route.url, route.method);
 }
 
 export async function updateFile(

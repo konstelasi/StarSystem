@@ -55,6 +55,14 @@ export type FileListQuery = {
     trashed?: boolean;
 };
 
+/** The entries that use a file (App\Files\FileUses). */
+export type FileUses = {
+    total: number;
+    /** Those this person may see, up to 20. */
+    entries: { title: string; model: string; url: string }[];
+    trashDays: number;
+};
+
 export type FileChanges = {
     name?: string;
     alt?: string | null;

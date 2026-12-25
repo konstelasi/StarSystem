@@ -2,6 +2,7 @@
 
 namespace App\Files;
 
+use App\Entries\EntryWritten;
 use App\Files\Console\PurgeTrashCommand;
 use App\StarDust\DailyJobs;
 use Illuminate\Support\ServiceProvider;
@@ -36,6 +37,8 @@ class FilesServiceProvider extends ServiceProvider
         // Registered before routes/web.php, so a catch-all page route there
         // can never shadow /files.
         $this->loadRoutesFrom(base_path('routes/files.php'));
+
+        EntryWritten::listen(fn (EntryWritten $event) => app(FileUses::class)->record($event));
 
         $this->callAfterResolving(DailyJobs::class, fn (DailyJobs $jobs) => $jobs->add(
             'files:purge-trash',

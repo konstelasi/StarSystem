@@ -7,11 +7,13 @@ use App\Files\File;
 use App\Files\FileKind;
 use App\Files\FileRejected;
 use App\Files\FileStore;
+use App\Files\FileUses;
 use App\Files\FolderPath;
 use App\Files\Http\Rules\AllowedUpload;
 use App\Files\Http\Rules\Folder;
 use App\Files\UploadLimits;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Settings\KeepingTimes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -86,6 +88,15 @@ class FileApiController extends Controller
             'limits' => $first ? $limits->toArray() : null,
             'trashDays' => $trashed ? app(KeepingTimes::class)->fileTrashDays() : null,
         ]);
+    }
+
+    /** The entries that use a file, and how long it would wait in the trash. */
+    public function uses(Request $request, FileUses $uses, KeepingTimes $keeping, string $uuid): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return response()->json([...$uses->of($this->find($uuid), $user), 'trashDays' => $keeping->fileTrashDays()]);
     }
 
     /**
