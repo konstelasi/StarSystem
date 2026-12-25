@@ -7,11 +7,13 @@ use App\Modules\ModuleException;
 use App\Modules\ModuleManager;
 use App\Modules\ZipInstaller;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsModuleZips;
 use Tests\Concerns\InteractsWithModules;
 use Tests\TestCase;
+use ZipArchive;
 
 class ZipInstallerTest extends TestCase
 {
@@ -34,6 +36,8 @@ class ZipInstallerTest extends TestCase
         $result = $this->installer->install($this->moduleZip(folder: 'example-main', extra: [
             'example-main/.htaccess' => 'Options +ExecCGI',
             'example-main/src/.user.ini' => 'auto_prepend_file=evil.php',
+            'example-main/dist/php.ini' => 'auto_prepend_file=evil.php',
+            'example-main/dist/Web.config' => '<configuration/>',
             '__MACOSX/example-main/._module.json' => 'junk',
         ]));
 
@@ -46,6 +50,8 @@ class ZipInstallerTest extends TestCase
         // Hidden files are left out.
         $this->assertFileDoesNotExist($this->modulesPath.'/Example/.htaccess');
         $this->assertFileDoesNotExist($this->modulesPath.'/Example/src/.user.ini');
+        $this->assertFileDoesNotExist($this->modulesPath.'/Example/dist/php.ini');
+        $this->assertFileDoesNotExist($this->modulesPath.'/Example/dist/Web.config');
         $this->assertDirectoryDoesNotExist($this->modulesPath.'/__MACOSX');
 
         // New modules start disabled, and nothing is left staged.
@@ -64,6 +70,11 @@ class ZipInstallerTest extends TestCase
             'absolute path' => [['/tmp/evil.php' => '<?php'], 'absolute path'],
             'drive letter' => [['C:/Windows/evil.php' => '<?php'], 'absolute path'],
             'file beside the module folder' => [['evil.php' => '<?php'], 'must be inside one module folder'],
+            'a dot and space Windows drops' => [['Example/.. /.. /evil.php' => '<?php'], "doesn't work on every server"],
+            'hidden stream of a file' => [['Example/src/a.txt:evil.php' => '<?php'], "doesn't work on every server"],
+            'a name longer than a server takes' => [['Example/'.str_repeat('a/', 200).'evil.php' => '<?php'], 'path longer than 255'],
+            'the same file in another case' => [['Example/Module.json' => '{}'], 'Module.json more than once'],
+            'a file that is also a folder' => [['Example/src' => 'x'], 'both as a file and as a folder'],
             'second top-level folder' => [['Other/evil.php' => '<?php'], 'must be inside one module folder'],
         ];
     }
@@ -84,9 +95,48 @@ class ZipInstallerTest extends TestCase
         $this->assertRejected($this->zipWithSymlink(), 'symbolic link');
     }
 
+    public function test_a_second_manifest_cannot_take_the_place_of_the_checked_one()
+    {
+        $zip = $this->moduleZip(extra: ['Example/module.jsoX' => '{"bundled": true}']);
+
+        $this->assertRejected($this->tamperedZip('Example/module.jsoX', 'Example/module.json', $zip), 'module.json more than once');
+    }
+
+    public function test_a_file_that_does_not_match_its_checksum_is_rejected()
+    {
+        $zip = $this->moduleZip(extra: ['Example/dist/note.txt' => 'abc']);
+
+        $this->assertRejected($this->tamperedZip('abc', 'abd', $zip), 'dist/note.txt can\'t be read');
+    }
+
+    public function test_a_zip_with_a_password_is_rejected()
+    {
+        $path = $this->moduleZip();
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $zip->setEncryptionName('Example/src/ExampleServiceProvider.php', ZipArchive::EM_AES_256, 'secret');
+        $zip->close();
+
+        $this->assertRejected($path, 'protected with a password');
+    }
+
+    public function test_the_limits_are_kept()
+    {
+        config(['modules.max_unpacked_mb' => 1]);
+        $this->assertRejected($this->moduleZip(extra: ['Example/big.txt' => str_repeat('a', 1024 * 1024 + 1)]), 'larger than 1 MB');
+
+        $this->assertRejected($this->moduleZip(manifest: ['description' => str_repeat('a', 300 * 1024)]), 'module.json is larger than 256 KB');
+
+        config(['modules.max_files' => 10]);
+        $this->assertRejected($this->moduleZip(extra: ['Example/'.implode('/', range(1, 11)).'/a.txt' => 'x']), 'more than 10 folders');
+
+        config(['modules.max_files' => 3]);
+        $this->assertRejected($this->moduleZip(), 'more than 3 files');
+    }
+
     public function test_a_zip_without_a_manifest_is_rejected()
     {
-        $this->assertRejected($this->moduleZip(withManifest: false), 'no Example/module.json');
+        $this->assertRejected($this->moduleZip(withManifest: false), 'no module.json at the top');
     }
 
     public function test_an_invalid_manifest_is_rejected()
@@ -125,6 +175,53 @@ class ZipInstallerTest extends TestCase
 
         $this->assertRejected($this->moduleZip(manifest: ['slug' => 'impostor', 'version' => '2.0.0']), 'already holds a different module', keep: 1);
         $this->assertSame('example', app(ModuleManager::class)->read('Example')->slug);
+    }
+
+    public function test_a_namespace_of_another_module_is_rejected()
+    {
+        $this->installer->install($this->moduleZip());
+
+        $this->assertRejected($this->moduleZip('Forms', 'Forms', manifest: ['namespace' => 'modules\\example', 'provider' => 'modules\\example\\Provider']), 'already used by the module Example', keep: 1);
+    }
+
+    public function test_an_upgrade_that_was_cut_off_puts_the_old_module_back()
+    {
+        $this->installer->install($this->moduleZip());
+        app(ModuleManager::class)->enable('example');
+
+        // The host stopped the request between the two renames.
+        rename($this->modulesPath.'/Example', $this->modulesPath.'/.old-Example');
+        File::ensureDirectoryExists($this->modulesPath.'/.staging-abc/Example');
+
+        $this->assertArrayHasKey('example', $this->bootModules()->loaded());
+        $this->assertTrue(Module::where('slug', 'example')->sole()->enabled);
+
+        // The next upload clears what is left.
+        $this->installer->install($this->moduleZip(manifest: ['version' => '1.1.0']));
+        $this->assertSame(['Example'], $this->folders());
+    }
+
+    public function test_only_one_install_runs_at_a_time()
+    {
+        $lock = Cache::lock('module-install', 60);
+        $lock->get();
+
+        $this->assertRejected($this->moduleZip(), 'Another module is being installed');
+
+        $lock->release();
+        $this->installer->install($this->moduleZip());
+        $this->assertSame(['Example'], $this->folders());
+    }
+
+    public function test_a_module_whose_folder_was_deleted_comes_back_switched_off()
+    {
+        $this->installer->install($this->moduleZip());
+        app(ModuleManager::class)->enable('example');
+        File::deleteDirectory($this->modulesPath.'/Example');
+
+        $this->installer->install($this->moduleZip());
+
+        $this->assertFalse(Module::where('slug', 'example')->sole()->enabled);
     }
 
     public function test_a_newer_version_upgrades_an_enabled_module()

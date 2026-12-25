@@ -32,6 +32,14 @@ class ModuleManager
         return $name === '' ? $root : $root.DIRECTORY_SEPARATOR.$name;
     }
 
+    /**
+     * Where the old copy of a module waits while an upgrade takes its place.
+     */
+    public function replacedPath(string $name): string
+    {
+        return $this->path('.old-'.$name);
+    }
+
     public function coreVersion(): string
     {
         return config()->string('modules.core_version');
@@ -47,7 +55,13 @@ class ModuleManager
     {
         $found = [];
 
-        foreach (is_dir($this->path()) ? (scandir($this->path()) ?: []) : [] as $folder) {
+        foreach ($this->entries() as $entry) {
+            if (str_starts_with($entry, '.old-')) {
+                $this->finishSwap(substr($entry, 5));
+            }
+        }
+
+        foreach ($this->entries() as $folder) {
             // Dot folders are staging areas and editor clutter, not modules.
             if (str_starts_with($folder, '.') || ! is_dir($this->path($folder))) {
                 continue;
@@ -68,6 +82,10 @@ class ModuleManager
      */
     public function read(string $folder): Manifest
     {
+        if (! is_dir($this->path($folder))) {
+            $this->finishSwap($folder);
+        }
+
         $manifest = Manifest::load($this->path($folder));
 
         if ($manifest->name !== $folder) {
@@ -75,6 +93,34 @@ class ModuleManager
         }
 
         return $manifest;
+    }
+
+    /**
+     * @return list<string> Every name in the modules folder, dot folders too.
+     */
+    private function entries(): array
+    {
+        return is_dir($this->path()) ? (scandir($this->path()) ?: []) : [];
+    }
+
+    /**
+     * Puts a module back whose upgrade was stopped after the old folder was
+     * moved aside and before the new one was in place. An upgrade that is
+     * still running is between the two for an instant, so it gets a moment.
+     */
+    private function finishSwap(string $name): void
+    {
+        $target = $this->path($name);
+        $old = $this->replacedPath($name);
+
+        for ($tries = 0; $tries < 10 && ! is_dir($target) && is_dir($old); $tries++) {
+            usleep(20_000);
+            clearstatcache();
+        }
+
+        if (! is_dir($target) && is_dir($old)) {
+            @rename($old, $target);
+        }
     }
 
     /**
