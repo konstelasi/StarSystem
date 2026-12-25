@@ -113,6 +113,18 @@ MAIL_FROM_NAME="${APP_NAME}"
 
 If you forget the owner's password on an install without mail, use the owner recovery link on the "Forgot password" page. It asks you to put a file in `storage/app` on the host.
 
+## Behind a proxy
+
+A CDN such as Cloudflare, or a load balancer, sits between visitors and StarSystem. Every request then seems to come from the proxy, so all visitors share one limit on the contact form, the sign-in and the API, and the activity log shows the proxy's address.
+
+Name the proxy in `.env`, by address or by range, separated by commas. Cloudflare publishes its ranges at <https://www.cloudflare.com/ips/>.
+
+```dotenv
+TRUSTED_PROXIES=10.0.0.1,192.168.0.0/24
+```
+
+StarSystem takes the visitor's address from the `X-Forwarded-For` header of the proxies you name, and nothing else. The site's host name and `https` still come from the request itself. Name no proxy you don't use, and never a range that holds your visitors, because whoever is named can claim to be anyone. The Health page tells the install owner when a request arrives through a proxy that isn't named.
+
 ## Testing and checks
 
 The suite needs a real MariaDB or MySQL server. `phpunit.xml` points at MariaDB on `127.0.0.1:33110` by default, and overriding the port runs the same suite against MySQL.
