@@ -154,7 +154,8 @@ final class ContactForm
         $contact = $this->settings->contact();
 
         return new HtmlString(view()->file(__DIR__.'/../../views/contact-form.blade.php', [
-            'action' => $this->path('_contact'),
+            // The fragment brings a visitor whose message was refused to the form, wherever on the page it is.
+            'action' => $this->path('_contact').'#contact-form',
             'page' => $contact['page'],
             'note' => $contact['note'],
             'locale' => $this->locale(),

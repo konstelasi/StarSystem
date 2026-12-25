@@ -63,7 +63,7 @@ class ContactFormTest extends TestCase
 
         // Only the chosen page shows the form, and nothing on it is the visitor's own.
         $page = $this->visit('/contact')->assertOk();
-        $page->assertSee('<form method="post" action="/_contact">', false)
+        $page->assertSee('<form method="post" action="/_contact#contact-form">', false)
             ->assertSee('<input type="hidden" name="page" value="contact">', false)
             ->assertSee('We answer &lt;soon&gt;.', false);
         $this->assertNoCookie($page);
