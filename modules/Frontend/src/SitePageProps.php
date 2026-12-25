@@ -24,6 +24,7 @@ final class SitePageProps implements ModulePageProps
         private readonly PublicAccess $public,
         private readonly CurrentSite $site,
         private readonly StarDustService $stardust,
+        private readonly SiteLogo $logo,
     ) {}
 
     public function props(Request $request): array
@@ -46,6 +47,10 @@ final class SitePageProps implements ModulePageProps
             'search' => $this->settings->inSearch(),
             'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
             'business' => $this->business(),
+            'logo' => $this->settings->logo(),
+            // The address of the chosen picture, to show what is chosen.
+            'logo_url' => $this->logo->file($site->name)?->url,
+            'color' => $this->settings->color()?->hex,
             // Rows of models that are private for now too, or saving the page
             // would drop them.
             'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->rows()),

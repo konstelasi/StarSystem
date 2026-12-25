@@ -109,6 +109,21 @@ class FrontendSettings
     }
 
     /**
+     * The file id of the logo, or null. The file itself can be gone.
+     */
+    public function logo(): ?string
+    {
+        $logo = $this->saved()['logo'] ?? null;
+
+        return is_string($logo) && $logo !== '' ? $logo : null;
+    }
+
+    public function color(): ?BrandColor
+    {
+        return BrandColor::from($this->saved()['color'] ?? null);
+    }
+
+    /**
      * Every stored row whose model still exists, working or not, in the order
      * they were saved. What the admin edits, where routes() is what visitors
      * get.
@@ -229,7 +244,7 @@ class FrontendSettings
      * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
-     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>}  $choices  The rest of the page. What is left out stays as it is.
+     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, logo?: string|null, color?: string|null}  $choices  The rest of the page. What is left out stays as it is.
      *
      * @throws InvalidFrontendSettings
      */

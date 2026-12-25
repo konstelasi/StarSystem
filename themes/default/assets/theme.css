@@ -89,6 +89,13 @@ main,
     text-decoration: none;
 }
 
+.site-logo {
+    width: auto;
+    height: 2.5rem;
+    margin: 0;
+    object-fit: contain;
+}
+
 .site-header ul {
     display: flex;
     flex-wrap: wrap;

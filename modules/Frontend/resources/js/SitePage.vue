@@ -21,6 +21,7 @@ import {
 import { computed } from 'vue';
 import BusinessSection from './BusinessSection.vue';
 import type { BusinessForm } from './BusinessSection.vue';
+import LookSection from './LookSection.vue';
 import {
     addressFields,
     descriptionFields,
@@ -55,6 +56,9 @@ const props = defineProps<{
     /** Whether each page is offered as Markdown too. */
     assistants: boolean;
     business: BusinessForm;
+    logo: string | null;
+    logo_url: string | null;
+    color: string | null;
     routes: SiteRoute[];
     models: SiteModel[];
     editable: boolean;
@@ -73,6 +77,8 @@ const form = useForm<{
     search: boolean;
     assistants: boolean;
     business: BusinessForm;
+    logo: string;
+    color: string;
     routes: SiteRoute[];
 }>({
     theme: props.theme,
@@ -80,6 +86,8 @@ const form = useForm<{
     search: props.search,
     assistants: props.assistants,
     business: { ...props.business },
+    logo: props.logo ?? '',
+    color: props.color ?? '',
     routes: props.routes.map((route) => ({ ...route })),
 });
 
@@ -210,6 +218,14 @@ function save() {
                     </li>
                 </ul>
             </section>
+
+            <LookSection
+                v-model:logo="form.logo"
+                v-model:color="form.color"
+                :logo-url="logo_url"
+                :errors="form.errors"
+                :disabled="!editable"
+            />
 
             <section class="frontend-section" data-test="site-found">
                 <h2 class="frontend-heading">Being found</h2>

@@ -22,6 +22,7 @@ final class PageHead
         private readonly MainAddress $address,
         private readonly FrontendSettings $settings,
         private readonly CurrentSite $site,
+        private readonly SiteLogo $logo,
     ) {}
 
     /**
@@ -190,7 +191,8 @@ final class PageHead
     private function organization(): array
     {
         $business = $this->settings->business();
-        $facts = $business->facts();
+        $logo = $this->logo->file($this->site->get()->name);
+        $facts = [...($logo === null ? [] : ['logo' => $this->address->of($logo->url)]), ...$business->facts()];
 
         if ($facts === []) {
             return [];

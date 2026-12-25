@@ -4,20 +4,23 @@ namespace Modules\Frontend\Http;
 
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
+use App\Files\File;
 use App\Http\Controllers\Controller;
 use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Modules\Frontend\BrandColor;
 use Modules\Frontend\Business;
 use Modules\Frontend\FrontendRoute;
 use Modules\Frontend\FrontendSettings;
 use Modules\Frontend\PlainText;
+use Modules\Frontend\SiteLogo;
 use Modules\Frontend\ThemeManager;
 
 /**
- * Saves the Site page: the theme, what the site says about itself and the
+ * Saves the Site page: the theme, the logo and color, what the site says about itself and the
  * business behind it, and the address table. Which models are public is chosen under Public access.
  */
 class SiteController extends Controller
@@ -42,8 +45,12 @@ class SiteController extends Controller
             'business.email' => ['nullable', 'string', 'max:'.Business::MOST_EMAIL],
             'business.hours' => ['nullable', 'string', 'max:'.Business::MOST_HOURS],
             'business.links' => ['nullable', 'string', 'max:2000'],
+            'logo' => ['nullable', 'uuid'],
+            'color' => ['nullable', 'string', 'regex:'.BrandColor::PATTERN],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
+        ], messages: [
+            'color.regex' => 'Write the color as # and six digits or letters from a to f, such as #0b5c6b.',
         ], attributes: [
             'business.address' => 'address',
             'business.phone' => 'phone',
@@ -68,6 +75,18 @@ class SiteController extends Controller
             $errors['business.links'] = $linkProblem;
         }
 
+        $logo = strtolower($request->string('logo')->toString());
+
+        // The logo already chosen may since have gone to the trash, which
+        // must not stop the rest of the page from being saved.
+        if ($logo !== '' && $logo !== $this->settings->logo()) {
+            $file = File::query()->where('uuid', $logo)->first();
+
+            if ($file === null || ! SiteLogo::isPicture($file)) {
+                $errors['logo'] = "Pick a picture from this site's files.";
+            }
+        }
+
         foreach ($this->settings->problems($rows) as $position => $messages) {
             $errors["routes.{$position}"] = implode(' ', array_unique($messages));
         }
@@ -82,9 +101,11 @@ class SiteController extends Controller
             ...($request->exists('assistants') ? ['assistants' => $request->boolean('assistants')] : []),
             ...($request->exists('search') ? ['search' => $request->boolean('search')] : []),
             ...($request->exists('business') ? ['business' => $business->toArray()] : []),
+            ...($request->exists('logo') ? ['logo' => $logo === '' ? null : $logo] : []),
+            ...($request->exists('color') ? ['color' => BrandColor::from($request->input('color'))?->hex] : []),
         ];
 
-        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found(), 'business' => $this->settings->business()->toArray()];
+        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found(), 'business' => $this->settings->business()->toArray(), 'look' => $this->look()];
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
         $this->settings->save($rows, $choices);
@@ -94,6 +115,7 @@ class SiteController extends Controller
         $changes = [
             ...($before['theme'] === $site->theme ? [] : ['theme' => $site->theme ?? config()->string('starsystem.themes.default')]),
             ...array_filter($this->found(), fn (mixed $value, string $key) => $value !== $before['found'][$key], ARRAY_FILTER_USE_BOTH),
+            ...array_filter($this->look(), fn (mixed $value, string $key) => $value !== $before['look'][$key], ARRAY_FILTER_USE_BOTH),
             // The details themselves stay out of the log.
             ...($before['business'] === $this->settings->business()->toArray() ? [] : ['business' => true]),
             ...($before['addresses'] === $after ? [] : ['addresses' => array_map(fn (array $route) => '/'.$route['path'], $after)]),
@@ -106,6 +128,14 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Site saved.']);
 
         return to_route('admin.module-pages.show', ['module' => 'frontend', 'page' => 'site']);
+    }
+
+    /**
+     * @return array{logo: string|null, color: string|null}
+     */
+    private function look(): array
+    {
+        return ['logo' => $this->settings->logo(), 'color' => $this->settings->color()?->hex];
     }
 
     /**
