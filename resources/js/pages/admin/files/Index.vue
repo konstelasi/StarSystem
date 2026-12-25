@@ -31,10 +31,18 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { useFileBrowser } from '@/composables/useFileBrowser';
 import { useFileUploads } from '@/composables/useFileUploads';
+import { LEAVE_MESSAGE, useLeaveGuard } from '@/composables/useLeaveGuard';
 import { normalizeFolder } from '@/lib/files';
 import { cn } from '@/lib/utils';
 import { files as mediaLibrary } from '@/routes/admin';
@@ -60,9 +68,55 @@ browser.limits.value = props.limits;
 const selected = ref<StoredFile | null>(null);
 const view = ref<'grid' | 'list'>('grid');
 
+const details = useTemplateRef<InstanceType<typeof FileDetails>>('details');
+const dirty = computed(() => details.value?.dirty ?? false);
+useLeaveGuard(dirty);
+
+/** Whether what is typed about the open file may be dropped. */
+const mayDrop = () => !dirty.value || window.confirm(LEAVE_MESSAGE);
+
+// Below this width there is no room beside the grid, so the details slide
+// over it. Decided as a file opens, so that turning a tablet keeps what is
+// typed.
+const roomBeside = () => window.matchMedia('(min-width: 64rem)').matches;
+const inSheet = ref(false);
+let opener: HTMLElement | null = null;
+
+/** Opens the details of another file, or closes them. */
+function show(file: StoredFile | null) {
+    if (file?.uuid === selected.value?.uuid || !mayDrop()) {
+        return;
+    }
+
+    if (file) {
+        inSheet.value = !roomBeside();
+        opener = document.activeElement as HTMLElement | null;
+    }
+
+    selected.value = file;
+}
+
+// The sheet has no trigger of its own to hand the focus back to.
+function returnFocus(event: Event) {
+    event.preventDefault();
+    opener?.focus();
+}
+
+function focusSheet(event: Event) {
+    // Its first field would bring up a phone's keyboard.
+    event.preventDefault();
+    (event.target as HTMLElement).focus();
+}
+
 const uploads = useFileUploads(browser.limits, (file) => {
     browser.upsert(file);
-    selected.value = file;
+
+    // A later upload must not push aside the file someone is describing, nor
+    // slide a sheet over a small screen unasked.
+    if (selected.value === null && roomBeside()) {
+        inSheet.value = false;
+        selected.value = file;
+    }
 });
 
 const dropzone = useTemplateRef<InstanceType<typeof FileDropzone>>('dropzone');
@@ -101,31 +155,50 @@ watch([folder, view], () => {
     }
 
     window.history.replaceState(window.history.state, '', url);
-    selected.value = null;
 });
 
+watch(folder, () => (selected.value = null));
+
 function navigate(path: string) {
+    if (path !== folder.value && !mayDrop()) {
+        return;
+    }
+
     search.value = '';
     folder.value = path;
 }
 
 function select(file: StoredFile) {
-    selected.value = selected.value?.uuid === file.uuid ? null : file;
+    show(selected.value?.uuid === file.uuid ? null : file);
 }
 
+// A save can answer after the person has moved on to another file.
 function onUpdated(file: StoredFile) {
     browser.upsert(file);
-    selected.value =
-        file.folder === folder.value || searching.value ? file : null;
+
+    if (selected.value?.uuid === file.uuid) {
+        selected.value =
+            file.folder === folder.value || searching.value ? file : null;
+    }
 }
 
 function onDeleted(uuid: string) {
     browser.remove(uuid);
-    selected.value = null;
+
+    if (selected.value?.uuid === uuid) {
+        selected.value = null;
+    }
 }
 
 // The trash takes the library's place, so it is read afresh each time.
 const showingTrash = ref(false);
+
+function openTrash() {
+    if (mayDrop()) {
+        selected.value = null;
+        showingTrash.value = true;
+    }
+}
 
 function closeTrash() {
     showingTrash.value = false;
@@ -172,7 +245,7 @@ function createFolder() {
             <AlertTitle>Uploads are off</AlertTitle>
             <AlertDescription>
                 This server can't check what kind of file an upload is, so
-                nothing can be uploaded. Ask your host to enable the PHP
+                nothing can be uploaded. Ask your host to turn on the PHP
                 fileinfo extension.
             </AlertDescription>
         </Alert>
@@ -193,7 +266,7 @@ function createFolder() {
                 />
             </div>
 
-            <div class="ml-auto flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
                 <div class="flex rounded-md border p-0.5">
                     <Button
                         variant="ghost"
@@ -219,10 +292,7 @@ function createFolder() {
                 <Button
                     v-if="can('media.delete')"
                     variant="ghost"
-                    @click="
-                        showingTrash = true;
-                        selected = null;
-                    "
+                    @click="openTrash"
                 >
                     <Trash2 /> Trash
                 </Button>
@@ -282,7 +352,7 @@ function createFolder() {
                         :view="view"
                         :selected="selected ? [selected.uuid] : []"
                         @select="select"
-                        @open="(file) => (selected = file)"
+                        @open="show"
                     />
 
                     <div
@@ -329,15 +399,43 @@ function createFolder() {
             </FileDropzone>
 
             <FileDetails
-                v-if="selected"
+                v-if="selected && !inSheet"
+                ref="details"
                 :file="selected"
                 :folders="folders"
                 class="w-full shrink-0 lg:sticky lg:top-[4.5rem] lg:w-80"
                 @updated="onUpdated"
                 @deleted="onDeleted"
-                @close="selected = null"
+                @close="show(null)"
             />
         </div>
+
+        <Sheet
+            :open="inSheet && selected !== null && !showingTrash"
+            @update:open="(open) => !open && show(null)"
+        >
+            <SheetContent
+                class="w-full gap-0 overflow-y-auto sm:max-w-md"
+                @open-auto-focus="focusSheet"
+                @close-auto-focus="returnFocus"
+            >
+                <SheetHeader class="sr-only">
+                    <SheetTitle>File details</SheetTitle>
+                    <SheetDescription>
+                        Change this file's name, alt text or folder.
+                    </SheetDescription>
+                </SheetHeader>
+                <FileDetails
+                    v-if="selected"
+                    ref="details"
+                    :file="selected"
+                    :folders="folders"
+                    in-sheet
+                    @updated="onUpdated"
+                    @deleted="onDeleted"
+                />
+            </SheetContent>
+        </Sheet>
 
         <Dialog v-model:open="creatingFolder">
             <DialogContent>
@@ -345,7 +443,7 @@ function createFolder() {
                     <DialogHeader>
                         <DialogTitle>New folder</DialogTitle>
                         <DialogDescription>
-                            Folders only organise the library; links to files
+                            Folders only organise your files. Links to files
                             don't change when files move. A new folder is kept
                             once a file is uploaded or moved into it.
                         </DialogDescription>

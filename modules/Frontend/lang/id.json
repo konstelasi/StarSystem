@@ -8,5 +8,20 @@
     "There is nothing at this address.": "Tidak ada apa-apa di alamat ini.",
     "Go to the home page": "Kembali ke beranda",
     "Yes": "Ya",
-    "Opening hours": "Jam buka"
+    "Opening hours": "Jam buka",
+    "Name": "Nama",
+    "Email": "Email",
+    "Phone (optional)": "Telepon (opsional)",
+    "Message": "Pesan",
+    "Send": "Kirim",
+    "Thank you. Your message has been sent.": "Terima kasih. Pesan Anda sudah terkirim.",
+    "Too many messages were sent just now. Try again later.": "Baru saja terlalu banyak pesan yang dikirim. Coba lagi nanti.",
+    "Write your name.": "Tulis nama Anda.",
+    "Keep the name within 120 characters.": "Nama paling panjang 120 karakter.",
+    "Write your email address.": "Tulis alamat email Anda.",
+    "Write an email address, such as name@example.com.": "Tulis alamat email yang benar, misalnya nama@contoh.com.",
+    "Keep the email address within 190 characters.": "Alamat email paling panjang 190 karakter.",
+    "Keep the phone number within 40 characters.": "Nomor telepon paling panjang 40 karakter.",
+    "Write your message.": "Tulis pesan Anda.",
+    "Keep the message within 5,000 characters.": "Pesan paling panjang 5.000 karakter."
 }

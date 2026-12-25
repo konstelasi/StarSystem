@@ -12,6 +12,7 @@
     --line: #dcd9d0;
     --link: #0b5c6b;
     --block: #f0eee7;
+    --problem: #9b1c1c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +23,7 @@
         --line: #34332f;
         --link: #7cc4d1;
         --block: #232321;
+        --problem: #f2a0a0;
     }
 }
 
@@ -293,6 +295,57 @@ figcaption {
 .entry-list time {
     color: var(--muted);
     font-size: 0.9rem;
+}
+
+.contact-form {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+}
+
+.contact-form label {
+    display: block;
+    font-weight: 600;
+}
+
+.contact-form input,
+.contact-form textarea {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--muted);
+    border-radius: 0.25rem;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.contact-form [aria-invalid='true'] {
+    border-color: var(--problem);
+}
+
+.contact-form button {
+    padding: 0.5rem 1.25rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--link);
+    color: var(--bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.contact-form button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.contact-form-problem {
+    margin-top: -0.5rem;
+    color: var(--problem);
+}
+
+.contact-form-note {
+    color: var(--muted);
 }
 
 .pager {

@@ -5,8 +5,10 @@ use App\Http\Middleware\RedirectToMainDomain;
 use App\Http\Middleware\RefuseDeletingModel;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Support\Facades\Route;
+use Modules\Frontend\Http\ContactController;
 use Modules\Frontend\Http\CrawlerController;
 use Modules\Frontend\Http\FrontendController;
+use Modules\Frontend\Http\MessageController;
 use Modules\Frontend\Http\PreviewController;
 use Modules\Frontend\Http\SiteController;
 use Modules\Frontend\Http\StartController;
@@ -36,6 +38,12 @@ Route::middleware([ResolveSite::class, RedirectToMainDomain::class])->group(func
     Route::fallback([FrontendController::class, 'show'])->name('frontend.page');
 });
 
+// What the contact form sends. No session, cookies or CSRF here either, and no
+// redirect to the main domain, which would lose what was typed. No page can have
+// this address, since an address holds no underscore.
+Route::post('/_contact', ContactController::class)->middleware(ResolveSite::class)->name('frontend.contact');
+Route::get('/_contact', [ContactController::class, 'show'])->middleware(ResolveSite::class)->name('frontend.contact.back');
+
 // Saving the Site page. The page itself is one the module lists, so StarSystem
 // shows it.
 Route::middleware(['module-admin', 'can:frontend.update'])
@@ -52,4 +60,11 @@ Route::middleware(['module-admin', RefuseDeletingModel::class, 'can:'.Ability::E
 Route::middleware(['module-admin', 'can:frontend.update'])->group(function () {
     Route::post('admin/pages/frontend/start', [StartController::class, 'store'])->middleware('throttle:60,1')->name('frontend.start');
     Route::delete('admin/pages/frontend/start', [StartController::class, 'destroy'])->name('frontend.start.close');
+});
+
+// What the Messages page does with what visitors sent.
+Route::middleware(['module-admin', 'can:frontend.messages'])->prefix('admin/pages/frontend/messages')->group(function () {
+    Route::post('read', [MessageController::class, 'readAll'])->name('frontend.messages.read-all');
+    Route::post('{message}/read', [MessageController::class, 'read'])->whereNumber('message')->name('frontend.messages.read');
+    Route::delete('{message}', [MessageController::class, 'destroy'])->whereNumber('message')->name('frontend.messages.destroy');
 });

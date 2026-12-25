@@ -13,7 +13,7 @@ type ModuleNotices = {
 
 /**
  * Tells the install's owner that safe mode is on, or that a module was
- * switched off because it failed.
+ * turned off because it failed.
  */
 const page = usePage();
 
@@ -60,8 +60,8 @@ const notices = computed(
             <AlertTitle>
                 {{
                     notices.failed.length === 1
-                        ? 'A module was switched off because it failed'
-                        : `${notices.failed.length} modules were switched off because they failed`
+                        ? 'A module was turned off because it failed'
+                        : `${notices.failed.length} modules were turned off because they failed`
                 }}
             </AlertTitle>
             <AlertDescription>

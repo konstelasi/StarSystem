@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { Head, router, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
+import { ArrowLeft } from '@lucide/vue';
+import { onMounted, ref } from 'vue';
 import PageBody from '@/components/PageBody.vue';
+import { Button } from '@/components/ui/button';
+import { dashboard } from '@/routes';
 
 const props = defineProps<{
     title: string;
@@ -9,6 +13,15 @@ const props = defineProps<{
 }>();
 
 setLayoutProps({ breadcrumbs: [{ title: props.title, href: '#' }] });
+
+// A guide opened in a new tab has nowhere to go back to.
+const canGoBack = ref(false);
+
+onMounted(() => {
+    canGoBack.value = window.history.length > 1;
+});
+
+const goBack = () => window.history.back();
 
 // Links between guides stay in the app, without loading the page again.
 function follow(event: MouseEvent) {
@@ -30,6 +43,19 @@ function follow(event: MouseEvent) {
     <Head :title="title" />
 
     <PageBody>
+        <div>
+            <Button v-if="canGoBack" variant="ghost" size="sm" @click="goBack">
+                <ArrowLeft />
+                Back
+            </Button>
+            <Button v-else variant="ghost" size="sm" as-child>
+                <Link :href="dashboard()">
+                    <ArrowLeft />
+                    Back
+                </Link>
+            </Button>
+        </div>
+
         <article class="guide max-w-3xl" v-html="html" @click="follow" />
     </PageBody>
 </template>

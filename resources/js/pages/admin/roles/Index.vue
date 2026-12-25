@@ -66,8 +66,10 @@ const { can } = useAbilities();
                     <tr>
                         <th class="px-4 py-2">Role</th>
                         <th class="px-4 py-2 max-sm:hidden">People</th>
-                        <th class="px-4 py-2 max-sm:hidden">Abilities</th>
-                        <th class="px-4 py-2"></th>
+                        <th class="px-4 py-2 max-sm:hidden">Permissions</th>
+                        <th class="px-4 py-2">
+                            <span class="sr-only">Actions</span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -101,7 +103,14 @@ const { can } = useAbilities();
                         </td>
                         <td class="px-4 py-2 text-right whitespace-nowrap">
                             <Button as-child variant="ghost" size="sm">
-                                <Link :href="edit(role.id)">
+                                <Link
+                                    :href="edit(role.id)"
+                                    :aria-label="`${
+                                        role.editable && can('roles.update')
+                                            ? 'Edit'
+                                            : 'View'
+                                    } ${role.name}`"
+                                >
                                     <Pencil
                                         v-if="
                                             role.editable && can('roles.update')
@@ -119,6 +128,7 @@ const { can } = useAbilities();
                                 v-if="role.duplicable && can('roles.create')"
                                 variant="ghost"
                                 size="sm"
+                                :aria-label="`Copy ${role.name}`"
                                 @click="router.post(duplicate(role.id).url)"
                             >
                                 <Copy />

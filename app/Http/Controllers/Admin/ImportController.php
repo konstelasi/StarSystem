@@ -194,6 +194,10 @@ class ImportController extends Controller
             'media' => ['required', 'boolean'],
             'hosts' => ['present', 'array'],
             'hosts.*' => ['string'],
+        ], [
+            'types.*.slug.regex' => 'Use small letters, digits, dashes and underscores, starting with a letter.',
+            'types.*.slug.max' => 'Use an address name of at most :max characters.',
+            'types.*.label.max' => 'Use a name of at most :max characters.',
         ]);
 
         $targets = [];
@@ -241,11 +245,11 @@ class ImportController extends Controller
             $label = trim((string) ($choice['label'] ?? ''));
 
             if ($slug === '' || $label === '') {
-                $this->refuse('Give the new model for '.$type.' a name and a slug.');
+                $this->refuse('Give the new model for '.$type.' a name and an address name.');
             }
 
             if (($taken = $schema->slugProblem($slug)) !== null || isset($create[$slug])) {
-                $this->refuse($taken ?? "Two new models can't share the slug {$slug}.");
+                $this->refuse($taken ?? "Two new models can't share the address name {$slug}.");
             }
 
             $create[$slug] = [$type, $label];

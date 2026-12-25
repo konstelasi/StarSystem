@@ -628,8 +628,8 @@ class SchemaManager
 
         return match (true) {
             $existing === null => null,
-            $existing->isDeleting() => SchemaException::text('A deleted model still holds the slug :slug while its entries are removed. Use it again once that finishes.', ['slug' => $slug]),
-            default => SchemaException::text('Another model already uses the slug :slug.', ['slug' => $slug]),
+            $existing->isDeleting() => SchemaException::text('A deleted model still holds the address name :slug while its entries are removed. Use it again once that finishes.', ['slug' => $slug]),
+            default => SchemaException::text('Another model already uses the address name :slug.', ['slug' => $slug]),
         };
     }
 }

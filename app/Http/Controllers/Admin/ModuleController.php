@@ -61,7 +61,7 @@ class ModuleController extends Controller
         );
 
         return $this->done($from === null
-            ? "{$manifest->name} {$manifest->version} is installed. Enable it to start using it."
+            ? "{$manifest->name} {$manifest->version} is installed. Turn it on to start using it."
             : "{$manifest->name} was upgraded from {$from} to {$manifest->version}.");
     }
 
@@ -71,7 +71,7 @@ class ModuleController extends Controller
             $module = $this->modules->enable($slug);
             $this->log->record(ActivityAction::INSTALL_MODULE_ENABLED, $module->name);
 
-            return "{$module->name} is enabled.";
+            return "{$module->name} is turned on.";
         });
     }
 
@@ -80,7 +80,7 @@ class ModuleController extends Controller
         $this->modules->disable($slug);
         $this->log->record(ActivityAction::INSTALL_MODULE_DISABLED, $slug);
 
-        return $this->done('The module is disabled.');
+        return $this->done('The module is turned off.');
     }
 
     public function update(string $slug): RedirectResponse

@@ -47,7 +47,7 @@ Create `modules/Notes/module.json`.
 }
 ```
 
-`name` has to match the folder. `slug` is the module's name in addresses and abilities, so the ability `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) in StarSystem's source code lists every key a page can have.
+`name` has to match the folder. `slug` is the module's name in addresses and permissions, so the permission `view` is known to StarSystem as `notes.view`. The [README](../README.md#admin-pages-from-a-module) in StarSystem's source code lists every key a page can have.
 
 ## Write the PHP
 
@@ -87,7 +87,7 @@ class NotesProps implements ModulePageProps
 }
 ```
 
-StarSystem checks the page's ability before it calls this class. The data is sent to the browser, so return only what that person may see.
+StarSystem checks the page's permission before it calls this class. The data is sent to the browser, so return only what that person may see.
 
 ## Write the page
 
@@ -160,10 +160,10 @@ A page can't use StarSystem's utility classes, so `dist/notes.css` holds its own
 }
 ```
 
-## Switch it on
+## Turn it on
 
 1. Sign in with the account that installed StarSystem and open **Modules**.
-2. Press **Enable** beside Notes and type your password if asked.
+2. Press **Turn on** beside Notes and type your password if asked.
 3. Open **Notes** in the sidebar, under Content. Its address is `/admin/pages/notes/list`.
 
 Administrators see the page at once. Any other role needs **See the notes**, which the Roles page now lists under Notes.
@@ -182,7 +182,7 @@ A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as
 
 ## Attach to StarSystem
 
-A module attaches code to an extension point while it loads, in its provider's `boot()` method. List the point under `points` in `module.json` first. A module that attaches to a point it doesn't list is switched off, and the Modules page says why.
+A module attaches code to an extension point while it loads, in its provider's `boot()` method. List the point under `points` in `module.json` first. A module that attaches to a point it doesn't list is turned off, and the Modules page says why.
 
 What you attach has a key that starts with your slug, such as `notes.check`, and a key can be taken only once. Lower numbers run first, and the number is 10 unless you give another.
 
@@ -327,9 +327,9 @@ The component receives `field`, `modelValue`, `error` and `disabled`, and emits 
 
 ## Keep records of your own
 
-Content belongs in entries. For anything else a module can make tables with Laravel migrations in `database/migrations/`. They run when the module is switched on and when an update is applied.
+Content belongs in entries. For anything else a module can make tables with Laravel migrations in `database/migrations/`. They run when the module is turned on and when an update is applied.
 
-A table's name starts with `mod_`, your slug and an underscore, such as `mod_notes_drafts`, with hyphens in the slug written as underscores. A migration that makes any other table is stopped before the table exists, and the module stays off. Name the migration files after your module as well, because all migrations share one list. A module whose migration has the same file name as one of StarSystem, or of a module that was switched on before, is refused. In a table whose rows belong to a site, keep that site's id in a column and filter by it.
+A table's name starts with `mod_`, your slug and an underscore, such as `mod_notes_drafts`, with hyphens in the slug written as underscores. A migration that makes any other table is stopped before the table exists, and the module stays off. Name the migration files after your module as well, because all migrations share one list. A module whose migration has the same file name as one of StarSystem, or of a module that was turned on before, is refused. In a table whose rows belong to a site, keep that site's id in a column and filter by it.
 
 ## Give it to someone else
 
@@ -347,11 +347,11 @@ For people who run Composer, publish the same folder as a package with this in i
 }
 ```
 
-After `composer require you/starsystem-notes` the module is on the Modules page, switched off like any new one. Composer updates and removes it from then on. An install with such modules is also updated with Composer, and the Updates page refuses to do it.
+After `composer require you/starsystem-notes` the module is on the Modules page, turned off like any new one. Composer updates and removes it from then on. An install with such modules is also updated with Composer, and the Updates page refuses to do it.
 
 ## Saving from a page
 
-A page saves through an address the module adds itself, under `admin/pages/{slug}/`. The `module-admin` middleware group asks for a signed-in member of the site, and `can()` adds one of the module's abilities. This goes in the provider.
+A page saves through an address the module adds itself, under `admin/pages/{slug}/`. The `module-admin` middleware group asks for a signed-in member of the site, and `can()` adds one of the module's permissions. This goes in the provider.
 
 ```php
 public function boot(): void
@@ -367,7 +367,7 @@ public function boot(): void
 }
 ```
 
-On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.errors` holds what validation refused. A module that changes something should declare a second ability for that and ask for it here.
+On the page, `useForm` from `window.StarSystem.inertia` sends to it, and `form.errors` holds what validation refused. A module that changes something should declare a second permission for that and ask for it here.
 
 ## When something is wrong
 

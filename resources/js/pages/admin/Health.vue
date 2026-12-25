@@ -58,6 +58,8 @@ const props = defineProps<{
     };
     paths: { name: string; path: string; writable: boolean; public: boolean }[];
     tickUrlEnabled: boolean;
+    /** The address a request came through, when it is a proxy nobody named. */
+    unnamedProxy: string | null;
     /** Days trashed entries and deleted files are kept. */
     trashDays: number;
     /** Null for anyone but the install owner. */
@@ -111,11 +113,24 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
         <Alert v-if="!server.supported" variant="destructive">
             <AlertTriangle />
             <AlertTitle
-                >This database server is too old for StarDust</AlertTitle
+                >Your host's database is too old for StarSystem</AlertTitle
             >
             <AlertDescription>
-                {{ server.error }} Ask your host for MySQL 8.0.13+ or MariaDB
-                10.11+.
+                {{ server.error }} Ask your host for MySQL 8.0.13 or newer, or
+                MariaDB 10.11 or newer.
+            </AlertDescription>
+        </Alert>
+
+        <Alert v-if="unnamedProxy">
+            <AlertTriangle />
+            <AlertTitle>Your visitors may all count as one</AlertTitle>
+            <AlertDescription>
+                This request came through {{ unnamedProxy }}, which passed it on
+                for someone else. If that is a proxy of yours, such as
+                Cloudflare or a load balancer, name its addresses in
+                TRUSTED_PROXIES in the .env file. Until then, everyone who comes
+                through it shares the limits on the contact form and the
+                sign-in.
             </AlertDescription>
         </Alert>
 
@@ -131,7 +146,9 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
         <div class="grid gap-4 md:grid-cols-3">
             <Card>
                 <CardHeader>
-                    <CardDescription>Waiting to be indexed</CardDescription>
+                    <CardDescription>
+                        Entries being made ready for filters
+                    </CardDescription>
                     <CardTitle class="text-2xl tabular-nums">
                         {{ stardust.sync_queue }}
                     </CardTitle>
@@ -147,7 +164,9 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
 
             <Card>
                 <CardHeader>
-                    <CardDescription>Failed and set aside</CardDescription>
+                    <CardDescription>
+                        Entries missing from filters
+                    </CardDescription>
                     <CardTitle
                         class="text-2xl tabular-nums"
                         :class="{
@@ -158,8 +177,8 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                     </CardTitle>
                 </CardHeader>
                 <CardContent class="text-sm text-muted-foreground">
-                    Entries StarDust couldn't index, counted across all sites.
-                    They stay readable, but filters miss them.
+                    They can still be read and edited, but a filter doesn't find
+                    them. Counted across all sites.
                 </CardContent>
             </Card>
 
@@ -172,8 +191,8 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                     </CardTitle>
                 </CardHeader>
                 <CardContent class="text-sm text-muted-foreground">
-                    Imports / exports in progress on this site. Background work
-                    finishes them.
+                    Imports and exports still running on this site. Background
+                    work finishes them.
                 </CardContent>
             </Card>
         </div>
@@ -282,7 +301,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                                 }}
                             </dd>
                             <dt class="text-muted-foreground">
-                                Secret address
+                                Starting background work by a web address
                             </dt>
                             <dd>{{ tickUrlEnabled ? 'On' : 'Off' }}</dd>
                             <dt class="text-muted-foreground">StarDust</dt>
@@ -290,7 +309,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                                 {{
                                     stardust.bootstrapped
                                         ? 'Installed'
-                                        : 'Not installed: run stardust:bootstrap'
+                                        : 'Not set up. Whoever installed this site has to finish the installation.'
                                 }}
                             </dd>
                         </dl>
@@ -363,37 +382,31 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Index slots</CardTitle>
-                        <CardDescription>
-                            Capacity shared by every site.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <p
-                            v-if="Object.keys(stardust.slots).length === 0"
-                            class="text-sm text-muted-foreground"
+                <details class="rounded-xl border px-6 py-4 text-sm">
+                    <summary class="cursor-pointer font-medium">
+                        Details for support
+                    </summary>
+                    <h2 class="mt-4 font-medium">Index slots</h2>
+                    <p class="text-muted-foreground">
+                        Capacity shared by every site.
+                    </p>
+                    <p
+                        v-if="Object.keys(stardust.slots).length === 0"
+                        class="mt-2 text-muted-foreground"
+                    >
+                        None yet. StarDust adds them as fields become
+                        filterable.
+                    </p>
+                    <dl v-else class="mt-2 grid grid-cols-[1fr_auto] gap-y-1">
+                        <template
+                            v-for="(count, status) in stardust.slots"
+                            :key="status"
                         >
-                            None yet. StarDust adds them as fields become
-                            filterable.
-                        </p>
-                        <dl
-                            v-else
-                            class="grid grid-cols-[1fr_auto] gap-y-1 text-sm"
-                        >
-                            <template
-                                v-for="(count, status) in stardust.slots"
-                                :key="status"
-                            >
-                                <dt class="text-muted-foreground capitalize">
-                                    {{ status }}
-                                </dt>
-                                <dd class="tabular-nums">{{ count }}</dd>
-                            </template>
-                        </dl>
-                    </CardContent>
-                </Card>
+                            <dt class="text-muted-foreground">{{ status }}</dt>
+                            <dd class="tabular-nums">{{ count }}</dd>
+                        </template>
+                    </dl>
+                </details>
             </div>
         </div>
     </PageBody>

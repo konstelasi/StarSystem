@@ -46,9 +46,9 @@ const pinInputContainerRef = useTemplateRef('pinInputContainerRef');
 const modalConfig = computed<TwoFactorConfigContent>(() => {
     if (props.twoFactorEnabled) {
         return {
-            title: 'Two-factor authentication enabled',
+            title: 'Two-factor authentication turned on',
             description:
-                'Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.',
+                'Two-factor authentication is now on. Scan the QR code or enter the setup key in your authenticator app.',
             buttonText: 'Close',
         };
     }
@@ -62,7 +62,7 @@ const modalConfig = computed<TwoFactorConfigContent>(() => {
     }
 
     return {
-        title: 'Enable two-factor authentication',
+        title: 'Turn on two-factor authentication',
         description:
             'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app',
         buttonText: 'Continue',

@@ -14,6 +14,16 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -23,6 +33,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { errorsFor, otherError } from '@/lib/importErrors';
 import { destroy, index, start, step, undo } from '@/routes/admin/import';
 
 type Model = {
@@ -73,9 +84,9 @@ defineOptions({
 });
 
 const page = usePage();
-const refusal = computed(
-    () => (page.props.errors as Record<string, string>).import,
-);
+const errors = computed(() => page.props.errors as Record<string, string>);
+// The kinds of content in the last start, in the order they went.
+const sent = ref<string[]>([]);
 
 // One row of choices for each kind of content in the export.
 const choices = reactive(
@@ -126,26 +137,27 @@ const toggleHost = (host: string, on: boolean) => {
 const form = useForm({});
 
 const submit = () => {
+    const included = choices.filter((choice) => choice.include);
+    sent.value = included.map((choice) => choice.type);
+
     form.transform(() => ({
-        types: choices
-            .filter((choice) => choice.include)
-            .map((choice) =>
-                choice.target === 'new'
-                    ? {
-                          type: choice.type,
-                          label: choice.label,
-                          slug: choice.slug,
-                      }
-                    : {
-                          type: choice.type,
-                          model_id: Number(choice.target) || null,
-                          mapping: Object.fromEntries(
-                              Object.entries(choice.mapping).filter(
-                                  ([, key]) => key !== 'none',
-                              ),
+        types: included.map((choice) =>
+            choice.target === 'new'
+                ? {
+                      type: choice.type,
+                      label: choice.label,
+                      slug: choice.slug,
+                  }
+                : {
+                      type: choice.type,
+                      model_id: Number(choice.target) || null,
+                      mapping: Object.fromEntries(
+                          Object.entries(choice.mapping).filter(
+                              ([, key]) => key !== 'none',
                           ),
-                      },
-            ),
+                      ),
+                  },
+        ),
         media: media.value,
         hosts: media.value ? hosts.value : [],
     })).post(start.url(props.import.id), { preserveScroll: true });
@@ -177,6 +189,27 @@ let driving = false;
 let left = false;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const STOPPED =
+    'The server stopped answering, so the import is paused here. The scheduled background run may carry on by itself.';
+
+// What a screen reader is told. It leaves out the counts, which change with
+// every step and would have it talking without a break.
+const announced = computed(() => {
+    if (!active.value) {
+        return '';
+    }
+
+    if (lostContact.value) {
+        return STOPPED;
+    }
+
+    return {
+        scanning: 'Reading the file.',
+        importing: 'Importing.',
+        undoing: 'Moving the entries to the trash.',
+    }[props.import.status];
+});
 
 // One slice of work per request, each well inside a shared host's time
 // limit. A request the host killed is simply asked again.
@@ -229,25 +262,13 @@ onBeforeUnmount(() => (left = true));
 watch(active, (on) => on && drive());
 
 const undoing = () => {
-    if (
-        window.confirm(
-            'Move every entry this import made to the trash? Models and media files stay.',
-        )
-    ) {
-        left = true;
-        router.post(undo.url(props.import.id), {}, { preserveState: false });
-    }
+    left = true;
+    router.post(undo.url(props.import.id), {}, { preserveState: false });
 };
 
 const forget = () => {
-    if (
-        window.confirm(
-            'Remove this import from the list? Its entries stay, and you can no longer undo it.',
-        )
-    ) {
-        left = true;
-        router.delete(destroy.url(props.import.id));
-    }
+    left = true;
+    router.delete(destroy.url(props.import.id));
 };
 </script>
 
@@ -264,23 +285,56 @@ const forget = () => {
             "
         >
             <template #actions>
-                <Button
+                <Dialog
                     v-if="
                         ['done', 'importing'].includes(props.import.status) &&
                         props.progress.done > 0
                     "
-                    variant="outline"
-                    @click="undoing"
                 >
-                    Undo this import
-                </Button>
-                <Button
-                    v-if="props.import.status !== 'undoing'"
-                    variant="ghost"
-                    @click="forget"
-                >
-                    Remove from list
-                </Button>
+                    <DialogTrigger as-child>
+                        <Button variant="outline">Undo this import</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Undo this import?</DialogTitle>
+                            <DialogDescription>
+                                Every entry this import made is moved to the
+                                trash. Models and files stay.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter class="gap-2">
+                            <DialogClose as-child>
+                                <Button variant="secondary">Cancel</Button>
+                            </DialogClose>
+                            <Button variant="destructive" @click="undoing">
+                                Undo the import
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+                <Dialog v-if="props.import.status !== 'undoing'">
+                    <DialogTrigger as-child>
+                        <Button variant="ghost">Remove from list</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>
+                                Remove this import from the list?
+                            </DialogTitle>
+                            <DialogDescription>
+                                Its entries stay, and you can no longer undo it.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter class="gap-2">
+                            <DialogClose as-child>
+                                <Button variant="secondary">Cancel</Button>
+                            </DialogClose>
+                            <Button variant="destructive" @click="forget">
+                                Remove
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </template>
         </PageHeader>
 
@@ -289,24 +343,28 @@ const forget = () => {
             <AlertDescription>{{ props.import.error }}</AlertDescription>
         </Alert>
 
-        <div v-if="active" class="space-y-2" aria-live="polite">
-            <p class="flex items-center gap-2 text-sm">
-                <Spinner />
-                <span v-if="props.import.status === 'scanning'">
-                    Reading the file. {{ read }} parts read so far.
-                </span>
-                <span v-else-if="props.import.status === 'importing'">
-                    Importing. {{ waiting }} of {{ total }} left.
-                </span>
-                <span v-else>Moving the entries to the trash.</span>
-            </p>
-            <p class="text-sm text-muted-foreground">
-                Keep this page open to finish sooner. If you leave, the
-                scheduled background run carries on slowly.
-            </p>
-            <Button v-if="lostContact" size="sm" @click="drive">
-                Try again
-            </Button>
+        <p class="sr-only" role="status">{{ announced }}</p>
+        <div v-if="active" class="space-y-2">
+            <template v-if="lostContact">
+                <p class="text-sm">{{ STOPPED }}</p>
+                <Button size="sm" @click="drive">Try again</Button>
+            </template>
+            <template v-else>
+                <p class="flex items-center gap-2 text-sm">
+                    <Spinner />
+                    <span v-if="props.import.status === 'scanning'">
+                        Reading the file. {{ read }} items read so far.
+                    </span>
+                    <span v-else-if="props.import.status === 'importing'">
+                        Importing. {{ waiting }} of {{ total }} left.
+                    </span>
+                    <span v-else>Moving the entries to the trash.</span>
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    Keep this page open to finish sooner. If you leave, the
+                    scheduled background run carries on slowly.
+                </p>
+            </template>
         </div>
 
         <p v-if="props.import.status === 'done'" class="text-sm">
@@ -327,7 +385,7 @@ const forget = () => {
                 The file holds {{ props.summary.categories }} categories,
                 {{ props.summary.tags }} tags,
                 {{ props.summary.authors.length }} authors and
-                {{ props.summary.media }} media files.
+                {{ props.summary.media }} attached files.
             </p>
 
             <fieldset
@@ -377,14 +435,32 @@ const forget = () => {
                         v-if="choice.target === 'new'"
                         class="flex flex-wrap gap-3"
                     >
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Name
-                            <Input v-model="choice.label" class="w-56" />
-                        </label>
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Slug
-                            <Input v-model="choice.slug" class="w-56" />
-                        </label>
+                        <div class="grid w-56 content-start gap-1">
+                            <label
+                                class="grid gap-1 text-xs text-muted-foreground"
+                            >
+                                Name
+                                <Input v-model="choice.label" />
+                            </label>
+                            <InputError
+                                :message="
+                                    errorsFor(errors, sent, choice.type).label
+                                "
+                            />
+                        </div>
+                        <div class="grid w-56 content-start gap-1">
+                            <label
+                                class="grid gap-1 text-xs text-muted-foreground"
+                            >
+                                Address name
+                                <Input v-model="choice.slug" />
+                            </label>
+                            <InputError
+                                :message="
+                                    errorsFor(errors, sent, choice.type).slug
+                                "
+                            />
+                        </div>
                     </div>
 
                     <div
@@ -431,7 +507,7 @@ const forget = () => {
             >
                 <label class="flex items-center gap-2 text-sm font-medium">
                     <Checkbox v-model="media" />
-                    Copy the media files from the old site
+                    Copy the files from the old site
                 </label>
                 <div v-if="media" class="space-y-2 pl-6">
                     <p class="text-sm text-muted-foreground">
@@ -454,7 +530,7 @@ const forget = () => {
                 </div>
             </fieldset>
 
-            <InputError :message="refusal" />
+            <InputError :message="otherError(errors)" />
             <Button type="submit" :disabled="form.processing">
                 <Spinner v-if="form.processing" />
                 Start the import

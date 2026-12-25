@@ -27,14 +27,22 @@ const props = withDefaults(
         builderHref?: string;
         /** How the entries this one links to read, by field key, then entry id. */
         links?: Record<string, Record<string, LinkLabel>>;
+        /** The names of the files this entry points at, by uuid. */
+        files?: Record<string, string>;
     }>(),
-    { links: () => ({}), errorsInside: () => ({}), publishLocked: null },
+    {
+        links: () => ({}),
+        files: () => ({}),
+        errorsInside: () => ({}),
+        publishLocked: null,
+    },
 );
 
-// Tells relation fields they sit in a real form, and what to call the
-// entries they link to, and blocks fields which block was refused.
+// Tells fields they sit in a real form, what to call the entries and files
+// they point at, and a blocks field which block was refused.
 provideEntryForm({
     links: computed(() => props.links),
+    files: computed(() => props.files),
     errorsInside: computed(() => props.errorsInside),
     firstError: computed(
         () => firstError(props.schema, props.errors)?.field.key ?? null,

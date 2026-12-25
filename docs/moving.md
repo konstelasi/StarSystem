@@ -10,7 +10,7 @@ If the domain changes and this install serves more than one site, add the new do
 
 ## Move the database and the files
 
-1. Get a copy of the database. Sign in as the install owner, open **Updates** and press **Download a copy**. If the download breaks off, or you can't sign in, export the whole database in your host's control panel instead, for example with phpMyAdmin.
+1. Get a copy of the database. Sign in as the install owner, open **Updates** and press **Download a copy**. The page then says whether the copy is complete, and only a complete one is worth keeping. If the download breaks off, or you can't sign in, export the whole database in your host's control panel instead, for example with phpMyAdmin.
 2. Copy the whole StarSystem folder. Include the hidden files, above all `.env` and `.htaccess`, and include `storage`, which holds your uploaded files. If `.env` sets `STARSYSTEM_THEMES_PATH` to a folder somewhere else, copy that folder too.
 3. On the new host, make an empty database with a user, and import the copy into it.
 4. Upload the folder.

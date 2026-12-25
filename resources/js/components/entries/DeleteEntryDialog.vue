@@ -30,7 +30,12 @@ defineProps<{
 <template>
     <Dialog>
         <DialogTrigger as-child>
-            <Button variant="ghost" size="sm" class="text-destructive">
+            <Button
+                variant="ghost"
+                size="sm"
+                class="text-destructive"
+                :aria-label="`Delete ${name ?? `entry ${entryId}`} for good`"
+            >
                 <Trash2 />
                 <span class="max-sm:sr-only">Delete for good</span>
             </Button>

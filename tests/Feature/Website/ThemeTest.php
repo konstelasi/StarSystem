@@ -44,6 +44,18 @@ class ThemeTest extends TestCase
         $this->assertSame(url('_themes/studio/img/logo.svg').'?v=1.2.3', $this->theme()->assetUrl('/img/logo.svg'));
     }
 
+    public function test_it_knows_whether_any_template_prints_a_variable()
+    {
+        File::put($this->path.'/views/entry.blade.php', "{{-- {{ \$contact }} --}}\n{{ \$contact['phone'] }} {{ \$contacts }} @php \$contact = 1; @endphp");
+        $this->assertFalse($this->theme()->prints('contact'));
+
+        File::put($this->path.'/views/fields/text.blade.php', '{{ $contact }}');
+        $this->assertTrue($this->theme()->prints('contact'));
+
+        File::put($this->path.'/views/fields/text.blade.php', "{!! \$contact ?? '' !!}");
+        $this->assertTrue($this->theme()->prints('contact'));
+    }
+
     public function test_it_finds_a_template_by_its_blade_name()
     {
         $theme = $this->theme();

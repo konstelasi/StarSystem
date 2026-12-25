@@ -75,7 +75,7 @@ final class ActivityDescriber
         $host = self::string($with, 'host');
 
         return [
-            ...(array_key_exists('active', $with) ? [$with['active'] === true ? 'switched on' : 'switched off'] : []),
+            ...(array_key_exists('active', $with) ? [$with['active'] === true ? 'turned on' : 'turned off'] : []),
             ...($host === null ? [] : ["calls {$host}"]),
         ];
     }
@@ -141,6 +141,7 @@ final class ActivityDescriber
             ...(array_key_exists('logo', $with) ? [self::string($with, 'logo') === null ? 'logo removed' : 'logo changed'] : []),
             ...(array_key_exists('color', $with) ? [self::string($with, 'color') === null ? 'color removed' : 'color set to '.self::string($with, 'color')] : []),
             ...(array_key_exists('business', $with) ? ['business details changed'] : []),
+            ...(array_key_exists('contact', $with) ? ['contact form changed'] : []),
             ...(array_key_exists('old_addresses', $with) ? ['old addresses changed'] : []),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
@@ -225,9 +226,9 @@ final class ActivityDescriber
         $models = count(self::maps($with, 'models'));
 
         $lines = [match ($count) {
-            0 => 'with no abilities',
-            1 => 'with 1 ability',
-            default => "with {$count} abilities",
+            0 => 'with no permissions',
+            1 => 'with 1 permission',
+            default => "with {$count} permissions",
         }];
 
         if ($models > 0) {

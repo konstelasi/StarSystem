@@ -54,7 +54,7 @@ function submit() {
 const reason = () =>
     props.role?.system
         ? 'A built-in role is fixed. Copy it from the roles list to change a version of your own.'
-        : 'You can look at this role, but not change it. It is your own role, or it holds abilities you do not have.';
+        : 'You can look at this role, but not change it. It is your own role, or it holds permissions you do not have.';
 </script>
 
 <template>
@@ -66,7 +66,7 @@ const reason = () =>
             :description="
                 readonly
                     ? reason()
-                    : 'Tick what people with this role may do. You can only give abilities you have yourself.'
+                    : 'Tick what people with this role may do. You can only give permissions you have yourself.'
             "
         />
 

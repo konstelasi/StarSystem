@@ -106,7 +106,7 @@ class ModuleMigrationTest extends TestCase
             $modules->enable('forms');
             $this->fail('The module was switched on.');
         } catch (ModuleException $e) {
-            $this->assertSame("Forms can't be switched on, because its migration {$name} has the same name as one of Example. Ask its author to rename it.", $e->getMessage());
+            $this->assertSame("Forms can't be turned on, because its migration {$name} has the same name as one of Example. Ask its author to rename it.", $e->getMessage());
         }
 
         $this->assertSame(['example'], Module::pluck('slug')->all());

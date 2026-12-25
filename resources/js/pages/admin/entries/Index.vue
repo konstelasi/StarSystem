@@ -212,7 +212,8 @@ watch(
 
 setLayoutProps({
     breadcrumbs: [
-        { title: 'Models', href: models() },
+        // The list of models is closed to roles that only write entries.
+        ...(can('models.view') ? [{ title: 'Models', href: models() }] : []),
         { title: props.model.label, href: index(props.model.id) },
         ...(props.view === 'trash'
             ? [{ title: 'Trash', href: trash(props.model.id) }]
@@ -235,6 +236,9 @@ function entryName(entry: EntryRow): string | null {
 
     return shown === EMPTY_CELL ? null : shown;
 }
+
+/** What the buttons of a row say they act on. */
+const rowName = (entry: EntryRow) => entryName(entry) ?? `entry ${entry.id}`;
 
 function cell(entry: EntryRow, column: FieldSpecJson): string {
     return cellText(column, entry.values[column.key], {
@@ -262,7 +266,7 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
 </script>
 
 <template>
-    <Head :title="inTrash ? `${model.label}: trash` : model.label" />
+    <Head :title="inTrash ? `Trash of ${model.label}` : model.label" />
 
     <PageBody>
         <PageHeader :title="inTrash ? 'Trash' : model.label" :description>
@@ -432,7 +436,9 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                                 @sort="(value) => show({ sort: value })"
                             />
                         </th>
-                        <th class="px-4 py-2"></th>
+                        <th class="px-4 py-2">
+                            <span class="sr-only">Actions</span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -446,7 +452,7 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                                 v-if="selectable.includes(entry)"
                                 :model-value="selected.includes(entry.id)"
                                 :disabled="full && !selected.includes(entry.id)"
-                                :aria-label="`Select ${entryName(entry) ?? `entry ${entry.id}`}`"
+                                :aria-label="`Select ${rowName(entry)}`"
                                 @update:model-value="
                                     (on) => toggle(entry.id, on === true)
                                 "
@@ -535,6 +541,7 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                                     variant="ghost"
                                     size="sm"
                                     :disabled="busy === entry.id"
+                                    :aria-label="`Restore ${rowName(entry)}`"
                                     @click="
                                         post(
                                             restore({
@@ -560,6 +567,7 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
                                 variant="ghost"
                                 size="sm"
                                 :disabled="busy === entry.id"
+                                :aria-label="`Move ${rowName(entry)} to the trash`"
                                 @click="
                                     post(
                                         moveToTrash({

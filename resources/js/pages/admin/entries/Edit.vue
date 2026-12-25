@@ -54,9 +54,12 @@ const props = defineProps<{
 
 provideWritingHelp(props.model.id);
 
+const { can } = useAbilities();
+
 setLayoutProps({
     breadcrumbs: [
-        { title: 'Models', href: models() },
+        // The list of models is closed to roles that only write entries.
+        ...(can('models.view') ? [{ title: 'Models', href: models() }] : []),
         { title: props.model.label, href: index(props.model.id) },
         {
             title: 'Edit entry',
@@ -64,8 +67,6 @@ setLayoutProps({
         },
     ],
 });
-
-const { can } = useAbilities();
 
 const canUpdate = computed(() => props.entry.can_update);
 
@@ -220,6 +221,7 @@ const saveState = computed(() => {
             :errors="errors"
             :errors-inside="errorsInside"
             :links="names.links"
+            :files="names.files"
             :disabled="processing || !canUpdate"
             :publish-locked="canUpdate ? publishLocked : null"
             :builder-href="

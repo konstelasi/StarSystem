@@ -95,11 +95,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
             <AlertDescription>
                 <p v-if="safeModeAll">
                     No module is loaded, whatever it says below. You can still
-                    disable or uninstall the module that caused trouble.
+                    turn off or uninstall the module that caused trouble.
                 </p>
                 <p v-else>
                     Only the modules that ship with StarSystem are loaded,
-                    whatever it says below. You can still disable or uninstall
+                    whatever it says below. You can still turn off or uninstall
                     the module that caused trouble. If a shipped module is the
                     fault,
                     <template v-if="safeMode === 'file'">
@@ -149,8 +149,8 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         >
                             {{ module.version }}
                         </span>
-                        <Badge v-if="module.enabled">Enabled</Badge>
-                        <Badge v-else variant="outline">Disabled</Badge>
+                        <Badge v-if="module.enabled">On</Badge>
+                        <Badge v-else variant="outline">Off</Badge>
                         <Badge v-if="module.bundled" variant="outline">
                             Part of StarSystem
                         </Badge>
@@ -219,7 +219,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                             {{
                                 module.enabled
                                     ? 'Last error, and the module is still on'
-                                    : 'Switched off after an error'
+                                    : 'Turned off after an error'
                             }}<template v-if="module.lastErrorAt">
                                 on
                                 {{ formatTime(module.lastErrorAt) }}</template
@@ -233,7 +233,12 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                             v-bind="ModuleController.dismiss.form(module.slug)"
                             :options="{ preserveScroll: true }"
                         >
-                            <Button type="submit" variant="ghost" size="sm">
+                            <Button
+                                type="submit"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Dismiss the error of ${module.name}`"
+                            >
                                 Dismiss
                             </Button>
                         </Form>
@@ -251,8 +256,9 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                             type="submit"
                             variant="secondary"
                             :disabled="processing"
+                            :aria-label="`Turn off ${module.name}`"
                         >
-                            Disable
+                            Turn off
                         </Button>
                     </Form>
                     <Form
@@ -261,8 +267,12 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         :options="{ preserveScroll: true }"
                         v-slot="{ processing }"
                     >
-                        <Button type="submit" :disabled="processing">
-                            Enable
+                        <Button
+                            type="submit"
+                            :disabled="processing"
+                            :aria-label="`Turn on ${module.name}`"
+                        >
+                            Turn on
                         </Button>
                     </Form>
 
@@ -272,13 +282,17 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         :options="{ preserveScroll: true }"
                         v-slot="{ processing }"
                     >
-                        <Button type="submit" :disabled="processing">
+                        <Button
+                            type="submit"
+                            :disabled="processing"
+                            :aria-label="`Apply update of ${module.name}`"
+                        >
                             Apply update
                         </Button>
                     </Form>
 
-                    <!-- A running module is disabled first. In safe mode, or
-                         after an error, it may show as enabled and not be
+                    <!-- A running module is turned off first. In safe mode, or
+                         after an error, it may show as on and not be
                          running. -->
                     <Dialog
                         v-if="
@@ -291,7 +305,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         "
                     >
                         <DialogTrigger as-child>
-                            <Button variant="destructive" class="ml-auto">
+                            <Button
+                                variant="destructive"
+                                class="ml-auto"
+                                :aria-label="`Uninstall ${module.name}`"
+                            >
                                 Uninstall
                             </Button>
                         </DialogTrigger>

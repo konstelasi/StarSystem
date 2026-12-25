@@ -71,7 +71,7 @@ final class FrontendCheck implements SchemaGuard
             return null;
         }
 
-        $where = $route->isRoot() ? 'at its root address' : "at /{$route->path}";
+        $where = $route->isRoot() ? 'right after your domain' : "at /{$route->path}";
 
         return "The site publishes this model {$where}. Remove it from the Site page first.";
     }

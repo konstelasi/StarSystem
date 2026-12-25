@@ -35,9 +35,9 @@ class ActivityDescriberTest extends TestCase
 
     public function test_a_new_role_counts_its_abilities()
     {
-        $this->assertSame(['with no abilities'], $this->details(ActivityAction::ROLE_CREATED, ['abilities' => []]));
-        $this->assertSame(['with 1 ability'], $this->details(ActivityAction::ROLE_CREATED, ['abilities' => [Ability::ENTRIES_VIEW]]));
-        $this->assertSame(['with 2 abilities'], $this->details(ActivityAction::ROLE_CREATED, ['abilities' => [Ability::ENTRIES_VIEW, Ability::MEDIA_VIEW]]));
+        $this->assertSame(['with no permissions'], $this->details(ActivityAction::ROLE_CREATED, ['abilities' => []]));
+        $this->assertSame(['with 1 permission'], $this->details(ActivityAction::ROLE_CREATED, ['abilities' => [Ability::ENTRIES_VIEW]]));
+        $this->assertSame(['with 2 permissions'], $this->details(ActivityAction::ROLE_CREATED, ['abilities' => [Ability::ENTRIES_VIEW, Ability::MEDIA_VIEW]]));
     }
 
     public function test_an_edited_role_says_what_was_renamed_added_and_removed_in_words()

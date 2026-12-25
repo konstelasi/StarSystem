@@ -103,6 +103,36 @@ class FrontendSettings
         return ($this->saved()['search'] ?? true) !== false;
     }
 
+    /**
+     * The contact form: the address of the page at the root that shows it, the
+     * address new messages are emailed to and a sentence under the form. Each
+     * is empty when nobody has set it, and with no page there is no form.
+     *
+     * @return array{page: string, email: string, note: string}
+     */
+    public function contact(): array
+    {
+        $saved = $this->saved()['contact'] ?? null;
+        $text = fn (string $key): string => is_array($saved) && is_string($saved[$key] ?? null) ? $saved[$key] : '';
+
+        return ['page' => $text('page'), 'email' => $text('email'), 'note' => $text('note')];
+    }
+
+    /**
+     * Gives the contact form's page its new address, unless another page has
+     * been chosen meanwhile.
+     */
+    public function moveContactPage(string $from, string $to): void
+    {
+        $this->site->changeSettings(function (array $settings) use ($from, $to) {
+            if (($settings['frontend']['contact']['page'] ?? null) === $from) {
+                $settings['frontend']['contact']['page'] = $to;
+            }
+
+            return $settings;
+        });
+    }
+
     public function business(): Business
     {
         return Business::fromStored($this->saved()['business'] ?? null);
@@ -247,7 +277,7 @@ class FrontendSettings
      * kept, and shows nothing until the model is public again.
      *
      * @param  array<array-key, mixed>  $rows
-     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, logo?: string|null, color?: string|null}  $choices  The rest of the page. What is left out stays as it is.
+     * @param  array{description?: string, assistants?: bool, search?: bool, business?: array<string, mixed>, contact?: array{page: string, email: string, note: string}, logo?: string|null, color?: string|null}  $choices  The rest of the page. What is left out stays as it is.
      *
      * @throws InvalidFrontendSettings
      */
@@ -333,7 +363,7 @@ class FrontendSettings
         }
 
         if (isset($taken[$path])) {
-            $problems[] = $path === '' ? 'Only one model can be at the root address.' : 'Another row already uses this address.';
+            $problems[] = $path === '' ? 'Only one model can have no address.' : 'Another row already uses this address.';
         }
 
         $taken[$path] ??= $position;
@@ -410,7 +440,7 @@ class FrontendSettings
         }
 
         if (! $route->isRoot()) {
-            return ['Only pages at the root address can be put in the menu.'];
+            return ['Only pages of the model with no address can be put in the menu.'];
         }
 
         $field = $fields[$route->menuField] ?? null;
@@ -446,7 +476,7 @@ class FrontendSettings
         }
 
         if ($route->homeSlug !== null && $route->path !== '') {
-            $problems[] = 'Only the model at the root address has a home page.';
+            $problems[] = 'Only the model with no address has a home page.';
         } elseif ($route->homeSlug !== null && (strlen($route->homeSlug) > 120 || ! preg_match(self::ADDRESS_PATTERN, $route->homeSlug))) {
             $problems[] = 'The home page address is made of lowercase letters, digits and single hyphens.';
         }

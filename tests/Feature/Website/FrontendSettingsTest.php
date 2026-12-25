@@ -164,7 +164,7 @@ class FrontendSettingsTest extends TestCase
         );
 
         $this->assertContains(
-            'Only one model can be at the root address.',
+            'Only one model can have no address.',
             $this->settings()->problems([$this->row($pages, ['path' => '']), $this->row($posts, ['path' => ''])])[1],
         );
     }
@@ -195,7 +195,7 @@ class FrontendSettingsTest extends TestCase
         $pages = $this->pages();
 
         $this->assertProblem($this->row($pages, ['path' => '', 'list' => true]), 'A list needs an address.');
-        $this->assertProblem($this->row($pages, ['path' => 'blog', 'home_slug' => 'home']), 'Only the model at the root address has a home page.');
+        $this->assertProblem($this->row($pages, ['path' => 'blog', 'home_slug' => 'home']), 'Only the model with no address has a home page.');
         $this->assertProblem($this->row($pages, ['path' => '', 'home_slug' => 'Home Page']), 'The home page address is made of lowercase letters, digits and single hyphens.');
         $this->assertProblem($this->row($pages, ['label' => str_repeat('a', 101)]), 'The menu label can be up to 100 characters.');
     }
@@ -206,7 +206,7 @@ class FrontendSettingsTest extends TestCase
         $root = fn (string $field) => $this->row($pages, ['path' => '', 'menu_field' => $field]);
         $this->store([$this->row($pages, ['published_field' => $this->field($pages, 'published')])]);
 
-        $this->assertProblem($this->row($pages, ['menu_field' => $this->field($pages, 'in_menu')]), 'Only pages at the root address can be put in the menu.');
+        $this->assertProblem($this->row($pages, ['menu_field' => $this->field($pages, 'in_menu')]), 'Only pages of the model with no address can be put in the menu.');
         $this->assertProblem($root((string) Str::uuid()), 'Pick a tick box for the menu, or choose none.');
         $this->assertProblem($root($this->field($pages, 'title')), "\"Title\" can't be used for the menu. Pick a tick box.");
         $this->assertProblem($root($this->field($pages, 'flag')), 'Make "Flag" filterable in the builder so the menu can be read by it.');

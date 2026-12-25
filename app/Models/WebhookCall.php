@@ -58,7 +58,8 @@ class WebhookCall extends Model
 
     /**
      * Adds changes to what the call says. A change of the same entry replaces
-     * the one before it.
+     * the one before it. News does not sit out the long wait an earlier failure
+     * set, so a call that was waiting is tried soon and a few more times.
      *
      * @param  list<array{model: string|null, entry: int|null, change: string, public: bool}>  $changes
      */
@@ -78,5 +79,10 @@ class WebhookCall extends Model
 
         $this->changed = array_values(array_slice($all, 0, self::MOST_CHANGES));
         $this->more = $this->more || $more || count($all) > self::MOST_CHANGES;
+
+        if ($this->exists && $changes !== []) {
+            $this->attempts = min($this->attempts, 3);
+            $this->next_at = $this->next_at->min(now()->addMinutes(5));
+        }
     }
 }

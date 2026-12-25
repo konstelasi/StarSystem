@@ -117,7 +117,7 @@ class WebhookController extends Controller
             $this->activity->record(ActivityAction::WEBHOOK_SWITCHED, $webhook->name, ['host' => $webhook->host, 'active' => $active]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $active ? "{$webhook->name} is switched on." : "{$webhook->name} is switched off."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $active ? "{$webhook->name} is turned on." : "{$webhook->name} is turned off."]);
 
         return to_route('admin.webhooks.index');
     }

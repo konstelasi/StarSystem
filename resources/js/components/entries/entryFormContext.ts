@@ -1,5 +1,6 @@
-import { inject, provide } from 'vue';
+import { inject, provide, reactive } from 'vue';
 import type { InjectionKey, Ref } from 'vue';
+import type { StoredFile } from '@/types/files';
 import type { LinkLabel } from '@/types/schema';
 
 export type EntryFormContext = {
@@ -14,13 +15,20 @@ export type EntryFormContext = {
     errorsInside: Ref<Record<string, Record<string, string>>>;
     /** The field the form takes the person to after a refused save. */
     firstError: Ref<string | null>;
+    /** The names of the files the entry already points at, by uuid. */
+    files: Ref<Record<string, string>>;
+    /**
+     * The files the person chose in this session, by uuid. Held here, so that
+     * a field built again when its tab reopens can still name them.
+     */
+    picked: Map<string, StoredFile>;
 };
 
 export const entryFormKey: InjectionKey<EntryFormContext> =
     Symbol('entry-form');
 
-export function provideEntryForm(context: EntryFormContext) {
-    provide(entryFormKey, context);
+export function provideEntryForm(context: Omit<EntryFormContext, 'picked'>) {
+    provide(entryFormKey, { ...context, picked: reactive(new Map()) });
 }
 
 /**

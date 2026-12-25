@@ -87,7 +87,7 @@ class SafeMode
     {
         $this->failures[$slug] = $why;
 
-        Log::error("Module {$slug} was switched off: {$why}", $e ? ['exception' => $e] : []);
+        Log::error("Module {$slug} was turned off: {$why}", $e ? ['exception' => $e] : []);
 
         // Runs while providers register, before Eloquent is ready, so this
         // uses the query builder. If even that fails, the module still

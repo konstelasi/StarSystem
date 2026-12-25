@@ -7,6 +7,7 @@ use App\Mail\StoredMailSettings;
 use App\Models\User;
 use App\Security\SignOutEverywhere;
 use App\Sites\CurrentSite;
+use App\StarDust\DailyJobs;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Date;
@@ -45,6 +46,13 @@ class AppServiceProvider extends ServiceProvider
                 request()->session()->put(SignOutEverywhere::SESSION_KEY, (int) $event->user->session_epoch);
             }
         });
+
+        // Messages from visitors are kept for a year. The website module shows
+        // them, but the core deletes them, so they still go while it is off.
+        $this->callAfterResolving(DailyJobs::class, fn (DailyJobs $jobs) => $jobs->add(
+            'frontend:prune-messages',
+            fn () => DB::table('ss_visitor_messages')->where('created_at', '<', now()->subDays(365))->delete(),
+        ));
     }
 
     /**

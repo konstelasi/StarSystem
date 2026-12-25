@@ -38,16 +38,17 @@ class ScannerTest extends TestCase
 
         $this->assertSame(WordPressImport::READY, $import->status);
         $this->assertSame('old.example.com', $import->source);
-        $this->assertEquals(['post' => 2, 'page' => 1], $import->summary['types']);
+        $this->assertEquals(['post' => 3, 'page' => 3], $import->summary['types']);
         $this->assertSame(['news' => 'News'], $import->summary['categories']);
         $this->assertSame(1, $import->summary['media']);
         $this->assertSame(['old.example.com'], $import->summary['hosts']);
-        $this->assertSame([10, 11, 13, 20], WordPressImportRow::query()->orderBy('position')->pluck('wp_id')->all());
+        $this->assertSame([10, 11, 13, 15, 16, 17, 20], WordPressImportRow::query()->orderBy('position')->pluck('wp_id')->all());
 
         $first = WordPressImportRow::query()->where('wp_id', 10)->firstOrFail();
         $this->assertSame('Rina Wati', $first->payload['author']);
         $this->assertSame('2024-01-02 10:00:00', $first->payload['date']);
         $this->assertSame(20, $first->payload['thumbnail']);
+        $this->assertSame('https://old.example.com/about/team/', WordPressImportRow::query()->where('wp_id', 16)->firstOrFail()->payload['link']);
 
         // With no GMT date the local one is used.
         $this->assertSame('2024-02-01 09:00:00', WordPressImportRow::query()->where('wp_id', 11)->firstOrFail()->payload['date']);
@@ -66,9 +67,9 @@ class ScannerTest extends TestCase
 
         $this->assertSame(WordPressImport::READY, $import->status);
         $this->assertGreaterThan(5, $requests);
-        $this->assertSame(4, WordPressImportRow::query()->count());
+        $this->assertSame(7, WordPressImportRow::query()->count());
         $this->assertSame(1, $import->summary['media']);
-        $this->assertEquals(['post' => 2, 'page' => 1], $import->summary['types']);
+        $this->assertEquals(['post' => 3, 'page' => 3], $import->summary['types']);
     }
 
     public function test_a_document_type_is_refused_before_any_entity_is_read()

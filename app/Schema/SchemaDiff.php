@@ -138,7 +138,7 @@ final class SchemaDiff
 
             $oldType = $type instanceof MissingType ? $type : $this->types->find($old->type);
             if ($oldType === null) {
-                $fail($field->uuid, "The module that adds \"{$old->label}\" is switched off, so its type can't change.");
+                $fail($field->uuid, "The module that adds \"{$old->label}\" is turned off, so its type can't change.");
 
                 continue;
             }
@@ -234,7 +234,7 @@ final class SchemaDiff
     private function checkModel(ModelSchema $model, callable $fail): void
     {
         if (strlen($model->slug) > self::MAX_KEY_LENGTH || preg_match(self::SLUG_PATTERN, $model->slug) !== 1) {
-            $fail(null, 'The model slug may only use lower-case letters, digits, dashes and underscores, must start with a letter, and can be at most 128 characters.');
+            $fail(null, 'The address name may only use lower-case letters, digits, dashes and underscores, must start with a letter, and can be at most 128 characters.');
         }
 
         if (trim($model->label) === '' || mb_strlen($model->label) > 255) {
@@ -319,7 +319,7 @@ final class SchemaDiff
                 $type = new MissingType($field->type);
 
                 if ($field->settings != $was->settings || $field->filterable !== $was->filterable) {
-                    $fail($field->uuid, "The module that adds \"{$name}\" is switched off, so its settings and filtering can't change.");
+                    $fail($field->uuid, "The module that adds \"{$name}\" is turned off, so its settings and filtering can't change.");
                     $valid = false;
                 }
             }

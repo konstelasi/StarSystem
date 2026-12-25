@@ -172,6 +172,11 @@
     gap: 0.5rem;
 }
 
+.frontend-refused {
+    color: var(--destructive);
+    font-size: 0.875rem;
+}
+
 .frontend-color {
     flex-wrap: nowrap;
     max-width: 16rem;
@@ -186,4 +191,46 @@
     border-radius: var(--radius);
     background: transparent;
     cursor: pointer;
+}
+
+.frontend-messages {
+    display: grid;
+    gap: 1rem;
+    max-width: 48rem;
+}
+
+.frontend-message {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+    font-size: 0.875rem;
+}
+
+.frontend-message-from,
+.frontend-message-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1rem;
+}
+
+.frontend-message-from a {
+    text-decoration: underline;
+}
+
+/* A stranger writes these, so a long word must not push the page wide. */
+.frontend-message-from,
+.frontend-message-text {
+    overflow-wrap: anywhere;
+}
+
+.frontend-message-text {
+    white-space: pre-wrap;
+}
+
+.frontend-unread {
+    font-weight: 700;
 }

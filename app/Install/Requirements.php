@@ -52,7 +52,7 @@ class Requirements
                 "ext-{$extension}",
                 "PHP extension \"{$extension}\"",
                 ($this->extensionLoaded)($extension),
-                "Turn on the \"{$extension}\" extension in your hosting control panel's PHP settings, or ask your host to enable it.",
+                "Turn on the \"{$extension}\" extension in your hosting control panel's PHP settings, or ask your host to turn it on.",
             );
         }
 

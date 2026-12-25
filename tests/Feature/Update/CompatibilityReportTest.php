@@ -47,7 +47,7 @@ class CompatibilityReportTest extends TestCase
 
         $this->assertSame(['Example', 'Forms'], array_keys($found));
         $this->assertSame('^0.1', $found['Example']['requires']);
-        $this->assertStringContainsString('switches it off', $found['Example']['effect']);
+        $this->assertStringContainsString('turns it off', $found['Example']['effect']);
         $this->assertStringContainsString('It is off now', $found['Forms']['effect']);
     }
 

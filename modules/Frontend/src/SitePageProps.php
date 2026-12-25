@@ -3,6 +3,7 @@
 namespace Modules\Frontend;
 
 use App\Access\Ability;
+use App\Mail\MailSetup;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Modules\ModulePageProps;
@@ -11,6 +12,7 @@ use App\PublicAccess\PublicModel;
 use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Http\Request;
+use Modules\Frontend\Contact\ContactForm;
 
 /**
  * What the Site page shows: the themes, and the address table with what each
@@ -26,6 +28,7 @@ final class SitePageProps implements ModulePageProps
         private readonly StarDustService $stardust,
         private readonly SiteLogo $logo,
         private readonly OldAddresses $oldAddresses,
+        private readonly ContactForm $form,
     ) {}
 
     public function props(Request $request): array
@@ -39,6 +42,7 @@ final class SitePageProps implements ModulePageProps
                 'version' => $theme->manifest->version,
                 'description' => $theme->manifest->description,
                 'author' => $theme->manifest->author,
+                'shows_contact_form' => $theme->prints('contact'),
             ])->values()->all(),
             'broken' => collect($this->themes->problems())->map(fn ($message, $folder) => ['folder' => $folder, 'message' => $message])->values()->all(),
             'theme' => $site->theme !== null && $this->themes->find($site->theme) !== null ? $site->theme : null,
@@ -48,6 +52,11 @@ final class SitePageProps implements ModulePageProps
             'search' => $this->settings->inSearch(),
             'mostDescription' => FrontendSettings::MOST_DESCRIPTION,
             'business' => $this->business(),
+            'contact' => $this->settings->contact(),
+            // Only meant for a chosen page, so true when there is none.
+            'contact_shown' => $this->settings->contact()['page'] === '' || $this->form->isShown(),
+            'mail' => MailSetup::configured(),
+            'may_choose_recipient' => $request->user()?->can('frontend.messages') ?? false,
             'logo' => $this->settings->logo(),
             // The address of the chosen picture, to show what is chosen.
             'logo_url' => $this->logo->file($site->name)?->url,

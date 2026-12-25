@@ -6,6 +6,7 @@ use App\Models\Site;
 use App\Sites\CurrentSite;
 use Illuminate\Support\Facades\View;
 use LogicException;
+use Modules\Frontend\Contact\ContactForm;
 use StarDust\Read\Entry;
 
 /**
@@ -27,13 +28,19 @@ final class PageRenderer
         private readonly CurrentSite $site,
         private readonly SiteLogo $logo,
         private readonly BlockRenderer $blocks,
+        private readonly ContactForm $contact,
     ) {}
 
     /**
      * The page in the current site's theme. A match that found nothing gives
      * the theme's 404 page.
+     *
+     * @param  array<string, string>  $typed  What a visitor typed into a contact form that was refused.
+     * @param  array<string, string>  $problems  Why it was refused, by field.
+     * @param  bool  $sent  Whether a visitor has just sent a message from this page.
+     * @param  bool  $closed  Whether the form takes nothing, on a page visitors can't see yet.
      */
-    public function html(FrontendMatch $match): string
+    public function html(FrontendMatch $match, array $typed = [], array $problems = [], bool $sent = false, bool $closed = false): string
     {
         $site = $this->site->get();
         $theme = $this->themes->active($site);
@@ -64,6 +71,7 @@ final class PageRenderer
         return view()->file($file, [
             ...$shared,
             'menu' => $this->menu->items($match, $this->locale($site)),
+            'contact' => $this->contact->html($match, $typed, $problems, $sent, $closed),
             ...$data,
         ])->render();
     }

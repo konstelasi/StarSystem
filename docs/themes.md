@@ -47,8 +47,9 @@ To give one model its own look, add `entry-posts.blade.php` or `list-posts.blade
 | `$site['url']` | The home page's address |
 | `$site['logo']` | The logo as a file, or null when there is none |
 | `$site['color']` | The main color, or null when the owner chose none |
-| `$menu` | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages at the root address that have the menu box ticked, then each model with a list. |
+| `$menu` | A list of links, each with `label`, `url` and `current`. It holds Home, then the pages of the model with no address that have the menu box ticked, then each model with a list. |
 | `$business` | The business details from the Site page, described below |
+| `$contact` | The contact form, ready to print with `{{ $contact }}`, on the page the owner put it on. Empty on every other page. |
 | `$page['head']` | The `<title>` and every tag that search engines and link previews read, ready to print inside `<head>` |
 | `$page['title']` | The page's title on its own, already in `head` |
 | `$page['description']` | The summary for search engines, which can be empty and is already in `head` |
