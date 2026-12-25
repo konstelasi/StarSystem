@@ -6,6 +6,7 @@ import {
     Download,
     FileText,
     Globe,
+    History,
     Images,
     KeyRound,
     LayoutGrid,
@@ -35,6 +36,7 @@ import {
     activity,
     files,
     health,
+    installLog,
     mail,
     updates,
 } from '@/routes/admin';
@@ -151,6 +153,12 @@ const groups = computed<NavGroup[]>(() => {
                     icon: ShieldCheck,
                     ability: 'roles.view',
                     matchPrefix: true,
+                },
+                {
+                    title: 'Install log',
+                    href: installLog(),
+                    icon: History,
+                    ownerOnly: true,
                 },
                 {
                     title: 'Accounts',

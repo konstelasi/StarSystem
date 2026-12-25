@@ -4,6 +4,7 @@ use App\Access\Ability;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\HealthController;
+use App\Http\Controllers\Admin\InstallLogController;
 use App\Http\Controllers\Admin\InviteController;
 use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnershipController;
@@ -102,6 +103,8 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
             Route::delete('/', 'destroy')->name('.destroy');
             Route::post('test', 'test')->middleware('throttle:6,1')->name('.test');
         });
+
+    Route::get('admin/install-log', InstallLogController::class)->middleware('can:manage-install')->name('admin.install-log');
 
     // Help for someone who can't get in. It reaches the account on every
     // site, so it is the install owner's alone.
