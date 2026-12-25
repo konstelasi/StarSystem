@@ -23,6 +23,12 @@ use Throwable;
  */
 class ModuleManager
 {
+    /**
+     * The modules that ship with StarSystem, folder by slug. A manifest that
+     * says "bundled" is not enough, since anyone can write that into one.
+     */
+    public const SHIPPED = ['frontend' => 'Frontend'];
+
     /** @var array<string, Manifest|InvalidManifest>|null */
     private ?array $packages = null;
 
@@ -215,9 +221,21 @@ class ModuleManager
         throw new ModuleException("There's no module \"{$slug}\" on this install.");
     }
 
+    /**
+     * Whether the module is one that came with StarSystem.
+     */
+    public function ships(Manifest $manifest): bool
+    {
+        return $manifest->bundled && (self::SHIPPED[$manifest->slug] ?? null) === $manifest->name;
+    }
+
+    /**
+     * A shipped module was tested with the release it came in, so what it
+     * requires never switches it off after an update.
+     */
     public function isCompatible(Manifest $manifest): bool
     {
-        return VersionConstraint::satisfies($this->coreVersion(), $manifest->requires);
+        return $this->ships($manifest) || VersionConstraint::satisfies($this->coreVersion(), $manifest->requires);
     }
 
     public function incompatibility(Manifest $manifest): string
@@ -548,7 +566,7 @@ class ModuleManager
     private function refuseInSafeMode(): void
     {
         if ($this->container->make(SafeMode::class)->isOn()) {
-            throw new ModuleException('Safe mode is on, so no module code may run. Turn safe mode off first.');
+            throw new ModuleException('Safe mode is on, so a module can\'t be switched on or updated, and its data can\'t be removed. Turn safe mode off first.');
         }
     }
 

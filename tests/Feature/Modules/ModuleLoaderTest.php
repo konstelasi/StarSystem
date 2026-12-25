@@ -120,7 +120,7 @@ class ModuleLoaderTest extends TestCase
         $this->assertSame([[
             'component' => 'example::ExampleNotice',
             'props' => ['message' => 'The example module is running for Ana.'],
-            'src' => url('_modules/example/components.js').'?v=1.0.0',
+            'src' => $this->assetUrl('Example', 'components.js', '1.0.0'),
         ]], app(SlotRenderer::class)->render(new DashboardSlot, User::factory()->create(['name' => 'Ana'])));
     }
 
@@ -171,7 +171,7 @@ class ModuleLoaderTest extends TestCase
 
         $this->assertContains('example.rating', array_column($types->toArray(), 'key'));
         $this->assertSame(
-            ['example.rating' => ['src' => url('_modules/example/components.js').'?v=1.0.0', 'component' => 'RatingInput']],
+            ['example.rating' => ['src' => $this->assetUrl('Example', 'components.js', '1.0.0'), 'component' => 'RatingInput']],
             $types->components(),
         );
         $this->assertSame('4 of 5', $types->moduleText('example.rating', '4', []));

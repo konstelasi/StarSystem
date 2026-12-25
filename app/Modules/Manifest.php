@@ -263,12 +263,17 @@ final class Manifest
     }
 
     /**
-     * The public URL of a file in the module's assets folder. The version in
-     * it makes browsers fetch the file again after an update.
+     * The public URL of a file in the module's assets folder. It changes with
+     * the version and with the file, so a browser never keeps an old copy.
      */
     public function assetUrl(string $path): string
     {
-        return url('_modules/'.$this->slug.'/'.ltrim($path, '/')).'?v='.rawurlencode($this->version);
+        $path = ltrim($path, '/');
+        $file = $this->assetsPath().DIRECTORY_SEPARATOR.$path;
+        // Its time and size, which cost no read of the file.
+        $mark = $this->assets !== null && is_file($file) ? '-'.hash('xxh32', filemtime($file).'.'.filesize($file)) : '';
+
+        return url('_modules/'.$this->slug.'/'.$path).'?v='.rawurlencode($this->version).$mark;
     }
 
     public function sourcePath(): string
