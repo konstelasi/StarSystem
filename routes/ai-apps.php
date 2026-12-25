@@ -1,10 +1,13 @@
 <?php
 
+use App\Access\Ability;
+use App\AiApps\Http\AiAppsController;
 use App\AiApps\Http\ConnectController;
 use App\AiApps\Http\OnlyWhenOn;
 use App\AiApps\Http\PublicDocumentsController;
 use App\AiApps\Http\TokenController;
 use App\Http\Middleware\ResolveSite;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 // Loaded by AiAppsServiceProvider.
@@ -27,3 +30,14 @@ Route::middleware(['web', OnlyWhenOn::class, 'auth', 'site.member', 'verified'])
     Route::get('/admin/connect', 'show')->name('admin.connect');
     Route::post('/admin/connect', 'store')->name('admin.connect.store');
 });
+
+Route::middleware(['web', 'auth', 'site.member', 'verified', RequirePassword::class])
+    ->prefix('admin/ai-apps')
+    ->name('admin.ai-apps.')
+    ->controller(AiAppsController::class)
+    ->group(function () {
+        Route::get('/', 'index')->middleware('can:'.Ability::KEYS_VIEW)->name('index');
+        // Which ability the switch needs depends on which way it goes.
+        Route::put('/', 'update')->middleware('can:'.Ability::KEYS_VIEW)->name('update');
+        Route::delete('{key}', 'destroy')->middleware('can:'.Ability::KEYS_REVOKE)->name('destroy')->whereNumber('key');
+    });

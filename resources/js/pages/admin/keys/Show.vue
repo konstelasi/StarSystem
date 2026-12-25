@@ -199,6 +199,13 @@ const full = (iso: string | null) =>
                         {{ full(apiKey.createdAt) }} by
                         {{ apiKey.maker ?? 'someone whose account is gone' }}
                     </dd>
+                    <dd class="mt-1">
+                        {{
+                            apiKey.connectedFrom
+                                ? `Connected by signing in from ${apiKey.connectedFrom}`
+                                : 'The secret was copied by hand'
+                        }}
+                    </dd>
                 </div>
             </dl>
         </div>

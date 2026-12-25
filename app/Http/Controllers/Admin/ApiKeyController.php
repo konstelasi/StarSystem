@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Access\Ability;
 use App\Access\KeyAbility;
 use App\Access\SiteAccess;
+use App\AiApps\SignIn\ClientDocument;
 use App\Api\ApiKeys;
 use App\Api\KeyChoices;
 use App\Http\Controllers\Controller;
@@ -179,6 +180,8 @@ class ApiKeyController extends Controller
             'lastUsedAt' => $key->secrets->max('last_used_at')?->toIso8601String(),
             'expiresAt' => $key->expires_at?->toIso8601String(),
             'revokedAt' => $key->revoked_at?->toIso8601String(),
+            // The host of the AI app it was made for, when somebody connected one by signing in.
+            'connectedFrom' => $key->ai_app_id === null ? null : ClientDocument::hostOf($key->ai_app_id),
             // The secret before this one, while both work.
             'old' => $leaving === null ? null : ['endsIn' => $leaving->last_four, 'until' => $leaving->expires_at?->toIso8601String()],
         ];

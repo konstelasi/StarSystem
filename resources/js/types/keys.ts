@@ -11,6 +11,8 @@ export type ApiKeyRow = {
     lastUsedAt: string | null;
     expiresAt: string | null;
     revokedAt: string | null;
+    /** The host of the AI app it was made for, when it was connected by signing in. */
+    connectedFrom: string | null;
     /** The secret before this one, while both work. */
     old: { endsIn: string; until: string } | null;
 };
