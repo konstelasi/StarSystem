@@ -31,6 +31,17 @@ test('a refused save keeps what was typed and shows why', () => {
     expect(errors.value).toEqual({ website: 'Enter a full address.' });
 });
 
+test('the inputs are on again by the time a refusal is shown', () => {
+    visit.mockClear();
+    const { processing, submit } = useEntryForm(schema);
+
+    submit('/entries', 'post');
+    expect(processing.value).toBe(true);
+
+    visit.mock.calls[0][1].onError({ 'fields.website': 'Fill this in.' });
+    expect(processing.value).toBe(false);
+});
+
 const shop = {
     ...schema,
     fields: [

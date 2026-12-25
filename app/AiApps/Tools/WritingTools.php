@@ -10,6 +10,7 @@ use App\Api\Content\ContentFiles;
 use App\Api\Content\ContentReader;
 use App\Api\Content\ContentWriter;
 use App\Api\Refusal;
+use App\Entries\EntryManager;
 use App\Files\UploadLimits;
 use App\Models\AiAppSave;
 use App\Models\ApiKey;
@@ -43,6 +44,8 @@ final class WritingTools
         private readonly SaveLog $log,
         private readonly PinnedDownload $download,
         private readonly UploadLimits $limits,
+        private readonly EntryManager $entries,
+        private readonly BlockTexts $blockTexts,
     ) {
         $this->key = $caller->key ?? throw Refusal::keyRequired();
     }
@@ -247,45 +250,51 @@ final class WritingTools
     }
 
     /**
-     * The whole text of each field with its passages changed. A passage is
-     * looked for in the text as read_entry gives it, which is the one the app
-     * knows, so hidden parts of a rich text go when it is saved.
+     * Each field that has passages to change, as a whole: a text, or for a
+     * text inside a block the list of all blocks. A passage is looked for in
+     * the text as read_entry gives it, which is the one the app knows, so
+     * hidden parts of a rich text go when it is saved.
      *
      * @param  array<string, mixed>  $fields
      * @param  list<array{field: string, find: string, with: string}>  $replace
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     private function replaced(SchemaModel $model, int $id, int $version, array $fields, array $replace): array
     {
         $entry = $this->reader->entry($this->caller, $model->slug, $id)['data'];
-        $stored = (array) $entry['fields'];
+        $shown = (array) $entry['fields'];
 
         if ($entry['version'] !== $version) {
             throw Refusal::versionConflict($entry['version']);
         }
 
-        foreach ($fields as $name => $value) {
-            if (is_string($stored[$name] ?? null) && mb_strlen($stored[$name]) > Texts::PART) {
-                throw Refusal::malformed("\"{$name}\" holds a longer text than read_entry gives at once, so sending it whole could lose a part. Use \"replace\" to change a passage.", ToolArguments::at('fields', $name));
-            }
-        }
+        $this->mustHaveReadWhole($model, $shown, $fields);
 
+        // By the name in "replace", so two passages of one text add up.
         $texts = [];
 
         foreach ($replace as $n => ['field' => $name, 'find' => $find, 'with' => $with]) {
-            if (! $model->fields->contains('key', $name)) {
-                throw Refusal::malformed("This model has no field \"{$name}\".", ToolArguments::at('replace', $n, 'field'));
+            $inside = BlockTexts::split($name);
+            $key = $inside['field'] ?? $name;
+            $at = ToolArguments::at('replace', $n, 'field');
+
+            if (! $model->fields->contains('key', $key)) {
+                throw Refusal::malformed("This model has no field \"{$name}\".", $at);
             }
 
-            if (array_key_exists($name, $fields)) {
-                throw Refusal::malformed("\"{$name}\" is in both \"fields\" and \"replace\". Use one of them.", ToolArguments::at('replace', $n, 'field'));
+            if (array_key_exists($key, $fields)) {
+                throw Refusal::malformed("\"{$key}\" is in both \"fields\" and \"replace\". Use one of them.", $at);
             }
 
-            if (! $model->fields->whereIn('type', ['text', 'textarea', 'rich_text', 'code'])->contains('key', $name)) {
-                throw Refusal::malformed("\"{$name}\" is not a text, so it is changed with \"fields\".", ToolArguments::at('replace', $n, 'field'));
+            if ($inside === null && $model->fields->where('type', 'blocks')->contains('key', $name)) {
+                throw Refusal::malformed("\"{$name}\" holds blocks. Name one text in it, such as \"{$name}.k3f9a2c1.title\", or send the whole list in \"fields\".", $at);
             }
 
-            $text = $texts[$name] ?? (string) ($stored[$name] ?? '');
+            if ($inside === null && ! $model->fields->whereIn('type', ['text', 'textarea', 'rich_text', 'code'])->contains('key', $name)) {
+                throw Refusal::malformed("\"{$name}\" is not a text, so it is changed with \"fields\".", $at);
+            }
+
+            $text = $texts[$name] ?? (string) ($inside === null ? ($shown[$name] ?? '') : $this->blockTexts->find($model, $shown, $name, $at));
             $times = substr_count($text, $find);
 
             if ($times !== 1) {
@@ -297,7 +306,58 @@ final class WritingTools
             $texts[$name] = str_replace($find, $with, $text);
         }
 
-        return $texts;
+        return $this->gathered($model, $id, $texts);
+    }
+
+    /**
+     * A text that read_entry gives only a part of can't be sent back whole,
+     * since the rest would be lost.
+     *
+     * @param  array<string, mixed>  $shown
+     * @param  array<string, mixed>  $fields
+     */
+    private function mustHaveReadWhole(SchemaModel $model, array $shown, array $fields): void
+    {
+        foreach ($fields as $name => $value) {
+            if (is_string($shown[$name] ?? null) && mb_strlen($shown[$name]) > Texts::PART) {
+                throw Refusal::malformed("\"{$name}\" holds a longer text than read_entry gives at once, so sending it whole could lose a part. Use \"replace\" to change a passage.", ToolArguments::at('fields', $name));
+            }
+
+            if ($model->fields->where('type', 'blocks')->contains('key', $name)
+                && ($lost = $this->blockTexts->lost($model, $name, $shown, $value)) !== null) {
+                throw Refusal::malformed("read_entry gives only a part of \"{$lost}\", so this list could lose the rest. Send that text whole, as read by its name, or change a passage of it with \"replace\".", ToolArguments::at('fields', $name));
+            }
+        }
+    }
+
+    /**
+     * The changed texts by field. The blocks of a field are sent whole, so
+     * the other blocks are taken as they are stored.
+     *
+     * @param  array<string, string>  $texts  By the name in "replace".
+     * @return array<string, mixed>
+     */
+    private function gathered(SchemaModel $model, int $id, array $texts): array
+    {
+        $changed = [];
+        $lists = [];
+        $stored = null;
+
+        foreach ($texts as $name => $text) {
+            $inside = BlockTexts::split($name);
+
+            if ($inside === null) {
+                $changed[$name] = $text;
+
+                continue;
+            }
+
+            ['field' => $field, 'id' => $block, 'key' => $key] = $inside;
+            $stored ??= $this->entries->get($model, $id)->fields ?? throw Refusal::entryNotFound();
+            $lists[$field] = $this->blockTexts->put($lists[$field] ?? $this->blockTexts->written($stored[$field] ?? null), $block, $key, $text);
+        }
+
+        return [...$changed, ...$lists];
     }
 
     /**

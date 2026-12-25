@@ -12,7 +12,7 @@ import {
 } from '@lucide/vue';
 import { useEventListener } from '@vueuse/core';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { provideWritingHelp } from '@/components/ai/writingHelpContext';
+import WritingHelpInBlock from '@/components/ai/WritingHelpInBlock.vue';
 import FieldTypeIcon from '@/components/builder/FieldTypeIcon.vue';
 import { useSortable } from '@/components/builder/sortable';
 import { useEntryFormContext } from '@/components/entries/entryFormContext';
@@ -52,10 +52,6 @@ import type { Block, BlockFieldJson, BlockTypeJson } from '@/types/schema';
  */
 const props = defineProps<FieldRendererProps>();
 const emit = defineEmits<{ 'update:modelValue': [value: Block[]] }>();
-
-// Writing help asks the server by field name, which a value of a block
-// doesn't have.
-provideWritingHelp(null);
 
 const page = usePage();
 const types = computed(
@@ -573,21 +569,35 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                 :id="`block-panel-${entry.block.id}`"
                                 class="grid gap-4 border-t px-3 py-3"
                             >
-                                <component
-                                    :is="rendererFor(value.type)"
-                                    v-for="value in typeOf(entry.block.type)!
-                                        .fields"
-                                    :key="value.key"
-                                    :field="blockField(entry.block.id, value)"
-                                    :model-value="shown(entry.block, value)"
-                                    :error="
-                                        problems[entry.block.id]?.[value.key]
-                                    "
-                                    :disabled="disabled"
-                                    @update:model-value="
-                                        set(entry.block.id, value.key, $event)
-                                    "
-                                />
+                                <WritingHelpInBlock
+                                    :field="field.uuid"
+                                    :block="entry.block.type"
+                                >
+                                    <component
+                                        :is="rendererFor(value.type)"
+                                        v-for="value in typeOf(
+                                            entry.block.type,
+                                        )!.fields"
+                                        :key="value.key"
+                                        :field="
+                                            blockField(entry.block.id, value)
+                                        "
+                                        :model-value="shown(entry.block, value)"
+                                        :error="
+                                            problems[entry.block.id]?.[
+                                                value.key
+                                            ]
+                                        "
+                                        :disabled="disabled"
+                                        @update:model-value="
+                                            set(
+                                                entry.block.id,
+                                                value.key,
+                                                $event,
+                                            )
+                                        "
+                                    />
+                                </WritingHelpInBlock>
                             </div>
                         </div>
 

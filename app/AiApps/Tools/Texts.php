@@ -74,21 +74,32 @@ final class Texts
         $whole = array_filter($fields, is_string(...));
         $lengths = array_map(mb_strlen(...), $whole);
         $shown = array_map(fn (int $length) => min(self::PART, max(0, $length - $from)), $lengths);
-        $write = function () use ($fields, $whole, &$shown, $from) {
-            foreach ($whole as $name => $text) {
-                $fields[$name] = mb_substr($text, $from, $shown[$name]);
-            }
-
-            return $fields;
+        $part = function (string $name) use ($whole, &$shown, $from) {
+            return mb_substr($whole[$name], $from, $shown[$name]);
         };
 
-        // The longest gives way first, so a title isn't cut for a long body.
-        for ($read = $write(); self::size($read) > self::MOST - 2000 && $shown !== [] && max($shown) > 100; $read = $write()) {
-            $longest = array_search(max($shown), $shown, true);
-            $shown[$longest] = intdiv($shown[$longest] * 3, 4);
+        // Counted once without the texts and then text by text, since a page
+        // of blocks can hold hundreds of them.
+        $size = self::size(array_replace($fields, array_fill_keys(array_keys($whole), '')));
+
+        foreach (array_keys($whole) as $name) {
+            $size += self::size($part($name)) - 2;
         }
 
+        // The longest gives way first, so a title isn't cut for a long body.
+        while ($size > self::MOST - 2000 && $shown !== [] && max($shown) > 100) {
+            $longest = array_keys($shown, max($shown), true)[0];
+            $size -= self::size($part($longest));
+            $shown[$longest] = intdiv($shown[$longest] * 3, 4);
+            $size += self::size($part($longest));
+        }
+
+        $read = $fields;
         $cut = [];
+
+        foreach (array_keys($whole) as $name) {
+            $read[$name] = $part($name);
+        }
 
         foreach ($lengths as $name => $length) {
             if ($from + $shown[$name] < $length) {

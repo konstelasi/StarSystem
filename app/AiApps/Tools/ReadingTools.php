@@ -32,6 +32,7 @@ final class ReadingTools
         private readonly ContentReader $reader,
         private readonly ContentFiles $files,
         private readonly CurrentSite $site,
+        private readonly BlockTexts $blockTexts,
     ) {}
 
     /**
@@ -73,7 +74,10 @@ final class ReadingTools
             : $this->search($model, $text, $query, $fields, $limit);
 
         $described = $this->model($model);
-        [$entries, $cut] = Texts::list($found['data'], array_values($described->fields->where('type', 'rich_text')->pluck('key')->all()));
+        $data = array_map(fn (array $entry) => isset($entry['fields'])
+            ? [...$entry, 'fields' => (object) $this->blockTexts->inWords($described, (array) $entry['fields'])]
+            : $entry, $found['data']);
+        [$entries, $cut] = Texts::list($data, array_values($described->fields->where('type', 'rich_text')->pluck('key')->all()));
 
         return [
             ...($cut === [] ? [] : ['cut' => $cut]),
@@ -92,17 +96,24 @@ final class ReadingTools
             throw Refusal::malformed('"from" needs "field", the name of the text to go on with.', ToolArguments::at('field'));
         }
 
-        $entry = $this->reader->entry($this->caller, $model, $id, $field === null ? null : [$field])['data'];
+        // One text inside a block is asked for by a name of its own.
+        $inside = $field === null ? null : BlockTexts::split($field);
+        $entry = $this->reader->entry($this->caller, $model, $id, $field === null ? null : [$inside['field'] ?? $field])['data'];
+        $described = $this->model($model);
         $fields = (array) $entry['fields'];
+
+        if ($inside !== null) {
+            $fields = [$field => $this->blockTexts->find($described, $fields, (string) $field, ToolArguments::at('field'))];
+        }
 
         if (($from ?? 0) > 0 && ! is_string($fields[$field] ?? null)) {
             throw Refusal::malformed("\"{$field}\" holds no text, so it doesn't come in parts.", ToolArguments::at('from'));
         }
 
-        [$fields, $cut] = Texts::parts($fields, $from ?? 0);
+        [$fields, $cut] = $this->blockTexts->parts($described, $fields, $from ?? 0);
 
         return [
-            'review_url' => $this->address->review($this->model($model)->id, $id),
+            'review_url' => $this->address->review($described->id, $id),
             ...($cut === [] ? [] : ['cut' => $cut]),
             'site_content' => [...$entry, 'fields' => (object) $fields],
         ];
@@ -150,7 +161,7 @@ final class ReadingTools
             foreach ($page['data'] as $entry) {
                 $values = (array) $entry['fields'];
 
-                if (self::holds($values, array_values($rich), $words)) {
+                if (self::holds($this->blockTexts->searchable($model, $values), array_values($rich), $words)) {
                     $found[] = $fields === null ? $entry : [...$entry, 'fields' => (object) array_intersect_key($values, array_flip($fields))];
                 }
             }

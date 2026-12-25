@@ -17,7 +17,7 @@ final class BlockList
     private const ID = '/\A[a-z0-9]{8}\z/';
 
     /** The field types whose values are words of the page. */
-    private const WORDS = ['text', 'textarea', 'rich_text'];
+    public const WORDS = ['text', 'textarea', 'rich_text'];
 
     public function __construct(
         private readonly BlockTypeRegistry $types,

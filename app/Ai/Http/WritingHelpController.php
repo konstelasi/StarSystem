@@ -5,6 +5,7 @@ namespace App\Ai\Http;
 use App\Access\Ability;
 use App\Access\SiteAccess;
 use App\Ai\WritingHelp;
+use App\Blocks\BlockTypeRegistry;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
@@ -36,6 +37,9 @@ class WritingHelpController extends Controller
             'text' => ['nullable', 'required_unless:action,draft', 'string', "max:{$longest}"],
             'request' => ['nullable', 'required_if:action,draft', 'string', 'max:1000'],
             'language' => ['nullable', 'required_if:action,translate', 'string', 'max:40'],
+            // For a text inside a block: the block's type, and which of its values.
+            'block' => ['nullable', 'string', 'max:100'],
+            'value' => ['nullable', 'required_with:block', 'string', 'max:32'],
         ], [
             'text.required_unless' => 'There is no text in this field yet.',
             'text.max' => "This text is too long to send. The limit is {$longest} characters.",
@@ -43,11 +47,28 @@ class WritingHelpController extends Controller
             'language.required_if' => 'Name the language to translate to.',
         ]);
 
-        /** @var SchemaField $field */
-        $field = $model->fields()->whereKey(strtolower($input['field']))->whereIn('type', WritingHelp::TYPES)->firstOrFail();
+        $field = ($input['block'] ?? null) === null
+            ? $model->fields()->whereKey(strtolower($input['field']))->whereIn('type', WritingHelp::TYPES)->firstOrFail()
+            : $this->inBlock($model, $input['field'], $input['block'], $input['value']);
 
         return response()->json([
             'text' => $help->suggest($field, $model->label, $input['action'], $input['text'] ?? '', $input['request'] ?? null, $input['language'] ?? null),
         ]);
+    }
+
+    /**
+     * One value of a block in a blocks field of the model, as a field of its
+     * own. It is named with its block, so the provider knows what it writes.
+     */
+    private function inBlock(SchemaModel $model, string $uuid, string $block, string $key): SchemaField
+    {
+        $model->fields()->whereKey(strtolower($uuid))->where('type', 'blocks')->firstOrFail();
+
+        $type = app(BlockTypeRegistry::class)->find($block);
+        $value = $type?->value($key);
+
+        abort_unless($type !== null && $value !== null && in_array($value->type, WritingHelp::TYPES, true), 404);
+
+        return $value->field()->forceFill(['label' => "{$value->label} of a {$type->label()}"]);
     }
 }

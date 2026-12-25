@@ -49,6 +49,27 @@ The dashboard lists them under "Waiting for you". On the entry you see the diffe
 
 Read the difference before you accept it. A sentence hidden in a page could steer what an app suggests, and accepting puts it online under your name.
 
+## Change one text on a long page
+
+A page made of blocks doesn't have to be sent back whole. Ask the app to "correct the opening hours on the home page". It reads the page, finds the passage and sends only that. A text inside a block is named by the field, the block's id and the value in the block, so the name stays right after somebody has moved the block.
+
+```json
+{
+    "model": "pages",
+    "id": 3,
+    "version": 7,
+    "replace": [
+        {
+            "field": "content.k3f9a2c1.body",
+            "find": "until 9",
+            "with": "until 8"
+        }
+    ]
+}
+```
+
+A very long text in a block reaches the app in parts, as a long text in a field does. The site refuses a list of blocks that would cut such a text short.
+
 ## Good to know
 
 What the app reads goes to the company that runs it. If a model holds things such as customers' addresses, leave it unticked.

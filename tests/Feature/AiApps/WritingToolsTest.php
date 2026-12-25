@@ -11,9 +11,11 @@ use App\Models\AiAppSave;
 use App\Models\User;
 use App\Net\PinnedDownload;
 use App\Net\UrlGuard;
+use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\FakeUploads;
 use Tests\Concerns\MakesApiContent;
@@ -49,6 +51,70 @@ class WritingToolsTest extends TestCase
     private function use(string $token, string $tool, array $arguments = []): array
     {
         return $this->tool($token, $tool, $arguments, $this->root);
+    }
+
+    public function test_an_app_changes_one_text_in_one_block()
+    {
+        $pages = $this->contentModel('pages', [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text', required: true),
+            new FieldSpec((string) Str::uuid(), 'content', 'Content', 'blocks'),
+        ]);
+        $this->drain();
+        $photo = $this->photo();
+        $blocks = [
+            ['id' => 'hero0001', 'type' => 'hero', 'data' => ['title' => 'Open again', 'text' => null, 'picture' => $photo->uuid, 'button_text' => null, 'button_link' => null]],
+            ['id' => 'text0001', 'type' => 'text', 'data' => ['body' => '<p>Open until 9.</p>']],
+            ['id' => 'text0002', 'type' => 'text', 'data' => ['body' => '<p>Open until 9.</p>']],
+            ['id' => 'gone0001', 'type' => 'shop.product', 'data' => ['sku' => 'A1']],
+        ];
+        $id = $this->add($pages, ['title' => 'Home', 'content' => $blocks]);
+        $held = fn () => app(EntryManager::class)->get($pages, $id)->fields['content'];
+        $before = $held();
+        $photo->delete();
+        $token = $this->keyFor([$pages->id => self::DRAFTS]);
+        $version = 1;
+        $change = function (array $with) use ($token, $id, &$version) {
+            return $this->use($token, 'update_entry', ['model' => 'pages', 'id' => $id, 'version' => $version, ...$with]);
+        };
+        $passage = fn (string $field, string $find, string $with) => ['field' => $field, 'find' => $find, 'with' => $with];
+
+        // The passage stands in two blocks and only the named one changes. A
+        // file that was deleted and a block of an unknown kind stay as they are.
+        $made = $change(['replace' => [$passage('content.text0002.body', '9', '8'), $passage('content.text0002.body', 'until 8', 'until 8 <script>x()</script>')]]);
+        $version = $made['site_content']['version'] ?? $this->fail((string) json_encode($made));
+        $this->assertSame(2, $version);
+        $after = $held();
+        $this->assertEquals([$before[0], $before[1], $before[3]], [$after[0], $after[1], $after[3]]);
+        $read = $this->use($token, 'read_entry', ['model' => 'pages', 'id' => $id, 'field' => 'content.text0002.body']);
+        $this->assertSame('<p>Open until 8 .</p>', $read['site_content']['fields']['content.text0002.body'], 'HTML in a block is cleaned as rich text is.');
+
+        $this->assertToolRefused($change(['replace' => [$passage('content.zzzzzzzz.body', '9', '8')]]), 'request_malformed', '/arguments/replace/0/field');
+        $this->assertToolRefused($change(['replace' => [$passage('content', '9', '8')]]), 'request_malformed', '/arguments/replace/0/field');
+        $this->assertToolRefused($change(['replace' => [$passage('content.text0001.body', '7', '8')]]), 'validation_failed', '/arguments/replace/0/find');
+        $this->assertToolRefused($change(['fields' => ['content' => null], 'replace' => [$passage('content.text0001.body', '9', '8')]]), 'request_malformed', '/arguments/replace/0/field');
+        $this->assertSame('validation_failed', $change(['replace' => [$passage('content.hero0001.title', 'Open again', '')]])['code']);
+        $this->assertToolRefused($change(['version' => 1, 'replace' => [$passage('content.text0001.body', '9', '8')]]), 'version_conflict', '/arguments/version');
+
+        // A page with a text too long to give at once.
+        $long = '<p>'.str_repeat('a ', 12000).'end</p>';
+        app(EntryManager::class)->update($pages, $id, ['title' => 'Home', 'content' => [$before[1], ['id' => 'long0001', 'type' => 'text', 'data' => ['body' => $long]]]]);
+        $version = 3;
+        $given = $this->use($token, 'read_entry', ['model' => 'pages', 'id' => $id])['site_content']['fields']['content'];
+
+        $refused = $change(['fields' => ['content' => $given]]);
+        $this->assertToolRefused($refused, 'request_malformed', '/arguments/fields/content');
+        $this->assertStringContainsString('content.long0001.body', $refused['message']);
+        $this->assertToolRefused($change(['fields' => ['content' => [['type' => 'text', 'data' => $given[1]['data']]]]]), 'request_malformed', '/arguments/fields/content');
+
+        $version = $change(['replace' => [$passage('content.long0001.body', 'end', 'the end')]])['site_content']['version'];
+        $this->assertStringEndsWith('the end</p>', $held()[1]['data']['body']);
+
+        // Leaving the long block out is a choice, and sending it whole is too.
+        $whole = [$given[0], ['id' => 'long0001', 'type' => 'text', 'data' => ['body' => $held()[1]['data']['body']]]];
+        $version = $change(['fields' => ['content' => [$whole[1], $whole[0]]]])['site_content']['version'];
+        $this->assertSame(['long0001', 'text0001'], array_column($held(), 'id'));
+        $change(['fields' => ['content' => [$whole[0]]]]);
+        $this->assertSame(['text0001'], array_column($held(), 'id'));
     }
 
     public function test_an_app_writes_drafts_and_a_person_decides()

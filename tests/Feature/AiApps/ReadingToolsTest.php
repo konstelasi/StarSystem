@@ -42,6 +42,49 @@ class ReadingToolsTest extends TestCase
         return $this->tool($token, $tool, $arguments, $this->root);
     }
 
+    public function test_an_app_reads_a_page_made_of_blocks()
+    {
+        $pages = $this->contentModel('pages', [
+            new FieldSpec((string) Str::uuid(), 'title', 'Title', 'text', required: true),
+            new FieldSpec((string) Str::uuid(), 'content', 'Content', 'blocks'),
+        ]);
+        $this->drain();
+        $long = '<p>'.str_repeat('é x ', 6000).'</p>';
+        $id = $this->add($pages, ['title' => 'Home', 'content' => [
+            ['id' => 'hero0001', 'type' => 'hero', 'data' => ['title' => 'Open again']],
+            ['id' => 'text0001', 'type' => 'text', 'data' => ['body' => $long]],
+            ['id' => 'text0002', 'type' => 'text', 'data' => ['body' => '<p>We bake <strong>sour</strong>dough.</p>']],
+        ]]);
+        $key = $this->keyFor([$pages->id => [Ability::ENTRIES_VIEW]]);
+        $read = fn (array $with = []) => $this->use($key, 'read_entry', ['model' => 'pages', 'id' => $id, ...$with]);
+
+        // Every block is there, and only the long text is cut.
+        $whole = $read();
+        $blocks = $whole['site_content']['fields']['content'];
+        $this->assertSame(['hero0001', 'text0001', 'text0002'], array_column($blocks, 'id'));
+        $this->assertSame(['content.text0001.body'], array_keys($whole['cut']));
+        $this->assertSame('<p>We bake <strong>sour</strong>dough.</p>', $blocks[2]['data']['body']);
+
+        // The rest of it is asked for by that name.
+        $part = $read(['field' => 'content.text0001.body', 'from' => $whole['cut']['content.text0001.body']['next_from']]);
+        $this->assertSame(['content.text0001.body'], array_keys($part['site_content']['fields']));
+        $this->assertSame(
+            $this->api('GET', "entries/pages/{$id}", key: $key)->json('data.fields.content.1.data.body'),
+            $blocks[1]['data']['body'].$part['site_content']['fields']['content.text0001.body'],
+        );
+
+        $this->assertSame(['content.hero0001.title' => 'Open again'], $read(['field' => 'content.hero0001.title'])['site_content']['fields']);
+        $this->assertToolRefused($read(['field' => 'content.zzzzzzzz.body']), 'request_malformed', '/arguments/field');
+        $this->assertToolRefused($read(['field' => 'content', 'from' => 5]), 'request_malformed', '/arguments/from');
+
+        // A list and a search have the words of the blocks.
+        $list = $this->use($key, 'find_entries', ['model' => 'pages']);
+        $this->assertStringStartsWith('Open again é', $list['site_content'][0]['fields']['content']);
+        $this->assertSame(['content'], $list['cut']);
+        $this->assertSame([$id], array_column($this->use($key, 'find_entries', ['model' => 'pages', 'text' => 'sourdough open'])['site_content'], 'id'));
+        $this->assertSame([], $this->use($key, 'find_entries', ['model' => 'pages', 'text' => 'hero'])['site_content']);
+    }
+
     public function test_an_app_finds_its_way_and_reads()
     {
         $this->openBakery();
