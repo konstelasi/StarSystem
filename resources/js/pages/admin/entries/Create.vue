@@ -10,15 +10,26 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
 import { useEntryForm } from '@/composables/useEntryForm';
+import { copyValues } from '@/lib/entryCopy';
 import { builder, index as models } from '@/routes/admin/models';
 import { create, index, store } from '@/routes/admin/models/entries';
-import type { ModelSchemaJson } from '@/types/schema';
+import type { LinkLabel, ModelSchemaJson } from '@/types/schema';
 
 const props = defineProps<{
     model: { id: number; label: string };
     schema: ModelSchemaJson;
     publishLocked: string | null;
     refused: string | null;
+    /** The entry this one is a copy of, when it is one. */
+    copy: {
+        of: number;
+        name: string;
+        values: Record<string, unknown>;
+        /** Whether saving puts it online, as the model has no drafts. */
+        publicAtOnce: boolean;
+        files: Record<string, string>;
+        links: Record<string, Record<string, LinkLabel>>;
+    } | null;
 }>();
 
 provideWritingHelp(props.model.id);
@@ -44,6 +55,26 @@ const {
     updateValue,
     submit,
 } = useEntryForm(props.schema, undefined, undefined, props.publishLocked);
+
+// A copy is filled in over a blank form, so all of it counts as unsaved.
+const copied = props.copy
+    ? copyValues(openedSchema.fields, props.copy.values)
+    : null;
+
+if (copied) {
+    Object.assign(values.value, copied.values);
+}
+
+function save() {
+    submit(
+        store(props.model.id).url,
+        'post',
+        undefined,
+        copied && props.copy
+            ? { copy_of: props.copy.of, block_ids: copied.blockIds }
+            : {},
+    );
+}
 </script>
 
 <template>
@@ -51,6 +82,14 @@ const {
 
     <EntryPageBody>
         <PageHeader :title="`New ${model.label}`" />
+
+        <p v-if="copy" class="text-sm text-muted-foreground">
+            This is a copy of {{ copy.name }}. It is saved when you press Save.
+            <template v-if="copy.publicAtOnce">
+                Everything in {{ model.label }} is public, so the copy is public
+                as soon as you save it.
+            </template>
+        </p>
 
         <p
             v-if="refused"
@@ -72,6 +111,8 @@ const {
             :errors-inside="errorsInside"
             :disabled="processing || refused !== null"
             :publish-locked="publishLocked"
+            :links="copy?.links"
+            :files="copy?.files"
             :builder-href="
                 can('models.update', model.id)
                     ? builder(model.id).url
@@ -81,13 +122,10 @@ const {
         />
 
         <div class="flex gap-2">
-            <Button
-                :disabled="processing || refused !== null"
-                @click="submit(store(model.id).url, 'post')"
-            >
+            <Button :disabled="processing || refused !== null" @click="save">
                 <Spinner v-if="processing" />
                 <Save v-if="!processing" />
-                Create
+                {{ copy ? 'Save' : 'Create' }}
             </Button>
             <Button variant="secondary" as-child>
                 <Link :href="index(model.id)">Cancel</Link>

@@ -11,6 +11,7 @@ use App\Entries\CheckedRestore;
 use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
+use App\Entries\EntryCopy;
 use App\Entries\EntryFiles;
 use App\Entries\EntryFormProps;
 use App\Entries\EntryLinks;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublishRule;
 use App\Schema\FieldSpec;
 use App\Schema\FieldTypes\Core\RelationType;
@@ -305,9 +307,18 @@ class EntryController extends Controller
         ]);
     }
 
+    /**
+     * With `copy`, the form of a new entry starts with that entry's values.
+     */
     public function create(Request $request, SchemaModel $model, EntryFormProps $form): Response
     {
+        $original = $this->original($request, $model, $request->query('copy'));
+
+        // As on the edit page, a refused save comes back here and keeps the form.
+        abort_if($original !== null && $this->entries->isTrashed($original) && ! $request->session()->has('errors'), 404);
+
         return Inertia::render('admin/entries/Create', [
+            'copy' => $original === null ? null : $this->copyProps($request, $model, $original),
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
@@ -321,7 +332,17 @@ class EntryController extends Controller
     public function store(Request $request, SchemaModel $model): RedirectResponse
     {
         try {
-            $entry = $this->writes->run($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
+            $entry = $this->writes->run($model, function () use ($request, $model) {
+                $original = $this->original($request, $model, $request->input('copy_of'));
+
+                if ($original !== null && $this->entries->isTrashed($original)) {
+                    throw ValidationException::withMessages(['form' => 'Somebody moved the entry you copied to the trash, so nothing was saved. Restore it from the trash in another tab, then save again here.']);
+                }
+
+                $held = $original === null ? null : EntryCopy::held($model, $original, $request->input('block_ids'));
+
+                return $this->entries->create($model, $this->validated($request, $model, original: $held), $request->user()?->id);
+            });
         } catch (LockTimeoutException) {
             throw ValidationException::withMessages(['form' => 'Someone else is saving entries of this model. Try again in a moment.']);
         }
@@ -387,12 +408,56 @@ class EntryController extends Controller
             'values' => (object) Arr::only($found->fields, $model->fields->pluck('key')->all()),
             'proposals' => $waiting,
             'files' => (object) $this->fileNames($model->fields, $named),
-            // Every linked entry of the form, not just the first few of a cell.
-            'links' => (object) array_map(
-                fn (array $names) => (object) $names,
-                $this->links->labels($model->fields->where('type', 'relation'), $named, $this->user($request), null),
-            ),
+            'links' => $this->linkNames($request, $model, $named),
         ]);
+    }
+
+    /**
+     * The entry a new one is copied from, or null when it isn't a copy.
+     * Copying takes seeing the original.
+     */
+    private function original(Request $request, SchemaModel $model, mixed $id): ?Entry
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        abort_unless($this->access->allows($this->user($request), Ability::ENTRIES_VIEW, $model->id), 403);
+        abort_unless(is_int($id) || (is_string($id) && ctype_digit($id)), 404);
+
+        return $this->entryOr404($model, (int) $id);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function copyProps(Request $request, SchemaModel $model, Entry $original): array
+    {
+        $public = app(PublicAccess::class)->forModel($model);
+        $box = $public?->publishedField === null ? null : $model->fields->firstWhere('id', $public->publishedField)?->key;
+
+        return [
+            'of' => $original->id,
+            'name' => EntryLinks::text($original, EntryCopy::title($model)?->key),
+            'values' => (object) EntryCopy::values($model, $original->fields, $box),
+            // With no published box, saving the copy puts it online.
+            'publicAtOnce' => $public !== null && $public->publishedField === null,
+            'files' => (object) $this->fileNames($model->fields, [$original]),
+            'links' => $this->linkNames($request, $model, [$original]),
+        ];
+    }
+
+    /**
+     * Every linked entry of a form, not just the first few of a cell.
+     *
+     * @param  list<Entry>  $rows
+     */
+    private function linkNames(Request $request, SchemaModel $model, array $rows): object
+    {
+        return (object) array_map(
+            fn (array $names) => (object) $names,
+            $this->links->labels($model->fields->where('type', 'relation'), $rows, $this->user($request), null),
+        );
     }
 
     public function update(Request $request, SchemaModel $model, int $entry): RedirectResponse
@@ -560,14 +625,18 @@ class EntryController extends Controller
      * installed. A value posted under a key the model doesn't have refuses the
      * save, since the field was renamed or removed under the person.
      *
+     * A copy is a new entry, but what its original holds counts as held, and
+     * its original gives the values the form can't send.
+     *
      * @return array<string, mixed>
      */
-    private function validated(Request $request, SchemaModel $model, ?Entry $stored = null): array
+    private function validated(Request $request, SchemaModel $model, ?Entry $stored = null, ?Entry $original = null): array
     {
         if ($this->schema->outOfStep($model)) {
             throw ValidationException::withMessages(['form' => "The last change to this model didn't finish, so entries can't be saved yet. Open the model builder and finish it, then save again."]);
         }
 
+        $held = $stored ?? $original;
         $hidden = $this->links->hiddenKeys($model, $this->user($request));
         $input = $request->all();
         $posted = is_array($input['fields'] ?? null) ? $input['fields'] : [];
@@ -585,7 +654,7 @@ class EntryController extends Controller
         }
 
         $rules = [];
-        foreach ($this->entries->rulesFor($model, $stored->fields ?? []) as $key => $fieldRules) {
+        foreach ($this->entries->rulesFor($model, $held->fields ?? []) as $key => $fieldRules) {
             if (! in_array(explode('.', $key)[0], $kept, true)) {
                 $rules["fields.{$key}"] = $fieldRules;
             }
@@ -604,23 +673,23 @@ class EntryController extends Controller
 
         foreach ($model->fields->where('type', 'blocks')->whereNotIn('key', $kept) as $field) {
             if (array_key_exists($field->key, $fields)) {
-                $fields[$field->key] = $this->blocks->carry($fields[$field->key], $stored?->fields[$field->key] ?? null);
+                $fields[$field->key] = $this->blocks->carry($fields[$field->key], $held?->fields[$field->key] ?? null);
             }
         }
 
         if ($stored === null) {
-            $this->refuseRequiredHidden($model, $hidden);
-        } else {
-            foreach ($kept as $key) {
-                if (($stored->fields[$key] ?? null) !== null) {
-                    $fields[$key] = $stored->fields[$key];
-                }
+            $this->refuseRequiredHidden($model, array_values(array_filter($hidden, fn (string $key) => ($held->fields[$key] ?? null) === null)));
+        }
+
+        foreach ($kept as $key) {
+            if (($held->fields[$key] ?? null) !== null) {
+                $fields[$key] = $held->fields[$key];
             }
         }
 
         $errors = array_merge_recursive(
-            $this->files->check($model, $fields, $stored),
-            $this->links->check($model, $fields, $stored),
+            $this->files->check($model, $fields, $held),
+            $this->links->check($model, $fields, $held),
             EntryChecks::formErrors($this->checks->problems($model, $fields, $stored, $this->user($request))),
         );
 
