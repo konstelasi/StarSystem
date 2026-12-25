@@ -46,6 +46,7 @@ export function useEntryForm(
 
     const values = ref<Values>(toForm(stored));
     const errors = ref<Record<string, string>>({});
+    const errorsInside = ref<Record<string, Record<string, string>>>({});
     const formError = ref<string | null>(null);
     const processing = ref(false);
     const conflict = ref(false);
@@ -112,6 +113,7 @@ export function useEntryForm(
         basedOn.value = latestVersion;
         filledIn.clear();
         errors.value = {};
+        errorsInside.value = {};
         conflict.value = false;
     }
 
@@ -133,6 +135,7 @@ export function useEntryForm(
     function submit(url: string, method: 'post' | 'put', onSaved?: () => void) {
         processing.value = true;
         errors.value = {};
+        errorsInside.value = {};
         formError.value = null;
 
         router.visit(url, {
@@ -158,6 +161,7 @@ export function useEntryForm(
                 const sorted = sortErrors(schema, serverErrors);
 
                 errors.value = sorted.fields;
+                errorsInside.value = sorted.inside;
                 formError.value = sorted.form;
                 conflict.value = outdated !== undefined;
             },
@@ -173,6 +177,7 @@ export function useEntryForm(
         schema,
         values,
         errors,
+        errorsInside,
         formError,
         processing,
         conflict,

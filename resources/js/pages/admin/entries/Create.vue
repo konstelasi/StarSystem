@@ -34,6 +34,7 @@ const {
     schema: openedSchema,
     values,
     errors,
+    errorsInside,
     formError,
     processing,
     updateValue,
@@ -64,6 +65,7 @@ const {
             :schema="openedSchema"
             :values="values"
             :errors="errors"
+            :errors-inside="errorsInside"
             :disabled="processing || refused !== null"
             :publish-locked="publishLocked"
             :builder-href="builder(model.id).url"

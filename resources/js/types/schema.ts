@@ -32,7 +32,8 @@ export type SettingDescriptor = {
         | 'options_source'
         | 'string_list'
         | 'model_link'
-        | 'field';
+        | 'field'
+        | 'choice_list';
     default: unknown;
     choices?: { value: string; label: string }[];
 };
@@ -75,6 +76,33 @@ export type FieldSpecJson = {
     shown_in_list: boolean;
     layout_slot: string | null; // LayoutBlock slot id, or null = top level
     settings: Record<string, unknown>;
+};
+
+// A value of a block type: App\Blocks\BlockField::toArray()
+export type BlockFieldJson = {
+    key: string;
+    label: string;
+    type: string;
+    helper: string | null;
+    required: boolean;
+    settings: Record<string, unknown>;
+    link_text: string | null; // the key of the value that holds a link's words
+};
+
+// A kind of block: App\Blocks\BlockType::toArray(), the `blockTypes` page prop
+export type BlockTypeJson = {
+    key: string;
+    label: string;
+    description: string;
+    icon: string; // lucide icon name
+    fields: BlockFieldJson[];
+};
+
+// One block in the value of a blocks field
+export type Block = {
+    id: string;
+    type: string;
+    data: Record<string, unknown>;
 };
 
 // A model a relation field can link to, with the fields that could name its

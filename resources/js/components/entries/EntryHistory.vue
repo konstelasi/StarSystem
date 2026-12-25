@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, History, RotateCcw } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import DeleteHistory from '@/components/entries/DeleteHistory.vue';
@@ -26,7 +26,11 @@ import type {
 } from '@/lib/entryVersions';
 import { relativeTime } from '@/lib/time';
 import { restore } from '@/routes/admin/models/entries/versions';
-import type { FieldSpecJson, ModelSchemaJson } from '@/types/schema';
+import type {
+    BlockTypeJson,
+    FieldSpecJson,
+    ModelSchemaJson,
+} from '@/types/schema';
 
 /**
  * The History button of the entry page and the panel it opens: the versions
@@ -143,6 +147,11 @@ function read(version: number) {
 
 const isLatest = (version: VersionDetail) => version.version === version.latest;
 
+const page = usePage();
+
+/** What names the blocks in a comparison. */
+const blockTypes = () => page.props.blockTypes as BlockTypeJson[] | undefined;
+
 const changes = computed(() => {
     const version = detail.value;
 
@@ -155,7 +164,7 @@ const changes = computed(() => {
               props.schema.fields,
               version.before ?? {},
               version.values,
-              version,
+              { ...version, blockTypes: blockTypes() },
           )
         : entryChanges(
               props.schema.fields.filter(
@@ -163,7 +172,7 @@ const changes = computed(() => {
               ),
               version.now,
               version.values,
-              version,
+              { ...version, blockTypes: blockTypes() },
           );
 });
 
@@ -200,6 +209,7 @@ const removed = computed(() =>
         label,
         text: valueText({ type, label, settings: {} } as FieldSpecJson, value, {
             files: detail.value?.files,
+            blockTypes: blockTypes(),
         }),
     })),
 );

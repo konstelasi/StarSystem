@@ -18,7 +18,7 @@ import { useEntryForm } from '@/composables/useEntryForm';
 import type { EntryNames } from '@/lib/entryDiff';
 import { builder, index as models } from '@/routes/admin/models';
 import { edit, index, update } from '@/routes/admin/models/entries';
-import type { LinkLabel, ModelSchemaJson } from '@/types/schema';
+import type { BlockTypeJson, LinkLabel, ModelSchemaJson } from '@/types/schema';
 
 const props = defineProps<{
     model: { id: number; label: string };
@@ -48,6 +48,8 @@ const props = defineProps<{
     files: Record<string, string>;
     /** How the entries this one links to read, by field key, then entry id. */
     links: Record<string, Record<string, LinkLabel>>;
+    /** What a blocks field offers, empty for a model without one. */
+    blockTypes: BlockTypeJson[];
 }>();
 
 provideWritingHelp(props.model.id);
@@ -71,6 +73,7 @@ const {
     schema: openedSchema,
     values,
     errors,
+    errorsInside,
     formError,
     processing,
     conflict,
@@ -87,6 +90,7 @@ const {
 let opened = { values: props.values, files: props.files, links: props.links };
 
 const names = computed<EntryNames>(() => ({
+    blockTypes: props.blockTypes,
     files: { ...opened.files, ...props.files },
     links: Object.fromEntries(
         openedSchema.fields.map(({ key }) => [
@@ -214,6 +218,7 @@ const saveState = computed(() => {
             :schema="openedSchema"
             :values="values"
             :errors="errors"
+            :errors-inside="errorsInside"
             :links="names.links"
             :disabled="processing || !canUpdate"
             :publish-locked="canUpdate ? publishLocked : null"

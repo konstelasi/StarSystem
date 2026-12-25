@@ -10,15 +10,17 @@ export type EntryFormContext = {
      * picks in this session aren't in it.
      */
     links: Ref<Record<string, Record<string, LinkLabel>>>;
+    /** What a refused save said about parts of a field, such as one block. */
+    errorsInside: Ref<Record<string, Record<string, string>>>;
+    /** The field the form takes the person to after a refused save. */
+    firstError: Ref<string | null>;
 };
 
 export const entryFormKey: InjectionKey<EntryFormContext> =
     Symbol('entry-form');
 
-export function provideEntryForm(
-    links: Ref<Record<string, Record<string, LinkLabel>>>,
-) {
-    provide(entryFormKey, { links });
+export function provideEntryForm(context: EntryFormContext) {
+    provide(entryFormKey, context);
 }
 
 /**

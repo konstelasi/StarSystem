@@ -18,6 +18,8 @@ const props = withDefaults(
         schema: ModelSchemaJson;
         values: Record<string, unknown>;
         errors: Record<string, string>;
+        /** What the server said about parts of a field, by field key. */
+        errorsInside?: Record<string, Record<string, string>>;
         disabled?: boolean;
         /** The published box, when this person may not publish. It is shown switched off. */
         publishLocked?: string | null;
@@ -26,12 +28,18 @@ const props = withDefaults(
         /** How the entries this one links to read, by field key, then entry id. */
         links?: Record<string, Record<string, LinkLabel>>;
     }>(),
-    { links: () => ({}), publishLocked: null },
+    { links: () => ({}), errorsInside: () => ({}), publishLocked: null },
 );
 
 // Tells relation fields they sit in a real form, and what to call the
-// entries they link to.
-provideEntryForm(computed(() => props.links));
+// entries they link to, and blocks fields which block was refused.
+provideEntryForm({
+    links: computed(() => props.links),
+    errorsInside: computed(() => props.errorsInside),
+    firstError: computed(
+        () => firstError(props.schema, props.errors)?.field.key ?? null,
+    ),
+});
 
 const emit = defineEmits<{ 'update:values': [key: string, value: unknown] }>();
 
@@ -77,6 +85,17 @@ watch(
 
         if (place.blockId !== null && place.blockId in openTabs.value) {
             openTabs.value[place.blockId] = place.slotId as string;
+        }
+
+        // A field with problems inside opens the part and focuses the input
+        // itself.
+        if (Object.keys(props.errorsInside[place.field.key] ?? {}).length > 0) {
+            await nextTick();
+            document
+                .getElementById(`field-${place.field.uuid}-label`)
+                ?.scrollIntoView({ block: 'center' });
+
+            return;
         }
 
         // A tab's content mounts when it opens, so its field may need a

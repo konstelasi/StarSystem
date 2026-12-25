@@ -1,5 +1,10 @@
 import { expect, test } from 'vite-plus/test';
-import { CELL_MAX_LENGTH, cellText, EMPTY_CELL } from '@/fields/display';
+import {
+    CELL_MAX_LENGTH,
+    cellText,
+    EMPTY_CELL,
+    valueText,
+} from '@/fields/display';
 import type { FieldSpecJson, LinkLabel } from '@/types/schema';
 
 function field(
@@ -139,4 +144,53 @@ test('long text is cut', () => {
 
     expect(shown.length).toBeLessThanOrEqual(CELL_MAX_LENGTH);
     expect(shown.endsWith('…')).toBe(true);
+});
+
+const blockTypes = [
+    {
+        key: 'hero',
+        label: 'Hero',
+        description: '',
+        icon: 'panel-top',
+        fields: [
+            {
+                key: 'title',
+                label: 'Title',
+                type: 'text',
+                helper: null,
+                required: true,
+                settings: {},
+                link_text: null,
+            },
+            {
+                key: 'picture',
+                label: 'Picture',
+                type: 'file',
+                helper: null,
+                required: false,
+                settings: {},
+                link_text: null,
+            },
+        ],
+    },
+];
+
+test('a list says how many blocks and a comparison names each one', () => {
+    const value = [
+        {
+            id: 'a',
+            type: 'hero',
+            data: { picture: 'ABC', title: 'Open again' },
+        },
+        { id: 'b', type: 'shop.product', data: { name: 'Bread' } },
+    ];
+
+    expect(cellText(field('blocks'), value)).toBe('2 blocks');
+    expect(cellText(field('blocks'), [value[0]])).toBe('1 block');
+    expect(
+        valueText(field('blocks'), value, {
+            blockTypes,
+            files: { abc: 'oven.jpg' },
+        }),
+    ).toBe('Hero: Open again, oven.jpg\nshop.product: Bread');
 });

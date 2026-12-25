@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/vue3';
 import type { Component } from 'vue';
+import BlocksField from '@/fields/blocks.vue';
 import CheckboxField from '@/fields/checkbox.vue';
 import CheckboxesField from '@/fields/checkboxes.vue';
 import CodeField from '@/fields/code.vue';
@@ -46,6 +47,7 @@ export const fieldRenderers: Record<string, Component> = {
     checkboxes: CheckboxesField,
     file: FileField,
     relation: RelationField,
+    blocks: BlocksField,
 };
 
 /** Where a module type's component is, as the pages with fields send it. */

@@ -3,7 +3,7 @@ import type { CellNames } from '@/fields/display';
 import { booleanSetting } from '@/fields/support';
 import { diffText, withoutLongStretches } from '@/lib/textDiff';
 import type { DiffPart } from '@/lib/textDiff';
-import type { FieldSpecJson, LinkLabel } from '@/types/schema';
+import type { BlockTypeJson, FieldSpecJson, LinkLabel } from '@/types/schema';
 
 /** An entry's stored values, by field key. */
 export type EntryValues = Record<string, unknown>;
@@ -12,6 +12,7 @@ export type EntryValues = Record<string, unknown>;
 export type EntryNames = {
     files: Record<string, string>;
     links: Record<string, Record<string, LinkLabel>>;
+    blockTypes?: BlockTypeJson[];
 };
 
 export type FieldChange = { field: FieldSpecJson } & (
@@ -35,6 +36,7 @@ export function entryChanges(
             fieldChange(field, before[field.key], after[field.key], {
                 files: names.files,
                 links: names.links[field.key],
+                blockTypes: names.blockTypes,
             }),
         );
 }
@@ -45,8 +47,13 @@ function fieldChange(
     after: unknown,
     names: CellNames,
 ): FieldChange {
-    if (TEXT_TYPES.has(field.type)) {
-        const parts = diffText(asText(field, before), asText(field, after));
+    // Blocks are compared as text, one block to a line.
+    if (field.type === 'blocks' || TEXT_TYPES.has(field.type)) {
+        const written = (value: unknown) =>
+            field.type === 'blocks'
+                ? valueText(field, value, names)
+                : asText(field, value);
+        const parts = diffText(written(before), written(after));
 
         return {
             field,
@@ -76,6 +83,15 @@ function fieldChange(
     };
 }
 
+/** The keys of an object in one order, since a database has its own. */
+function ordered(_key: string, value: unknown): unknown {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+        ? Object.fromEntries(
+              Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
+          )
+        : value;
+}
+
 /**
  * Whether two stored values are the same. An empty text or list is the same
  * as no value, and a number is the same whether it is stored as text or not.
@@ -88,6 +104,7 @@ export function sameValue(a: unknown, b: unknown): boolean {
                 : typeof value === 'number'
                   ? String(value)
                   : value,
+            ordered,
         );
 
     return plain(a) === plain(b);

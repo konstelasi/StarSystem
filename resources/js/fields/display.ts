@@ -6,7 +6,13 @@ import {
     staticOptions,
 } from '@/fields/support';
 import { formValue } from '@/fields/values';
-import type { FieldSpecJson, LinkLabel } from '@/types/schema';
+import { readBlocks } from '@/lib/blocks';
+import type {
+    Block,
+    BlockTypeJson,
+    FieldSpecJson,
+    LinkLabel,
+} from '@/types/schema';
 
 /** Longest text a list cell shows before cutting it with "…". */
 export const CELL_MAX_LENGTH = 80;
@@ -36,6 +42,8 @@ export type CellNames = {
     links?: Record<string, LinkLabel>;
     /** What a module's field type shows for this value. */
     text?: string;
+    /** What describes the blocks of a blocks field, to name them. */
+    blockTypes?: BlockTypeJson[];
 };
 
 /**
@@ -52,6 +60,13 @@ export function cellText(
 ): string {
     if (isEmpty(value)) {
         return EMPTY_CELL;
+    }
+
+    // A list only says how much a page holds.
+    if (field.type === 'blocks') {
+        const count = readBlocks(value).length;
+
+        return `${count} block${count === 1 ? '' : 's'}`;
     }
 
     return truncate(format(field, value, names, options, CELL_LINKS));
@@ -149,11 +164,51 @@ function format(
         case 'rich_text':
             return plainText(String(value));
 
+        // Each block on its own line, so a comparison shows which changed.
+        case 'blocks':
+            return readBlocks(value)
+                .map((block) => blockLine(block, names))
+                .join('\n');
+
         default:
             return Array.isArray(value)
                 ? value.map(String).join(', ')
                 : String(value).replace(/\s+/g, ' ').trim();
     }
+}
+
+/**
+ * A block as its type's label and what it holds, in the order the type lists
+ * its values. A block of an unknown type shows its key and whatever plain
+ * parts it has.
+ */
+function blockLine(block: Block, names: CellNames): string {
+    const type = names.blockTypes?.find((found) => found.key === block.type);
+    const words =
+        type === undefined
+            ? plainParts(block.data)
+            : type.fields
+                  .filter((field) => !isEmpty(block.data[field.key]))
+                  .map((field) => {
+                      const value = block.data[field.key];
+
+                      if (field.type === 'file') {
+                          return asStringList(value)
+                              .map(
+                                  (uuid) =>
+                                      names.files?.[uuid.toLowerCase()] ??
+                                      'Missing file',
+                              )
+                              .join(', ');
+                      }
+
+                      return field.type === 'rich_text'
+                          ? plainText(String(value))
+                          : String(value).replace(/\s+/g, ' ').trim();
+                  });
+    const label = type?.label ?? block.type;
+
+    return words.length > 0 ? `${label}: ${words.join(', ')}` : label;
 }
 
 /** The texts and numbers in a value of any shape, in order. */

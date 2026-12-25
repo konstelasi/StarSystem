@@ -93,3 +93,11 @@ test('other values pass through unchanged', () => {
     expect(formValue(field('number'), 42)).toBe(42);
     expect(formValue(field('checkboxes'), ['a', 'b'])).toEqual(['a', 'b']);
 });
+
+test('blocks start empty and read old text as one block', () => {
+    expect(initialValue(field('blocks'))).toEqual([]);
+    expect(formValue(field('blocks'), null)).toEqual([]);
+    expect(formValue(field('blocks'), '<p>Hi</p>')).toEqual([
+        { id: 'imported', type: 'text', data: { body: '<p>Hi</p>' } },
+    ]);
+});

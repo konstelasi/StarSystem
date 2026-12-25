@@ -1,4 +1,5 @@
 import { booleanSetting } from '@/fields/support';
+import { readBlocks } from '@/lib/blocks';
 import type { FieldSpecJson } from '@/types/schema';
 
 /**
@@ -15,6 +16,7 @@ function emptyValue(field: FieldSpecJson): unknown {
         case 'checkbox':
             return false;
         case 'checkboxes':
+        case 'blocks':
             return [];
         case 'select':
         case 'file':
@@ -101,6 +103,9 @@ export function formValue(field: FieldSpecJson, stored: unknown): unknown {
                 : stored;
         case 'checkboxes':
             return asList(stored);
+        // Text from when the field was rich text becomes one block.
+        case 'blocks':
+            return readBlocks(stored);
         case 'select':
         case 'file':
             if (booleanSetting(field, 'multiple')) {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     AlignLeft,
+    Blocks,
     Box,
     Calendar,
     CircleDot,
@@ -8,6 +9,8 @@ import {
     Columns2,
     EyeOff,
     Hash,
+    Image,
+    Images,
     Link,
     Link2,
     List,
@@ -31,12 +34,15 @@ import { computed } from 'vue';
  */
 const icons: Record<string, Component> = {
     'align-left': AlignLeft,
+    blocks: Blocks,
     calendar: Calendar,
     'circle-dot': CircleDot,
     code: Code,
     'columns-2': Columns2,
     'eye-off': EyeOff,
     hash: Hash,
+    image: Image,
+    images: Images,
     link: Link,
     'link-2': Link2,
     list: List,

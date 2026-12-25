@@ -68,7 +68,22 @@ test('an error on one item of a list shows on its field', () => {
             'fields.body.0': 'first',
             'fields.body.1': 'second',
         }),
-    ).toEqual({ fields: { body: 'first' }, form: null });
+    ).toEqual({
+        fields: { body: 'first' },
+        inside: { body: { '0': 'first', '1': 'second' } },
+        form: null,
+    });
+});
+
+test('an error on a value of a block is kept with its place', () => {
+    expect(
+        sortErrors(schema, {
+            'fields.body.1.data.title': 'Title in block 2 (Hero) is required.',
+            'fields.title': 'x',
+        }).inside,
+    ).toEqual({
+        body: { '1.data.title': 'Title in block 2 (Hero) is required.' },
+    });
 });
 
 test('an error no field can show is kept for the form', () => {
@@ -78,5 +93,9 @@ test('an error no field can show is kept for the form', () => {
             form: 'later',
             'fields.title': 'x',
         }),
-    ).toEqual({ fields: { title: 'x' }, form: 'no such field' });
+    ).toEqual({
+        fields: { title: 'x' },
+        inside: {},
+        form: 'no such field',
+    });
 });

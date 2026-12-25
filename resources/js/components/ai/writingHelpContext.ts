@@ -1,10 +1,13 @@
 import { inject, provide } from 'vue';
 import type { InjectionKey } from 'vue';
 
-const key: InjectionKey<number> = Symbol('writing-help');
+const key: InjectionKey<number | null> = Symbol('writing-help');
 
-/** Called by the entry pages, with the model their form belongs to. */
-export function provideWritingHelp(modelId: number) {
+/**
+ * Called by the entry pages, with the model their form belongs to, and with
+ * null by a part of a form whose values the server can't find by field.
+ */
+export function provideWritingHelp(modelId: number | null) {
     provide(key, modelId);
 }
 

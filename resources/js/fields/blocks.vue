@@ -1,0 +1,668 @@
+<script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import {
+    ArrowDown,
+    ArrowUp,
+    ChevronRight,
+    Copy,
+    Ellipsis,
+    GripVertical,
+    Plus,
+    Trash2,
+} from '@lucide/vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { provideWritingHelp } from '@/components/ai/writingHelpContext';
+import FieldTypeIcon from '@/components/builder/FieldTypeIcon.vue';
+import { useSortable } from '@/components/builder/sortable';
+import { useEntryFormContext } from '@/components/entries/entryFormContext';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { rendererFor } from '@/fields';
+import FieldShell from '@/fields/parts/FieldShell.vue';
+import { numberSetting, stringListSetting } from '@/fields/support';
+import type { FieldRendererProps } from '@/fields/support';
+import { formValue } from '@/fields/values';
+import {
+    blockField,
+    duplicate,
+    move,
+    newBlock,
+    readBlocks,
+    summary,
+} from '@/lib/blocks';
+import type { Block, BlockFieldJson, BlockTypeJson } from '@/types/schema';
+
+/**
+ * A page as a list of blocks. A closed block is one row and mounts no input,
+ * so a long page stays quick. Everything that dragging does has a button.
+ */
+const props = defineProps<FieldRendererProps>();
+const emit = defineEmits<{ 'update:modelValue': [value: Block[]] }>();
+
+// Writing help asks the server by field name, which a value of a block
+// doesn't have.
+provideWritingHelp(null);
+
+const page = usePage();
+const types = computed(
+    () => (page.props.blockTypes as BlockTypeJson[] | undefined) ?? [],
+);
+const typeOf = (key: string) => types.value.find((type) => type.key === key);
+const labelOf = (block: Block) => typeOf(block.type)?.label ?? block.type;
+
+/** What may be added here. */
+const offered = computed(() => {
+    const allowed = stringListSetting(props.field, 'allowed');
+
+    return allowed.length === 0
+        ? types.value
+        : types.value.filter((type) => allowed.includes(type.key));
+});
+
+const blocks = computed(() => readBlocks(props.modelValue));
+const most = computed(() => numberSetting(props.field, 'max') ?? 50);
+const full = computed(() => blocks.value.length >= most.value);
+
+const root = useTemplateRef<HTMLElement>('root');
+const list = useTemplateRef<HTMLElement>('list');
+const opened = ref(new Set<string>());
+
+/** Read out by screen readers after a change to the list. */
+const announcement = ref('');
+
+async function announce(text: string) {
+    // Emptied first, so the same words are read again.
+    announcement.value = '';
+    await nextTick();
+    announcement.value = text;
+}
+
+function row(id: string): HTMLElement | undefined {
+    return Array.from(
+        root.value?.querySelectorAll<HTMLElement>('[data-block-id]') ?? [],
+    ).find((element) => element.dataset.blockId === id);
+}
+
+/** Focuses a part of a block's row once the list has been drawn again. */
+async function focusRow(id: string, part: string) {
+    await nextTick();
+    row(id)?.querySelector<HTMLElement>(`[data-part="${part}"]`)?.focus();
+}
+
+/**
+ * Focuses an input of a block. The formatted text editor is loaded when it is
+ * first needed, so it can take a moment to be there.
+ */
+async function focusInput(blockId: string, key: string) {
+    for (let tries = 0; tries < 60; tries++) {
+        await nextTick();
+        const input = document.getElementById(`field-${blockId}-${key}`);
+
+        if (input !== null) {
+            input.scrollIntoView({ block: 'center' });
+            input.focus({ preventScroll: true });
+
+            return;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+}
+
+/** The block that was removed last, while nothing else changed the list. */
+const removed = ref<{ block: Block; index: number; left: string } | null>(null);
+const ids = (of: Block[]) => of.map((block) => block.id).join();
+const undoable = computed(() =>
+    removed.value !== null && removed.value.left === ids(blocks.value)
+        ? removed.value
+        : null,
+);
+
+type Row =
+    | { key: string; block: Block; index: number }
+    | { key: string; block: null };
+
+const rows = computed<Row[]>(() => {
+    const found: Row[] = blocks.value.map((block, index) => ({
+        key: block.id,
+        block,
+        index,
+    }));
+
+    if (undoable.value !== null) {
+        found.splice(undoable.value.index, 0, {
+            key: 'removed',
+            block: null,
+        });
+    }
+
+    return found;
+});
+
+function change(next: Block[]) {
+    emit('update:modelValue', next);
+}
+
+function toggle(id: string) {
+    if (!opened.value.delete(id)) {
+        opened.value.add(id);
+    }
+}
+
+/**
+ * The attributes of the head of a row. A block of an unknown type can't be
+ * opened, so its head is no button. It can still hold the focus.
+ */
+function head(block: Block) {
+    if (typeOf(block.type) === undefined) {
+        return { is: 'div', tabindex: -1 };
+    }
+
+    const open = opened.value.has(block.id);
+
+    return {
+        is: 'button',
+        type: 'button',
+        'aria-expanded': open,
+        'aria-controls': open ? `block-panel-${block.id}` : undefined,
+        onClick: () => toggle(block.id),
+    };
+}
+
+function set(id: string, key: string, value: unknown) {
+    change(
+        blocks.value.map((block) =>
+            block.id === id
+                ? { ...block, data: { ...block.data, [key]: value } }
+                : block,
+        ),
+    );
+}
+
+const shown = (block: Block, field: BlockFieldJson) =>
+    formValue(blockField(block.id, field), block.data[field.key]);
+
+function moved(from: number, to: number) {
+    const block = blocks.value[from];
+    removed.value = null;
+    change(move(blocks.value, from, to));
+    void announce(
+        `${labelOf(block)} is now ${to + 1} of ${blocks.value.length}.`,
+    );
+}
+
+function step(index: number, by: -1 | 1) {
+    const to = index + by;
+
+    if (to < 0 || to >= blocks.value.length) {
+        return;
+    }
+
+    const { id } = blocks.value[index];
+    moved(index, to);
+    // The row is moved in the page, which takes the focus off its button.
+    void focusRow(id, by < 0 ? 'up' : 'down');
+}
+
+useSortable(list, {
+    group: { name: props.field.uuid, pull: false, put: false },
+    handle: '[data-block-handle]',
+    onDrop: ({ id, index }) => {
+        const from = blocks.value.findIndex((block) => block.id === id);
+
+        if (from !== -1) {
+            moved(from, index);
+            void focusRow(id, 'toggle');
+        }
+    },
+});
+
+/** Where the block picked in the dialog goes, or null while it is closed. */
+const adding = ref<number | null>(null);
+
+/**
+ * A dialog and a menu give the focus back to what opened them as they close.
+ * After a choice it belongs on the block instead. It is put there at once,
+ * and again when they have closed.
+ */
+let next: (() => void) | null = null;
+
+function thenFocus(task: () => void) {
+    next = task;
+    void nextTick(task);
+    // A menu that went away with its row may never say that it closed.
+    setTimeout(() => {
+        if (next === task) {
+            next = null;
+        }
+    }, 1000);
+}
+
+function closed(event: Event) {
+    if (next !== null) {
+        event.preventDefault();
+        next();
+        next = null;
+    }
+}
+
+function add(type: BlockTypeJson) {
+    const at = adding.value;
+
+    if (at === null || full.value) {
+        return;
+    }
+
+    const block = newBlock(type, blocks.value);
+    const after = [...blocks.value];
+    after.splice(at, 0, block);
+
+    removed.value = null;
+    opened.value.add(block.id);
+    adding.value = null;
+    change(after);
+    void announce(`${type.label} was added.`);
+
+    const first = type.fields[0];
+    thenFocus(() => {
+        if (first !== undefined) {
+            void focusInput(block.id, first.key);
+        }
+    });
+}
+
+function copy(index: number) {
+    const after = duplicate(blocks.value, index);
+    const made = after[index + 1];
+
+    removed.value = null;
+    change(after);
+    void announce(`${labelOf(made)} was duplicated.`);
+    thenFocus(() => void focusRow(made.id, 'toggle'));
+}
+
+const undo = useTemplateRef<HTMLElement[]>('undo');
+
+function remove(index: number) {
+    const block = blocks.value[index];
+    const after = blocks.value.filter((other) => other !== block);
+
+    removed.value = { block, index, left: ids(after) };
+    change(after);
+    void announce(`${labelOf(block)} was removed.`);
+    thenFocus(() => undo.value?.[0]?.focus());
+}
+
+function putBack() {
+    const found = undoable.value;
+
+    if (found === null) {
+        return;
+    }
+
+    const after = [...blocks.value];
+    after.splice(found.index, 0, found.block);
+
+    removed.value = null;
+    change(after);
+    void announce(`${labelOf(found.block)} was put back.`);
+    void focusRow(found.block.id, 'toggle');
+}
+
+const form = useEntryFormContext();
+
+/**
+ * What a refused save said, by block id and then value key, with an empty key
+ * for the block as a whole. The server names a block by its place, so the
+ * places are turned into ids when the messages arrive and a message stays
+ * with its block when that is moved.
+ */
+const problems = ref<Record<string, Record<string, string>>>({});
+
+watch(
+    () => form?.errorsInside.value[props.field.key],
+    (inside) => {
+        const found: Record<string, Record<string, string>> = {};
+
+        for (const [path, message] of Object.entries(inside ?? {})) {
+            const [place, part, key] = path.split('.');
+            const block = blocks.value[Number(place)];
+
+            if (block !== undefined) {
+                (found[block.id] ??= {})[part === 'data' ? (key ?? '') : ''] ??=
+                    message;
+            }
+        }
+
+        problems.value = found;
+
+        const first = blocks.value.find((block) => found[block.id]);
+
+        if (first === undefined || typeOf(first.type) === undefined) {
+            return;
+        }
+
+        opened.value.add(first.id);
+
+        const wrong = typeOf(first.type)?.fields.find(
+            (field) => found[first.id][field.key] !== undefined,
+        );
+
+        // Only when no field above this one is waiting for the person.
+        if (wrong !== undefined && form?.firstError.value === props.field.key) {
+            void focusInput(first.id, wrong.key);
+        }
+    },
+    { immediate: true },
+);
+
+/** 44 pixels high for a finger on a phone, smaller beside a mouse. */
+const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
+</script>
+
+<template>
+    <FieldShell :field="field" :error="error" label-mode="group">
+        <div ref="root" class="grid gap-2">
+            <p class="sr-only" role="status">{{ announcement }}</p>
+
+            <ul ref="list" class="grid gap-2">
+                <template v-for="entry in rows" :key="entry.key">
+                    <li
+                        v-if="entry.block === null"
+                        class="flex flex-wrap items-center gap-2 rounded-md border border-dashed px-3 py-1 text-sm text-muted-foreground"
+                    >
+                        <span>{{ labelOf(undoable!.block) }} was removed.</span>
+                        <button
+                            ref="undo"
+                            type="button"
+                            class="h-11 rounded-sm px-2 font-medium text-foreground underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:h-8"
+                            :class="disabled && 'invisible'"
+                            @click="putBack"
+                        >
+                            Undo
+                        </button>
+                    </li>
+
+                    <li
+                        v-else
+                        data-sortable-item
+                        :data-id="entry.block.id"
+                        :data-block-id="entry.block.id"
+                        class="[&.sortable-ghost]:opacity-50"
+                    >
+                        <div
+                            class="rounded-md border bg-card"
+                            :class="
+                                problems[entry.block.id] && 'border-destructive'
+                            "
+                        >
+                            <div class="flex items-center gap-1 p-1">
+                                <span
+                                    v-if="!disabled"
+                                    data-block-handle
+                                    aria-hidden="true"
+                                    class="flex h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing sm:h-8"
+                                >
+                                    <GripVertical class="size-4" />
+                                </span>
+
+                                <component
+                                    v-bind="head(entry.block)"
+                                    :is="head(entry.block).is"
+                                    data-part="toggle"
+                                    class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm px-1 text-left text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-8"
+                                >
+                                    <ChevronRight
+                                        v-if="typeOf(entry.block.type)"
+                                        class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                        :class="
+                                            opened.has(entry.block.id) &&
+                                            'rotate-90'
+                                        "
+                                        aria-hidden="true"
+                                    />
+                                    <FieldTypeIcon
+                                        :name="typeOf(entry.block.type)?.icon"
+                                        class="size-4 shrink-0"
+                                    />
+                                    <span class="shrink-0 font-medium">{{
+                                        labelOf(entry.block)
+                                    }}</span>
+                                    <span
+                                        class="truncate text-muted-foreground"
+                                    >
+                                        {{
+                                            summary(
+                                                entry.block,
+                                                typeOf(entry.block.type),
+                                            )
+                                        }}
+                                    </span>
+                                    <template v-if="problems[entry.block.id]">
+                                        <span
+                                            class="size-2 shrink-0 rounded-full bg-destructive"
+                                            aria-hidden="true"
+                                        />
+                                        <span class="sr-only">
+                                            has a problem
+                                        </span>
+                                    </template>
+                                </component>
+
+                                <template v-if="!disabled">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        data-part="up"
+                                        :class="[
+                                            TOUCH,
+                                            entry.index === 0 && 'opacity-40',
+                                        ]"
+                                        :aria-label="`Move ${labelOf(entry.block)} up`"
+                                        :aria-disabled="
+                                            entry.index === 0 || undefined
+                                        "
+                                        @click="step(entry.index, -1)"
+                                    >
+                                        <ArrowUp />
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        data-part="down"
+                                        :class="[
+                                            TOUCH,
+                                            entry.index === blocks.length - 1 &&
+                                                'opacity-40',
+                                        ]"
+                                        :aria-label="`Move ${labelOf(entry.block)} down`"
+                                        :aria-disabled="
+                                            entry.index === blocks.length - 1 ||
+                                            undefined
+                                        "
+                                        @click="step(entry.index, 1)"
+                                    >
+                                        <ArrowDown />
+                                    </Button>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger as-child>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                :class="TOUCH"
+                                                :aria-label="`More actions for ${labelOf(entry.block)}`"
+                                            >
+                                                <Ellipsis />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                            align="end"
+                                            class="w-40"
+                                            @close-auto-focus="closed"
+                                        >
+                                            <template
+                                                v-if="typeOf(entry.block.type)"
+                                            >
+                                                <DropdownMenuItem
+                                                    :disabled="full"
+                                                    @select="copy(entry.index)"
+                                                >
+                                                    <Copy /> Duplicate
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                            </template>
+                                            <DropdownMenuItem
+                                                variant="destructive"
+                                                @select="remove(entry.index)"
+                                            >
+                                                <Trash2 /> Remove
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </template>
+                            </div>
+
+                            <p
+                                v-if="problems[entry.block.id]?.['']"
+                                class="px-3 pb-2 text-sm text-destructive"
+                            >
+                                {{ problems[entry.block.id][''] }}
+                            </p>
+                            <p
+                                v-if="!typeOf(entry.block.type)"
+                                class="px-3 pb-2 text-sm text-muted-foreground"
+                            >
+                                This block comes from a module or theme that
+                                isn't there. It is kept as it is and visitors
+                                don't see it.
+                            </p>
+
+                            <div
+                                v-else-if="opened.has(entry.block.id)"
+                                :id="`block-panel-${entry.block.id}`"
+                                class="grid gap-4 border-t px-3 py-3"
+                            >
+                                <component
+                                    :is="rendererFor(value.type)"
+                                    v-for="value in typeOf(entry.block.type)!
+                                        .fields"
+                                    :key="value.key"
+                                    :field="blockField(entry.block.id, value)"
+                                    :model-value="shown(entry.block, value)"
+                                    :error="
+                                        problems[entry.block.id]?.[value.key]
+                                    "
+                                    :disabled="disabled"
+                                    @update:model-value="
+                                        set(entry.block.id, value.key, $event)
+                                    "
+                                />
+                            </div>
+                        </div>
+
+                        <div
+                            v-if="entry.index < blocks.length - 1 && !full"
+                            class="flex justify-center"
+                            :class="disabled && 'invisible'"
+                        >
+                            <button
+                                type="button"
+                                class="-mb-2 flex h-11 w-16 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:h-6"
+                                :aria-label="`Add a block after ${labelOf(entry.block)}`"
+                                @click="adding = entry.index + 1"
+                            >
+                                <Plus class="size-4" />
+                            </button>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+
+            <p
+                v-if="blocks.length === 0 && undoable === null"
+                class="text-sm text-muted-foreground"
+            >
+                This page has no blocks yet.
+            </p>
+
+            <div
+                class="flex flex-wrap items-center gap-3"
+                :class="disabled && 'invisible'"
+            >
+                <Button
+                    :id="`field-${field.uuid}`"
+                    type="button"
+                    variant="outline"
+                    class="h-11 sm:h-9"
+                    :disabled="full || offered.length === 0"
+                    @click="adding = blocks.length"
+                >
+                    <Plus />
+                    Add a block
+                </Button>
+                <p v-if="full" class="text-sm text-muted-foreground">
+                    {{
+                        blocks.length > most
+                            ? `This page can hold ${most} blocks and has ${blocks.length}, so none can be added.`
+                            : `This page has ${blocks.length} blocks, which is the most it can hold.`
+                    }}
+                </p>
+            </div>
+        </div>
+
+        <Dialog
+            :open="adding !== null"
+            @update:open="(open) => !open && (adding = null)"
+        >
+            <DialogContent
+                class="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+                @close-auto-focus="closed"
+            >
+                <DialogHeader>
+                    <DialogTitle>Add a block</DialogTitle>
+                    <DialogDescription>
+                        Pick what goes on the page.
+                    </DialogDescription>
+                </DialogHeader>
+                <div class="grid gap-2">
+                    <button
+                        v-for="type in offered"
+                        :key="type.key"
+                        type="button"
+                        class="flex items-start gap-3 rounded-md border p-3 text-left hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        @click="add(type)"
+                    >
+                        <FieldTypeIcon
+                            :name="type.icon"
+                            class="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                        />
+                        <span class="grid gap-0.5">
+                            <span class="text-sm font-medium">{{
+                                type.label
+                            }}</span>
+                            <span class="text-sm text-muted-foreground">{{
+                                type.description
+                            }}</span>
+                        </span>
+                    </button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    </FieldShell>
+</template>

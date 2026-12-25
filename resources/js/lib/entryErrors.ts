@@ -64,24 +64,38 @@ export function errorsPerSlot(
  * Splits the server's refusal into messages the fields can show, keyed by
  * field key, and one for the whole form. An item of a list, such as
  * `fields.photos.0`, is shown on its field.
+ *
+ * `inside` holds what was said about a part of a field, by field key and then
+ * the rest of the name, such as `1.data.title` for a value of a block.
  */
 export function sortErrors(
     schema: ModelSchemaJson,
     serverErrors: Record<string, string>,
-): { fields: Record<string, string>; form: string | null } {
+): {
+    fields: Record<string, string>;
+    inside: Record<string, Record<string, string>>;
+    form: string | null;
+} {
     const keys = new Set(schema.fields.map((field) => field.key));
     const fields: Record<string, string> = {};
+    const inside: Record<string, Record<string, string>> = {};
     let form: string | null = null;
 
     for (const [name, message] of Object.entries(serverErrors)) {
-        const [prefix, key] = name.split('.');
+        const [prefix, key, ...rest] = name.split('.');
 
-        if (prefix === 'fields' && keys.has(key)) {
-            fields[key] ??= message;
-        } else {
+        if (prefix !== 'fields' || !keys.has(key)) {
             form ??= message;
+
+            continue;
+        }
+
+        fields[key] ??= message;
+
+        if (rest.length > 0) {
+            (inside[key] ??= {})[rest.join('.')] = message;
         }
     }
 
-    return { fields, form };
+    return { fields, inside, form };
 }
