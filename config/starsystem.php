@@ -33,6 +33,12 @@ return [
 
     'entries' => [
         'trash_days' => (int) env('STARSYSTEM_ENTRY_TRASH_DAYS', 30),
+
+        // How long the versions of an entry are kept after a later save
+        // replaced them, and how many of one entry. A site can choose its
+        // own numbers, and 0 days means they are never too old.
+        'version_days' => 90,
+        'version_count' => 100,
     ],
 
     /*
@@ -51,6 +57,24 @@ return [
     'themes' => [
         'path' => env('STARSYSTEM_THEMES_PATH', base_path('themes')),
         'default' => 'default',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Content API
+    |--------------------------------------------------------------------------
+    |
+    | How many requests a minute one network address may send without a key,
+    | and one key may send. Answers without a key may be kept by browsers and
+    | caches for this many seconds, so an entry that was just unpublished can
+    | be seen that much longer. 0 means they ask every time.
+    |
+    */
+
+    'api' => [
+        'requests_without_key' => (int) env('STARSYSTEM_API_REQUESTS_WITHOUT_KEY', 120),
+        'requests_with_key' => (int) env('STARSYSTEM_API_REQUESTS_WITH_KEY', 300),
+        'cache_seconds' => (int) env('STARSYSTEM_API_CACHE_SECONDS', 60),
     ],
 
     /*

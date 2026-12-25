@@ -52,7 +52,22 @@ export function cellText(
         return EMPTY_CELL;
     }
 
-    return truncate(format(field, value, names, options));
+    return truncate(format(field, value, names, options, CELL_LINKS));
+}
+
+/**
+ * The same words without cutting them and with every link named, for places
+ * that compare two values. Empty when there is no value.
+ */
+export function valueText(
+    field: FieldSpecJson,
+    value: unknown,
+    names: CellNames = {},
+    options: CellOptions = {},
+): string {
+    return isEmpty(value)
+        ? ''
+        : format(field, value, names, options, Number.POSITIVE_INFINITY);
 }
 
 function format(
@@ -60,6 +75,7 @@ function format(
     value: unknown,
     names: CellNames,
     { locale, timeZone }: CellOptions,
+    mostLinks: number,
 ): string {
     switch (field.type) {
         case 'checkbox':
@@ -113,7 +129,7 @@ function format(
         case 'relation': {
             const ids = linkIds(value);
             const named = ids
-                .slice(0, CELL_LINKS)
+                .slice(0, mostLinks)
                 .map((id) => names.links?.[String(id)]?.label ?? `Entry ${id}`);
             const more = ids.length - named.length;
 
@@ -143,7 +159,7 @@ function linkIds(value: unknown): number[] {
     return [...new Set(found)];
 }
 
-function isEmpty(value: unknown): boolean {
+export function isEmpty(value: unknown): boolean {
     return (
         value === null ||
         value === undefined ||
@@ -166,11 +182,17 @@ const ENTITIES: Record<string, string> = {
  * still rendered as text, never as HTML.
  */
 function plainText(html: string): string {
+    return richTextLines(html).replace(/\s+/g, ' ').trim();
+}
+
+/** The same words, with each paragraph, heading and list item on its line. */
+export function richTextLines(html: string): string {
     return html
-        .replace(/<(br|\/p|\/li|\/h\d)\s*\/?>/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/<(br|\/p|\/li|\/h\d|\/blockquote)\s*\/?>/gi, '\n')
         .replace(/<[^>]*>/g, '')
         .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity])
-        .replace(/\s+/g, ' ')
+        .replace(/ *\n\s*/g, '\n')
         .trim();
 }
 

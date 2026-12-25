@@ -3,7 +3,10 @@
 namespace App\Api\Http;
 
 use App\Api\ApiCaller;
+use App\Api\ApiKeyRejected;
 use App\Api\ApiKeys;
+use App\Api\RateLimits;
+use App\Api\Refusal;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicModel;
 use Closure;
@@ -16,6 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
  * of another scheme such as a password on the web server, has no key. A key
  * that doesn't work is refused.
  *
+ * Each request is counted here too, a key under its own name and anybody else
+ * under the network address. A key that doesn't work counts as anybody.
+ *
  * Needs the site resolved first, since a key belongs to one site.
  */
 class IdentifyApiCaller
@@ -23,17 +29,38 @@ class IdentifyApiCaller
     public function __construct(
         private readonly ApiKeys $keys,
         private readonly PublicAccess $public,
+        private readonly RateLimits $limits,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         $token = $this->takeToken($request);
 
-        $request->attributes->set(ApiCaller::class, $token === null
-            ? ApiCaller::withoutKey($this->publicModelIds())
-            : ApiCaller::withKey($this->keys->authenticate($token, (string) $request->ip())));
+        try {
+            $key = $token === null ? null : $this->keys->authenticate($token, (string) $request->ip());
+        } catch (ApiKeyRejected $e) {
+            $this->count($request, null);
+
+            throw $e;
+        }
+
+        $this->count($request, $key?->id);
+        $request->attributes->set(ApiCaller::class, $key === null ? ApiCaller::withoutKey($this->publicModelIds()) : ApiCaller::withKey($key));
 
         return $next($request);
+    }
+
+    /**
+     * @throws Refusal when the caller asked too often this minute
+     */
+    private function count(Request $request, ?int $keyId): void
+    {
+        $allowance = $this->limits->take($keyId, (string) $request->ip());
+        $request->attributes->set(RateLimits::class, $allowance);
+
+        if (! $allowance['allowed']) {
+            throw Refusal::rateLimited($allowance['retry_after']);
+        }
     }
 
     /**

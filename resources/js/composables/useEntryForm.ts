@@ -1,14 +1,14 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { toast } from 'vue-sonner';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { formValue, initialValue } from '@/fields/values';
+import { sortErrors } from '@/lib/entryErrors';
 import type { ModelSchemaJson } from '@/types/schema';
 
 /**
  * The state behind the new and edit entry pages: the values keyed by
- * field key, the server's errors per field, and the submit. Leaving with
+ * field key, the server's errors per field and for the form, and the submit. Leaving with
  * unsaved changes asks first.
  *
  * `stored` is an existing entry's values as the server keeps them; without
@@ -34,6 +34,7 @@ export function useEntryForm(
         ),
     );
     const errors = ref<Record<string, string>>({});
+    const formError = ref<string | null>(null);
     const processing = ref(false);
 
     const initial = JSON.stringify(values.value);
@@ -45,6 +46,8 @@ export function useEntryForm(
 
     function submit(url: string, method: 'post' | 'put') {
         processing.value = true;
+        errors.value = {};
+        formError.value = null;
 
         router.visit(url, {
             method,
@@ -52,18 +55,14 @@ export function useEntryForm(
                 fields: values.value as Record<string, FormDataConvertible>,
             },
             preserveScroll: true,
+            // A refused save must not rebuild the page from the stored
+            // values, which would drop what was typed.
+            preserveState: 'errors',
             onError: (serverErrors) => {
-                const mapped: Record<string, string> = {};
+                const sorted = sortErrors(schema, serverErrors);
 
-                for (const [key, message] of Object.entries(serverErrors)) {
-                    if (key.startsWith('fields.')) {
-                        mapped[key.slice('fields.'.length)] = message;
-                    } else {
-                        toast.error(message);
-                    }
-                }
-
-                errors.value = mapped;
+                errors.value = sorted.fields;
+                formError.value = sorted.form;
             },
             onFinish: () => {
                 processing.value = false;
@@ -71,5 +70,15 @@ export function useEntryForm(
         });
     }
 
-    return { values, errors, processing, updateValue, submit };
+    // The schema the form was opened with: after a refusal the page's props
+    // are sent again, and a renamed field would drop out with its text.
+    return {
+        schema,
+        values,
+        errors,
+        formError,
+        processing,
+        updateValue,
+        submit,
+    };
 }
