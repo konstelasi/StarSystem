@@ -16,6 +16,7 @@ use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaException;
 use App\Schema\SchemaManager;
+use App\Sites\CurrentSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -52,7 +53,7 @@ class ModelBuilderController extends Controller
             'model' => fn () => ['id' => $model->id, 'schema_rev' => $model->schema_rev],
             'fieldTypes' => fn () => $this->fieldTypes->toArray(),
             // For the preview of a blocks field, which may not be saved yet.
-            'blockTypes' => fn () => app(BlockTypeRegistry::class)->toArray(),
+            'blockTypes' => fn () => app(BlockTypeRegistry::class)->forForm(app(CurrentSite::class)->get()),
             'schema' => fn () => $this->schema->export($model),
             'states' => fn () => $this->schema->states($model),
             'otherSlugs' => fn () => SchemaModel::query()->whereKeyNot($model->id)->pluck('slug'),

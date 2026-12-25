@@ -63,10 +63,16 @@ const labelOf = (block: Block) => typeOf(block.type)?.label ?? block.type;
 const offered = computed(() => {
     const allowed = stringListSetting(props.field, 'allowed');
 
-    return allowed.length === 0
-        ? types.value
-        : types.value.filter((type) => allowed.includes(type.key));
+    return types.value.filter(
+        (type) =>
+            type.offered !== false &&
+            (allowed.length === 0 || allowed.includes(type.key)),
+    );
 });
+
+/** A copy is a new block, which only a type that may be added can have. */
+const mayCopy = (block: Block) =>
+    offered.value.some((type) => type.key === block.type);
 
 const blocks = computed(() => readBlocks(props.modelValue));
 const most = computed(() => numberSetting(props.field, 'max') ?? 50);
@@ -546,7 +552,7 @@ const TOUCH = 'h-11 w-11 shrink-0 sm:h-8 sm:w-8';
                                             @close-auto-focus="closed"
                                         >
                                             <template
-                                                v-if="typeOf(entry.block.type)"
+                                                v-if="mayCopy(entry.block)"
                                             >
                                                 <DropdownMenuItem
                                                     :disabled="full"

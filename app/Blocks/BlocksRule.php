@@ -4,6 +4,7 @@ namespace App\Blocks;
 
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\OptionsSource;
+use App\Sites\CurrentSite;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\ValidatorAwareRule;
@@ -99,6 +100,12 @@ final class BlocksRule implements ValidationRule, ValidatorAwareRule
 
         if ($before === null && $allowed !== [] && ! in_array($type->key(), $allowed, true)) {
             $this->say($place, "Block {$number} ({$type->label()}) can't be used on this page.");
+
+            return;
+        }
+
+        if ($before === null && ! app(BlockTypeRegistry::class)->isOffered($block['type'], app(CurrentSite::class)->get())) {
+            $this->say($place, "Block {$number} ({$type->label()}) can't be used on this site.");
 
             return;
         }

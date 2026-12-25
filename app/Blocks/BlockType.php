@@ -2,13 +2,41 @@
 
 namespace App\Blocks;
 
+use App\Models\Site;
+
 /**
  * A kind of block, such as a hero. It describes its values and draws nothing
  * itself. The form and the checks read the description, and a theme has a
  * template for the key.
+ *
+ * A module adds one through BlockTypes, with a key that starts with its slug
+ * and a dot.
  */
-abstract class BlockType
+abstract class BlockType implements BringsBlocks
 {
+    final public function blocks(): iterable
+    {
+        return [$this];
+    }
+
+    /**
+     * Whether an editor of the site may add a block of this type. A block the
+     * site already holds stays as it is either way.
+     */
+    public function offered(Site $site): bool
+    {
+        return true;
+    }
+
+    /**
+     * The absolute path of the plain template a module ships, used when the
+     * site's theme has none of its own. Null for none.
+     */
+    public function template(): ?string
+    {
+        return null;
+    }
+
     abstract public function key(): string;
 
     abstract public function label(): string;

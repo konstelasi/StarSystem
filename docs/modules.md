@@ -175,7 +175,7 @@ Administrators see the page at once. Any other role needs **See the notes**, whi
 | Key           | What it holds                                                                                                      |
 | :------------ | :----------------------------------------------------------------------------------------------------------------- |
 | `manifest`    | The version of this format, `1` when you leave it out.                                                             |
-| `points`      | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard` and `view_slot`, each once. |
+| `points`      | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard`, `view_slot` and `block_type`, each once. |
 | `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`.                       |
 
 A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as one with `pages` does. A key StarSystem doesn't know is ignored, and the Modules page names it, so check there if something you wrote has no effect.
@@ -326,6 +326,65 @@ The class extends `App\Schema\FieldTypes\FieldType`. It answers `key()`, `label(
 | `text($value, $settings)` | The value as one line of plain text, for the list of entries and for themes. |
 
 The component receives `field`, `modelValue`, `error` and `disabled`, and emits `update:modelValue`. A new entry starts it at the field's `default` setting or `null`. A type that throws, or names no script or component, is left out, and the Modules page shows why.
+
+### Add a block type
+
+A block is one piece of a page, such as a large title with a picture, that an editor adds to a field of blocks. List `block_type` under `points`, and give each type a key that starts with your slug and a dot.
+
+```php
+use App\Blocks\BlockField;
+use App\Blocks\BlockType;
+
+class OpeningHoursBlock extends BlockType
+{
+    public function key(): string
+    {
+        return 'notes.opening_hours';
+    }
+
+    public function label(): string
+    {
+        return 'Opening hours';
+    }
+
+    public function description(): string
+    {
+        return 'The days and hours, one line each.';
+    }
+
+    public function icon(): string
+    {
+        return 'calendar';
+    }
+
+    public function fields(): array
+    {
+        return [
+            new BlockField('title', 'Heading', 'text'),
+            new BlockField('hours', 'Hours', 'textarea', required: true),
+        ];
+    }
+
+    public function template(): ?string
+    {
+        return dirname(__DIR__).'/views/opening_hours.blade.php';
+    }
+}
+
+// In your provider's boot():
+$this->app->make(BlockTypes::class)->add('notes.opening_hours', OpeningHoursBlock::class);
+```
+
+`BlockTypes` is `App\Blocks\BlockTypes`. The template is `views/opening_hours.blade.php` in your module, and it gets `$block`, as a theme's template does (see [Make a theme](themes.md)).
+
+```blade
+@if ($block->has('title'))
+    <h2>{{ $block->text('title') }}</h2>
+@endif
+<p class="multiline">{{ $block->text('hours') }}</p>
+```
+
+A value has one of the types `text`, `textarea`, `rich_text`, `url`, `number`, `select`, `checkbox` and `file`, with the settings a field of that type takes. A theme can draw the block its own way in `views/blocks/notes/opening_hours.blade.php`, since a dot in the key is a folder there. `offered(Site $site)` can answer false to keep the type off the list of blocks an editor of that site may add. A type that throws, or whose key doesn't start with your slug, is left out, and the Modules page shows why. Turning your module off keeps the blocks already made, which visitors no longer see until it is on again.
 
 ## Keep records of your own
 
