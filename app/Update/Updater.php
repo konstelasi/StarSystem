@@ -625,7 +625,7 @@ class Updater
      */
     private function cleanUp(bool $keepBackup = false): void
     {
-        foreach (['release.zip', 'release.zip.part', 'release.zip.chunk', 'staging', 'discard', ...($keepBackup ? [] : ['backup'])] as $entry) {
+        foreach (['release.zip', 'release.zip.part', 'release.zip.chunk', 'staging', ...($keepBackup ? [] : ['backup'])] as $entry) {
             Files::remove($this->work.'/'.$entry);
         }
     }
@@ -649,7 +649,7 @@ class Updater
 
     private function fileSwap(): FileSwap
     {
-        return new FileSwap($this->root, $this->stagedRoot(), $this->work.'/backup', $this->work.'/discard');
+        return new FileSwap($this->root, $this->stagedRoot(), $this->work.'/backup');
     }
 
     private function stagedRoot(): string

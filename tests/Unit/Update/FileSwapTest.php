@@ -19,8 +19,6 @@ class FileSwapTest extends TestCase
 
     private string $backup;
 
-    private string $discard;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -31,7 +29,6 @@ class FileSwapTest extends TestCase
         $this->root = "{$base}/root";
         $this->staging = "{$base}/staging";
         $this->backup = "{$base}/backup";
-        $this->discard = "{$base}/discard";
 
         mkdir($this->root, 0775, true);
         mkdir($this->staging, 0775, true);
@@ -72,7 +69,7 @@ class FileSwapTest extends TestCase
         $this->write($this->root, "{$folder}/Custom/file.txt", 'kept');
         $this->write($this->staging, "{$folder}/.gitkeep", '');
 
-        (new FileSwap($this->root, $this->staging, $this->backup, $this->discard))
+        (new FileSwap($this->root, $this->staging, $this->backup))
             ->apply(FileSwap::units($this->staging));
 
         $this->assertSame('kept', file_get_contents("{$this->root}/{$folder}/Custom/file.txt"));
@@ -85,7 +82,7 @@ class FileSwapTest extends TestCase
         $this->write($this->root, "{$folder}/Example/file.txt", 'old');
         $this->write($this->staging, "{$folder}/Example/file.txt", 'new');
 
-        $swap = new FileSwap($this->root, $this->staging, $this->backup, $this->discard);
+        $swap = new FileSwap($this->root, $this->staging, $this->backup);
         $units = FileSwap::units($this->staging);
 
         $swap->apply($units);
@@ -110,7 +107,7 @@ class FileSwapTest extends TestCase
         $this->write($this->root, 'app/App.php', 'old');
         $this->write($this->staging, 'app/App.php', 'new');
 
-        (new FileSwap($this->root, $this->staging, $this->backup, $this->discard))->apply(['app']);
+        (new FileSwap($this->root, $this->staging, $this->backup))->apply(['app']);
 
         $this->assertSame('new', file_get_contents("{$this->root}/app/App.php"));
         $this->assertSame('old', file_get_contents("{$this->backup}/app/App.php"));
@@ -121,7 +118,7 @@ class FileSwapTest extends TestCase
     {
         $this->write($this->staging, 'public/build/app.js', 'new');
 
-        (new FileSwap($this->root, $this->staging, $this->backup, $this->discard))->apply(['public/build']);
+        (new FileSwap($this->root, $this->staging, $this->backup))->apply(['public/build']);
 
         $this->assertSame('new', file_get_contents("{$this->root}/public/build/app.js"));
         $this->assertDirectoryDoesNotExist("{$this->backup}/public/build");
@@ -131,7 +128,7 @@ class FileSwapTest extends TestCase
     {
         $this->write($this->root, 'app/App.php', 'old');
 
-        $swap = new FileSwap($this->root, $this->staging, $this->backup, $this->discard);
+        $swap = new FileSwap($this->root, $this->staging, $this->backup);
 
         $this->assertSame(['public/build'], $swap->additions(['app', 'public/build']));
     }
@@ -140,7 +137,7 @@ class FileSwapTest extends TestCase
     {
         $this->write($this->root, 'public/uploads/photo.jpg', 'kept');
 
-        (new FileSwap($this->root, $this->staging, $this->backup, $this->discard))->apply(['public/uploads']);
+        (new FileSwap($this->root, $this->staging, $this->backup))->apply(['public/uploads']);
 
         $this->assertSame('kept', file_get_contents("{$this->root}/public/uploads/photo.jpg"));
     }
@@ -153,7 +150,7 @@ class FileSwapTest extends TestCase
 
         $this->expectException(UpdateException::class);
 
-        (new FileSwap($this->root, $this->staging, $this->backup, $this->discard))->apply(['app']);
+        (new FileSwap($this->root, $this->staging, $this->backup))->apply(['app']);
     }
 
     public function test_restore_puts_a_replaced_unit_back(): void
@@ -161,7 +158,7 @@ class FileSwapTest extends TestCase
         $this->write($this->root, 'app/App.php', 'old');
         $this->write($this->staging, 'app/App.php', 'new');
 
-        $swap = new FileSwap($this->root, $this->staging, $this->backup, $this->discard);
+        $swap = new FileSwap($this->root, $this->staging, $this->backup);
         $swap->apply(['app']);
         $swap->restore(['app']);
 
@@ -173,7 +170,7 @@ class FileSwapTest extends TestCase
     {
         $this->write($this->staging, 'public/build/app.js', 'new');
 
-        $swap = new FileSwap($this->root, $this->staging, $this->backup, $this->discard);
+        $swap = new FileSwap($this->root, $this->staging, $this->backup);
         $added = $swap->additions(['public/build']);
         $swap->apply(['public/build']);
         $swap->restore(['public/build'], $added);
@@ -189,7 +186,7 @@ class FileSwapTest extends TestCase
         $this->write($this->staging, 'app/App.php', 'new');
         $this->write($this->backup, 'app/App.php', 'old');
 
-        (new FileSwap($this->root, $this->staging, $this->backup, $this->discard))->restore(['app']);
+        (new FileSwap($this->root, $this->staging, $this->backup))->restore(['app']);
 
         $this->assertSame('old', file_get_contents("{$this->root}/app/App.php"));
     }
@@ -199,7 +196,7 @@ class FileSwapTest extends TestCase
         $this->write($this->root, 'app/App.php', 'old');
         $this->write($this->staging, 'app/App.php', 'new');
 
-        $swap = new FileSwap($this->root, $this->staging, $this->backup, $this->discard);
+        $swap = new FileSwap($this->root, $this->staging, $this->backup);
         $swap->apply(['app']);
         $swap->restore(['app']);
         $swap->restore(['app']);
@@ -211,13 +208,58 @@ class FileSwapTest extends TestCase
     {
         $this->write($this->staging, 'public/build/app.js', 'new');
 
-        $swap = new FileSwap($this->root, $this->staging, $this->backup, $this->discard);
+        $swap = new FileSwap($this->root, $this->staging, $this->backup);
         $added = $swap->additions(['public/build']);
         $swap->apply(['public/build']);
         $swap->restore(['public/build'], $added);
         $swap->restore(['public/build'], $added);
 
         $this->assertFileDoesNotExist("{$this->root}/public/build/app.js");
+    }
+
+    public function test_a_swap_that_was_undone_can_be_applied_again(): void
+    {
+        $this->write($this->root, 'app/App.php', 'old');
+        $this->write($this->staging, 'app/App.php', 'new');
+        $this->write($this->root, 'public/index.php', 'old');
+        $this->write($this->staging, 'public/index.php', 'new');
+        $this->write($this->staging, 'public/build/app.js', 'new');
+        $units = ['app', 'public/build', 'public/index.php'];
+
+        $swap = new FileSwap($this->root, $this->staging, $this->backup);
+        $added = $swap->additions($units);
+        $swap->apply($units);
+        $swap->restore($units, $added);
+        $swap->apply($units);
+
+        foreach (['app/App.php', 'public/index.php', 'public/build/app.js'] as $file) {
+            $this->assertSame('new', file_get_contents("{$this->root}/{$file}"));
+        }
+    }
+
+    public function test_a_file_is_replaced_without_a_moment_where_it_is_missing(): void
+    {
+        // What a kill just before the last rename leaves: the live file is
+        // still there, beside its backup and the new one.
+        $this->write($this->root, 'public/index.php', 'old');
+        $this->write($this->backup, 'public/index.php', 'old');
+        $this->write($this->staging, 'public/index.php', 'new');
+
+        (new FileSwap($this->root, $this->staging, $this->backup))->apply(['public/index.php']);
+
+        $this->assertSame('new', file_get_contents("{$this->root}/public/index.php"));
+        $this->assertSame('old', file_get_contents("{$this->backup}/public/index.php"));
+    }
+
+    public function test_restore_finishes_a_file_undo_that_was_cut(): void
+    {
+        $this->write($this->root, 'public/index.php', 'new');
+        $this->write($this->staging, 'public/index.php', 'new');
+        $this->write($this->backup, 'public/index.php', 'old');
+
+        (new FileSwap($this->root, $this->staging, $this->backup))->restore(['public/index.php']);
+
+        $this->assertSame('old', file_get_contents("{$this->root}/public/index.php"));
     }
 
     private function write(string $base, string $relative, string $content): void
