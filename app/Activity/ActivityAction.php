@@ -121,6 +121,8 @@ final class ActivityAction
 
     public const INSTALL_TICK_RENEWED = 'install.tick_renewed';
 
+    public const INSTALL_KEEPING_CHANGED = 'install.keeping_changed';
+
     /**
      * The install log's actions, with their labels. A site's Activity page
      * never lists them.
@@ -145,6 +147,7 @@ final class ActivityAction
             self::INSTALL_RESET_LINK => 'Made a password reset link for an account',
             self::INSTALL_TWO_FACTOR_REMOVED => 'Turned off two-factor sign-in for an account',
             self::INSTALL_TICK_RENEWED => 'Renewed the secret address for background work',
+            self::INSTALL_KEEPING_CHANGED => 'Changed how long records are kept',
         ];
     }
 

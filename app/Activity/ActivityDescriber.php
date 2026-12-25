@@ -33,6 +33,7 @@ final class ActivityDescriber
             ActivityAction::ROLE_DUPLICATED => self::copied($with),
             ActivityAction::TWO_FACTOR_REQUIREMENT_CHANGED => self::twoFactor($with),
             ActivityAction::SITE_UPDATED => self::site($with),
+            ActivityAction::INSTALL_KEEPING_CHANGED => self::keeping($with),
             ActivityAction::MODEL_CREATED,
             ActivityAction::MODEL_UPDATED => self::strings($with, 'changes'),
             ActivityAction::MODEL_MADE_PUBLIC,
@@ -49,6 +50,26 @@ final class ActivityDescriber
             ActivityAction::INSTALL_UPDATE_FAILED => self::versions($with),
             default => [],
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function keeping(array $with): array
+    {
+        $what = self::string($with, 'what');
+        $days = $with['days'] ?? null;
+
+        if ($what === null || ! is_int($days)) {
+            return [];
+        }
+
+        return [match ($days) {
+            0 => "{$what} kept for good",
+            1 => "{$what} kept for 1 day",
+            default => "{$what} kept for {$days} days",
+        }];
     }
 
     /**

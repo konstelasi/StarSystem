@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Activity\ActivityAction;
+use App\Activity\ActivityDescriber;
 use App\Activity\ActivityPruner;
 use App\Models\Activity;
 use App\Models\Role;
@@ -43,6 +44,9 @@ class KeepingTimeTest extends TestCase
 
         $this->actingAs($owner)->put(route('admin.activity.keeping'), ['days' => 10])->assertRedirect(route('admin.activity'));
         $this->actingAs($owner)->put(route('admin.health.trash'), ['days' => 7])->assertRedirect(route('admin.health'));
+
+        $logged = Activity::withoutGlobalScopes()->whereNull('tenant_id')->orderBy('id')->get();
+        $this->assertSame(['activity kept for 10 days', 'trash kept for 7 days'], $logged->flatMap(ActivityDescriber::details(...))->all());
 
         $this->assertSame(10, $keeping->activityDays());
         $this->assertSame(7, $keeping->entryTrashDays());
