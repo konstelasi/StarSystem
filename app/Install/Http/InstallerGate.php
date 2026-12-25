@@ -61,18 +61,6 @@ class InstallerGate
 
     private function plainPage(string $problem): Response
     {
-        $items = collect(explode("\n", $problem))->map(fn (string $line) => '<li>'.e($line).'</li>')->implode('');
-
-        return response(<<<HTML
-            <!DOCTYPE html>
-            <html lang="en">
-            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Install StarSystem</title></head>
-            <body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5">
-            <h1 style="font-size: 1.25rem">StarSystem can't start the installer yet</h1>
-            <ul>{$items}</ul>
-            <p>Fix the above, then reload this page.</p>
-            </body>
-            </html>
-            HTML, 503);
+        return PlainPage::answer('StarSystem can\'t start the installer yet', explode("\n", $problem), 'Fix the above, then reload this page.');
     }
 }

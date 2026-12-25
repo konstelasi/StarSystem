@@ -1,0 +1,22 @@
+How to install StarSystem
+
+What your host needs
+- PHP 8.3 or newer, with the extensions pdo_mysql, mbstring, openssl, fileinfo, zip, tokenizer, ctype and json.
+- MySQL 8.0.13 or newer, or MariaDB 10.11 or newer.
+- Apache or LiteSpeed with .htaccess files, which most shared hosts have.
+
+1. Upload the zip and unpack it.
+The zip holds one folder called "starsystem". Do one of these two things.
+- Move everything inside that folder up into the folder your domain opens, often called public_html. Turn on "Show hidden files" first, so that .htaccess moves too.
+- Or point the domain at the folder "starsystem/public" in your hosting panel.
+StarSystem can't run at an address such as yourdomain.com/starsystem.
+
+2. In your hosting panel, make an empty MySQL database and a user that may use it. Note the database name, the user name and the password.
+
+3. Open your domain in a browser. The installer checks the host, asks for the database and then makes your account.
+
+4. The last page shows a line for your host's "Cron Jobs" page. Copy it there and have it run every minute. It looks like this, with the real path filled in.
+   * * * * * php /path/to/artisan schedule:run >> /dev/null 2>&1
+If your host has no cron, the same page shows a secret address that a free cron service can visit instead.
+
+Keep the .env file private. It holds your database password and the key that protects saved secrets.

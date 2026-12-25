@@ -4,6 +4,7 @@ namespace Tests\Feature\Install;
 
 use App\Install\DatabaseProbe;
 use App\Install\EnvironmentFile;
+use App\Install\Http\RedirectToInstaller;
 use App\Install\Installation;
 use App\Install\Installer;
 use App\Models\Site;
@@ -104,6 +105,42 @@ class InstallFlowTest extends TestCase
         $this->get('/')->assertRedirect('/install');
         $this->get('/dashboard')->assertRedirect('/install');
         $this->get('/_system/tick')->assertRedirect('/install');
+    }
+
+    public function test_an_upload_left_in_its_folder_says_how_to_move_it(): void
+    {
+        foreach (['/', '/install'] as $address) {
+            $this->withServerVariables(['SCRIPT_NAME' => '/starsystem/public/index.php'])
+                ->get($address)
+                ->assertStatus(503)
+                ->assertSee('one folder too deep')
+                ->assertSee('starsystem/public');
+        }
+
+        $this->withServerVariables(['SCRIPT_NAME' => '/a<b/index.php'])
+            ->get('/')
+            ->assertStatus(503)
+            ->assertSee('a&lt;b', false)
+            ->assertDontSee('a<b', false);
+
+        $this->withServerVariables(['SCRIPT_NAME' => '/~name/index.php'])
+            ->get('/')
+            ->assertSee('preview address');
+    }
+
+    public function test_a_hidden_file_left_behind_is_named(): void
+    {
+        $this->app->when(RedirectToInstaller::class)->needs('$root')->give($this->dir);
+
+        $this->withServerVariables(['SCRIPT_NAME' => '/index.php'])
+            ->get('/')
+            ->assertStatus(503)
+            ->assertSee('.htaccess');
+
+        // With public/ as the document root the root file isn't needed.
+        $this->withServerVariables(['SCRIPT_NAME' => '/public/index.php'])
+            ->get('/install')
+            ->assertOk();
     }
 
     public function test_the_requirements_page_renders_without_a_session()
