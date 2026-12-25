@@ -113,7 +113,11 @@ class WriteEntriesTest extends TestCase
         $this->assertSame(['Hello', 'World'], [$entries->get($this->posts, $id)?->fields['title'], $entries->get($this->posts, $id)?->fields['text']]);
         $this->assertCount(1, $entries->page($this->posts)->rows);
 
+        $this->api('POST', "entries/posts/{$id}/trash", key: $key)->assertOk();
+        $this->assertRefused($this->api('POST', "entries/posts/{$id}/restore", key: $key), 503, 'temporarily_unavailable');
+
         $this->assertSame(SaveResult::DONE, app(SchemaManager::class)->retry($batch)->status);
+        $this->api('POST', "entries/posts/{$id}/restore", key: $key)->assertOk()->assertJsonPath('data.fields.text', 'World');
 
         $this->api('PATCH', "entries/posts/{$id}", ['fields' => ['title' => 'Changed']], $key)->assertOk()->assertJsonPath('data.fields.text', 'World');
     }

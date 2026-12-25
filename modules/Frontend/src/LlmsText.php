@@ -37,7 +37,7 @@ final class LlmsText
         $public = collect($this->access->models())->keyBy(fn (PublicModel $model) => $model->modelId);
         $description = Markdown::text($this->settings->description());
 
-        $parts = ['# '.Markdown::text($this->site->get()->name), $description === '' ? '' : '> '.$description];
+        $parts = ['# '.Markdown::text($this->site->get()->name), $description === '' ? '' : '> '.$description, $this->contact()];
 
         foreach ($routes as $route) {
             $model = $models->get($route->modelId);
@@ -51,6 +51,32 @@ final class LlmsText
         }
 
         return implode("\n\n", array_filter($parts, fn (string $part) => $part !== ''))."\n";
+    }
+
+    /**
+     * The business details as a list, or "" when the owner gave none.
+     */
+    private function contact(): string
+    {
+        $business = $this->settings->business();
+        $lines = [];
+
+        foreach ([
+            'Address' => str_replace("\n", ', ', $business->address),
+            'Phone' => $business->phone,
+            'Email' => $business->email,
+            'Opening hours' => str_replace("\n", ', ', $business->hours),
+        ] as $label => $value) {
+            if ($value !== '') {
+                $lines[] = '- '.$label.': '.Markdown::inline($value);
+            }
+        }
+
+        foreach ($business->forTheme()['links'] as $link) {
+            $lines[] = '- '.Markdown::link(Markdown::inline($link['label']), $link['url']);
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

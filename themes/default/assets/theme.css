@@ -89,6 +89,13 @@ main,
     text-decoration: none;
 }
 
+.site-logo {
+    width: auto;
+    height: 2.5rem;
+    margin: 0;
+    object-fit: contain;
+}
+
 .site-header ul {
     display: flex;
     flex-wrap: wrap;
@@ -249,4 +256,26 @@ td {
     border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 0.9rem;
+}
+
+.contact {
+    font-style: normal;
+}
+
+.contact p {
+    margin-bottom: 0.5rem;
+}
+
+.contact-label {
+    margin-right: 0.4em;
+    font-weight: 600;
+}
+
+.contact ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }

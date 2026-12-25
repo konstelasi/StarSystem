@@ -155,18 +155,28 @@ class EntryPresenter
         $files = [];
 
         foreach (File::query()->whereIn('uuid', array_unique($uuids))->get() as $file) {
-            $files[strtolower($file->uuid)] = new PresentedFile(
-                $file->url(),
-                $file->original_name,
-                $file->mime,
-                (string) $file->alt,
-                $this->sizes->srcset($file),
-                $file->width,
-                $file->height,
-            );
+            $files[strtolower($file->uuid)] = $this->presentFile($file);
         }
 
         return $files;
+    }
+
+    /**
+     * A file of the current site as a theme sees it.
+     *
+     * @param  string|null  $alt  In place of the file's own alternative text.
+     */
+    public function presentFile(File $file, ?string $alt = null): PresentedFile
+    {
+        return new PresentedFile(
+            $file->url(),
+            $file->original_name,
+            $file->mime,
+            $alt ?? (string) $file->alt,
+            $this->sizes->srcset($file),
+            $file->width,
+            $file->height,
+        );
     }
 
     /**

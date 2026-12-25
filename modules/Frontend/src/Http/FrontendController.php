@@ -18,6 +18,7 @@ use Modules\Frontend\MarkdownPage;
 use Modules\Frontend\Menu;
 use Modules\Frontend\PageHead;
 use Modules\Frontend\PresentedEntry;
+use Modules\Frontend\SiteLogo;
 use Modules\Frontend\Theme;
 use Modules\Frontend\ThemeManager;
 use StarDust\Read\Entry;
@@ -43,6 +44,7 @@ class FrontendController extends Controller
         private readonly FrontendSettings $settings,
         private readonly AddressConflicts $conflicts,
         private readonly CurrentSite $site,
+        private readonly SiteLogo $logo,
     ) {}
 
     public function home(Request $request): Response
@@ -97,9 +99,16 @@ class FrontendController extends Controller
         // The template is rendered from its file. The layout and the partials
         // it includes are found through the "theme" namespace above.
         $html = view()->file($file, [
-            'site' => ['name' => $site->name, 'locale' => $this->locale($site), 'url' => url('/')],
+            'site' => [
+                'name' => $site->name,
+                'locale' => $this->locale($site),
+                'url' => url('/'),
+                'logo' => $this->logo->file($site->name),
+                'color' => $this->settings->color(),
+            ],
             'theme' => $theme,
             'menu' => $this->menu->items($match, $this->locale($site)),
+            'business' => $this->settings->business()->forTheme(),
             ...$data,
         ])->render();
 

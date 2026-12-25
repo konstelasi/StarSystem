@@ -4,6 +4,7 @@
  * ones in the browser. Keep the exports in step with names.ts.
  */
 export { Head, useForm } from '@inertiajs/vue3';
+export { default as FilePicker } from '@/components/files/FilePicker.vue';
 export { default as InputError } from '@/components/InputError.vue';
 export { default as PageBody } from '@/components/PageBody.vue';
 export { default as PageHeader } from '@/components/PageHeader.vue';
