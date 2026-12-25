@@ -255,11 +255,11 @@ final class StarterSite
         }
 
         $this->settings->save([
-            (new FrontendRoute($pages->id, '', $this->field($pages, 'address'), $this->field($pages, 'title'), false, 'home', 'Pages', menuField: $this->field($pages, 'in_menu')))->toArray(),
-            (new FrontendRoute($news->id, 'news', $this->field($news, 'address'), $this->field($news, 'title'), true, null, 'News'))->toArray(),
+            (new FrontendRoute($pages->id, '', $this->field($pages, 'address'), $this->field($pages, 'title'), false, 'home', $this->word('Pages'), menuField: $this->field($pages, 'in_menu')))->toArray(),
+            (new FrontendRoute($news->id, $this->address('News'), $this->field($news, 'address'), $this->field($news, 'title'), true, null, $this->word('News'), $news->fields->firstWhere('key', 'summary')?->id, $news->fields->firstWhere('key', 'picture')?->id))->toArray(),
             // The Contact page, once published, has the form. Messages are only listed
             // in the admin until someone says where to email them.
-        ], ['contact' => [...$this->settings->contact(), 'page' => 'contact']]);
+        ], ['contact' => [...$this->settings->contact(), 'page' => $this->address('Contact')]]);
     }
 
     /**
@@ -268,20 +268,22 @@ final class StarterSite
      */
     private function write(SchemaModel $pages, User $user): void
     {
-        $name = e($this->site->get()->name);
-
         foreach ([
-            'home' => ['title' => 'Welcome', 'body' => "<p>Welcome to {$name}.</p>", 'published' => true, 'in_menu' => false],
-            'about' => ['title' => 'About', 'body' => '<p>Say who you are and what you do.</p>', 'published' => false, 'in_menu' => true],
-            'contact' => ['title' => 'Contact', 'body' => '<p>Say how people can reach you.</p>', 'published' => false, 'in_menu' => true],
-        ] as $address => $row) {
+            'home' => ['address' => 'home', 'title' => 'Welcome', 'body' => 'Welcome to :name.', 'published' => true, 'in_menu' => false],
+            'about' => ['address' => $this->address('About'), 'title' => 'About', 'body' => 'Say who you are and what you do.', 'published' => false, 'in_menu' => true],
+            'contact' => ['address' => $this->address('Contact'), 'title' => 'Contact', 'body' => 'Say how people can reach you.', 'published' => false, 'in_menu' => true],
+        ] as $name => $row) {
             $stored = $this->stored();
 
-            if (isset($stored['entries'][$address])) {
+            if (isset($stored['entries'][$name])) {
                 continue;
             }
 
-            $row = ['address' => $address, ...$row];
+            $row = [
+                ...$row,
+                'title' => $this->word($row['title']),
+                'body' => '<p>'.e($this->word($row['body'], ['name' => $this->site->get()->name])).'</p>',
+            ];
             Validator::make($row, $this->entries->rulesFor($pages))->validate();
             $fields = $this->entries->normalizeFields($pages, $row);
 
@@ -295,8 +297,27 @@ final class StarterSite
                 return $this->entries->create($pages, $fields, $user->id);
             });
 
-            $this->store([...$stored, 'entries' => [...($stored['entries'] ?? []), $address => $id]]);
+            $this->store([...$stored, 'entries' => [...($stored['entries'] ?? []), $name => $id]]);
         }
+    }
+
+    /**
+     * What visitors read is written in the site's language, where the module
+     * has it. The models and their fields are named in English, as the admin is.
+     *
+     * @param  array<string, string>  $replace
+     */
+    private function word(string $text, array $replace = []): string
+    {
+        return (string) __($text, $replace, $this->site->get()->locale ?: config()->string('app.locale'));
+    }
+
+    /**
+     * The part of an address that a page's title gives.
+     */
+    private function address(string $title): string
+    {
+        return Str::slug($this->word($title));
     }
 
     private function pages(): ModelSchema
