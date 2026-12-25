@@ -25,11 +25,12 @@ class WebhooksServiceProvider extends ServiceProvider
         // Late, after whatever a module's listener changes about the entry.
         EntryWritten::listen(fn (EntryWritten $event) => $this->app->make(ChangeLog::class)->note($event), 100);
 
-        // A queue worker runs for long, so it can't wait for its own end. A
-        // job run at once belongs to the request, which ends by itself.
+        // A queue worker runs for long, so what a job changed is stored when
+        // the job ends and goes out with the next send. A job run at once
+        // belongs to the request, which ends by itself.
         Event::listen(JobProcessed::class, function (JobProcessed $event) {
             if ($event->connectionName !== 'sync') {
-                $this->app->make(ChangeLog::class)->tell();
+                rescue(fn () => $this->app->make(ChangeLog::class)->flush());
             }
         });
 

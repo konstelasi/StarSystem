@@ -163,7 +163,7 @@ class ChangeLog
     /**
      * Never lets a webhook fail what was saved.
      */
-    public function tell(): void
+    private function tell(): void
     {
         if ($this->changes === []) {
             $this->listening = [];

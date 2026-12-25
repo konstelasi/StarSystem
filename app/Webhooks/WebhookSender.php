@@ -123,7 +123,7 @@ class WebhookSender
             // Read again under the lock, since changes may just have joined it.
             $call = $webhook === null ? null : WebhookCall::query()->idle()->where('next_at', '<=', now())->lockForUpdate()->find($id);
 
-            if ($call === null || $webhook === null) {
+            if ($call === null) {
                 return null;
             }
 
