@@ -2,6 +2,7 @@
 
 namespace Modules\Frontend;
 
+use App\Schema\FieldTypes\Core\UrlType;
 use App\Sites\CurrentSite;
 
 /**
@@ -138,12 +139,13 @@ final class MarkdownPage
     }
 
     /**
-     * Only a web address becomes a link, as in the theme.
+     * Only a web address or a path on this site becomes a link, as in the
+     * theme. A path is written as a full address.
      */
     private function link(string $url): string
     {
         $text = Markdown::inline(PlainText::oneLine($url));
 
-        return preg_match('~^https?://~i', $url) === 1 ? Markdown::link($text, $url) : $text;
+        return UrlType::isLink($url) ? Markdown::link($text, $this->address->of($url)) : $text;
     }
 }

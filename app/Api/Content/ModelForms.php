@@ -113,7 +113,7 @@ final class ModelForms
             ],
             'hidden' => ['max_length' => TextType::MAX_LENGTH],
             'email' => ['max_length' => 254],
-            'url' => ['max_length' => 2048],
+            'url' => ['max_length' => 2048, 'own_site' => (bool) ($settings['own_site'] ?? false)],
             'number' => [
                 'whole' => (bool) ($settings['whole'] ?? false),
                 'min' => self::number($settings['min'] ?? null),

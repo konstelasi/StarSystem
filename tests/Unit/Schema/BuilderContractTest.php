@@ -58,7 +58,7 @@ class BuilderContractTest extends TestCase
         $expected = [
             'text' => ['placeholder' => 'text', 'default' => 'text', 'max_length' => 'number', 'fill_from' => 'field'],
             'email' => ['placeholder' => 'text', 'default' => 'text'],
-            'url' => ['placeholder' => 'text', 'default' => 'text'],
+            'url' => ['placeholder' => 'text', 'default' => 'text', 'own_site' => 'boolean'],
             'color' => ['default' => 'text'],
             'hidden' => ['default' => 'text'],
             'radio' => ['options' => 'options_source'],
