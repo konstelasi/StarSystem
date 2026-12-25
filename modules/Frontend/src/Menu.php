@@ -14,6 +14,7 @@ use StarDust\Read\SortSpec;
 /**
  * The links a theme gets as $menu: the home page, then the pages at the root
  * address that have the menu box ticked, then each model that has a list.
+ * The Website page can put everything after Home in another order.
  */
 final class Menu
 {
@@ -25,6 +26,7 @@ final class Menu
         private readonly PublicEntries $public,
         private readonly FrontendRouter $router,
         private readonly EntryPresenter $presenter,
+        private readonly FrontendSettings $settings,
     ) {}
 
     /**
@@ -32,17 +34,34 @@ final class Menu
      */
     public function items(FrontendMatch $match, string $locale): array
     {
-        $items = [['label' => (string) __('Home', [], $locale), 'url' => url('/'), 'current' => $match->kind === FrontendMatch::HOME]];
+        $home = ['label' => (string) __('Home', [], $locale), 'url' => url('/'), 'current' => $match->kind === FrontendMatch::HOME];
+
+        return [$home, ...array_map(
+            fn (array $line) => ['label' => $line['label'], 'url' => $line['url'], 'current' => $line['current']],
+            $this->lines($match),
+        )];
+    }
+
+    /**
+     * Every line after Home, in the chosen order, each with a key that names
+     * the page or the list it leads to.
+     *
+     * @return list<array{key: string, label: string, url: string, current: bool}>
+     */
+    public function lines(FrontendMatch $match): array
+    {
+        $lines = [];
 
         foreach ($match->routes as $route) {
             if ($route->isRoot() && $route->menuField !== null) {
-                array_push($items, ...$this->pages($match, $route, $route->menuField));
+                array_push($lines, ...$this->pages($match, $route, $route->menuField));
             }
         }
 
         foreach ($match->routes as $route) {
             if ($route->list && ! $route->isRoot()) {
-                $items[] = [
+                $lines[] = [
+                    'key' => "list:{$route->modelId}",
                     'label' => $route->label,
                     'url' => url($route->path),
                     'current' => $match->kind === FrontendMatch::LIST && $match->route?->path === $route->path,
@@ -50,14 +69,19 @@ final class Menu
             }
         }
 
-        return $items;
+        $places = array_flip($this->settings->menu());
+
+        // The sort is stable, so lines with no chosen place stay as they were, after the others.
+        usort($lines, fn (array $a, array $b) => ($places[$a['key']] ?? PHP_INT_MAX) <=> ($places[$b['key']] ?? PHP_INT_MAX));
+
+        return $lines;
     }
 
     /**
      * The public pages with the box ticked, oldest first, so a new one joins
      * at the end. The home page is left out, since Home already leads there.
      *
-     * @return list<array{label: string, url: string, current: bool}>
+     * @return list<array{key: string, label: string, url: string, current: bool}>
      */
     private function pages(FrontendMatch $match, FrontendRoute $route, string $menuField): array
     {
@@ -92,6 +116,7 @@ final class Menu
 
             $entry = $this->presenter->outline($row, $model, $route);
             $items[] = [
+                'key' => "page:{$row->id}",
                 'label' => $entry->title,
                 'url' => $entry->url,
                 'current' => $match->kind === FrontendMatch::ENTRY && $match->entry?->id === $row->id && $match->route?->modelId === $route->modelId,

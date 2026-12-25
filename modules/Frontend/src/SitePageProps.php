@@ -22,8 +22,8 @@ use StarDust\Exception\FieldNotFilterableException;
 use StarDust\Exception\FieldNotIndexedException;
 
 /**
- * What the Website page shows: the themes, and the address table with what each
- * row can be made of.
+ * What the Website page shows: the themes, the address table with what each
+ * row can be made of, and the menu as visitors get it.
  */
 final class SitePageProps implements ModulePageProps
 {
@@ -43,6 +43,7 @@ final class SitePageProps implements ModulePageProps
         private readonly EntryManager $entries,
         private readonly PublicEntries $publicEntries,
         private readonly SiteAccess $access,
+        private readonly Menu $menu,
     ) {}
 
     public function props(Request $request): array
@@ -81,6 +82,7 @@ final class SitePageProps implements ModulePageProps
             // would drop them.
             'routes' => array_map(fn (FrontendRoute $route) => $route->toArray(), $this->settings->rows()),
             'pages' => $this->pages($request->user()),
+            'menu' => $this->menu(),
             'oldAddresses' => $this->oldAddresses->list(),
             'models' => $this->models(),
             'editable' => $request->user()?->can('frontend.update') ?? false,
@@ -90,6 +92,18 @@ final class SitePageProps implements ModulePageProps
                 ? route('admin.public-access.index', absolute: false)
                 : null,
         ];
+    }
+
+    /**
+     * The lines of the menu after Home, in the order visitors get them.
+     *
+     * @return list<array{key: string, label: string}>
+     */
+    private function menu(): array
+    {
+        $match = FrontendMatch::none()->withRoutes($this->settings->routes());
+
+        return array_map(fn (array $line) => ['key' => $line['key'], 'label' => $line['label']], $this->menu->lines($match));
     }
 
     /**

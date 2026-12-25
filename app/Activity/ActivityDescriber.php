@@ -143,6 +143,7 @@ final class ActivityDescriber
             ...(array_key_exists('business', $with) ? ['business details changed'] : []),
             ...(array_key_exists('contact', $with) ? ['contact form changed'] : []),
             ...(array_key_exists('old_addresses', $with) ? ['old addresses changed'] : []),
+            ...(array_key_exists('menu', $with) ? ['order of the menu changed'] : []),
             ...(array_key_exists('addresses', $with) ? [$addresses === [] ? 'no models published' : 'addresses set to '.implode(', ', $addresses)] : []),
         ];
     }

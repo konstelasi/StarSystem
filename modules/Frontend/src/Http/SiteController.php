@@ -22,7 +22,7 @@ use Modules\Frontend\ThemeManager;
 
 /**
  * Saves the Website page: the theme, the logo and color, what the site says about itself and the
- * business behind it, the contact form, the address table and the old addresses. Which models are public is
+ * business behind it, the contact form, the address table, the order of the menu and the old addresses. Which models are public is
  * chosen under Public access.
  */
 class SiteController extends Controller
@@ -56,10 +56,14 @@ class SiteController extends Controller
             'color' => ['nullable', 'string', 'regex:'.BrandColor::PATTERN],
             'routes' => ['present', 'array', 'max:50'],
             'routes.*' => ['array'],
+            'menu' => ['sometimes', 'array', 'max:60'],
+            'menu.*' => ['string', 'regex:'.FrontendSettings::MENU_KEY_PATTERN],
             'old_addresses' => ['sometimes', 'nullable', 'string', 'max:200000'],
         ], messages: [
             'contact.page.regex' => "Write the page's address in lowercase letters, digits and single hyphens.",
             'color.regex' => 'Write the color as # and six digits or letters from a to f, such as #0b5c6b.',
+            'menu.*.string' => 'The order of the menu names a line that can\'t be read. Reload the page and try again.',
+            'menu.*.regex' => 'The order of the menu names a line that can\'t be read. Reload the page and try again.',
         ], attributes: [
             'business.address' => 'address',
             'business.phone' => 'phone',
@@ -68,6 +72,7 @@ class SiteController extends Controller
             'business.links' => 'links',
             'contact.email' => 'email',
             'contact.note' => 'sentence',
+            'menu' => 'order of the menu',
             'old_addresses' => 'old addresses',
         ]);
 
@@ -135,9 +140,10 @@ class SiteController extends Controller
             ...($request->exists('contact') ? ['contact' => $contact] : []),
             ...($request->exists('logo') ? ['logo' => $logo === '' ? null : $logo] : []),
             ...($request->exists('color') ? ['color' => BrandColor::from($request->input('color'))?->hex] : []),
+            ...($request->exists('menu') ? ['menu' => array_values(array_unique($request->array('menu')))] : []),
         ];
 
-        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found(), 'business' => $this->settings->business()->toArray(), 'contact' => $this->settings->contact(), 'look' => $this->look()];
+        $before = ['theme' => $site->theme, 'addresses' => $this->addresses(), 'found' => $this->found(), 'business' => $this->settings->business()->toArray(), 'contact' => $this->settings->contact(), 'look' => $this->look(), 'menu' => $this->settings->menu()];
 
         $site->update(['theme' => $theme === '' ? null : $theme]);
         $this->settings->save($rows, $choices);
@@ -157,6 +163,7 @@ class SiteController extends Controller
             // The details themselves stay out of the log.
             ...($before['business'] === $this->settings->business()->toArray() ? [] : ['business' => true]),
             ...($before['contact'] === $this->settings->contact() ? [] : ['contact' => true]),
+            ...($before['menu'] === $this->settings->menu() ? [] : ['menu' => true]),
             ...($before['addresses'] === $after ? [] : ['addresses' => array_map(fn (array $route) => '/'.$route['path'], $after)]),
             ...($linesBefore === $this->oldAddresses->list() ? [] : ['old_addresses' => true]),
         ];
