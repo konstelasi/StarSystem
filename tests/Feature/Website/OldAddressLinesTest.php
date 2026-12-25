@@ -2,8 +2,15 @@
 
 namespace Tests\Feature\Website;
 
+use App\Access\SiteAccess;
+use App\Activity\ActivityAction;
+use App\Models\Activity;
+use App\Models\Role;
 use App\Models\Site;
+use App\Models\SiteUser;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Frontend\OldAddresses;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\WithWebsiteModule;
@@ -127,5 +134,29 @@ class OldAddressLinesTest extends TestCase
 
         $this->asSite(Site::query()->findOrFail(config()->integer('starsystem.default_site')));
         $this->assertSame("/a https://new.test/b\n/b https://new.test/a", $this->addresses->list());
+    }
+
+    public function test_the_site_page_saves_the_list_and_names_a_wrong_line()
+    {
+        $admin = User::factory()->create();
+        SiteUser::query()->where('user_id', $admin->id)->update(['role_id' => Role::builtIn(Role::ADMINISTRATOR)->id]);
+        app(SiteAccess::class)->forget();
+        $this->actingAs($admin);
+        $save = fn (array $data) => $this->put(route('frontend.site.update'), ['theme' => '', 'routes' => [], ...$data]);
+
+        $save(['old_addresses' => "/a /b\n/b /c"])->assertSessionHasErrors(['old_addresses' => 'Line 1: /b is an old address too, so visitors would be sent around in a circle.']);
+        $this->assertSame('', $this->addresses->list());
+
+        $save(['old_addresses' => "/old-shop /shop\n"])->assertSessionHasNoErrors();
+        $this->assertSame(['old_addresses' => true], Activity::query()->where('action', ActivityAction::SITE_UPDATED)->sole()->properties);
+        $this->get('/admin/pages/frontend/site')->assertInertia(fn (Assert $page) => $page->where('props.oldAddresses', '/old-shop /shop'));
+
+        // A save without the list keeps it, and changes nothing to log.
+        $save([])->assertSessionHasNoErrors();
+        $this->assertSame('/old-shop /shop', $this->addresses->list());
+        $this->assertSame(1, Activity::query()->where('action', ActivityAction::SITE_UPDATED)->count());
+
+        $save(['old_addresses' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('', $this->addresses->list());
     }
 }
