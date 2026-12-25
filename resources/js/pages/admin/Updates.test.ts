@@ -182,3 +182,19 @@ test('the version on offer is the one sent, also after checking again', async ()
     );
     expect(root.textContent).toContain('No version was named.');
 });
+
+test('a retry that cannot reach the server says so', async () => {
+    server.step.mockRejectedValue(new Error('No answer.'));
+    const props = open();
+    props.state = { ...running, status: 'stalled', mode: 'rollback' };
+    await nextTick();
+    expect(root.textContent).not.toContain('The server stopped answering');
+
+    [...root.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === 'Try again')!
+        .click();
+    await settle();
+
+    expect(root.textContent).toContain('The server stopped answering');
+    expect(root.textContent).toContain('Nothing is lost. Trying again');
+});

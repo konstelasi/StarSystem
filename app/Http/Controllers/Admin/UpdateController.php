@@ -74,7 +74,7 @@ class UpdateController extends Controller
     {
         $request->validate(
             ['version' => ['required', 'string'], 'exported' => ['accepted']],
-            ['exported.accepted' => 'Tick the box to say you exported the database before updating.'],
+            ['exported.accepted' => 'Tick the box to say you have a copy of the database before updating.'],
         );
 
         $release = $this->feed->latest()['release'];

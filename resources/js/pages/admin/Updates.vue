@@ -197,7 +197,15 @@ const drive = async () => {
 
 const tryAgain = async () => {
     if (state.value?.status === 'stalled') {
-        state.value = ((await http.post(retry.url())) as StepResponse).state;
+        try {
+            state.value = (
+                (await http.post(retry.url())) as StepResponse
+            ).state;
+        } catch {
+            lostContact.value = true;
+
+            return;
+        }
     }
 
     drive();
@@ -434,7 +442,7 @@ const updateError = computed(
                     <AlertTriangle />
                     <AlertTitle>The server stopped answering</AlertTitle>
                     <AlertDescription>
-                        Nothing is lost: trying again carries on from the last
+                        Nothing is lost. Trying again carries on from the last
                         step that finished.
                     </AlertDescription>
                 </Alert>
@@ -557,7 +565,7 @@ const updateError = computed(
                                 v-model="startForm.exported"
                                 data-test="database-exported"
                             />
-                            I exported the database
+                            I have a copy of the database
                         </Label>
                         <InputError :message="startForm.errors.exported" />
                     </div>
