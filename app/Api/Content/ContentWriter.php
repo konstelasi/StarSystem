@@ -134,7 +134,12 @@ final class ContentWriter
                 throw $this->conflict($view, $model, $entry);
             }
 
-            $this->saved(fn () => $this->entries->trash($model, $entry, $by->id));
+            // Compared again under the entry's lock, where no save can slip in.
+            try {
+                $this->saved(fn () => $this->entries->trash($model, $entry, $by->id, $version));
+            } catch (EntryChangedException $e) {
+                throw $this->conflict($view, $model, $e->entry);
+            }
         }
 
         return $this->answer($view, $model, $id);

@@ -268,6 +268,18 @@ class WriteEntriesTest extends TestCase
         $this->assertTrue($entries->isTrashed($this->entry($this->posts, $draft)));
     }
 
+    public function test_a_save_between_the_read_and_the_trash_stops_the_trash()
+    {
+        $this->openBakery();
+        $entries = app(EntryManager::class);
+        $post = $this->add($this->posts, ['title' => 'Read']);
+        $read = $this->entry($this->posts, $post);
+        $entries->update($this->posts, $post, ['title' => 'Saved since']);
+
+        $this->assertThrows(fn () => $entries->trash($this->posts, $read, basedOn: $entries->version($read)), EntryChangedException::class);
+        $this->assertFalse($entries->isTrashed($this->entry($this->posts, $post)));
+    }
+
     private function account(string $role): User
     {
         $user = User::factory()->create();
