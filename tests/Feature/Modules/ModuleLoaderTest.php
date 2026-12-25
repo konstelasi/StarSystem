@@ -2,21 +2,26 @@
 
 namespace Tests\Feature\Modules;
 
+use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
-use App\Hooks\Hook;
+use App\Entries\EntryWritten;
+use App\Hooks\HookRegistry;
 use App\Models\Module;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Modules\InvalidManifest;
 use App\Modules\Manifest;
 use App\Modules\ModuleException;
 use App\Modules\ModuleManager;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\FieldTypes\FieldTypes;
+use App\Schema\SchemaGuards;
+use App\Slots\DashboardSlot;
+use App\Slots\SlotRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
-use Modules\Example\Activity;
 use Modules\Example\Support\Greeting;
 use ReflectionClass;
 use Tests\Concerns\CrossSite;
@@ -94,30 +99,29 @@ class ModuleLoaderTest extends TestCase
         $this->assertSame(0, Module::count());
     }
 
-    public function test_enabled_modules_register_their_hooks_at_boot()
+    public function test_enabled_modules_attach_what_they_add_at_boot()
     {
         $this->addFixtureModule('Example');
         $this->modules->enable('example');
         $this->asSite($this->defaultSite());
-        Activity::$saved = [];
 
         $loaded = $this->bootModules()->loaded();
 
         $this->assertSame(['example'], array_keys($loaded));
-
-        // The field type.
         $this->assertSame(['example.rating'], array_keys(app(FieldTypes::class)->types()));
 
-        // The action, with the current site.
-        Hook::doAction('backend.entries:saved', 42);
-        $this->assertSame([['entry' => 42, 'site' => 1]], Activity::$saved);
+        $keys = fn (string $point) => array_column(app(HookRegistry::class)->extensions($point), 'key');
 
-        // The view slot, pointing at the module's prebuilt script.
+        $this->assertContains('example.title', $keys(EntryChecks::class));
+        $this->assertContains('example.kept', $keys(SchemaGuards::class));
+        $this->assertContains('example.listener_', array_map(fn (string $key) => rtrim($key, '0123456789'), $keys(EntryWritten::class)));
+
+        // The part on the dashboard, pointing at the module's prebuilt script.
         $this->assertSame([[
             'component' => 'example::ExampleNotice',
-            'props' => ['message' => "Example 1.0.0 is running on {$this->defaultSite()->name}."],
+            'props' => ['message' => 'The example module is running for Ana.'],
             'src' => url('_modules/example/components.js').'?v=1.0.0',
-        ]], Hook::viewSlot('backend.view:modules:index'));
+        ]], app(SlotRenderer::class)->render(new DashboardSlot, User::factory()->create(['name' => 'Ana'])));
     }
 
     public function test_a_module_that_attaches_where_its_manifest_does_not_say_is_switched_off()

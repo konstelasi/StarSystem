@@ -13,7 +13,7 @@ use JsonException;
  *     {
  *         "manifest": 1,                     // optional, the version of this format
  *         "name": "Example",                 // folder name, StudlyCase
- *         "slug": "example",                 // identity in URLs, the database and hook names
+ *         "slug": "example",                 // identity in URLs, the database and extension keys
  *         "version": "1.0.0",
  *         "description": "What it does.",
  *         "author": "Someone",
