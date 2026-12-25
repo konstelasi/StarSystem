@@ -90,6 +90,15 @@ class DraftPreviewTest extends TestCase
         $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
         $this->assertMatchesRegularExpression('/<body[^>]*><div role="status"/', (string) $response->getContent());
 
+        // Beside the form there is no bar, and nothing else differs.
+        $beside = $this->get($preview($pages, $draft).'?beside=1')->assertOk()
+            ->assertSee('Opening soon')
+            ->assertDontSee(self::BAR)
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+
+        $this->assertStringContainsString('no-store', (string) $beside->headers->get('Cache-Control'));
+
         // The ordinary address answers this person as it answers everyone.
         $this->get($origin.'/soon')->assertNotFound();
 
@@ -108,6 +117,7 @@ class DraftPreviewTest extends TestCase
         $role = Role::create(['tenant_id' => $this->site->id, 'name' => 'Notes only']);
         $role->syncModelAbilities([$notes->id => [Ability::ENTRIES_VIEW]]);
         $this->actingAs($this->member($role))->get($preview($pages, $draft))->assertForbidden();
+        $this->get($preview($pages, $draft).'?beside=1')->assertForbidden();
 
         $other = $this->makeSite('other.test');
         $this->actingAs(User::factory()->installOwner()->create())

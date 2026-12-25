@@ -107,6 +107,9 @@ class SiteLinkTest extends TestCase
         // A draft can be previewed before it has a page, and a published entry too.
         $this->assertStringEndsWith("/admin/pages/frontend/preview/{$posts->id}/{$draft}", (string) $preview($posts, $draft));
         $this->assertStringEndsWith("/preview/{$posts->id}/{$hello}", (string) $preview($posts, $hello));
+        // The same page without its bar, to show beside the form.
+        $this->assertSame($preview($posts, $hello).'?beside=1', $parts($posts, $hello)[0]['props']['beside_url']);
+        $this->assertSame(1, $parts($posts, $hello)[0]['props']['version']);
         $this->assertNull($preview($notes, $note));
         $this->assertNull($preview($pages, $odd));
 
@@ -119,6 +122,7 @@ class SiteLinkTest extends TestCase
         // Publishing gives the link with the same save, and a private model takes it away.
         $entries->update($posts, $draft, ['slug' => 'draft', 'title' => 'Draft', 'published' => 1]);
         $this->assertSame($site.'/blog/draft', $link($posts, $draft));
+        $this->assertSame(2, $parts($posts, $draft)[0]['props']['version']);
 
         $this->store($rows, [$rows[0]]);
         $this->assertNull($link($posts, $hello));

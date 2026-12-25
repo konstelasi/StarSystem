@@ -5,6 +5,7 @@ namespace Modules\Frontend\Http;
 use App\Entries\EntryManager;
 use App\Http\Controllers\Controller;
 use App\Models\SchemaModel;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Modules\Frontend\DraftPage;
 use Modules\Frontend\PageRenderer;
@@ -12,7 +13,8 @@ use Modules\Frontend\PageRenderer;
 /**
  * A saved entry drawn as a page of the site, under a bar that says it is a
  * preview. A draft is drawn nowhere else, so the route asks for someone who
- * may view the entry and nothing may keep the answer.
+ * may view the entry and nothing may keep the answer. Beside the entry's form
+ * there is no bar, since the form says what the page is.
  */
 class PreviewController extends Controller
 {
@@ -22,7 +24,7 @@ class PreviewController extends Controller
         private readonly PageRenderer $renderer,
     ) {}
 
-    public function __invoke(SchemaModel $model, int $entry): Response
+    public function __invoke(Request $request, SchemaModel $model, int $entry): Response
     {
         $found = $this->entries->get($model, $entry);
         abort_if($found === null || $this->entries->isTrashed($found), 404);
@@ -31,7 +33,13 @@ class PreviewController extends Controller
         $public = $this->pages->liveAddress($match) !== null;
 
         // A form on a page visitors can't see would send to nowhere.
-        return response($this->underBar($this->renderer->html($match, closed: ! $public), $this->bar($public)), 200, [
+        $page = $this->renderer->html($match, closed: ! $public);
+
+        if ($request->query('beside') !== '1') {
+            $page = $this->underBar($page, $this->bar($public));
+        }
+
+        return response($page, 200, [
             'Cache-Control' => 'private, no-store',
             'X-Robots-Tag' => 'noindex',
             'X-Frame-Options' => 'SAMEORIGIN',

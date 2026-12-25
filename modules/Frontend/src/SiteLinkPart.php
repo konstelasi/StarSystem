@@ -31,7 +31,7 @@ final class SiteLinkPart implements SlotPart
     }
 
     /**
-     * @return array{url: string|null, preview_url: string}|null
+     * @return array{url: string|null, preview_url: string, beside_url: string, version: int}|null
      */
     public function props(Slot $slot, User $user): ?array
     {
@@ -42,9 +42,18 @@ final class SiteLinkPart implements SlotPart
         $entry = $this->entries->get($slot->model, $slot->entryId);
         $match = $entry === null || $this->entries->isTrashed($entry) ? null : $this->pages->match($slot->model, $entry);
 
-        return $match === null ? null : [
+        if ($match === null) {
+            return null;
+        }
+
+        $preview = ['model' => $slot->model->id, 'entry' => $slot->entryId];
+
+        return [
             'url' => $this->pages->liveAddress($match),
-            'preview_url' => route('frontend.preview', ['model' => $slot->model->id, 'entry' => $slot->entryId]),
+            'preview_url' => route('frontend.preview', $preview),
+            'beside_url' => route('frontend.preview', [...$preview, 'beside' => 1]),
+            // The page beside the form loads again when this changes.
+            'version' => $this->entries->version($entry),
         ];
     }
 }
