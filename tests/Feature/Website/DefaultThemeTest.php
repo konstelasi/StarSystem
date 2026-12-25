@@ -9,6 +9,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\HtmlString;
+use Modules\Frontend\BlockRenderer;
+use Modules\Frontend\PresentedBlock;
 use Modules\Frontend\PresentedEntry;
 use Modules\Frontend\PresentedFile;
 use Modules\Frontend\PresentedLink;
@@ -42,7 +44,7 @@ class DefaultThemeTest extends TestCase
         $manifest = ThemeManifest::load(base_path('themes/default'));
 
         $this->assertSame('Default', $manifest->name);
-        $this->assertSame('1.0.0', $manifest->version);
+        $this->assertSame('1.1.0', $manifest->version);
 
         $manager = new ThemeManager(base_path('themes'), 'default');
 
@@ -80,7 +82,7 @@ class DefaultThemeTest extends TestCase
         $this->assertStringContainsString('<title>My site</title>', $html);
         $this->assertStringContainsString('<a class="skip" href="#main">Skip to content</a>', $html);
         $this->assertStringContainsString('<main id="main">', $html);
-        $this->assertStringContainsString('href="'.url('_themes/default/theme.css').'?v=1.0.0"', $html);
+        $this->assertStringContainsString('href="'.url('_themes/default/theme.css').'?v=1.1.0"', $html);
         $this->assertStringContainsString('<a href="https://site.test/about">About</a>', $html);
         $this->assertStringContainsString('<a href="https://site.test/blog" aria-current="page">Blog</a>', $html);
         $this->assertMatchesRegularExpression('~<footer class="site-footer">\s*<p>My site</p>~', $html);
@@ -301,6 +303,112 @@ class DefaultThemeTest extends TestCase
         $this->assertStringContainsString('<a href="https://site.test">Go to the home page</a>', $html);
     }
 
+    public function test_a_hero_stands_beside_its_picture_or_on_the_sites_color()
+    {
+        $with = $this->blocks([$this->block('hero', ['title' => ['text', 'Open again'], 'picture' => ['file', self::FILE]], leads: true)]);
+
+        $this->assertStringContainsString('<div class="hero hero--picture">', $with);
+        $this->assertStringContainsString('<h1>Open again</h1>', $with);
+        $this->assertStringContainsString('<div class="hero-picture">', $with);
+        $this->assertStringContainsString('29rem', $with);
+        $this->assertStringNotContainsString('loading="lazy"', $with, 'The picture at the top is not held back.');
+
+        $without = $this->blocks([$this->block('hero', [
+            'title' => ['text', 'Open again'],
+            'text' => ['textarea', "From Monday.\n\nCome in."],
+            'button_text' => ['text', 'Write to us'],
+            'button_link' => ['url', 'https://site.test/contact'],
+        ])]);
+
+        $this->assertStringContainsString('<div class="hero hero--band">', $without);
+        $this->assertStringContainsString('<h2>Open again</h2>', $without);
+        $this->assertStringContainsString('<p class="multiline">Come in.</p>', $without);
+        $this->assertStringContainsString('<a class="block-button" href="https://site.test/contact">Write to us</a>', $without);
+        $this->assertStringNotContainsString('<img', $without);
+
+        // With nothing to say there is no empty band.
+        $this->assertSame('', $this->blocks([$this->block('hero', [])]));
+    }
+
+    public function test_a_list_row_shows_the_entrys_picture_only_where_there_is_one()
+    {
+        $pictured = $this->entry(['photo' => $this->field('file', self::FILE, 'Photo')], files: $this->photos(), title: 'Rye', url: 'https://site.test/blog/rye');
+        $list = fn (array $entries) => $this->render('list', [
+            'entries' => $entries,
+            'route' => ['label' => 'Blog', 'path' => 'blog', 'newest_first' => true],
+            'model' => ['slug' => 'posts', 'label' => 'Posts'],
+            'next' => null,
+        ]);
+
+        $html = $list([$pictured, $this->entry()]);
+
+        $this->assertSame(1, substr_count($html, '<li class="has-picture">'));
+        $this->assertSame(1, substr_count($html, '<img'));
+        $this->assertStringContainsString('sizes="(min-width: 40rem) 14rem, 7rem"', $html);
+        $this->assertStringContainsString('<a href="https://site.test/blog/rye">Rye</a>', $html);
+
+        $plain = $list([$this->entry()]);
+
+        $this->assertStringNotContainsString('<img', $plain);
+        $this->assertStringNotContainsString('has-picture', $plain);
+    }
+
+    public function test_every_block_type_is_drawn_once_by_the_theme()
+    {
+        $picture = ['file', self::FILE];
+        $blocks = [
+            $this->block('hero', ['title' => ['text', 'Welcome'], 'picture' => $picture]),
+            $this->block('text', ['body' => ['rich_text', '<p>Bread since 1998.</p>']]),
+            $this->block('picture', ['picture' => $picture, 'caption' => ['text', 'The oven']]),
+            $this->block('picture_text', ['picture' => $picture, 'title' => ['text', 'Our oven'], 'text' => ['rich_text', '<p>Brick.</p>'], 'side' => ['select', 'right']]),
+            $this->block('gallery', ['pictures' => ['file', [self::FILE]]]),
+            $this->block('quote', ['text' => ['textarea', 'Best bread.'], 'name' => ['text', 'Sari']]),
+            $this->block('question', ['question' => ['text', 'Do you deliver?'], 'answer' => ['rich_text', '<p>On Saturday.</p>']]),
+            $this->block('frontend.newest', ['title' => ['text', 'News']]),
+            $this->block('frontend.contact', ['title' => ['text', 'Write to us']]),
+        ];
+
+        $html = $this->blocks($blocks, shared: [
+            'entries' => [$this->entry(['photo' => $this->field('file', self::FILE, 'Photo')], files: $this->photos())],
+            'business' => ['phone' => '0274 1234', 'phone_url' => 'tel:02741234', 'email' => '', 'email_url' => '', 'address' => '', 'hours' => '', 'links' => []],
+        ], form: new HtmlString('<section id="contact-form">Form</section>'));
+
+        foreach ($blocks as $block) {
+            $this->assertSame(1, substr_count($html, 'class="block block--'.str_replace('.', '-', $block->type).'"'), $block->type);
+        }
+
+        foreach ([
+            'class="hero hero--picture"',
+            '<p>Bread since 1998.</p>',
+            'sizes="(min-width: 54rem) 52rem, calc(100vw - 2rem)"',
+            'class="picture-text picture-text--right"',
+            'sizes="(min-width: 70rem) 17rem, (min-width: 40rem) 33vw, 50vw"',
+            '<figcaption>Sari</figcaption>',
+            '<summary>Do you deliver?</summary>',
+            '<li class="has-picture">',
+            '<div class="contact-beside">',
+        ] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+
+        $this->assertStringNotContainsString('style=', $html);
+    }
+
+    public function test_the_business_details_stand_beside_the_contact_form_and_never_beside_its_place_holder()
+    {
+        $business = ['phone' => '0274 1234', 'phone_url' => 'tel:02741234', 'email' => '', 'email_url' => '', 'address' => '', 'hours' => '', 'links' => []];
+        $page = fn (string $contact, array $details) => $this->render('home', ['entry' => null, 'contact' => new HtmlString($contact), 'business' => $details]);
+
+        $this->assertStringContainsString('<div class="contact-beside">', $page('<section id="contact-form">Form</section>', $business));
+        $this->assertStringNotContainsString('contact-beside', $page('<section id="contact-form">Form</section>', []));
+
+        // A block holds the form, and the marker is taken out of the page later.
+        $held = $page('<!--contact-form-place-->', $business);
+
+        $this->assertStringContainsString('<!--contact-form-place-->', $held);
+        $this->assertStringNotContainsString('contact-beside', $held);
+    }
+
     public function test_the_stylesheet_follows_the_visitors_colour_setting_and_loads_nothing_from_elsewhere()
     {
         $css = (string) file_get_contents(base_path('themes/default/assets/theme.css'));
@@ -308,6 +416,42 @@ class DefaultThemeTest extends TestCase
         $this->assertStringContainsString('prefers-color-scheme: dark', $css);
         $this->assertStringContainsString('color-scheme: light dark', $css);
         $this->assertDoesNotMatchRegularExpression('/@import|url\(|gradient/i', $css);
+    }
+
+    /**
+     * @param  list<PresentedBlock>  $blocks
+     * @param  array<string, mixed>  $shared  What every block's template gets besides the block.
+     */
+    private function blocks(array $blocks, array $shared = [], ?HtmlString $form = null): string
+    {
+        $renderer = app(BlockRenderer::class);
+        $renderer->with($this->theme(), [
+            'site' => ['name' => 'My site', 'locale' => 'en', 'url' => 'https://site.test'],
+            'theme' => $this->theme(),
+            'business' => [],
+            ...$shared,
+        ], $form ?? new HtmlString(''));
+
+        return (string) $renderer->html($blocks);
+    }
+
+    /**
+     * @param  array<string, array{string, mixed}>  $values  The type and value of each, by key.
+     */
+    private function block(string $type, array $values, bool $leads = false): PresentedBlock
+    {
+        $fields = array_map(fn (array $value) => $this->field($value[0], $value[1], 'Label'), $values);
+        $entry = new PresentedEntry(0, '', '', CarbonImmutable::parse('2026-10-22'), $fields, new HtmlCleaner, files: $this->photos());
+
+        return new PresentedBlock(substr(md5($type), 0, 8), $type, 'Label', $entry, ['button_link' => 'button_text'], $leads);
+    }
+
+    /**
+     * @return array<string, PresentedFile>
+     */
+    private function photos(): array
+    {
+        return [self::FILE => new PresentedFile('https://site.test/files/c/sea.jpg', 'sea.jpg', 'image/jpeg', 'The sea', 'https://site.test/files/c/sea.jpg?width=400 400w', 3000, 2000)];
     }
 
     private function theme(): Theme

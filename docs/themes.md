@@ -183,6 +183,8 @@ A theme brings up to 20 blocks, each with 1 to 20 values. A name of a block or o
 
 The block is stored as `frontend.<folder>.price_table`, so the class around it is `block--frontend-<folder>-price_table`. When a site changes to another theme, blocks it already has are still drawn by your template, though nobody can add one. Keep the template to itself, since `theme::` then names the new theme and your stylesheet isn't loaded.
 
+The default theme has its own templates for the hero, picture, picture with text, gallery, newest entries and contact form in `views/blocks/`, so a copy of it carries them along. Its hero without a picture stands on the site's color, and its lists show the entry's `picture()` beside the title. Delete one of those files to get the plain template back.
+
 A module can add kinds of block too. Your theme draws one of those, such as `notes.opening_hours`, with `views/blocks/notes/opening_hours.blade.php`.
 
 ## Styles, scripts and pictures

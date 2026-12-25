@@ -1,28 +1,36 @@
 /*
- * The default theme. A plain page to start from: one column, system fonts,
- * and the browser's own light or dark setting. Copy the folder, rename it
- * and change what you like.
+ * The default theme. Everything starts at one edge, the left one, or the right
+ * one in a language written right to left, and each kind of block has its own
+ * width. System fonts, the visitor's own light or dark setting, and the owner's
+ * color on links, buttons and a large title without a picture. Copy the folder,
+ * rename it and change what you like.
  */
 
 :root {
     color-scheme: light dark;
-    --bg: #fbfaf7;
-    --text: #1d1d1b;
-    --muted: #5d5b55;
-    --line: #dcd9d0;
+    /* partials/color.blade.php names the two backgrounds too. */
+    --bg: #ffffff;
+    --text: #1a1d1f;
+    --muted: #5a6066;
+    --line: #d8dde1;
     --link: #0b5c6b;
-    --block: #f0eee7;
+    --block: #f1f3f4;
     --problem: #9b1c1c;
+    /* The whole page, a wide block, and running text. */
+    --page: 68rem;
+    --wide: 60rem;
+    --column: 42rem;
+    --top: 2.5rem;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #161615;
-        --text: #ecebe6;
-        --muted: #a9a79f;
-        --line: #34332f;
+        --bg: #15181b;
+        --text: #eceef0;
+        --muted: #a3a9af;
+        --line: #343a41;
         --link: #7cc4d1;
-        --block: #232321;
+        --block: #202428;
         --problem: #f2a0a0;
     }
 }
@@ -53,13 +61,14 @@ a {
 
 :focus-visible {
     outline: 2px solid var(--link);
-    outline-offset: 2px;
+    outline-offset: 3px;
 }
 
 .skip {
     position: absolute;
-    left: 1rem;
+    inset-inline-start: 1rem;
     top: -4rem;
+    z-index: 1;
     padding: 0.5rem 0.75rem;
     background: var(--bg);
     border: 1px solid var(--line);
@@ -72,27 +81,32 @@ a {
 .site-header,
 main,
 .site-footer {
-    width: min(42rem, 100% - 2rem);
+    width: min(var(--page), 100% - 2rem);
     margin-inline: auto;
 }
 
 .site-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 1.5rem;
-    padding-block: 1.25rem 0.75rem;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem 2rem;
+    padding-block: 1.25rem;
     border-bottom: 1px solid var(--line);
 }
 
 .site-name {
+    min-width: 0;
     color: var(--text);
+    font-size: 1.2rem;
     font-weight: 700;
+    line-height: 1.3;
     text-decoration: none;
 }
 
 .site-logo {
     width: auto;
+    max-width: min(12rem, 100%);
     height: 2.5rem;
     margin: 0;
     object-fit: contain;
@@ -101,20 +115,41 @@ main,
 .site-header ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
+    gap: 0.25rem 1.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.site-header nav a[aria-current='page'] {
+.site-header nav a {
     color: var(--text);
+    text-decoration-color: transparent;
+}
+
+.site-header nav a:hover {
+    text-decoration-color: currentColor;
+}
+
+.site-header nav a[aria-current='page'] {
+    color: var(--link);
     font-weight: 600;
+    text-decoration-color: currentColor;
     text-decoration-thickness: 2px;
+    text-underline-offset: 0.4em;
 }
 
 main {
-    padding-block: 2rem 3rem;
+    padding-block: var(--top) 4.5rem;
+}
+
+/* Running text is narrow unless a rule below gives something more room. */
+main > *,
+.entry > * {
+    max-width: var(--column);
+}
+
+main > .entry {
+    max-width: none;
 }
 
 h1,
@@ -123,21 +158,29 @@ h3,
 h4,
 h5,
 h6 {
-    line-height: 1.25;
-    margin: 2rem 0 0.75rem;
+    line-height: 1.2;
+    margin: 2.25rem 0 0.75rem;
+    text-wrap: balance;
 }
 
 h1 {
     margin-top: 0;
-    font-size: 1.9rem;
+    margin-bottom: 1.25rem;
+    font-size: clamp(2rem, 1.55rem + 1.9vw, 3rem);
+    line-height: 1.1;
 }
 
 h2 {
-    font-size: 1.4rem;
+    font-size: clamp(1.5rem, 1.35rem + 0.65vw, 1.875rem);
 }
 
 h3 {
-    font-size: 1.15rem;
+    font-size: 1.25rem;
+}
+
+main > h1,
+.entry > h1 {
+    max-width: var(--wide);
 }
 
 p,
@@ -157,9 +200,14 @@ img {
     margin-bottom: 1rem;
 }
 
+iframe,
+video {
+    max-width: 100%;
+}
+
 blockquote {
-    padding-left: 1rem;
-    border-left: 3px solid var(--line);
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid var(--line);
     color: var(--muted);
 }
 
@@ -192,8 +240,17 @@ th,
 td {
     padding: 0.4rem 0.75rem;
     border: 1px solid var(--line);
-    text-align: left;
+    text-align: start;
+    vertical-align: top;
 }
+
+figcaption {
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* Fields */
 
 .field {
     margin-bottom: 1.5rem;
@@ -209,12 +266,16 @@ td {
     font-size: 0.85rem;
 }
 
+.field--rich_text > :first-child {
+    margin-top: 0;
+}
+
 .field--rich_text > :last-child {
     margin-bottom: 0;
 }
 
 .lead {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
 }
 
 .multiline {
@@ -229,13 +290,40 @@ td {
     display: inline-block;
     width: 1em;
     height: 1em;
-    margin-right: 0.4em;
+    margin-inline-end: 0.4em;
     vertical-align: -0.15em;
     border: 1px solid var(--line);
 }
 
+/*
+ * Blocks. The space between two of them is set above the second one, so that a
+ * pair can be drawn closer together or further apart.
+ */
+
 .block {
-    margin-bottom: 2.5rem;
+    margin: 0;
+}
+
+* + .block,
+.block + * {
+    margin-top: 2.75rem;
+}
+
+.entry > h1 + .block {
+    margin-top: 1.5rem;
+}
+
+* + :is(.block--hero, .block--gallery, .block--quote),
+:is(.block--hero, .block--gallery, .block--quote) + * {
+    margin-top: 4.5rem;
+}
+
+.block--text + .block--text {
+    margin-top: 1rem;
+}
+
+.block > :first-child {
+    margin-top: 0;
 }
 
 .block > :last-child,
@@ -243,21 +331,129 @@ td {
     margin-bottom: 0;
 }
 
-.block > :first-child {
+.entry > .block--hero,
+.entry > .block--gallery {
+    max-width: none;
+}
+
+.entry > .block--picture {
+    max-width: 52rem;
+}
+
+.entry > .block--quote {
+    max-width: 48rem;
+}
+
+.entry
+    > :is(
+        .block--picture_text,
+        .block--frontend-newest,
+        .block--frontend-contact
+    ) {
+    max-width: var(--wide);
+}
+
+/* The words above a form stay readable where the block is wide. */
+.block--frontend-contact > p {
+    max-width: var(--column);
+}
+
+/* With nothing to stand beside its words, such a block is text like any other. */
+.entry > .block--picture_text:not(:has(.picture-text)),
+.entry > .block--frontend-newest:not(:has(img)),
+.entry > .block--frontend-contact:not(:has(.contact-beside)) {
+    max-width: var(--column);
+}
+
+/* The hero */
+
+.hero :is(h1, h2) {
+    margin: 0;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+.hero h1 {
+    font-size: clamp(2.25rem, 1.5rem + 3.5vw, 4rem);
+}
+
+.hero h2 {
+    font-size: clamp(1.875rem, 1.4rem + 2vw, 2.75rem);
+}
+
+.hero--band :is(h1, h2) {
+    max-width: 52rem;
+}
+
+/* Letters of a connected script come apart when spaced. */
+[dir='rtl'] .hero :is(h1, h2) {
+    letter-spacing: normal;
+}
+
+.hero p {
+    max-width: var(--column);
+    margin: 1.25rem 0 0;
+    font-size: 1.2rem;
+}
+
+.hero-words > :first-child {
     margin-top: 0;
 }
 
-.block--hero h1 {
-    font-size: 2.5rem;
+.hero-picture {
+    margin-top: 1.75rem;
 }
 
-.block--hero img {
+.hero-picture:first-child {
+    margin-top: 0;
+}
+
+.hero-picture img {
     width: 100%;
+    max-height: 36rem;
+    margin: 0;
+    object-fit: cover;
+}
+
+@media (min-width: 52rem) {
+    .hero--picture {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+        gap: 3rem;
+        align-items: center;
+    }
+
+    .hero--picture .hero-picture {
+        margin-top: 0;
+    }
+}
+
+/*
+ * A large title without a picture stands on the site's color, across the whole
+ * window. The color is one that can be read on the background, so the
+ * background can be read on it too.
+ */
+.hero--band {
+    padding-block: clamp(3rem, 2rem + 4vw, 5.5rem);
+    background: var(--link);
+    color: var(--bg);
+    box-shadow: 0 0 0 100vmax var(--link);
+    clip-path: inset(0 -100vmax);
+}
+
+.hero--band :focus-visible {
+    outline-color: var(--bg);
+}
+
+/* At the very top, the color starts right under the header. */
+.entry > .block--hero:first-child > .hero--band {
+    margin-top: calc(-1 * var(--top));
 }
 
 .block-button {
     display: inline-block;
-    padding: 0.7rem 1.2rem;
+    padding: 0.75rem 1.4rem;
     border-radius: 0.25rem;
     background: var(--link);
     color: var(--bg);
@@ -265,23 +461,54 @@ td {
     text-decoration: none;
 }
 
-.gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 0.5rem;
+.block-button:hover {
+    text-decoration: underline;
 }
 
+.hero .block-button {
+    font-size: 1.0625rem;
+}
+
+.hero p:has(> .block-button) {
+    margin-top: 2rem;
+}
+
+.hero--band .block-button {
+    background: var(--bg);
+    color: var(--link);
+}
+
+/* Pictures */
+
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+    .gallery {
+        grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    }
+}
+
+.gallery a {
+    display: block;
+}
+
+/* One shape for all, since each picture leads to its whole file. */
 .gallery img {
     width: 100%;
     margin: 0;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
 }
 
 @media (min-width: 40rem) {
     .picture-text {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1.5rem;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 2.5rem;
         align-items: start;
     }
 
@@ -298,19 +525,37 @@ td {
     margin-top: 0;
 }
 
+.picture-text-words > :last-child {
+    margin-bottom: 0;
+}
+
+/* A quote and questions */
+
 .block--quote blockquote {
-    font-size: 1.2rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--text);
+    font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
+    line-height: 1.4;
+}
+
+.block--quote figcaption {
+    margin-top: 1rem;
+    font-size: 1rem;
 }
 
 /* Questions that follow each other read as one list. */
 .block--question {
-    margin-bottom: 0;
     padding-block: 0.75rem;
     border-top: 1px solid var(--line);
 }
 
+.block--question + .block--question {
+    margin-top: 0;
+}
+
 .block--question:not(:has(+ .block--question)) {
-    margin-bottom: 2.5rem;
     border-bottom: 1px solid var(--line);
 }
 
@@ -323,47 +568,120 @@ td {
     margin-top: 0.75rem;
 }
 
-figcaption {
-    color: var(--muted);
-    font-size: 0.9rem;
-}
+/* Lists of entries, on a list page and in the newest entries. */
 
 .entry-list {
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
+/* The whole row is the title's link, so a tap on the picture counts. */
 .entry-list li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 1.5rem;
-    padding: 0.75rem 0;
+    position: relative;
+    padding-block: 1.25rem;
     border-top: 1px solid var(--line);
 }
 
-.entry-list p {
-    flex-basis: 100%;
-    margin: 0.25rem 0 0;
-    color: var(--muted);
+.entry-list li:last-child {
+    border-bottom: 1px solid var(--line);
+}
+
+.entry-list a {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.entry-list a::after {
+    position: absolute;
+    inset: 0;
+    content: '';
 }
 
 .entry-list time {
+    display: block;
+    margin-top: 0.25rem;
     color: var(--muted);
     font-size: 0.9rem;
 }
 
-.contact-form {
+.entry-list p {
+    max-width: var(--column);
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+}
+
+.entry-list .has-picture {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
+    gap: 1rem;
+    align-items: start;
+}
+
+.entry-list img {
+    width: 100%;
+    margin: 0;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+@media (min-width: 40rem) {
+    .entry-list .has-picture {
+        grid-template-columns: minmax(0, 1fr) 14rem;
+        gap: 2rem;
+    }
+}
+
+main > .entry-list:has(img) {
+    max-width: var(--wide);
+}
+
+.pager {
+    margin-top: 1.5rem;
+}
+
+/* The contact form, alone or beside the business details. */
+
+.contact-form,
+.contact-beside {
     margin-top: 2.5rem;
     padding-top: 1.5rem;
     border-top: 1px solid var(--line);
 }
 
+.contact-beside > .contact-form {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.contact-beside > .contact {
+    margin-top: 2rem;
+}
+
 /* Under a block's own heading and text the form needs no rule of its own. */
-.block > .contact-form {
-    margin-top: 1rem;
+.block > :is(.contact-form, .contact-beside) {
+    margin-top: 1.25rem;
     padding-top: 0;
     border-top: 0;
+}
+
+@media (min-width: 52rem) {
+    .contact-beside {
+        display: grid;
+        grid-template-columns: minmax(0, 38rem) minmax(0, 18rem);
+        gap: 4rem;
+        align-items: start;
+    }
+
+    .contact-beside > .contact {
+        margin-top: 0;
+    }
+
+    main > .contact-beside {
+        max-width: var(--wide);
+    }
 }
 
 .contact-form label {
@@ -374,7 +692,7 @@ figcaption {
 .contact-form input,
 .contact-form textarea {
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: 0.55rem 0.75rem;
     border: 1px solid var(--muted);
     border-radius: 0.25rem;
     background: var(--bg);
@@ -382,12 +700,17 @@ figcaption {
     font: inherit;
 }
 
+.contact-form textarea {
+    resize: vertical;
+}
+
 .contact-form [aria-invalid='true'] {
     border-color: var(--problem);
+    border-width: 2px;
 }
 
 .contact-form button {
-    padding: 0.5rem 1.25rem;
+    padding: 0.65rem 1.75rem;
     border: 0;
     border-radius: 0.25rem;
     background: var(--link);
@@ -411,19 +734,11 @@ figcaption {
     color: var(--muted);
 }
 
-.pager {
-    margin-top: 1.5rem;
-}
-
-.site-footer {
-    padding-block: 1rem 2rem;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 0.9rem;
-}
+/* The business details and the footer */
 
 .contact {
     font-style: normal;
+    overflow-wrap: anywhere;
 }
 
 .contact p {
@@ -431,15 +746,120 @@ figcaption {
 }
 
 .contact-label {
-    margin-right: 0.4em;
+    display: block;
     font-weight: 600;
 }
 
 .contact ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
+}
+
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.5rem 3rem;
+    padding-block: 2rem 3rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.95rem;
+}
+
+.site-footer > p {
+    flex: 0 1 14rem;
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    font-weight: 700;
+}
+
+/* Name, address, hours and links stand side by side where there is room. */
+.site-footer .contact {
+    display: grid;
+    flex: 1 1 24rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 1rem 2rem;
+    min-width: 0;
+}
+
+.site-footer .contact p:last-child {
+    margin-bottom: 0;
+}
+
+/* On paper the colors go, and so does what can only be clicked. */
+@media print {
+    :root {
+        color-scheme: light;
+        --bg: #ffffff;
+        --text: #000000;
+        --muted: #333333;
+        --line: #bbbbbb;
+        --block: #ffffff;
+        --top: 1rem;
+    }
+
+    .skip,
+    .site-header nav,
+    .contact-form,
+    .pager {
+        display: none;
+    }
+
+    .site-header,
+    main,
+    .site-footer {
+        width: auto;
+    }
+
+    a {
+        color: inherit;
+    }
+
+    .hero--band {
+        padding-block: 0;
+        background: none;
+        color: var(--text);
+        box-shadow: none;
+        clip-path: none;
+    }
+
+    .entry > .block--hero:first-child > .hero--band {
+        margin-top: 0;
+    }
+
+    .hero .block-button,
+    .block-button {
+        padding: 0;
+        background: none;
+        color: inherit;
+        text-decoration: underline;
+    }
+
+    .contact-beside {
+        display: block;
+    }
+
+    h1,
+    h2,
+    h3,
+    summary {
+        break-after: avoid;
+    }
+
+    figure,
+    img,
+    blockquote,
+    .entry-list li {
+        break-inside: avoid;
+    }
+}
+
+/* Answers that are folded away are printed too, where the browser can. */
+@media print {
+    details::details-content {
+        display: block;
+        content-visibility: visible;
+    }
 }

@@ -4,19 +4,7 @@
     <h1>{{ $route['label'] }}</h1>
 
     @if (count($entries) > 0)
-        <ul class="entry-list">
-            @foreach ($entries as $item)
-                <li>
-                    <a href="{{ $item->url }}">{{ $item->title }}</a>
-                    @if ($item->listedDate() !== '')
-                        <time datetime="{{ $item->listedDate('Y-m-d') }}">{{ $item->listedDate() }}</time>
-                    @endif
-                    @if ($item->ownDescription() !== '')
-                        <p>{{ $item->ownDescription() }}</p>
-                    @endif
-                </li>
-            @endforeach
-        </ul>
+        @include('theme::partials.rows', ['items' => $entries])
     @else
         <p>{{ __('Nothing has been published here yet.', [], $site['locale']) }}</p>
     @endif
