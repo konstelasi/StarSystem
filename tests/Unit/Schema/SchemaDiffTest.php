@@ -303,6 +303,28 @@ class SchemaDiffTest extends TestCase
         $this->assertRefused($this->diff($this->current(), $this->change(self::BODY, ['type' => 'repeater'])), self::BODY, 'not available yet');
     }
 
+    public function test_a_field_whose_module_is_off_keeps_its_type_and_settings()
+    {
+        $dates = new FieldSpec(self::NEW, 'dates', 'Dates', 'events.date_range', ['nights' => 2], required: true);
+        $current = $this->current()->withFields([...$this->current()->fields, $dates]);
+        $change = fn (array $changes) => $current->withFields([$dates->with($changes), ...$this->current()->fields]);
+
+        $moved = $this->diff($current, $change(['label' => 'When', 'key' => 'when', 'required' => false]));
+        $this->assertSame([], $moved->errors);
+        $this->assertSame(['metadata', 'rename'], $this->kinds($moved));
+        $columns = $moved->operations[0]->payload()['fields'][self::NEW];
+        $this->assertSame(['When', 0, 'events.date_range', ['nights' => 2]], [$columns['label'], $columns['position'], $columns['type'], $columns['settings']]);
+
+        $this->assertSame(['delete'], array_values(array_diff($this->kinds($this->diff($current, $this->current())), ['metadata'])));
+
+        foreach ([['settings' => ['nights' => 3]], ['filterable' => true], ['type' => 'text', 'settings' => []]] as $changes) {
+            $this->assertRefused($this->diff($current, $change($changes)), self::NEW, 'is switched off');
+        }
+
+        $this->assertRefused($this->diff($current, $change(['type' => 'events.other'])), self::NEW, 'unknown field type');
+        $this->assertRefused($this->diff($this->current(), $current), self::NEW, 'unknown field type');
+    }
+
     public function test_settings_are_checked()
     {
         $this->assertRefused($this->diff($this->current(), $this->change(self::PRICE, ['settings' => ['min' => 10, 'max' => 1]])), self::PRICE, 'minimum');

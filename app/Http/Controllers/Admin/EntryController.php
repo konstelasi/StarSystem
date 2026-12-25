@@ -9,6 +9,7 @@ use App\Entries\CheckedWrites;
 use App\Entries\EntryChangedException;
 use App\Entries\EntryChecks;
 use App\Entries\EntryFiles;
+use App\Entries\EntryFormProps;
 use App\Entries\EntryLinks;
 use App\Entries\EntryList;
 use App\Entries\EntryManager;
@@ -303,7 +304,7 @@ class EntryController extends Controller
         ]);
     }
 
-    public function create(Request $request, SchemaModel $model): Response
+    public function create(Request $request, SchemaModel $model, EntryFormProps $form): Response
     {
         return Inertia::render('admin/entries/Create', [
             'model' => ['id' => $model->id, 'label' => $model->label],
@@ -311,7 +312,7 @@ class EntryController extends Controller
             'publishLocked' => $this->publishing->lockedKey($model, $this->user($request)),
             // Why nothing can be created here, on a model where all is public.
             'refused' => $this->publishing->problems($model, [], null, $this->user($request))[''][0] ?? null,
-            'fieldComponents' => (object) $this->types->components(),
+            ...$form->for($model),
         ]);
     }
 
@@ -333,7 +334,7 @@ class EntryController extends Controller
      * form turns them into what each input expects (see formValue() in
      * resources/js/fields).
      */
-    public function edit(Request $request, SchemaModel $model, int $entry): Response|RedirectResponse
+    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form): Response|RedirectResponse
     {
         $found = $this->entryOr404($model, $entry);
 
@@ -349,7 +350,7 @@ class EntryController extends Controller
         return Inertia::render('admin/entries/Edit', [
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
-            'fieldComponents' => (object) $this->types->components(),
+            ...$form->for($model),
             'entry' => [
                 'id' => $found->id,
                 // Sent back with the save, so one made from an older version

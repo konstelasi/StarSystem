@@ -9,6 +9,7 @@ use App\Entries\EntryChecks;
 use App\Entries\EntryManager;
 use App\Entries\EntryToCheck;
 use App\Files\FileStore;
+use App\Models\Module;
 use App\Models\Role;
 use App\Models\SchemaChange;
 use App\Models\SchemaModel;
@@ -295,10 +296,17 @@ class EntryControllerTest extends TestCase
         $save(['title' => 'Changed'])->assertSessionHasNoErrors();
         $this->assertSame('World', $body());
 
-        // A field whose module is off.
-        $model->fields()->where('key', 'body')->update(['type' => 'gone']);
+        // A field whose module is off, even a required one.
+        Module::create(['slug' => 'events', 'name' => 'Event calendar', 'version' => '1.0.0', 'enabled' => false, 'installed_at' => now()]);
+        $model->fields()->where('key', 'body')->update(['type' => 'events.date_range', 'required' => true]);
         $save(['title' => 'Again', 'body' => ''])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame('World', $body());
+
+        foreach ([['admin.models.entries.edit', 'entry' => $entryId], ['admin.models.entries.create'], ['admin.models.builder']] as $page) {
+            $this->actingAs($user)->get($this->url(array_shift($page), ['model' => $model->id, ...$page]))->assertInertia(fn (Assert $props) => $props
+                ->where('missingModules', ['events.date_range' => 'Event calendar']));
+        }
+        $model->fields()->where('key', 'body')->update(['required' => false]);
 
         $model->fields()->where('key', 'body')->update(['type' => 'textarea']);
         $save(['title' => 'Again', 'body' => null])->assertSessionHasNoErrors();

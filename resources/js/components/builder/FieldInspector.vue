@@ -29,6 +29,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { neededModule } from '@/lib/missingModules';
 import { keyProblem } from '@/lib/modelSchema';
 import type { FieldSpecJson, FieldTypeDescriptor } from '@/types/schema';
 
@@ -42,6 +43,8 @@ const { builder, announce } = context;
 
 const id = computed(() => `inspect-${props.field.uuid}`);
 const type = computed(() => builder.typeOf(props.field.type));
+/** Without its type a field can be moved, renamed and removed, and no more. */
+const missing = computed(() => type.value === undefined);
 const isNew = computed(() => builder.isNew(props.field.uuid));
 const position = computed(() => builder.positionOf(props.field.uuid));
 const state = computed(() => stateOf(context, props.field.uuid));
@@ -193,7 +196,7 @@ function remove() {
             <Label :for="`${id}-type`">Type</Label>
             <Select
                 :model-value="field.type"
-                :disabled="busy"
+                :disabled="busy || missing"
                 @update:model-value="setType"
             >
                 <SelectTrigger
@@ -211,10 +214,17 @@ function remove() {
                     >
                         {{ option.label }}
                     </SelectItem>
+                    <SelectItem v-if="missing" :value="field.type">
+                        {{ field.type }}
+                    </SelectItem>
                 </SelectContent>
             </Select>
             <p :id="`${id}-type-help`" class="text-xs text-muted-foreground">
-                <template v-if="!isNew">
+                <template v-if="missing">
+                    {{ neededModule(field.type) }} is needed to change the type
+                    or its settings.
+                </template>
+                <template v-else-if="!isNew">
                     Existing values are converted where possible.
                 </template>
                 <template v-else>You can change this until you save.</template>
@@ -336,7 +346,7 @@ function remove() {
             <Button
                 variant="outline"
                 size="sm"
-                :disabled="busy"
+                :disabled="busy || missing"
                 @click="duplicate"
             >
                 <Copy /> Duplicate

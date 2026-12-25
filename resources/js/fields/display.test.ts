@@ -48,6 +48,14 @@ test('a date-only value keeps its day', () => {
     ).toBe('14/10/2026');
 });
 
+test('a value whose module is off shows what plain parts it has', () => {
+    const range = { from: '2026-10-14', to: null, days: [1, { n: 2 }] };
+
+    expect(cellText(field('events.date_range'), range)).toBe(
+        '2026-10-14, 1, 2',
+    );
+});
+
 test('options show their labels', () => {
     const options = {
         options: {

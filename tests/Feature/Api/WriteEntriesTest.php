@@ -163,6 +163,12 @@ class WriteEntriesTest extends TestCase
         $this->api('POST', 'entries/pages', ['fields' => ['title' => 'Other', 'slug' => 'mine']], $key)->assertCreated()->assertJsonPath('data.fields.slug', 'mine');
         $this->assertRefused($this->api('POST', 'entries/pages', ['fields' => ['title' => '日本語']], $key), 422, 'validation_failed', '/body/fields/slug');
 
+        // Without the module of its type a value can be sent back and not changed.
+        $pages->fields()->where('key', 'slug')->update(['type' => 'web.address']);
+        $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['title' => 'Flan', 'slug' => 'creme-brulee']], $key)->assertOk();
+        $this->assertRefused($this->api('PATCH', "entries/pages/{$id}", ['fields' => ['slug' => 'flan']], $key), 422, 'validation_failed', '/body/fields/slug');
+        $pages->fields()->where('key', 'slug')->update(['type' => 'text']);
+
         // A later title leaves the address, and an address can't be emptied to get a new one.
         $this->api('PATCH', "entries/pages/{$id}", ['fields' => ['title' => 'Custard']], $key)->assertOk()->assertJsonPath('data.fields.slug', 'creme-brulee');
         $this->assertRefused($this->api('PATCH', "entries/pages/{$id}", ['fields' => ['slug' => null]], $key), 422, 'validation_failed', '/body/fields/slug');
