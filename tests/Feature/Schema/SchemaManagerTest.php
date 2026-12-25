@@ -468,7 +468,7 @@ class SchemaManagerTest extends TestCase
         $this->assertSame(['operations', 'errors'], array_keys($preview));
         $this->assertSame(['metadata', 'delete', 'rename'], array_column($preview['operations'], 'op'));
         foreach ($preview['operations'] as $operation) {
-            $this->assertSame(['op', 'field_uuid', 'summary', 'affects_existing_data', 'destructive'], array_keys($operation));
+            $this->assertSame(['op', 'field_uuid', 'summary', 'note', 'affects_existing_data', 'destructive'], array_keys($operation));
             $this->assertIsString($operation['summary']);
             $this->assertIsBool($operation['affects_existing_data']);
             $this->assertIsBool($operation['destructive']);

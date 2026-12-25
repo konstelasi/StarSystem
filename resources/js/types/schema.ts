@@ -109,6 +109,7 @@ export type SavePreview = {
             | 'delete';
         field_uuid: string | null;
         summary: string;
+        note: string | null;
         affects_existing_data: boolean;
         destructive: boolean;
     }[];

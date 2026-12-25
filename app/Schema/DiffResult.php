@@ -38,7 +38,7 @@ final class DiffResult
      * The builder's SavePreview.
      *
      * @return array{
-     *     operations: list<array{op: string, field_uuid: ?string, summary: string, affects_existing_data: bool, destructive: bool}>,
+     *     operations: list<array{op: string, field_uuid: ?string, summary: string, note: ?string, affects_existing_data: bool, destructive: bool}>,
      *     errors: list<array{field_uuid: ?string, message: string}>,
      * }
      */

@@ -42,6 +42,13 @@ final class AddField extends Operation
         return "Add \"{$this->field['label']}\" ({$this->field['type']})".($this->filterable() ? ', filterable once indexed.' : '.');
     }
 
+    public function note(): ?string
+    {
+        return ($this->field['required'] ?? false)
+            ? 'Entries that exist have no value for it, and each needs one the next time it is saved.'
+            : null;
+    }
+
     public function payload(): array
     {
         return ['uuid' => $this->uuid, 'field' => $this->field, 'declared_type' => $this->declaredType];
