@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Webhooks;
 
+use App\Models\SchemaModel;
 use App\Models\Site;
 use App\Models\Webhook;
 use App\Models\WebhookCall;
 use App\Net\UrlGuard;
 use App\Sites\CurrentSite;
 use App\StarDust\TickPause;
+use App\Webhooks\ChangeLog;
 use App\Webhooks\WebhookSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -114,6 +116,33 @@ class WebhookSenderTest extends TestCase
 
         $this->assertSame(500, $webhook->refresh()->last_status, (string) $webhook->last_error);
         $this->assertSame([1, 2], array_column(WebhookCall::query()->sole()->changed, 'entry'));
+    }
+
+    public function test_news_is_not_held_up_by_an_old_failure(): void
+    {
+        $this->freezeTime();
+        $webhook = $this->webhook();
+        $this->waiting($webhook)->update(['attempts' => 5, 'next_at' => now()->addHours(12)]);
+
+        $posts = (new SchemaModel)->forceFill(['tenant_id' => app(CurrentSite::class)->get()->id, 'slug' => 'pages']);
+        app(ChangeLog::class)->publicAccess($posts, true);
+        app(ChangeLog::class)->flush();
+
+        $call = WebhookCall::query()->sole();
+        $this->assertSame(3, $call->attempts);
+        $this->assertSame(now()->addMinutes(5)->getTimestamp(), $call->next_at->getTimestamp());
+    }
+
+    public function test_a_test_call_that_gets_through_sends_what_waits(): void
+    {
+        Http::fake(['*' => Http::response('', 200)]);
+        $webhook = $this->webhook();
+        $this->waiting($webhook)->update(['attempts' => 5, 'next_at' => now()->addHours(12)]);
+
+        app(WebhookSender::class)->test($webhook);
+
+        Http::assertSentCount(2);
+        $this->assertSame(0, WebhookCall::query()->count());
     }
 
     public function test_a_redirect_is_a_failure(): void
