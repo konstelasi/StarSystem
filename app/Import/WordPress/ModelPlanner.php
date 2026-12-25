@@ -25,7 +25,7 @@ final class ModelPlanner
     public const SOURCES = [
         'title' => ['label' => 'Title', 'type' => 'text', 'filterable' => true, 'accepts' => ['text', 'textarea', 'hidden']],
         'slug' => ['label' => 'Address', 'type' => 'text', 'filterable' => true, 'accepts' => ['text', 'hidden']],
-        'content' => ['label' => 'Content', 'type' => 'rich_text', 'filterable' => false, 'accepts' => ['rich_text', 'textarea', 'code']],
+        'content' => ['label' => 'Content', 'type' => 'rich_text', 'filterable' => false, 'accepts' => ['rich_text', 'textarea', 'code', 'blocks']],
         'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'filterable' => false, 'accepts' => ['textarea', 'rich_text', 'text']],
         'date' => ['label' => 'Date', 'type' => 'datetime', 'filterable' => true, 'accepts' => ['datetime']],
         'published' => ['label' => 'Published', 'type' => 'checkbox', 'filterable' => true, 'accepts' => ['checkbox']],

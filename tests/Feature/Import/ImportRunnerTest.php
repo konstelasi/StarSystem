@@ -21,7 +21,10 @@ use App\Models\WordPressImport;
 use App\Models\WordPressImportLink;
 use App\Models\WordPressImportRow;
 use App\Net\UrlGuard;
+use App\Schema\FieldSpec;
+use App\Schema\ModelSchema;
 use App\Schema\Operations\RenameField;
+use App\Schema\SchemaManager;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -162,6 +165,34 @@ class ImportRunnerTest extends TestCase
         $this->assertSame([], $entries->page($posts)->rows);
         $this->assertCount(3, $entries->page($posts, trashed: true)->rows);
         $this->assertSame(1, File::query()->count());
+    }
+
+    public function test_the_text_of_a_post_fills_a_blocks_field()
+    {
+        $specs = [];
+
+        foreach (ModelPlanner::SOURCES as $key => $source) {
+            $type = $key === 'content' ? 'blocks' : $source['type'];
+            $specs[] = new FieldSpec((string) Str::uuid(), $key, $source['label'], $type, filterable: $source['filterable']);
+        }
+
+        $posts = app(SchemaManager::class)->createModel(new ModelSchema('posts', 'Posts', fields: $specs))->model;
+        $this->assertNotNull($posts);
+        $this->assertSame([], ModelPlanner::problems($posts, ModelPlanner::ownMapping()));
+        $entries = app(EntryManager::class);
+        $rows = fn () => collect($entries->page($posts)->rows)->keyBy(fn ($entry) => $entry->fields['title']);
+
+        $this->begin($this->scanned(), ['post' => $posts]);
+        $first = $rows()->count();
+        $blocks = $rows()['Hello world']->fields['content'];
+
+        $this->assertSame(['text'], array_column($blocks, 'type'));
+        $this->assertStringContainsString('<p>', $blocks[0]['data']['body']);
+
+        // The same file again changes nothing.
+        $this->begin($this->scanned(), ['post' => $posts]);
+        $this->assertCount($first, $rows());
+        $this->assertSame(1, $entries->version($rows()['Hello world']));
     }
 
     public function test_a_request_that_died_leaves_one_entry_where_addresses_are_checked()
