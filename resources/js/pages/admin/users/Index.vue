@@ -377,7 +377,9 @@ function changeRole(member: Member, roleId: unknown) {
                                 @sort="apply({ sort: $event })"
                             />
                         </th>
-                        <th class="px-4 py-2"></th>
+                        <th class="px-4 py-2">
+                            <span class="sr-only">Actions</span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -547,7 +549,9 @@ function changeRole(member: Member, roleId: unknown) {
                             <th class="px-4 py-2">Email</th>
                             <th class="px-4 py-2 max-sm:hidden">Role</th>
                             <th class="px-4 py-2 max-sm:hidden">Link</th>
-                            <th class="px-4 py-2"></th>
+                            <th class="px-4 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -581,6 +585,7 @@ function changeRole(member: Member, roleId: unknown) {
                                     <Button
                                         variant="ghost"
                                         size="sm"
+                                        :aria-label="`Send again to ${invite.email}`"
                                         @click="
                                             router.post(
                                                 resend(invite.id).url,
@@ -598,6 +603,7 @@ function changeRole(member: Member, roleId: unknown) {
                                         variant="ghost"
                                         size="sm"
                                         class="text-destructive"
+                                        :aria-label="`Withdraw the invitation to ${invite.email}`"
                                         @click="
                                             router.delete(
                                                 withdraw(invite.id).url,

@@ -5,6 +5,7 @@ namespace Tests\Feature\Website;
 use App\Entries\EntryManager;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
+use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
@@ -45,34 +46,18 @@ class OldAddressesTest extends TestCase
 
     public function test_an_old_address_leads_to_where_its_page_is_now()
     {
-        config(['starsystem.multisite' => true]);
-
-        $pages = $this->model('pages');
-        $posts = $this->model('posts');
+        [$pages, $posts] = $this->publish();
         $entries = app(EntryManager::class);
-        $create = fn (SchemaModel $model, string $slug, int $published = 1) => $entries->create($model, ['slug' => $slug, 'title' => Str::headline($slug), 'published' => $published]);
 
-        $create($pages, 'home');
-        $story = $create($pages, 'story');
-        $hello = $create($posts, 'hello');
-        $secret = $create($posts, 'secret', published: 0);
-        $create($pages, 'twin');
-        $create($posts, 'twin');
+        $this->create($pages, 'home');
+        $story = $this->create($pages, 'story');
+        $hello = $this->create($posts, 'hello');
+        $secret = $this->create($posts, 'secret', published: 0);
+        $this->create($pages, 'twin');
+        $this->create($posts, 'twin');
         $this->drain();
 
-        $this->site->update(['settings' => [...($this->site->settings ?? []),
-            'frontend' => ['routes' => $rows = [
-                $this->row($pages, ['path' => '', 'home_slug' => 'home']),
-                $this->row($posts, ['path' => 'blog', 'list' => true]),
-            ]],
-            'public_access' => ['models' => $rows],
-        ]]);
-
-        // A save takes every value, so what stays the same is read first.
-        $save = fn (SchemaModel $model, int $id, array $changes) => $entries->update($model, $id, [
-            ...collect($entries->get($model, $id)->fields)->only(['slug', 'title', 'published'])->all(),
-            ...$changes,
-        ]);
+        $save = $this->save(...);
         $rename = fn (SchemaModel $model, int $id, string $slug, array $also = []) => $save($model, $id, ['slug' => $slug, ...$also]);
 
         // Saving something else notes nothing.
@@ -98,7 +83,7 @@ class OldAddressesTest extends TestCase
         $this->leadsTo('/about', '/story');
 
         // An entry that takes an old address is shown there.
-        $create($pages, 'about');
+        $this->create($pages, 'about');
         $this->drain();
         $this->visit('/about')->assertOk()->assertSee('About');
 
@@ -153,6 +138,142 @@ class OldAddressesTest extends TestCase
         foreach (['/who', '/shop', '/2024/05/hello'] as $path) {
             $this->get('http://'.$other->domains[0].$path)->assertNotFound()->assertHeaderMissing('Location');
         }
+    }
+
+    public function test_a_remembered_address_stays_with_its_own_entry()
+    {
+        [$pages, $posts] = $this->publish();
+
+        $this->create($pages, 'home');
+        $story = $this->create($pages, 'story');
+        $draft = $this->create($pages, 'draft', published: 0);
+        $this->drain();
+
+        // A draft that takes the address for a while leaves the memory alone.
+        $this->save($pages, $story, ['slug' => 'about']);
+        $this->save($pages, $draft, ['slug' => 'story']);
+        $this->leadsTo('/story', '/about');
+        $this->save($pages, $draft, ['published' => 1]);
+        $this->visit('/story')->assertOk();
+
+        // Taken offline, then renamed, then published again, one save each.
+        $hello = $this->create($posts, 'hello');
+        $secret = $this->create($posts, 'secret', published: 0);
+        $this->drain();
+        $this->save($posts, $hello, ['published' => 0]);
+        $this->save($posts, $hello, ['slug' => 'hullo']);
+        $this->visit('/blog/hello')->assertNotFound();
+        $this->save($posts, $hello, ['published' => 1]);
+        $this->leadsTo('/blog/hello', '/blog/hullo');
+
+        // An entry that was never online at an address leaves nothing behind.
+        $this->save($posts, $secret, ['title' => 'Still secret']);
+        $this->save($posts, $secret, ['slug' => 'still-secret']);
+        $this->assertSame(0, OldAddress::query()->where('path', 'blog/secret')->count());
+
+        // A post taken offline for a while has not moved to the page of the same name.
+        $this->create($pages, 'twin');
+        $twin = $this->create($posts, 'twin');
+        $offer = $this->create($pages, 'offer');
+        $this->drain();
+        $this->save($posts, $twin, ['published' => 0]);
+        $this->visit('/blog/twin')->assertNotFound()->assertHeaderMissing('Location');
+        $this->leadsTo('/2024/twin', '/twin');
+        // The price of that: an address under "blog" is looked for among posts alone.
+        $this->visit('/blog/offer')->assertNotFound()->assertHeaderMissing('Location');
+
+        // A remembered address whose entry is offline is not handed to a stranger.
+        $this->save($pages, $offer, ['slug' => 'deal']);
+        $this->save($pages, $offer, ['published' => 0]);
+        $this->create($posts, 'offer');
+        $this->drain();
+        $this->visit('/offer')->assertNotFound()->assertHeaderMissing('Location');
+
+        // Once the entry is deleted for good, its old addresses are free again.
+        $entries = app(EntryManager::class);
+        $entries->trash($pages, $entries->get($pages, $offer));
+        $entries->delete($pages, $entries->get($pages, $offer));
+        $this->assertSame(0, OldAddress::query()->where('path', 'offer')->count());
+        $this->leadsTo('/offer', '/blog/offer');
+    }
+
+    public function test_a_model_that_moves_keeps_its_old_list_address()
+    {
+        [$pages, $posts] = $this->publish();
+
+        $this->create($pages, 'home');
+        $this->create($pages, 'twin');
+        $this->create($posts, 'twin');
+        $hello = $this->create($posts, 'hello');
+        $this->drain();
+
+        $this->actingAs(User::factory()->installOwner()->create());
+        $move = fn (string $path) => $this->put('http://'.$this->site->domains[0].route('frontend.site.update', absolute: false), [
+            'theme' => '',
+            'routes' => array_map(
+                fn (array $row) => $row['model_id'] === $posts->id ? [...$row, 'path' => $path] : $row,
+                $this->site->refresh()->settings['frontend']['routes'],
+            ),
+        ])->assertSessionHasNoErrors();
+
+        $move('news');
+        $this->leadsTo('/blog', '/news');
+        $this->leadsTo('/blog/twin', '/news/twin');
+        $this->leadsTo('/blog/hello', '/news/hello');
+
+        // Offline, a post under the former address is not swapped for a page.
+        $this->save($posts, $hello, ['published' => 0]);
+        $this->visit('/blog/hello')->assertNotFound()->assertHeaderMissing('Location');
+        $this->save($posts, $hello, ['published' => 1]);
+
+        $move('blog');
+        $this->visit('/blog')->assertOk();
+        $this->leadsTo('/news', '/blog');
+        $this->leadsTo('/news/twin', '/blog/twin');
+    }
+
+    /**
+     * Pages at the root and posts at "blog", both public by a "published" box.
+     *
+     * @return array{SchemaModel, SchemaModel}
+     */
+    private function publish(): array
+    {
+        config(['starsystem.multisite' => true]);
+
+        $pages = $this->model('pages');
+        $posts = $this->model('posts');
+        $this->drain();
+
+        $this->site->update(['settings' => [...($this->site->settings ?? []),
+            'frontend' => ['routes' => $rows = [
+                $this->row($pages, ['path' => '', 'home_slug' => 'home']),
+                $this->row($posts, ['path' => 'blog', 'list' => true]),
+            ]],
+            'public_access' => ['models' => $rows],
+        ]]);
+
+        return [$pages, $posts];
+    }
+
+    private function create(SchemaModel $model, string $slug, int $published = 1): int
+    {
+        return app(EntryManager::class)->create($model, ['slug' => $slug, 'title' => Str::headline($slug), 'published' => $published]);
+    }
+
+    /**
+     * A save takes every value, so what stays the same is read first.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    private function save(SchemaModel $model, int $id, array $changes): void
+    {
+        $entries = app(EntryManager::class);
+
+        $entries->update($model, $id, [
+            ...collect($entries->get($model, $id)->fields)->only(['slug', 'title', 'published'])->all(),
+            ...$changes,
+        ]);
     }
 
     private function leadsTo(string $from, string $to): TestResponse

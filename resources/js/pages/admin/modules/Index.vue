@@ -233,7 +233,12 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                             v-bind="ModuleController.dismiss.form(module.slug)"
                             :options="{ preserveScroll: true }"
                         >
-                            <Button type="submit" variant="ghost" size="sm">
+                            <Button
+                                type="submit"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Dismiss the error of ${module.name}`"
+                            >
                                 Dismiss
                             </Button>
                         </Form>
@@ -251,6 +256,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                             type="submit"
                             variant="secondary"
                             :disabled="processing"
+                            :aria-label="`Disable ${module.name}`"
                         >
                             Disable
                         </Button>
@@ -261,7 +267,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         :options="{ preserveScroll: true }"
                         v-slot="{ processing }"
                     >
-                        <Button type="submit" :disabled="processing">
+                        <Button
+                            type="submit"
+                            :disabled="processing"
+                            :aria-label="`Enable ${module.name}`"
+                        >
                             Enable
                         </Button>
                     </Form>
@@ -272,7 +282,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         :options="{ preserveScroll: true }"
                         v-slot="{ processing }"
                     >
-                        <Button type="submit" :disabled="processing">
+                        <Button
+                            type="submit"
+                            :disabled="processing"
+                            :aria-label="`Apply update of ${module.name}`"
+                        >
                             Apply update
                         </Button>
                     </Form>
@@ -291,7 +305,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
                         "
                     >
                         <DialogTrigger as-child>
-                            <Button variant="destructive" class="ml-auto">
+                            <Button
+                                variant="destructive"
+                                class="ml-auto"
+                                :aria-label="`Uninstall ${module.name}`"
+                            >
                                 Uninstall
                             </Button>
                         </DialogTrigger>

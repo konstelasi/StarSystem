@@ -23,10 +23,15 @@ let rounds = 0;
 let timer: number | undefined;
 
 function round() {
+    let answered = false;
+
     rounds += 1;
     form.post(props.start_url, {
         preserveScroll: true,
         onSuccess: async () => {
+            // Set before the wait, since onFinish may run during it.
+            answered = true;
+
             // The new state reaches the props on the next render.
             await nextTick();
 
@@ -40,7 +45,15 @@ function round() {
             }
         },
         onError: () => {
+            answered = true;
             running.value = false;
+        },
+        // An error page or a lost connection calls neither of the above.
+        onFinish: () => {
+            if (!answered) {
+                running.value = false;
+                stalled.value = true;
+            }
         },
     });
 }

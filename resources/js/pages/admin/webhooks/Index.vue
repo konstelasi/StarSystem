@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Copy } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
 import PageBody from '@/components/PageBody.vue';
@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAbilities } from '@/composables/useAbilities';
 import { relativeTime } from '@/lib/time';
+import { withoutWebhook, withSecret } from '@/lib/webhookSecrets';
+import type { NewSecret } from '@/lib/webhookSecrets';
 import { show as guide } from '@/routes/admin/guides';
 import { destroy, index, store, test, update } from '@/routes/admin/webhooks';
 
@@ -53,9 +55,23 @@ function add() {
     });
 }
 
+const focusOn = async (id: string) => {
+    await nextTick();
+    document.getElementById(id)?.focus();
+};
+
+const focusHeading = () => {
+    const heading = document.querySelector('h1');
+
+    if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+    }
+};
+
 // Sent once, after adding. It is never a page prop, so neither a reload nor
-// the browser's history brings it back.
-const added = ref<{ name: string; secret: string } | null>(null);
+// the browser's history brings it back. Each stays until it is closed.
+const added = ref<NewSecret[]>([]);
 const page = usePage();
 watch(
     () => page.flash,
@@ -67,11 +83,18 @@ watch(
         )?.webhookSecret;
 
         if (sent) {
-            added.value = sent;
+            added.value = withSecret(added.value, sent, props.webhooks);
+            void focusOn(`webhook-secret-${added.value.at(-1)?.id}`);
         }
     },
-    { immediate: true },
+    // After the list on the page holds the new webhook.
+    { immediate: true, flush: 'post' },
 );
+
+function close(id: number) {
+    added.value = withoutWebhook(added.value, id);
+    focusHeading();
+}
 
 async function copy(secret: string) {
     try {
@@ -85,11 +108,24 @@ async function copy(secret: string) {
 const busy = ref<number | null>(null);
 const deleting = ref<number | null>(null);
 
+// Without preserveState the page is built again and the secrets are gone.
 const options = (webhook: Webhook) => ({
     preserveScroll: true,
+    preserveState: true,
     onStart: () => (busy.value = webhook.id),
     onFinish: () => (busy.value = null),
 });
+
+// Each pair of buttons replaces the other, so the focus is handed over.
+function ask(id: number) {
+    deleting.value = id;
+    void focusOn(`webhook-keep-${id}`);
+}
+
+function keep(id: number) {
+    deleting.value = null;
+    void focusOn(`webhook-delete-${id}`);
+}
 
 function sendTest(webhook: Webhook) {
     router.visit(test(webhook.id), options(webhook));
@@ -103,7 +139,14 @@ function toggle(webhook: Webhook) {
 }
 
 function remove(webhook: Webhook) {
-    router.visit(destroy(webhook.id), options(webhook));
+    router.visit(destroy(webhook.id), {
+        ...options(webhook),
+        onSuccess: () => close(webhook.id),
+        onFinish: () => {
+            busy.value = null;
+            deleting.value = null;
+        },
+    });
 }
 
 const clock = (iso: string) =>
@@ -182,29 +225,37 @@ const full = computed(() => props.webhooks.length >= props.most);
         </p>
 
         <section
-            v-if="added"
+            v-for="shown in added"
+            :key="shown.id"
             class="grid gap-3 rounded-lg border-2 border-primary p-4"
             data-test="webhook-secret"
         >
-            <h2 class="text-base">
-                Copy the signing secret of {{ added.name }}
+            <h2
+                :id="`webhook-secret-${shown.id}`"
+                class="text-base"
+                tabindex="-1"
+            >
+                Copy the signing secret of {{ shown.name }}
             </h2>
             <p class="max-w-prose text-sm text-muted-foreground">
                 It won't be shown again. The service uses it to check that a
                 call comes from this site. If you lose it, delete the webhook
                 and add it again.
             </p>
-            <div class="flex max-w-3xl items-center gap-2">
+            <div class="flex max-w-3xl flex-wrap items-center gap-2">
                 <Input
-                    :model-value="added.secret"
+                    :model-value="shown.secret"
                     readonly
-                    class="font-mono"
-                    aria-label="Signing secret"
+                    class="min-w-0 flex-[1_1_16rem] font-mono"
+                    :aria-label="`Signing secret of ${shown.name}`"
                     @focus="($event.target as HTMLInputElement).select()"
                 />
-                <Button type="button" @click="copy(added.secret)">
+                <Button type="button" @click="copy(shown.secret)">
                     <Copy />
                     Copy
+                </Button>
+                <Button type="button" variant="ghost" @click="close(shown.id)">
+                    I have copied it
                 </Button>
             </div>
         </section>
@@ -242,15 +293,18 @@ const full = computed(() => props.webhooks.length >= props.most);
                         <Button
                             variant="destructive"
                             size="sm"
+                            :aria-label="`Delete ${webhook.name} for good`"
                             :disabled="busy === webhook.id"
                             @click="remove(webhook)"
                         >
                             Delete for good
                         </Button>
                         <Button
+                            :id="`webhook-keep-${webhook.id}`"
                             variant="secondary"
                             size="sm"
-                            @click="deleting = null"
+                            :aria-label="`Keep ${webhook.name}`"
+                            @click="keep(webhook.id)"
                         >
                             Keep
                         </Button>
@@ -260,6 +314,7 @@ const full = computed(() => props.webhooks.length >= props.most);
                             <Button
                                 variant="secondary"
                                 size="sm"
+                                :aria-label="`Send a test to ${webhook.name}`"
                                 :disabled="busy === webhook.id"
                                 @click="sendTest(webhook)"
                             >
@@ -268,6 +323,7 @@ const full = computed(() => props.webhooks.length >= props.most);
                             <Button
                                 variant="secondary"
                                 size="sm"
+                                :aria-label="`${webhook.active ? 'Switch off' : 'Switch on'} ${webhook.name}`"
                                 :disabled="busy === webhook.id"
                                 @click="toggle(webhook)"
                             >
@@ -278,9 +334,11 @@ const full = computed(() => props.webhooks.length >= props.most);
                         </template>
                         <Button
                             v-if="can('keys.revoke')"
+                            :id="`webhook-delete-${webhook.id}`"
                             variant="ghost"
                             size="sm"
-                            @click="deleting = webhook.id"
+                            :aria-label="`Delete ${webhook.name}`"
+                            @click="ask(webhook.id)"
                         >
                             Delete
                         </Button>

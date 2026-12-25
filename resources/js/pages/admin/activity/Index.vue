@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { Download, ScrollText } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import KeepingTimeForm from '@/components/KeepingTimeForm.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useAbilities } from '@/composables/useAbilities';
+import { filterDate } from '@/lib/time';
 import { activity } from '@/routes/admin';
 import { exportMethod, keeping } from '@/routes/admin/activity';
 
@@ -80,6 +81,27 @@ function apply(change: Partial<Filters>) {
         preserveState: true,
         replace: true,
     });
+}
+
+// What the date boxes show, which is ahead of the list while a year is typed.
+const from = ref(props.filters.from ?? '');
+const to = ref(props.filters.to ?? '');
+
+watch(
+    () => props.filters.from,
+    (value) => (from.value = value ?? ''),
+);
+watch(
+    () => props.filters.to,
+    (value) => (to.value = value ?? ''),
+);
+
+function applyDate(key: 'from' | 'to', event: Event) {
+    const date = filterDate((event.target as HTMLInputElement).value);
+
+    if (date !== undefined && date !== props.filters[key]) {
+        apply({ [key]: date });
+    }
 }
 
 /** The download takes the filters the list is showing. */
@@ -244,10 +266,9 @@ const failed = (row: Row) =>
                     type="date"
                     class="w-40"
                     aria-label="From date"
-                    :model-value="filters.from ?? ''"
-                    @update:model-value="
-                        (value) => apply({ from: String(value) || null })
-                    "
+                    v-model="from"
+                    @change="applyDate('from', $event)"
+                    @blur="applyDate('from', $event)"
                 />
             </div>
 
@@ -257,10 +278,9 @@ const failed = (row: Row) =>
                     type="date"
                     class="w-40"
                     aria-label="To date"
-                    :model-value="filters.to ?? ''"
-                    @update:model-value="
-                        (value) => apply({ to: String(value) || null })
-                    "
+                    v-model="to"
+                    @change="applyDate('to', $event)"
+                    @blur="applyDate('to', $event)"
                 />
             </div>
 

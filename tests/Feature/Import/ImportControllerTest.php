@@ -80,9 +80,9 @@ class ImportControllerTest extends TestCase
 
         $this->get(route('admin.import.show', $import))->assertInertia(fn (Assert $page) => $page
             ->component('admin/import/Show')
-            ->where('summary.types.0.type', 'post')
-            ->where('summary.types.0.count', 2)
-            ->where('summary.types.0.slug', 'posts')
+            ->where('summary.types.0.type', 'page')
+            ->where('summary.types.0.count', 3)
+            ->where('summary.types.0.slug', 'pages')
             ->where('summary.media', 1));
 
         $this->delete(route('admin.import.destroy', $import))->assertRedirect(route('admin.import.index'));
@@ -140,6 +140,24 @@ class ImportControllerTest extends TestCase
         // A second click while the first is still making the models.
         Cache::lock("wp-import-start:{$import->id}", 60)->get();
         $start([])->assertStatus(409);
+    }
+
+    public function test_a_refused_name_is_said_plainly_and_on_its_own_box()
+    {
+        $this->actingAs($this->memberAs(Role::ADMINISTRATOR));
+        $this->post(route('admin.import.store'), ['file' => $this->export()]);
+        $import = WordPressImport::query()->sole();
+        $this->postJson(route('admin.import.step', $import));
+
+        $start = fn (string $slug, string $label) => $this->post(route('admin.import.start', $import), [
+            'types' => [['type' => 'post', 'slug' => $slug, 'label' => $label]], 'media' => false, 'hosts' => [],
+        ]);
+
+        $start('My Blog', str_repeat('a', 101))->assertSessionHasErrors([
+            'types.0.slug' => 'Use small letters, digits, dashes and underscores, starting with a letter.',
+            'types.0.label' => 'Use a name of at most 100 characters.',
+        ]);
+        $start(str_repeat('a', 65), 'Blog')->assertSessionHasErrors(['types.0.slug' => 'Use a slug of at most 64 characters.']);
     }
 
     public function test_another_sites_import_is_not_found()

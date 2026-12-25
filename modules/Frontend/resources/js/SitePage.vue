@@ -18,7 +18,7 @@ import {
     SelectValue,
     Spinner,
 } from '@starsystem/ui';
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import BusinessSection from './BusinessSection.vue';
 import type { BusinessForm } from './BusinessSection.vue';
 import ContactSection from './ContactSection.vue';
@@ -157,7 +157,10 @@ function chooseTheme(name: unknown) {
     }
 }
 
-function addRow() {
+const formElement = ref<HTMLFormElement | null>(null);
+const addresses = ref<HTMLElement | null>(null);
+
+async function addRow() {
     const model = free.value[0];
 
     if (model !== undefined) {
@@ -167,7 +170,29 @@ function addRow() {
                 form.routes.map((row) => row.path),
             ),
         );
+
+        await nextTick();
+        addresses.value
+            ?.querySelector<HTMLElement>(`#model-${form.routes.length - 1}`)
+            ?.focus();
     }
+}
+
+async function removeRow(position: number) {
+    form.routes.splice(position, 1);
+    await nextTick();
+
+    // The button stays off while no public model is free, so the heading
+    // takes the focus then.
+    const add = addresses.value?.querySelector<HTMLButtonElement>(
+        '[data-test="add-address"]',
+    );
+    const next =
+        add && !add.disabled
+            ? add
+            : addresses.value?.querySelector<HTMLElement>('h2');
+
+    next?.focus();
 }
 
 function chooseModel(position: number, value: unknown) {
@@ -187,11 +212,28 @@ function mark(field: SiteField): string {
     return field.indexed ? field.label : `${field.label} (still being indexed)`;
 }
 
+/** A refused field can be far above the button that was pressed. */
+async function showFirstRefusal() {
+    await nextTick();
+
+    // InputError hides itself while it has nothing to say.
+    Array.from(
+        formElement.value?.querySelectorAll<HTMLElement>(
+            'p.text-destructive',
+        ) ?? [],
+    )
+        .find((message) => message.offsetParent !== null)
+        ?.scrollIntoView({ block: 'center' });
+}
+
 function save() {
     form.transform((data) => ({
         ...data,
         routes: data.routes.map(forSaving),
-    })).put(props.save_url, { preserveScroll: true });
+    })).put(props.save_url, {
+        preserveScroll: true,
+        onError: () => void showFirstRefusal(),
+    });
 }
 </script>
 
@@ -202,7 +244,7 @@ function save() {
             description="The theme visitors see, what the site says about itself and the business behind it, and the address of each model on it."
         />
 
-        <form class="frontend-form" @submit.prevent="save">
+        <form ref="formElement" class="frontend-form" @submit.prevent="save">
             <section class="frontend-section" data-test="site-theme">
                 <h2 class="frontend-heading">Theme</h2>
                 <p class="frontend-help">
@@ -349,17 +391,21 @@ function save() {
                 :may-choose-recipient="may_choose_recipient"
             />
 
-            <section class="frontend-section" data-test="site-addresses">
+            <section
+                ref="addresses"
+                class="frontend-section"
+                data-test="site-addresses"
+            >
                 <div class="frontend-intro">
-                    <h2 class="frontend-heading">Addresses</h2>
+                    <h2 class="frontend-heading" tabindex="-1">Addresses</h2>
                     <p class="frontend-help">
                         Each row gives a public model an address on the site.
                         Its entries appear under that address, so with the
                         address <code>blog</code> an entry whose address field
                         says <code>hello</code> is at <code>/blog/hello</code>.
-                        Give one model no address and its entries sit at the
-                        root, such as <code>/about</code>. A model needs a
-                        required, filterable text field for the address.
+                        Give one model no address and its entries sit right
+                        after your domain, such as <code>/about</code>. A model
+                        needs a required, filterable text field for the address.
                     </p>
                 </div>
 
@@ -433,7 +479,7 @@ function save() {
                                     v-model="route.path"
                                     autocomplete="off"
                                     spellcheck="false"
-                                    placeholder="Leave empty for the root"
+                                    placeholder="Leave empty for pages like /about"
                                 />
                             </div>
                             <p class="frontend-note">
@@ -685,7 +731,7 @@ function save() {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            @click="form.routes.splice(position, 1)"
+                            @click="removeRow(position)"
                         >
                             <Trash2 />
                             Remove this address
@@ -693,10 +739,13 @@ function save() {
                     </div>
                 </fieldset>
 
+                <InputError :message="form.errors.routes" />
+
                 <div v-if="editable">
                     <Button
                         type="button"
                         variant="outline"
+                        data-test="add-address"
                         :disabled="free.length === 0"
                         @click="addRow"
                     >
@@ -712,11 +761,14 @@ function save() {
                 :disabled="!editable"
             />
 
-            <div v-if="editable">
+            <div v-if="editable" class="frontend-actions">
                 <Button type="submit" :disabled="form.processing">
                     <Spinner v-if="form.processing" />
                     Save
                 </Button>
+                <p v-if="form.hasErrors" class="frontend-refused" role="alert">
+                    Not saved. Check the message above.
+                </p>
             </div>
         </form>
     </PageBody>

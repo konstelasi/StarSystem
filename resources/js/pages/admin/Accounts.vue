@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogFooter,
@@ -77,13 +78,16 @@ const resetLink = (account: Account) =>
         { preserveScroll: true },
     );
 
+// The account stays set as the dialog closes, so its title keeps the name.
 const asking = ref<Account | null>(null);
+const open = ref(false);
 const form = useForm({ current_password: '' });
 
 function ask(account: Account) {
     form.reset();
     form.clearErrors();
     asking.value = account;
+    open.value = true;
 }
 
 function turnOff() {
@@ -93,7 +97,7 @@ function turnOff() {
 
     form.delete(AccountController.removeTwoFactor(asking.value.id).url, {
         preserveScroll: true,
-        onSuccess: () => (asking.value = null),
+        onSuccess: () => (open.value = false),
         onFinish: () => form.reset(),
     });
 }
@@ -145,6 +149,7 @@ function turnOff() {
                     <Button
                         size="sm"
                         variant="outline"
+                        :aria-label="`${mailConfigured ? 'Email' : 'Make'} a reset link for ${account.name}`"
                         @click="resetLink(account)"
                     >
                         {{
@@ -157,6 +162,7 @@ function turnOff() {
                         v-if="account.twoFactor"
                         size="sm"
                         variant="outline"
+                        :aria-label="`Turn off two-factor for ${account.name}`"
                         @click="ask(account)"
                     >
                         Turn off two-factor
@@ -179,10 +185,7 @@ function turnOff() {
 
         <ResetLinkDialog v-model:open="linkOpen" :reset="shown" />
 
-        <Dialog
-            :open="asking !== null"
-            @update:open="(open) => !open && (asking = null)"
-        >
+        <Dialog v-model:open="open">
             <DialogContent>
                 <form class="grid gap-4" @submit.prevent="turnOff">
                     <DialogHeader class="space-y-3">
@@ -206,7 +209,12 @@ function turnOff() {
                         />
                         <InputError :message="form.errors.current_password" />
                     </div>
-                    <DialogFooter>
+                    <DialogFooter class="gap-2">
+                        <DialogClose as-child>
+                            <Button type="button" variant="secondary">
+                                Cancel
+                            </Button>
+                        </DialogClose>
                         <Button
                             type="submit"
                             variant="destructive"

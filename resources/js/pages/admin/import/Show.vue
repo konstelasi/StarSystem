@@ -23,6 +23,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { errorsFor, otherError } from '@/lib/importErrors';
 import { destroy, index, start, step, undo } from '@/routes/admin/import';
 
 type Model = {
@@ -73,9 +74,9 @@ defineOptions({
 });
 
 const page = usePage();
-const refusal = computed(
-    () => (page.props.errors as Record<string, string>).import,
-);
+const errors = computed(() => page.props.errors as Record<string, string>);
+// The kinds of content in the last start, in the order they went.
+const sent = ref<string[]>([]);
 
 // One row of choices for each kind of content in the export.
 const choices = reactive(
@@ -126,26 +127,27 @@ const toggleHost = (host: string, on: boolean) => {
 const form = useForm({});
 
 const submit = () => {
+    const included = choices.filter((choice) => choice.include);
+    sent.value = included.map((choice) => choice.type);
+
     form.transform(() => ({
-        types: choices
-            .filter((choice) => choice.include)
-            .map((choice) =>
-                choice.target === 'new'
-                    ? {
-                          type: choice.type,
-                          label: choice.label,
-                          slug: choice.slug,
-                      }
-                    : {
-                          type: choice.type,
-                          model_id: Number(choice.target) || null,
-                          mapping: Object.fromEntries(
-                              Object.entries(choice.mapping).filter(
-                                  ([, key]) => key !== 'none',
-                              ),
+        types: included.map((choice) =>
+            choice.target === 'new'
+                ? {
+                      type: choice.type,
+                      label: choice.label,
+                      slug: choice.slug,
+                  }
+                : {
+                      type: choice.type,
+                      model_id: Number(choice.target) || null,
+                      mapping: Object.fromEntries(
+                          Object.entries(choice.mapping).filter(
+                              ([, key]) => key !== 'none',
                           ),
-                      },
-            ),
+                      ),
+                  },
+        ),
         media: media.value,
         hosts: media.value ? hosts.value : [],
     })).post(start.url(props.import.id), { preserveScroll: true });
@@ -177,6 +179,27 @@ let driving = false;
 let left = false;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const STOPPED =
+    'The server stopped answering, so the import is paused here. The scheduled background run may carry on by itself.';
+
+// What a screen reader is told. It leaves out the counts, which change with
+// every step and would have it talking without a break.
+const announced = computed(() => {
+    if (!active.value) {
+        return '';
+    }
+
+    if (lostContact.value) {
+        return STOPPED;
+    }
+
+    return {
+        scanning: 'Reading the file.',
+        importing: 'Importing.',
+        undoing: 'Moving the entries to the trash.',
+    }[props.import.status];
+});
 
 // One slice of work per request, each well inside a shared host's time
 // limit. A request the host killed is simply asked again.
@@ -289,24 +312,28 @@ const forget = () => {
             <AlertDescription>{{ props.import.error }}</AlertDescription>
         </Alert>
 
-        <div v-if="active" class="space-y-2" aria-live="polite">
-            <p class="flex items-center gap-2 text-sm">
-                <Spinner />
-                <span v-if="props.import.status === 'scanning'">
-                    Reading the file. {{ read }} parts read so far.
-                </span>
-                <span v-else-if="props.import.status === 'importing'">
-                    Importing. {{ waiting }} of {{ total }} left.
-                </span>
-                <span v-else>Moving the entries to the trash.</span>
-            </p>
-            <p class="text-sm text-muted-foreground">
-                Keep this page open to finish sooner. If you leave, the
-                scheduled background run carries on slowly.
-            </p>
-            <Button v-if="lostContact" size="sm" @click="drive">
-                Try again
-            </Button>
+        <p class="sr-only" role="status">{{ announced }}</p>
+        <div v-if="active" class="space-y-2">
+            <template v-if="lostContact">
+                <p class="text-sm">{{ STOPPED }}</p>
+                <Button size="sm" @click="drive">Try again</Button>
+            </template>
+            <template v-else>
+                <p class="flex items-center gap-2 text-sm">
+                    <Spinner />
+                    <span v-if="props.import.status === 'scanning'">
+                        Reading the file. {{ read }} parts read so far.
+                    </span>
+                    <span v-else-if="props.import.status === 'importing'">
+                        Importing. {{ waiting }} of {{ total }} left.
+                    </span>
+                    <span v-else>Moving the entries to the trash.</span>
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    Keep this page open to finish sooner. If you leave, the
+                    scheduled background run carries on slowly.
+                </p>
+            </template>
         </div>
 
         <p v-if="props.import.status === 'done'" class="text-sm">
@@ -377,14 +404,32 @@ const forget = () => {
                         v-if="choice.target === 'new'"
                         class="flex flex-wrap gap-3"
                     >
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Name
-                            <Input v-model="choice.label" class="w-56" />
-                        </label>
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Slug
-                            <Input v-model="choice.slug" class="w-56" />
-                        </label>
+                        <div class="grid w-56 content-start gap-1">
+                            <label
+                                class="grid gap-1 text-xs text-muted-foreground"
+                            >
+                                Name
+                                <Input v-model="choice.label" />
+                            </label>
+                            <InputError
+                                :message="
+                                    errorsFor(errors, sent, choice.type).label
+                                "
+                            />
+                        </div>
+                        <div class="grid w-56 content-start gap-1">
+                            <label
+                                class="grid gap-1 text-xs text-muted-foreground"
+                            >
+                                Slug
+                                <Input v-model="choice.slug" />
+                            </label>
+                            <InputError
+                                :message="
+                                    errorsFor(errors, sent, choice.type).slug
+                                "
+                            />
+                        </div>
                     </div>
 
                     <div
@@ -454,7 +499,7 @@ const forget = () => {
                 </div>
             </fieldset>
 
-            <InputError :message="refusal" />
+            <InputError :message="otherError(errors)" />
             <Button type="submit" :disabled="form.processing">
                 <Spinner v-if="form.processing" />
                 Start the import

@@ -29,6 +29,7 @@ final class DatabaseTables
      */
     private const WITHOUT_ROWS = [
         'sessions', 'cache', 'cache_locks', 'password_reset_tokens', 'jobs', 'job_batches', 'failed_jobs',
+        'ss_webhook_calls',
     ];
 
     /**

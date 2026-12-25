@@ -56,3 +56,16 @@ export function inTimeZone(
         return null;
     }
 }
+
+/**
+ * What a date box asks a list for: a date, null for no date, or undefined
+ * while its year is still being typed. A browser reports each digit of the
+ * year as a whole date, such as the year 2 on the way to 2026.
+ */
+export function filterDate(value: string): string | null | undefined {
+    if (value === '') {
+        return null;
+    }
+
+    return /^[2-9]\d{3}-/.test(value) ? value : undefined;
+}
