@@ -55,7 +55,7 @@ class FrontendCheckTest extends TestCase
         $manager = app(SchemaManager::class);
 
         // The address field, the title field and the published switch cannot be removed.
-        foreach (['slug' => 'is used as the address of its entries on the Site page', 'title' => 'is used as the title of its entries on the Site page', 'published' => 'is the switch that publishes an entry'] as $key => $use) {
+        foreach (['slug' => 'is used as the address of its entries on the Site page', 'title' => 'is used as the title of its entries on the Site page', 'published' => 'publishes the entries of this model'] as $key => $use) {
             $this->assertRefused($manager, $posts, $key, fn (array $fields) => array_values(array_filter($fields, fn (FieldSpec $f) => $f->key !== $key)), "{$use}, so it can't be removed.");
         }
 
