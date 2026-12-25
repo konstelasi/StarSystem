@@ -6,6 +6,7 @@ import {
     LayoutGrid,
     List,
     Search,
+    Trash2,
     Upload,
 } from '@lucide/vue';
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
@@ -13,6 +14,7 @@ import FileDetails from '@/components/files/FileDetails.vue';
 import FileDropzone from '@/components/files/FileDropzone.vue';
 import FileGrid from '@/components/files/FileGrid.vue';
 import FolderNav from '@/components/files/FolderNav.vue';
+import TrashList from '@/components/files/TrashList.vue';
 import UploadProgress from '@/components/files/UploadProgress.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -122,6 +124,14 @@ function onDeleted(uuid: string) {
     selected.value = null;
 }
 
+// The trash takes the library's place, so it is read afresh each time.
+const showingTrash = ref(false);
+
+function closeTrash() {
+    showingTrash.value = false;
+    void browser.load();
+}
+
 // New folder
 const creatingFolder = ref(false);
 const newFolderName = ref('');
@@ -167,7 +177,9 @@ function createFolder() {
             </AlertDescription>
         </Alert>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <TrashList v-if="showingTrash" @close="closeTrash" />
+
+        <div v-if="!showingTrash" class="flex flex-wrap items-center gap-2">
             <div class="relative min-w-48 flex-1 sm:max-w-xs">
                 <Search
                     class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground"
@@ -205,6 +217,16 @@ function createFolder() {
                     </Button>
                 </div>
                 <Button
+                    v-if="can('media.delete')"
+                    variant="ghost"
+                    @click="
+                        showingTrash = true;
+                        selected = null;
+                    "
+                >
+                    <Trash2 /> Trash
+                </Button>
+                <Button
                     v-if="can('media.upload')"
                     variant="outline"
                     :disabled="searching"
@@ -229,7 +251,10 @@ function createFolder() {
             @clear="uploads.clearFinished"
         />
 
-        <div class="flex flex-1 flex-col gap-4 lg:flex-row lg:items-start">
+        <div
+            v-if="!showingTrash"
+            class="flex flex-1 flex-col gap-4 lg:flex-row lg:items-start"
+        >
             <FileDropzone
                 ref="dropzone"
                 class="min-h-64 min-w-0 flex-1"

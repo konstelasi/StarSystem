@@ -46,9 +46,13 @@ class FileServer
         return true;
     }
 
-    public function respond(File $file, Request $request): BinaryFileResponse
+    /**
+     * @param  string|null  $copy  The full path of a smaller copy to send instead.
+     * @param  int|null  $width  Its width, which sets its ETag apart.
+     */
+    public function respond(File $file, Request $request, ?string $copy = null, ?int $width = null): BinaryFileResponse
     {
-        $path = $this->store->absolutePath($file);
+        $path = $copy ?? $this->store->absolutePath($file);
 
         abort_unless(is_file($path), 404);
 
@@ -61,7 +65,7 @@ class FileServer
 
         // The bytes under a uuid never change, so their hash is a strong
         // validator and revalidation is a cheap 304.
-        $response->setEtag($file->sha256);
+        $response->setEtag($copy === null ? $file->sha256 : "{$file->sha256}-{$width}");
         $response->setLastModified($file->created_at);
         $response->setMaxAge(config()->integer('files.cache_seconds'));
 

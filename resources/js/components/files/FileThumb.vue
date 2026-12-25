@@ -39,8 +39,8 @@ const icon = computed(() => {
         "
     >
         <img
-            v-if="file.kind === 'image'"
-            :src="file.url"
+            v-if="file.kind === 'image' && !file.deletedAt"
+            :src="file.thumbnail ?? file.url"
             :alt="file.alt ?? ''"
             loading="lazy"
             decoding="async"

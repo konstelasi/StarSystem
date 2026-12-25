@@ -21,6 +21,8 @@ const emit = defineEmits<{
     open: [file: StoredFile];
 }>();
 
+const lacksAlt = (file: StoredFile) => file.kind === 'image' && !file.alt;
+
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
 </script>
 
@@ -59,6 +61,12 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
         >
             <FileThumb :file="file" class="aspect-square w-full" />
             <span class="truncate px-2 py-1.5 text-xs">{{ file.name }}</span>
+            <span
+                v-if="lacksAlt(file)"
+                class="absolute top-1.5 left-1.5 rounded bg-background/90 px-1.5 py-0.5 text-[10px] font-medium"
+            >
+                No alt text
+            </span>
             <span
                 v-if="selected.includes(file.uuid)"
                 class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"
@@ -108,6 +116,12 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
                                 class="size-8 shrink-0 rounded [&_span]:hidden [&_svg]:size-4"
                             />
                             <span class="truncate">{{ file.name }}</span>
+                            <span
+                                v-if="lacksAlt(file)"
+                                class="shrink-0 rounded border px-1.5 text-[10px] text-muted-foreground"
+                            >
+                                No alt text
+                            </span>
                         </div>
                     </td>
                     <td class="py-1.5 pr-4 whitespace-nowrap tabular-nums">

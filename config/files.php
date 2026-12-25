@@ -37,6 +37,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Smaller pictures
+    |--------------------------------------------------------------------------
+    |
+    | A JPEG, PNG or WebP picture with more pixels than this is served as it
+    | is, since shrinking it could use more memory than a shared host gives.
+    | A picture that wouldn't fit in PHP's memory_limit is left alone too.
+    |
+    */
+
+    'max_resize_pixels' => (int) env('FILES_MAX_RESIZE_PIXELS', 40_000_000),
+
+    /*
+    |--------------------------------------------------------------------------
     | Allowed types
     |--------------------------------------------------------------------------
     |
