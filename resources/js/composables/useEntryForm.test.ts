@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vite-plus/test';
+import { nextTick } from 'vue';
 import { useEntryForm } from '@/composables/useEntryForm';
 import type { ModelSchemaJson } from '@/types/schema';
 
@@ -92,6 +93,25 @@ function refused() {
 
     return form;
 }
+
+test('a page that stays open hears of a save after it has the new entry', async () => {
+    visit.mockClear();
+
+    const { submit } = useEntryForm(article, { title: 'One' }, 1);
+    const saved = vi.fn();
+
+    submit('/entries/1', 'put', saved);
+
+    const options = visit.mock.calls[0][1];
+
+    expect(options.preserveState).toBe(true);
+
+    options.onSuccess();
+    expect(saved).not.toHaveBeenCalled();
+
+    await nextTick();
+    expect(saved).toHaveBeenCalledOnce();
+});
 
 const theirs = { title: 'Theirs', body: 'Second' };
 

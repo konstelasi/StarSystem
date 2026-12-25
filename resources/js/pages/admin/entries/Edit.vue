@@ -28,7 +28,8 @@ const props = defineProps<{
         created_at: string;
         /** Who made it: a name, a former member, or unknown for an old entry. */
         author: { state: 'known' | 'former' | 'unknown'; name: string | null };
-        /** Who saved it last, when that is known. */
+        /** When a save last changed it and who did, when that is known. */
+        saved_at: string | null;
         saved_by: string | null;
         /** Whether this account may save changes to this entry. */
         can_update: boolean;
@@ -58,7 +59,7 @@ setLayoutProps({
 
 const { can } = useAbilities();
 
-const canUpdate = props.entry.can_update;
+const canUpdate = computed(() => props.entry.can_update);
 
 const {
     schema: openedSchema,
@@ -90,7 +91,11 @@ const names = computed<EntryNames>(() => ({
 }));
 
 function save() {
-    submit(update({ model: props.model.id, entry: props.entry.id }).url, 'put');
+    submit(
+        update({ model: props.model.id, entry: props.entry.id }).url,
+        'put',
+        () => settle(takeTheirs),
+    );
 }
 
 function settle(how: typeof keepMine) {
@@ -105,9 +110,9 @@ function keepAndSave() {
 
 const created = new Date(props.entry.created_at).toLocaleString();
 
-/** "Created 5 Oct, 10:20 by Ada. Last saved by Ben." */
+/** "Created 5 Oct, 10:20 by Ada." */
 const description = (() => {
-    const { author, saved_by: savedBy } = props.entry;
+    const { author } = props.entry;
     const by =
         author.state === 'known'
             ? ` by ${author.name}`
@@ -115,8 +120,21 @@ const description = (() => {
               ? ' by a former member'
               : '';
 
-    return `Created ${created}${by}.${savedBy ? ` Last saved by ${savedBy}.` : ''}`;
+    return `Created ${created}${by}.`;
 })();
+
+/** Beside the button, where the eye is after a save. */
+const saveState = computed(() => {
+    if (dirty.value) {
+        return 'You have unsaved changes.';
+    }
+
+    const { saved_at: savedAt, saved_by: savedBy } = props.entry;
+    const at = savedAt ? ` ${new Date(savedAt).toLocaleString()}` : '';
+    const by = savedBy ? ` by ${savedBy}` : '';
+
+    return at || by ? `Last saved${at}${by}.` : '';
+});
 </script>
 
 <template>
@@ -182,7 +200,7 @@ const description = (() => {
             @update:values="updateValue"
         />
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <Button
                 v-if="canUpdate"
                 :disabled="processing || conflict"
@@ -194,9 +212,12 @@ const description = (() => {
             </Button>
             <Button variant="secondary" as-child>
                 <Link :href="index(model.id)">{{
-                    canUpdate ? 'Cancel' : 'Back'
+                    dirty ? 'Cancel' : 'Back'
                 }}</Link>
             </Button>
+            <p role="status" class="ml-1 text-sm text-muted-foreground">
+                {{ saveState }}
+            </p>
         </div>
     </PageBody>
 </template>

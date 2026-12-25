@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { asString, numberSetting, stringSetting } from '@/fields/support';
 import { formValue, initialValue } from '@/fields/values';
@@ -126,7 +126,11 @@ export function useEntryForm(
         settle({}, latest, latestVersion);
     }
 
-    function submit(url: string, method: 'post' | 'put') {
+    /**
+     * `onSaved` is for a page that stays open after a save. It runs once the
+     * page holds the entry as it was saved.
+     */
+    function submit(url: string, method: 'post' | 'put', onSaved?: () => void) {
         processing.value = true;
         errors.value = {};
         formError.value = null;
@@ -141,8 +145,15 @@ export function useEntryForm(
             },
             preserveScroll: true,
             // A refused save must not rebuild the page from the stored
-            // values, which would drop what was typed.
-            preserveState: 'errors',
+            // values, which would drop what was typed. One that stays open
+            // keeps its open tab too.
+            preserveState: onSaved === undefined ? 'errors' : true,
+            // The new props reach the page on the next tick.
+            onSuccess: () => {
+                if (onSaved !== undefined) {
+                    void nextTick(onSaved);
+                }
+            },
             onError: ({ version: outdated, ...serverErrors }) => {
                 const sorted = sortErrors(schema, serverErrors);
 

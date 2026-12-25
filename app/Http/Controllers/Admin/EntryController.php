@@ -318,14 +318,14 @@ class EntryController extends Controller
     public function store(Request $request, SchemaModel $model): RedirectResponse
     {
         try {
-            $this->writes->run($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
+            $entry = $this->writes->run($model, fn () => $this->entries->create($model, $this->validated($request, $model), $request->user()?->id));
         } catch (LockTimeoutException) {
             throw ValidationException::withMessages(['form' => 'Someone else is saving entries of this model. Try again in a moment.']);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry created.']);
 
-        return to_route('admin.models.entries.index', $model);
+        return to_route('admin.models.entries.edit', ['model' => $model, 'entry' => $entry]);
     }
 
     /**
@@ -357,6 +357,7 @@ class EntryController extends Controller
                 'version' => $this->entries->version($found),
                 'created_at' => $found->createdAt->format(DATE_ATOM),
                 'author' => $this->author($this->entries->createdBy($found), $names),
+                'saved_at' => $this->entries->savedAt($found)?->format(DATE_ATOM),
                 'saved_by' => $savedBy === null ? null : ($names[$savedBy] ?? null),
                 // Whether this account may save changes to this entry.
                 'can_update' => $mayEdit && $refused === null,
@@ -404,7 +405,7 @@ class EntryController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Entry saved.']);
 
-        return to_route('admin.models.entries.index', $model);
+        return to_route('admin.models.entries.edit', ['model' => $model, 'entry' => $entry]);
     }
 
     /**
