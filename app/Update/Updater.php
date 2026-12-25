@@ -518,12 +518,15 @@ class Updater
             };
         }
 
-        // A kept default theme that refuses the new version would take every
-        // public page down, so the new one goes in and the owner's moves aside.
+        // A default theme that stays and refuses the new version would take
+        // every public page down, so the new one goes in and the owner's moves
+        // aside. It stays when the owner changed it, and also when the release
+        // didn't, which leaves it out of the list of kept files.
         $setAside = [];
         $theme = 'themes/'.config()->string('starsystem.themes.default');
+        $stays = ! in_array($theme, $units, true) && is_dir($this->root.'/'.$theme) && is_dir($staged.'/'.$theme);
 
-        if (in_array($theme, $kept, true) && ! $this->themeFits($this->root.'/'.$theme, $version)) {
+        if ($stays && ! $this->themeFits($this->root.'/'.$theme, $version)) {
             $kept = array_values(array_diff($kept, [$theme]));
             $units[] = $theme;
             sort($units);

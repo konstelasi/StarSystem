@@ -47,6 +47,15 @@ final class ThemeManifest
     }
 
     /**
+     * Whether a folder in the themes folder is named as a theme is, since
+     * the name goes into URLs and the database.
+     */
+    public static function isFolderName(string $name): bool
+    {
+        return preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $name) === 1 && strlen($name) <= 64;
+    }
+
+    /**
      * @throws InvalidThemeManifest
      */
     public static function fromJson(string $json): self
