@@ -29,11 +29,12 @@ export function leavesPage(visit: VisitShape): boolean {
  * Asks before a link, redirect, Back or Forward, or tab close throws away
  * unsaved work. In-app navigation gets the browser's confirm box; closing
  * or reloading the tab gets the browser's own leave prompt, which can't be
- * styled.
+ * styled. `onLeave` runs when the person says in the confirm box to leave.
  */
 export function useLeaveGuard(
     isDirty: Readonly<Ref<boolean>>,
     message: string = LEAVE_MESSAGE,
+    onLeave?: () => void,
 ) {
     const removers: (() => void)[] = [];
 
@@ -44,6 +45,16 @@ export function useLeaveGuard(
     const remember = () => {
         entry = { state: window.history.state, url: window.location.href };
     };
+
+    function mayLeave(): boolean {
+        const leave = window.confirm(message);
+
+        if (leave) {
+            onLeave?.();
+        }
+
+        return leave;
+    }
 
     function onBeforeUnload(event: BeforeUnloadEvent) {
         if (isDirty.value) {
@@ -58,7 +69,7 @@ export function useLeaveGuard(
      * and, when the user stays, stop Inertia from switching pages.
      */
     function onPopState(event: PopStateEvent) {
-        if (!isDirty.value || window.confirm(message)) {
+        if (!isDirty.value || mayLeave()) {
             return;
         }
 
@@ -74,7 +85,7 @@ export function useLeaveGuard(
                 if (
                     isDirty.value &&
                     leavesPage(event.detail.visit) &&
-                    !window.confirm(message)
+                    !mayLeave()
                 ) {
                     return false;
                 }
