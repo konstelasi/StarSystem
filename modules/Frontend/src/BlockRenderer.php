@@ -22,6 +22,8 @@ final class BlockRenderer
     /** @var array<string, int> How often each block id was printed on this page. */
     private array $printed = [];
 
+    private ?HtmlString $form = null;
+
     public function __construct(
         private readonly BlockTypeRegistry $types,
         private readonly NewestEntries $newest,
@@ -29,13 +31,20 @@ final class BlockRenderer
 
     /**
      * @param  array<string, mixed>  $shared  The variables every block's template gets besides the block.
+     * @param  HtmlString  $form  The contact form as it stands on this page, empty on every other.
      */
-    public function with(Theme $theme, array $shared): void
+    public function with(Theme $theme, array $shared, HtmlString $form): void
     {
+        $this->form = $form;
         $this->theme = $theme;
         $this->shared = $shared;
         $this->printed = [];
         $this->newest->forget();
+    }
+
+    public function form(): HtmlString
+    {
+        return $this->form ?? new HtmlString('');
     }
 
     /**

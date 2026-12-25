@@ -20,6 +20,7 @@ use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\OptionsSource;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
+use Modules\Frontend\Blocks\ContactBlock;
 use StarDust\Read\Entry;
 
 /**
@@ -115,19 +116,20 @@ class EntryPresenter
             changedAt: $this->entries->savedAt($entry),
             describedBy: $route->descriptionField === null ? null : $this->key($model, $route->descriptionField),
             picturedBy: $route->imageField === null ? null : $this->key($model, $route->imageField),
-            blocks: $withBlocks ? $this->blocks($entry, $model, $url, $files) : [],
+            blocks: $withBlocks ? $this->blocks($entry, $model, $url, $files, $this->settings->isContactPage($route, $slug)) : [],
         );
     }
 
     /**
      * The blocks of each blocks field that a page can show. One whose type
      * nothing defines is left out, since nobody knows which of its values are
-     * meant to be seen.
+     * meant to be seen. So is a Contact form block, except the first one on
+     * the form's page.
      *
      * @param  array<string, PresentedFile>  $files
      * @return array<string, list<PresentedBlock>>
      */
-    private function blocks(Entry $entry, SchemaModel $model, string $url, array $files): array
+    private function blocks(Entry $entry, SchemaModel $model, string $url, array $files, bool $takesForm): array
     {
         $blocks = [];
 
@@ -139,9 +141,19 @@ class EntryPresenter
             foreach (BlockList::read($entry->fields[$field->key] ?? null) as $block) {
                 $type = $this->blockTypes->find($block['type']);
 
-                if ($type !== null) {
-                    $blocks[$field->key][] = $this->block($block, $type, $entry, $url, $files);
+                if ($type === null) {
+                    continue;
                 }
+
+                if ($block['type'] === ContactBlock::KEY) {
+                    if (! $takesForm) {
+                        continue;
+                    }
+
+                    $takesForm = false;
+                }
+
+                $blocks[$field->key][] = $this->block($block, $type, $entry, $url, $files);
             }
         }
 

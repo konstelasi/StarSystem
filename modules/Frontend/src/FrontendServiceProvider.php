@@ -12,6 +12,7 @@ use App\Slots\EntryFormSlot;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Support\Facades\Event;
+use Modules\Frontend\Blocks\ContactBlock;
 use Modules\Frontend\Blocks\NewestBlock;
 use Modules\Frontend\Blocks\NewestEntries;
 use Modules\Frontend\Blocks\ThemeBlocks;
@@ -54,6 +55,7 @@ class FrontendServiceProvider extends ModuleServiceProvider
         TrimStrings::except('old_addresses');
 
         $this->app->make(BlockTypes::class)->add(NewestBlock::KEY, NewestBlock::class);
+        $this->app->make(BlockTypes::class)->add(ContactBlock::KEY, ContactBlock::class);
         $this->app->make(BlockTypes::class)->add('frontend.themes', ThemeBlocks::class, 20);
         $this->app->make(EntryChecks::class)->add('frontend.slugs', FrontendSlugs::class);
         $this->app->make(SchemaGuards::class)->add('frontend.addresses', FrontendCheck::class);

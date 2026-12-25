@@ -2,6 +2,7 @@
 
 namespace Modules\Frontend\Contact;
 
+use App\Blocks\BlockList;
 use App\Entries\EntryChange;
 use App\Entries\EntryManager;
 use App\Entries\EntryVersions;
@@ -10,6 +11,7 @@ use App\Models\SchemaField;
 use App\Sites\CurrentSite;
 use Illuminate\Support\HtmlString;
 use Modules\Frontend\AddressLookup;
+use Modules\Frontend\Blocks\ContactBlock;
 use Modules\Frontend\FrontendMatch;
 use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
@@ -74,6 +76,27 @@ final class ContactForm
     }
 
     /**
+     * Whether the form's page has a Contact form block, which shows the form
+     * even in a theme that never prints it on its own.
+     */
+    public function isInBlocks(): bool
+    {
+        $match = $this->match();
+
+        if (! $this->isOn($match)) {
+            return false;
+        }
+
+        foreach ($match->model->fields as $field) {
+            if ($field->type === 'blocks' && in_array(ContactBlock::KEY, array_column(BlockList::read($match->entry->fields[$field->key] ?? null), 'type'), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Keeps the form on its page when that page's address changes, so the owner
      * doesn't stop getting messages without knowing. A draft counts too, since
      * a page is often renamed before it is published.
@@ -124,17 +147,16 @@ final class ContactForm
      */
     public function isOn(FrontendMatch $match): bool
     {
-        $page = $this->settings->contact()['page'];
         [$model, $route, $entry] = [$match->model, $match->route, $match->entry];
 
-        if ($page === '' || $model === null || $route === null || $entry === null || ! $route->isRoot()) {
+        if ($model === null || $route === null || $entry === null) {
             return false;
         }
 
         /** @var SchemaField|null $field */
         $field = $model->fields->firstWhere('id', $route->slugField);
 
-        return $field !== null && ($entry->fields[$field->key] ?? null) === $page;
+        return $field !== null && $this->settings->isContactPage($route, $entry->fields[$field->key] ?? null);
     }
 
     /**
@@ -154,7 +176,8 @@ final class ContactForm
         $contact = $this->settings->contact();
 
         return new HtmlString(view()->file(__DIR__.'/../../views/contact-form.blade.php', [
-            'action' => $this->path('_contact'),
+            // The fragment brings a visitor whose message was refused to the form, wherever on the page it is.
+            'action' => $this->path('_contact').'#contact-form',
             'page' => $contact['page'],
             'note' => $contact['note'],
             'locale' => $this->locale(),

@@ -5,7 +5,9 @@ namespace Modules\Frontend;
 use App\Models\Site;
 use App\Sites\CurrentSite;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\HtmlString;
 use LogicException;
+use Modules\Frontend\Blocks\ContactBlock;
 use Modules\Frontend\Contact\ContactForm;
 use StarDust\Read\Entry;
 
@@ -18,6 +20,9 @@ use StarDust\Read\Entry;
  */
 final class PageRenderer
 {
+    /** Stands where $contact is printed until it is known whether a block has the form. */
+    private const FORM_PLACE = '<!--contact-form-place-->';
+
     public function __construct(
         private readonly ThemeManager $themes,
         private readonly EntryPresenter $presenter,
@@ -64,16 +69,25 @@ final class PageRenderer
             'business' => $this->settings->business()->forTheme(),
         ];
 
-        $this->blocks->with($theme, $shared);
+        $form = $this->contact->html($match, $typed, $problems, $sent, $closed);
+        $this->blocks->with($theme, $shared, $form);
+        $inBlock = $form->isNotEmpty() && $this->hasFormBlock($data['entry'] ?? null);
 
         // The template is rendered from its file. The layout and the partials
         // it includes are found through the "theme" namespace above.
-        return view()->file($file, [
+        $html = view()->file($file, [
             ...$shared,
             'menu' => $this->menu->items($match, $this->locale($site)),
-            'contact' => $this->contact->html($match, $typed, $problems, $sent, $closed),
+            'contact' => $inBlock ? new HtmlString(self::FORM_PLACE) : $form,
             ...$data,
         ])->render();
+
+        if (! $inBlock) {
+            return $html;
+        }
+
+        // A theme needn't print the blocks, and then the form stays where the theme puts it.
+        return str_replace(self::FORM_PLACE, str_contains($html, 'id="contact-form"') ? '' : (string) $form, $html);
     }
 
     /**
@@ -99,6 +113,19 @@ final class PageRenderer
             : $this->presenter->outline($match->entry, $model, $route);
 
         return $this->head->page($match, $entry)['url'];
+    }
+
+    private function hasFormBlock(?PresentedEntry $entry): bool
+    {
+        foreach ($entry?->fields() ?? [] as $field) {
+            foreach ($entry->blocks($field['key']) as $block) {
+                if ($block->type === ContactBlock::KEY) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function locale(Site $site): string
