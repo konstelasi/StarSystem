@@ -20,6 +20,7 @@ use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\OptionsSource;
 use App\Sites\CurrentSite;
 use Carbon\CarbonImmutable;
+use Modules\Frontend\Blocks\NewestBlock;
 use StarDust\Read\Entry;
 
 /**
@@ -55,9 +56,12 @@ class EntryPresenter
         private readonly BlockTypeRegistry $blockTypes,
     ) {}
 
-    public function present(Entry $entry, SchemaModel $model, FrontendRoute $route): PresentedEntry
+    /**
+     * @param  bool  $withLists  False leaves out its "Newest entries" blocks, for an entry that is itself shown in one.
+     */
+    public function present(Entry $entry, SchemaModel $model, FrontendRoute $route, bool $withLists = true): PresentedEntry
     {
-        return $this->make($entry, $model, $route, $this->files($entry, $model), $this->links($entry, $model), true);
+        return $this->make($entry, $model, $route, $this->files($entry, $model), $this->links($entry, $model), true, $withLists);
     }
 
     /**
@@ -74,7 +78,7 @@ class EntryPresenter
      * @param  array<string, PresentedFile>  $files
      * @param  array<string, list<PresentedLink>>  $links
      */
-    private function make(Entry $entry, SchemaModel $model, FrontendRoute $route, array $files, array $links, bool $withBlocks): PresentedEntry
+    private function make(Entry $entry, SchemaModel $model, FrontendRoute $route, array $files, array $links, bool $withBlocks, bool $withLists = true): PresentedEntry
     {
         $fields = [];
 
@@ -115,7 +119,7 @@ class EntryPresenter
             changedAt: $this->entries->savedAt($entry),
             describedBy: $route->descriptionField === null ? null : $this->key($model, $route->descriptionField),
             picturedBy: $route->imageField === null ? null : $this->key($model, $route->imageField),
-            blocks: $withBlocks ? $this->blocks($entry, $model, $url, $files) : [],
+            blocks: $withBlocks ? $this->blocks($entry, $model, $url, $files, $withLists) : [],
         );
     }
 
@@ -127,7 +131,7 @@ class EntryPresenter
      * @param  array<string, PresentedFile>  $files
      * @return array<string, list<PresentedBlock>>
      */
-    private function blocks(Entry $entry, SchemaModel $model, string $url, array $files): array
+    private function blocks(Entry $entry, SchemaModel $model, string $url, array $files, bool $withLists): array
     {
         $blocks = [];
 
@@ -139,7 +143,7 @@ class EntryPresenter
             foreach (BlockList::read($entry->fields[$field->key] ?? null) as $block) {
                 $type = $this->blockTypes->find($block['type']);
 
-                if ($type !== null) {
+                if ($type !== null && ($withLists || $block['type'] !== NewestBlock::KEY)) {
                     $blocks[$field->key][] = $this->block($block, $type, $entry, $url, $files);
                 }
             }

@@ -2,11 +2,13 @@
 
 namespace Modules\Frontend\Blocks;
 
+use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublicEntries;
 use Modules\Frontend\EntryPresenter;
 use Modules\Frontend\FrontendRoute;
+use Modules\Frontend\FrontendRouter;
 use Modules\Frontend\FrontendSettings;
 use Modules\Frontend\OldAddress;
 use Modules\Frontend\PresentedEntry;
@@ -23,14 +25,18 @@ final class NewestEntries
     /** The most one block shows. */
     public const MOST = 12;
 
-    /** @var array<string, list<PresentedEntry>> By the list's address. */
+    /** @var array<string, array{route: FrontendRoute, model: SchemaModel, rows: list<Entry>}|null> By the address asked for. */
     private array $read = [];
+
+    /** @var array<string, array<int, PresentedEntry>> By the list's address and the entry's id. */
+    private array $presented = [];
 
     public function __construct(
         private readonly FrontendSettings $settings,
         private readonly PublicAccess $access,
         private readonly PublicEntries $public,
         private readonly EntryPresenter $presenter,
+        private readonly FrontendRouter $router,
     ) {}
 
     /**
@@ -39,6 +45,7 @@ final class NewestEntries
     public function forget(): void
     {
         $this->read = [];
+        $this->presented = [];
     }
 
     /**
@@ -56,20 +63,38 @@ final class NewestEntries
             $path = substr($path, strlen($folder) + 1);
         }
 
-        return array_slice($this->read[$path] ??= $this->read($path), 0, $count);
-    }
+        if (! array_key_exists($path, $this->read)) {
+            $this->read[$path] = $this->read($path);
+        }
 
-    /**
-     * @return list<PresentedEntry>
-     */
-    private function read(string $path): array
-    {
-        // Anything else is no list's address, and the root holds pages.
-        if (preg_match(FrontendSettings::ADDRESS_PATTERN, $path) !== 1) {
+        $list = $this->read[$path];
+
+        if ($list === null) {
             return [];
         }
 
-        $routes = collect($this->settings->routes());
+        // Only what is shown is presented, since that reads its files and links.
+        return array_map(
+            fn (Entry $row) => $this->presented[$list['route']->path][$row->id] ??= $this->presenter->present($row, $list['model'], $list['route'], withLists: false),
+            array_slice($list['rows'], 0, $count),
+        );
+    }
+
+    /**
+     * The list at this path and its entries that have a page, or null when
+     * there is no list to show.
+     *
+     * @return array{route: FrontendRoute, model: SchemaModel, rows: list<Entry>}|null
+     */
+    private function read(string $path): ?array
+    {
+        // Anything else is no list's address, and the root holds pages.
+        if (preg_match(FrontendSettings::ADDRESS_PATTERN, $path) !== 1) {
+            return null;
+        }
+
+        $table = $this->settings->routes();
+        $routes = collect($table);
         $route = $routes->first(fn (FrontendRoute $route) => $route->path === $path);
 
         if ($route === null) {
@@ -79,14 +104,14 @@ final class NewestEntries
         }
 
         if ($route === null) {
-            return [];
+            return null;
         }
 
         $model = SchemaModel::query()->find($route->modelId);
         $public = $model === null || $model->isDeleting() ? null : $this->access->forModel($model);
 
         if ($public === null) {
-            return [];
+            return null;
         }
 
         try {
@@ -95,9 +120,16 @@ final class NewestEntries
             // As on the list's own page, nothing is shown rather than drafts.
             report($e);
 
-            return [];
+            return null;
         }
 
-        return array_map(fn (Entry $row) => $this->presenter->outline($row, $model, $route), $page->rows);
+        /** @var SchemaField|null $field */
+        $field = $model->fields->firstWhere('id', $route->slugField);
+        $slug = $field->key ?? '';
+
+        return ['route' => $route, 'model' => $model, 'rows' => array_values(array_filter(
+            $page->rows,
+            fn (Entry $row) => $this->router->hasPage($table, $route, (string) ($row->fields[$slug] ?? '')),
+        ))];
     }
 }
