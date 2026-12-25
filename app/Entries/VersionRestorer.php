@@ -2,6 +2,7 @@
 
 namespace App\Entries;
 
+use App\Blocks\BlockList;
 use App\Models\EntryVersion;
 use App\Models\SchemaModel;
 use App\Models\User;
@@ -17,6 +18,9 @@ use StarDust\Read\Entry;
  * old value goes through the checks a save makes. One that no longer passes
  * is left out and the field keeps what it holds now, which way an old version
  * can always be restored and never leaves an entry nobody can save.
+ *
+ * A page of blocks is one value, so a single refusal would lose all of it. The
+ * blocks of the version count as held, since they were accepted for this entry.
  */
 final class VersionRestorer
 {
@@ -75,7 +79,9 @@ final class VersionRestorer
             }
         }
 
-        foreach ($this->refused($model, $old, $current->fields) as $key) {
+        $held = $this->held($model, $current, $version);
+
+        foreach ($this->refused($model, $old, $held->fields) as $key) {
             unset($old[$key]);
             $kept[$key] = self::REFUSED;
         }
@@ -84,7 +90,7 @@ final class VersionRestorer
 
         // These look at the entry as a whole, so they come last.
         $checked = $this->checks->problems($model, $fields, $current, $user);
-        $problems = [...$this->files->check($model, $fields, $current), ...$this->links->check($model, $fields, $current), ...EntryChecks::formErrors($checked)];
+        $problems = [...$this->files->check($model, $fields, $held), ...$this->links->check($model, $fields, $current), ...EntryChecks::formErrors($checked)];
 
         foreach (array_keys($problems) as $name) {
             $key = explode('.', $name)[1] ?? '';
@@ -106,6 +112,23 @@ final class VersionRestorer
 
         // A sentence about the whole entry can't be met by keeping one field.
         return ['fields' => $fields, 'kept' => $kept, 'refusal' => $checked[''][0] ?? null];
+    }
+
+    /**
+     * The entry as it is now, with the version's blocks added to each blocks
+     * field. They come last, so for an id in both the version's block counts.
+     */
+    private function held(SchemaModel $model, Entry $current, EntryVersion $version): Entry
+    {
+        $fields = $current->fields;
+
+        foreach ($model->fields as $field) {
+            if ($field->type === 'blocks') {
+                $fields[$field->key] = [...BlockList::read($fields[$field->key] ?? null), ...BlockList::read($version->held($field)['value'])];
+            }
+        }
+
+        return new Entry($current->id, $current->tenantId, $current->modelId, $fields, $current->createdAt, null);
     }
 
     /**

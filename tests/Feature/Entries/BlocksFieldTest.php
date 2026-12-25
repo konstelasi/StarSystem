@@ -93,6 +93,7 @@ class BlocksFieldTest extends TestCase
         $this->keepsWhatItHolds();
         $this->asksAboutFiles();
         $this->restoresOneBlock();
+        $this->restoresWhatIsNowRefused();
     }
 
     private function refusesWhatIsWrong(): void
@@ -162,12 +163,50 @@ class BlocksFieldTest extends TestCase
         $then = $this->version();
         $this->save([...$alone, ['id' => 'other001', 'type' => 'text', 'data' => ['body' => '<p>Other.</p>']]])->assertSessionHasNoErrors();
 
-        $this->actingAs($this->editor)
-            ->post($this->url('admin.models.entries.versions.restore', ['model' => $this->pages->id, 'entry' => $this->entry, 'version' => $then]), ['current' => $then + 1])
-            ->assertSessionHasNoErrors();
-
+        $this->restore($then);
         $this->assertVersion($then + 2);
         $this->assertEquals($alone, $this->body());
+    }
+
+    /** What an old version held was accepted for this entry once, so it can come back. */
+    private function restoresWhatIsNowRefused(): void
+    {
+        $text = ['id' => 'keep0001', 'type' => 'text', 'data' => ['body' => '<p>Kept.</p>']];
+        $picture = app(FileStore::class)->store($this->png());
+        $photo = ['id' => 'pict0002', 'type' => 'picture', 'data' => ['picture' => $picture->uuid, 'caption' => 'The shop']];
+        $this->save([$text, $photo])->assertSessionHasNoErrors();
+        $then = $this->version();
+        $this->save([$text])->assertSessionHasNoErrors();
+        app(FileStore::class)->delete($picture);
+
+        // A picture that was deleted since.
+        $this->restore($then);
+        $this->assertSame(['keep0001', 'pict0002'], array_column($this->body(), 'id'));
+        $this->assertSame($picture->uuid, $this->body()[1]['data']['picture']);
+        $this->save($this->body(), 'Home again')->assertSessionHasNoErrors();
+
+        // A block of a module that was turned off since.
+        $gone = ['id' => 'gone0002', 'type' => 'shop.product', 'data' => ['sku' => 'C3']];
+        app(EntryManager::class)->update($this->pages, $this->entry, ['title' => 'Home', 'body' => [$text, $gone]]);
+        $then = $this->version();
+        $this->save([$text])->assertSessionHasNoErrors();
+        $this->restore($then);
+        $this->assertSame(['keep0001', 'gone0002'], array_column($this->body(), 'id'));
+
+        // A limit that was lowered since.
+        $then = $this->version();
+        $this->save([$text])->assertSessionHasNoErrors();
+        $this->reshape('blocks', ['max' => 1]);
+        $this->restore($then);
+        $this->assertSame(['keep0001', 'gone0002'], array_column($this->body(), 'id'));
+    }
+
+    private function restore(int $then): void
+    {
+        $this->app['session']->forget('errors');
+        $this->actingAs($this->editor)
+            ->post($this->url('admin.models.entries.versions.restore', ['model' => $this->pages->id, 'entry' => $this->entry, 'version' => $then]), ['current' => $this->version()])
+            ->assertSessionHasNoErrors();
     }
 
     /**
@@ -197,13 +236,13 @@ class BlocksFieldTest extends TestCase
     /**
      * @param  array<array-key, mixed>|string  $body
      */
-    private function save(array|string $body): TestResponse
+    private function save(array|string $body, string $title = 'Home'): TestResponse
     {
         $this->app['session']->forget('errors');
 
         return $this->actingAs($this->editor)->put(
             $this->url('admin.models.entries.update', ['model' => $this->pages->id, 'entry' => $this->entry]),
-            ['fields' => ['title' => 'Home', 'body' => $body]],
+            ['fields' => ['title' => $title, 'body' => $body]],
         );
     }
 
