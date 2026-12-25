@@ -36,6 +36,8 @@ const props = defineProps<{
     choices: SiteModel[];
     editable: boolean;
     error?: string;
+    /** Added just now, so it starts with "Set up" open. */
+    fresh: boolean;
 }>();
 
 const emit = defineEmits<{ remove: [] }>();
@@ -80,7 +82,11 @@ function mark(field: SiteField): string {
 </script>
 
 <template>
-    <fieldset class="frontend-row" :disabled="!editable">
+    <fieldset
+        class="frontend-row"
+        :disabled="!editable"
+        :data-refused="error ? true : undefined"
+    >
         <legend class="frontend-legend">
             {{ modelOf(route.model_id)?.label ?? 'Model' }}
         </legend>
@@ -94,34 +100,6 @@ function mark(field: SiteField): string {
         </p>
 
         <div class="frontend-fields">
-            <div class="frontend-field">
-                <Label :for="`model-${position}`">Model</Label>
-                <Select
-                    :model-value="
-                        route.model_id === null
-                            ? undefined
-                            : String(route.model_id)
-                    "
-                    @update:model-value="(value) => chooseModel(value)"
-                >
-                    <SelectTrigger
-                        :id="`model-${position}`"
-                        class="frontend-wide"
-                    >
-                        <SelectValue placeholder="Choose a model…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="model in choices"
-                            :key="model.id"
-                            :value="String(model.id)"
-                        >
-                            {{ model.label }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-            </div>
-
             <div class="frontend-field">
                 <Label :for="`path-${position}`">Address</Label>
                 <div class="frontend-path">
@@ -141,147 +119,12 @@ function mark(field: SiteField): string {
             </div>
 
             <div class="frontend-field">
-                <Label :for="`slug-${position}`"
-                    >Field that holds the address</Label
-                >
-                <Select
-                    :model-value="route.slug_field ?? undefined"
-                    @update:model-value="
-                        (value) => (route.slug_field = value as string)
-                    "
-                >
-                    <SelectTrigger
-                        :id="`slug-${position}`"
-                        class="frontend-wide"
-                    >
-                        <SelectValue placeholder="Choose a field…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="field in addressFields(
-                                modelOf(route.model_id),
-                            )"
-                            :key="field.uuid"
-                            :value="field.uuid"
-                        >
-                            {{ mark(field) }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-                <p
-                    v-if="addressFields(modelOf(route.model_id)).length === 0"
-                    class="frontend-note"
-                >
-                    This model has no required, filterable text field. Add one
-                    in the builder.
-                </p>
-            </div>
-
-            <div class="frontend-field">
-                <Label :for="`title-${position}`"
-                    >Field that names an entry</Label
-                >
-                <Select
-                    :model-value="route.title_field ?? undefined"
-                    @update:model-value="
-                        (value) => (route.title_field = value as string)
-                    "
-                >
-                    <SelectTrigger
-                        :id="`title-${position}`"
-                        class="frontend-wide"
-                    >
-                        <SelectValue placeholder="Choose a field…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="field in titleFields(
-                                modelOf(route.model_id),
-                            )"
-                            :key="field.uuid"
-                            :value="field.uuid"
-                        >
-                            {{ field.label }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-            </div>
-
-            <div class="frontend-field">
                 <Label :for="`label-${position}`">Name in the menu</Label>
                 <Input
                     :id="`label-${position}`"
                     v-model="route.label"
                     autocomplete="off"
                 />
-            </div>
-
-            <div class="frontend-field">
-                <Label :for="`described-${position}`"
-                    >Description in search results</Label
-                >
-                <Select
-                    :model-value="route.description_field ?? AUTOMATIC"
-                    @update:model-value="
-                        (value) => (route.description_field = picked(value))
-                    "
-                >
-                    <SelectTrigger
-                        :id="`described-${position}`"
-                        class="frontend-wide"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem :value="AUTOMATIC"> Automatic </SelectItem>
-                        <SelectItem
-                            v-for="field in descriptionFields(
-                                modelOf(route.model_id),
-                            )"
-                            :key="field.uuid"
-                            :value="field.uuid"
-                        >
-                            {{ field.label }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-                <p class="frontend-note">
-                    Automatic takes the start of the entry's text.
-                </p>
-            </div>
-
-            <div class="frontend-field">
-                <Label :for="`pictured-${position}`"
-                    >Picture in shared links</Label
-                >
-                <Select
-                    :model-value="route.image_field ?? AUTOMATIC"
-                    @update:model-value="
-                        (value) => (route.image_field = picked(value))
-                    "
-                >
-                    <SelectTrigger
-                        :id="`pictured-${position}`"
-                        class="frontend-wide"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem :value="AUTOMATIC"> Automatic </SelectItem>
-                        <SelectItem
-                            v-for="field in imageFields(
-                                modelOf(route.model_id),
-                            )"
-                            :key="field.uuid"
-                            :value="field.uuid"
-                        >
-                            {{ field.label }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-                <p class="frontend-note">
-                    Automatic takes the entry's first picture.
-                </p>
             </div>
         </div>
 
@@ -355,39 +198,222 @@ function mark(field: SiteField): string {
             </template>
         </div>
 
-        <div v-if="route.path === ''" class="frontend-field">
-            <Label :for="`menu-${position}`"
-                >Box that puts a page in the menu (optional)</Label
-            >
-            <Select
-                v-if="menuFields(modelOf(route.model_id)).length > 0"
-                :model-value="route.menu_field ?? AUTOMATIC"
-                @update:model-value="
-                    (value) => (route.menu_field = picked(value))
-                "
-            >
-                <SelectTrigger :id="`menu-${position}`" class="frontend-wide">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem :value="AUTOMATIC"> None </SelectItem>
-                    <SelectItem
-                        v-for="field in menuFields(modelOf(route.model_id))"
-                        :key="field.uuid"
-                        :value="field.uuid"
+        <details class="frontend-setup" :open="fresh">
+            <summary class="frontend-summary">Set up</summary>
+            <div class="frontend-section">
+                <div class="frontend-fields">
+                    <div class="frontend-field">
+                        <Label :for="`model-${position}`">Model</Label>
+                        <Select
+                            :model-value="
+                                route.model_id === null
+                                    ? undefined
+                                    : String(route.model_id)
+                            "
+                            @update:model-value="(value) => chooseModel(value)"
+                        >
+                            <SelectTrigger
+                                :id="`model-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue placeholder="Choose a model…" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="model in choices"
+                                    :key="model.id"
+                                    :value="String(model.id)"
+                                >
+                                    {{ model.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="frontend-field">
+                        <Label :for="`slug-${position}`"
+                            >Field that holds the address</Label
+                        >
+                        <Select
+                            :model-value="route.slug_field ?? undefined"
+                            @update:model-value="
+                                (value) => (route.slug_field = value as string)
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`slug-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue placeholder="Choose a field…" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="field in addressFields(
+                                        modelOf(route.model_id),
+                                    )"
+                                    :key="field.uuid"
+                                    :value="field.uuid"
+                                >
+                                    {{ mark(field) }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p
+                            v-if="
+                                addressFields(modelOf(route.model_id))
+                                    .length === 0
+                            "
+                            class="frontend-note"
+                        >
+                            This model has no required, filterable text field.
+                            Add one in the builder.
+                        </p>
+                    </div>
+
+                    <div class="frontend-field">
+                        <Label :for="`title-${position}`"
+                            >Field that names an entry</Label
+                        >
+                        <Select
+                            :model-value="route.title_field ?? undefined"
+                            @update:model-value="
+                                (value) => (route.title_field = value as string)
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`title-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue placeholder="Choose a field…" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="field in titleFields(
+                                        modelOf(route.model_id),
+                                    )"
+                                    :key="field.uuid"
+                                    :value="field.uuid"
+                                >
+                                    {{ field.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="frontend-field">
+                        <Label :for="`described-${position}`"
+                            >Description in search results</Label
+                        >
+                        <Select
+                            :model-value="route.description_field ?? AUTOMATIC"
+                            @update:model-value="
+                                (value) =>
+                                    (route.description_field = picked(value))
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`described-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="AUTOMATIC">
+                                    Automatic
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="field in descriptionFields(
+                                        modelOf(route.model_id),
+                                    )"
+                                    :key="field.uuid"
+                                    :value="field.uuid"
+                                >
+                                    {{ field.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p class="frontend-note">
+                            Automatic takes the start of the entry's text.
+                        </p>
+                    </div>
+
+                    <div class="frontend-field">
+                        <Label :for="`pictured-${position}`"
+                            >Picture in shared links</Label
+                        >
+                        <Select
+                            :model-value="route.image_field ?? AUTOMATIC"
+                            @update:model-value="
+                                (value) => (route.image_field = picked(value))
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`pictured-${position}`"
+                                class="frontend-wide"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="AUTOMATIC">
+                                    Automatic
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="field in imageFields(
+                                        modelOf(route.model_id),
+                                    )"
+                                    :key="field.uuid"
+                                    :value="field.uuid"
+                                >
+                                    {{ field.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p class="frontend-note">
+                            Automatic takes the entry's first picture.
+                        </p>
+                    </div>
+                </div>
+
+                <div v-if="route.path === ''" class="frontend-field">
+                    <Label :for="`menu-${position}`"
+                        >Box that puts a page in the menu (optional)</Label
                     >
-                        {{ mark(field) }}
-                    </SelectItem>
-                </SelectContent>
-            </Select>
-            <p class="frontend-note">
-                {{
-                    menuFields(modelOf(route.model_id)).length > 0
-                        ? 'Pages with this box ticked are listed in the menu, oldest first, up to 8.'
-                        : 'Add a tick box to the model and make it filterable to use this.'
-                }}
-            </p>
-        </div>
+                    <Select
+                        v-if="menuFields(modelOf(route.model_id)).length > 0"
+                        :model-value="route.menu_field ?? AUTOMATIC"
+                        @update:model-value="
+                            (value) => (route.menu_field = picked(value))
+                        "
+                    >
+                        <SelectTrigger
+                            :id="`menu-${position}`"
+                            class="frontend-wide"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem :value="AUTOMATIC"> None </SelectItem>
+                            <SelectItem
+                                v-for="field in menuFields(
+                                    modelOf(route.model_id),
+                                )"
+                                :key="field.uuid"
+                                :value="field.uuid"
+                            >
+                                {{ mark(field) }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p class="frontend-note">
+                        {{
+                            menuFields(modelOf(route.model_id)).length > 0
+                                ? 'Pages with this box ticked are listed in the menu, oldest first, up to 8.'
+                                : 'Add a tick box to the model and make it filterable to use this.'
+                        }}
+                    </p>
+                </div>
+            </div>
+        </details>
 
         <InputError :message="error" />
 

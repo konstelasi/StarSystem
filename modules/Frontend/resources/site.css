@@ -82,6 +82,21 @@
     font-weight: 600;
 }
 
+.frontend-summary {
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+/* A heading inside stays on the line of the marker. */
+.frontend-summary .frontend-heading {
+    display: inline;
+}
+
+details[open] > .frontend-summary {
+    margin-bottom: 1rem;
+}
+
 .frontend-legend {
     padding: 0 0.25rem;
     font-size: 0.875rem;

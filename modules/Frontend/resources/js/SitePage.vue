@@ -182,10 +182,17 @@ function chooseTheme(name: unknown) {
 const formElement = ref<HTMLFormElement | null>(null);
 const addresses = ref<HTMLElement | null>(null);
 
+/** A key of its own for each row, so "Set up" stays with its row when one above it goes. */
+let lastKey = 0;
+const rowKeys = ref(props.routes.map(() => ++lastKey));
+const added = new Set<number>();
+
 async function addRow() {
     const model = free.value[0];
 
     if (model !== undefined) {
+        added.add(++lastKey);
+        rowKeys.value.push(lastKey);
         form.routes.push(
             newRoute(
                 model,
@@ -195,13 +202,14 @@ async function addRow() {
 
         await nextTick();
         addresses.value
-            ?.querySelector<HTMLElement>(`#model-${form.routes.length - 1}`)
+            ?.querySelector<HTMLElement>(`#path-${form.routes.length - 1}`)
             ?.focus();
     }
 }
 
 async function removeRow(position: number) {
     form.routes.splice(position, 1);
+    rowKeys.value.splice(position, 1);
     await nextTick();
 
     // The button stays off while no public model is free, so the heading
@@ -427,13 +435,14 @@ function save() {
 
                     <AddressRow
                         v-for="(route, position) in form.routes"
-                        :key="position"
+                        :key="rowKeys[position]"
                         v-model="form.routes[position]"
                         :position="position"
                         :models="models"
                         :choices="modelsFor(route)"
                         :editable="editable"
                         :error="form.errors[`routes.${position}`]"
+                        :fresh="added.has(rowKeys[position])"
                         @remove="removeRow(position)"
                     />
 

@@ -11,9 +11,12 @@ const lines = defineModel<string>({ required: true });
 </script>
 
 <template>
-    <section class="frontend-section" data-test="site-old-addresses">
-        <div class="frontend-intro">
+    <details data-test="site-old-addresses">
+        <summary class="frontend-summary">
             <h2 class="frontend-heading">Old addresses</h2>
+        </summary>
+
+        <div class="frontend-section">
             <p class="frontend-help">
                 Renaming a published page here needs no line, since its old
                 address is remembered. An address from another website also
@@ -21,31 +24,31 @@ const lines = defineModel<string>({ required: true });
                 page, so
                 <code>/2024/05/hello/</code> leads to <code>/blog/hello</code>.
             </p>
-        </div>
 
-        <div class="frontend-field">
-            <Label for="site-old-addresses"
-                >If your last website had other addresses, write one per line,
-                the old one and then the new one. Visitors and search engines
-                are sent on.</Label
-            >
-            <textarea
-                id="site-old-addresses"
-                v-model="lines"
-                class="frontend-textarea frontend-lines"
-                rows="4"
-                wrap="off"
-                maxlength="200000"
-                spellcheck="false"
-                autocapitalize="off"
-                :disabled="disabled"
-                placeholder="/our-story.html /about
+            <div class="frontend-field">
+                <Label for="site-old-addresses"
+                    >If your last website had other addresses, write one per
+                    line, the old one and then the new one. Visitors and search
+                    engines are sent on.</Label
+                >
+                <textarea
+                    id="site-old-addresses"
+                    v-model="lines"
+                    class="frontend-textarea frontend-lines"
+                    rows="4"
+                    wrap="off"
+                    maxlength="200000"
+                    spellcheck="false"
+                    autocapitalize="off"
+                    :disabled="disabled"
+                    placeholder="/our-story.html /about
 /shop https://shop.example.com"
-            />
-            <p class="frontend-note">
-                A page that exists is always shown, whatever a line says.
-            </p>
-            <InputError :message="error" />
+                />
+                <p class="frontend-note">
+                    A page that exists is always shown, whatever a line says.
+                </p>
+                <InputError :message="error" />
+            </div>
         </div>
-    </section>
+    </details>
 </template>
