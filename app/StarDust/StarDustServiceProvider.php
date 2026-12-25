@@ -23,6 +23,7 @@ class StarDustServiceProvider extends ServiceProvider
         $this->app->singleton(StarDustService::class);
         $this->app->singleton(TickRunner::class);
         $this->app->singleton(TickPause::class);
+        $this->app->singleton(DailyJobs::class);
     }
 
     public function boot(): void

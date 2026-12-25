@@ -1,5 +1,6 @@
 <?php
 
+use App\StarDust\DailyJobs;
 use App\StarDust\TickPause;
 use App\StarDust\TickRunner;
 use Illuminate\Support\Facades\Artisan;
@@ -15,9 +16,18 @@ use Illuminate\Support\Facades\Schedule;
 | many shared hosts disable. The tick's budget plus the queue's max time
 | stay inside one minute.
 |
+| The daily clean-up jobs hang on every run rather than on an hour of the
+| day, since a host's cron may come every quarter of an hour and miss any
+| given minute.
+|
 | While the tick is paused (an update is swapping files), the tick still
 | runs so it can record the pause, and queued jobs wait.
 */
+
+Schedule::call(fn (DailyJobs $jobs) => $jobs->runNext())
+    ->name('daily-jobs')
+    ->everyMinute()
+    ->withoutOverlapping(5);
 
 if (config('stardust.profile') === 'shared') {
     Schedule::call(fn (TickRunner $runner) => $runner->run('cron'))
