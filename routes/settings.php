@@ -4,11 +4,14 @@ use App\Http\Controllers\Settings\ConfirmEmailChangeController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SessionController;
+use App\Http\Controllers\Settings\TwoFactorNoticeController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'site.member'])->group(function () {
     Route::redirect('settings', '/settings/profile');
+
+    Route::delete('settings/two-factor-notice', TwoFactorNoticeController::class)->name('two-factor.notice.dismiss');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     // Both ask for the current password. The counter is their own.

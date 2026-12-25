@@ -105,7 +105,7 @@ MAIL_FROM_NAME="${APP_NAME}"
 
 `MAIL_SCHEME=smtps` goes with port 465, where the connection is encrypted from the first byte. A host on port 587 that upgrades the connection itself takes `MAIL_SCHEME=null`. Use the login address as `MAIL_FROM_ADDRESS`, because many hosts refuse mail sent from any other.
 
-If you forget the owner's password on an install without mail, ask for a link on the sign-in page and open the newest entry in `storage/logs/laravel.log`. The link works for 60 minutes. This needs `LOG_LEVEL=debug`, which is the default.
+If you forget the owner's password on an install without mail, use the owner recovery link on the "Forgot password" page. It asks you to put a file in `storage/app` on the host.
 
 ## Testing and checks
 

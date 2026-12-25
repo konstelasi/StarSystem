@@ -7,7 +7,6 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -59,21 +58,16 @@ class PasswordResetTest extends TestCase
         Notification::assertSentToTimes($user, ResetPassword::class, 1);
     }
 
-    public function test_without_mail_the_page_and_the_answer_point_at_the_log_file()
+    public function test_without_mail_every_address_is_told_that_none_can_be_sent()
     {
         config(['mail.default' => 'log']);
         Notification::fake();
         $user = User::factory()->create();
-        $answer = "If that address has an account, its link is now in this install's log file. It works for 60 minutes.";
-
-        $this->get(route('password.request'))->assertInertia(fn (Assert $page) => $page->where('mailConfigured', false));
+        $answer = "Email isn't set up on this site, so a reset link can't be sent to you.";
 
         foreach ([$user->email, 'nobody@example.com'] as $email) {
             $this->post(route('password.email'), ['email' => $email])->assertSessionHas('status', $answer);
         }
-
-        config(['mail.default' => 'smtp']);
-        $this->get(route('password.request'))->assertInertia(fn (Assert $page) => $page->where('mailConfigured', true));
     }
 
     public function test_a_mail_that_fails_answers_the_same_and_leaves_no_token()

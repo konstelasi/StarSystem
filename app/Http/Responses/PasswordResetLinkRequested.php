@@ -20,10 +20,9 @@ class PasswordResetLinkRequested implements Responsable
     public function toResponse($request): JsonResponse|RedirectResponse
     {
         $minutes = config()->integer('auth.passwords.users.expire');
-        // Without mail the link only reaches the log file.
         $message = MailSetup::configured()
             ? "If that address has an account, a link to choose a new password is on its way. It works for {$minutes} minutes."
-            : "If that address has an account, its link is now in this install's log file. It works for {$minutes} minutes.";
+            : "Email isn't set up on this site, so a reset link can't be sent to you.";
 
         return $request->wantsJson()
             ? new JsonResponse(['message' => $message])

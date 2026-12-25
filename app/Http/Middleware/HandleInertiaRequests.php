@@ -52,6 +52,7 @@ class HandleInertiaRequests extends Middleware
                 'modelAbilities' => fn () => $this->modelAbilities($request),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'twoFactorRemovedAt' => fn () => $request->user()?->two_factor_removed_at?->toIso8601String(),
             'backgroundWork' => fn () => $this->backgroundWork($request),
             'navModels' => fn () => $this->navModels($request),
             'aiHelp' => fn () => $this->aiHelp($request),

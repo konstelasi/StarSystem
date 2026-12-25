@@ -98,8 +98,9 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/ForgotPassword', [
+            // The same for every address, so it says nothing about accounts.
+            'mailReady' => MailSetup::configured(),
             'status' => $request->session()->get('status'),
-            'mailConfigured' => MailSetup::configured(),
         ]));
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/VerifyEmail', [
