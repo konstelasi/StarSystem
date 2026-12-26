@@ -5,6 +5,7 @@ namespace App\Modules;
 use App\Models\Module;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Throwable;
 
@@ -397,7 +398,11 @@ class ModuleManager
             $manifest = $this->find($slug);
         } catch (ModuleException) {
             // Its folder is already gone; only the row is left to remove.
-            Module::query()->where('slug', $slug)->delete();
+            $row = Module::query()->where('slug', $slug)->first();
+
+            if ($row !== null) {
+                $this->forget($row->slug);
+            }
 
             return;
         }
@@ -431,7 +436,7 @@ class ModuleManager
             }
         }
 
-        Module::query()->where('slug', $slug)->delete();
+        $this->forget($manifest->slug);
 
         $this->autoloader->removeModule($manifest);
 
@@ -446,6 +451,20 @@ class ModuleManager
         if (! $this->deleteFolder($manifest->path)) {
             throw new ModuleException("{$manifest->name} was turned off, but its folder couldn't be deleted. Delete modules/{$manifest->name} over FTP.");
         }
+    }
+
+    /**
+     * Removes what the database holds about a removed module, so installing it
+     * again brings back nothing nobody looked at again: its row, and on every
+     * site the tools keys were allowed. Pass the slug of a row or a manifest,
+     * not what a request sent.
+     */
+    private function forget(string $slug): void
+    {
+        DB::transaction(function () use ($slug) {
+            Module::query()->where('slug', $slug)->delete();
+            DB::table('ss_api_key_tools')->where('module', $slug)->delete();
+        });
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Access\KeyAbility;
 use App\Access\SiteAccess;
 use App\Activity\ActivityAction;
 use App\Activity\ActivityLog;
+use App\AiApps\Tools\KeyTools;
 use App\Models\ApiKey;
 use App\Models\ApiKeySecret;
 use App\Models\Role;
@@ -50,6 +51,7 @@ class ApiKeys
         private readonly CurrentSite $site,
         private readonly SiteAccess $access,
         private readonly ActivityLog $activity,
+        private readonly KeyTools $tools,
     ) {}
 
     /**
@@ -58,11 +60,14 @@ class ApiKeys
      *
      * @param  list<string>  $files  Permissions for the site's files.
      * @param  array<int, list<string>>  $models  Permissions on entries, by model id.
+     * @param  array<array-key, string>  $tools  Tools of modules, as KeyTools::sync() takes them.
      * @return array{key: ApiKey, token: string}
      */
-    public function create(User $actor, string $name, array $files, array $models, ?CarbonImmutable $expiresAt = null): array
+    public function create(User $actor, string $name, array $files, array $models, ?CarbonImmutable $expiresAt = null, array $tools = []): array
     {
-        [$key, $token] = DB::transaction(function () use ($actor, $name, $files, $models, $expiresAt) {
+        $allowed = [];
+
+        [$key, $token] = DB::transaction(function () use ($actor, $name, $files, $models, $expiresAt, $tools, &$allowed) {
             $handle = 'api-key-'.Str::lower((string) Str::ulid());
 
             // No address that could receive mail, and a password nobody knows.
@@ -83,11 +88,14 @@ class ApiKeys
                 'expires_at' => $expiresAt,
             ]);
 
+            $allowed = $this->tools->sync($key, $tools)['added'];
+
             return [$key, $this->issue($key, $actor)];
         });
 
         $this->activity->record(ActivityAction::KEY_CREATED, $key, array_filter([
             'abilities' => $files,
+            'tools_added' => $allowed,
             'models' => Role::modelChanges([], $models),
             'expires' => $expiresAt?->format('Y-m-d'),
         ]), $actor);
@@ -98,20 +106,27 @@ class ApiKeys
     /**
      * @param  list<string>  $files
      * @param  array<int, list<string>>  $models
+     * @param  array<array-key, string>|null  $tools  Tools of modules, or null to leave them as they are.
      */
-    public function update(ApiKey $key, User $actor, string $name, array $files, array $models, ?CarbonImmutable $expiresAt = null): void
+    public function update(ApiKey $key, User $actor, string $name, array $files, array $models, ?CarbonImmutable $expiresAt = null, ?array $tools = null): void
     {
         $oldName = $key->name;
         $oldExpiry = $key->expires_at?->format('Y-m-d');
         $filesBefore = $key->role->abilities();
         $modelsBefore = $key->role->modelAbilities();
 
-        DB::transaction(function () use ($key, $name, $files, $models, $expiresAt) {
+        $tooled = ['added' => [], 'removed' => []];
+
+        DB::transaction(function () use ($key, $name, $files, $models, $expiresAt, $tools, &$tooled) {
             $key->update(['name' => $name, 'expires_at' => $expiresAt]);
             // The author's name on what the key wrote.
             $key->account->update(['name' => $name]);
             $key->role->syncAbilities($files);
             $key->role->syncModelAbilities($models);
+
+            if ($tools !== null) {
+                $tooled = $this->tools->sync($key, $tools);
+            }
         });
 
         $this->access->forget();
@@ -123,6 +138,8 @@ class ApiKeys
             'added' => array_values(array_diff($files, $filesBefore)),
             'removed' => array_values(array_diff($filesBefore, $files)),
             'models' => Role::modelChanges($modelsBefore, $models),
+            'tools_added' => $tooled['added'],
+            'tools_removed' => $tooled['removed'],
             'expires' => $expiry !== $oldExpiry ? ($expiry ?? 'never') : null,
         ]);
 
@@ -227,10 +244,11 @@ class ApiKeys
      *
      * @param  list<string>  $files
      * @param  array<int, list<string>>  $models
+     * @param  array<array-key, string>  $tools
      */
-    public function exceeds(User $actor, array $files, array $models): bool
+    public function exceeds(User $actor, array $files, array $models, array $tools = []): bool
     {
-        if (array_diff($files, $this->givable($actor)) !== []) {
+        if (array_diff($files, $this->givable($actor)) !== [] || $this->tools->refused($actor, $tools)) {
             return true;
         }
 
@@ -250,7 +268,9 @@ class ApiKeys
      */
     public function mayChange(User $actor, ApiKey $key): bool
     {
-        return ! $key->isRevoked() && ! $this->exceeds($actor, $key->role->abilities(), $key->role->modelAbilities());
+        return ! $key->isRevoked()
+            && ! $this->exceeds($actor, $key->role->abilities(), $key->role->modelAbilities())
+            && $this->tools->heldBy($actor, $key);
     }
 
     /**

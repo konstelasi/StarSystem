@@ -1,0 +1,52 @@
+{
+    "name": "Shop",
+    "slug": "shop",
+    "version": "1.0.0",
+    "description": "Offers AI apps four tools, for the tests.",
+    "author": "StarSystem",
+    "requires": {
+        "starsystem": "^0.1"
+    },
+    "provider": "Modules\\Shop\\ShopServiceProvider",
+    "abilities": {
+        "see_stock": "See the stock",
+        "change_stock": "Change the stock"
+    },
+    "tools": {
+        "look_up_stock": {
+            "title": "Look up stock",
+            "description": "Gives how many of one product are in the shop right now. It takes the product code.",
+            "ability": "see_stock",
+            "does": "reads",
+            "arguments": {
+                "code": { "type": "string", "description": "The product code, such as BREAD-01.", "maxLength": 40, "required": true }
+            }
+        },
+        "set_stock": {
+            "title": "Set the stock",
+            "description": "Writes down how many of one product are in the shop now.",
+            "ability": "change_stock",
+            "does": "changes",
+            "arguments": {
+                "code": { "type": "string", "description": "The product code.", "maxLength": 40, "required": true },
+                "amount": { "type": "integer", "description": "How many there are.", "minimum": 0, "maximum": 9999, "required": true }
+            }
+        },
+        "set_price": {
+            "title": "Set the price",
+            "description": "Changes the price of one product, which visitors see at once.",
+            "ability": "change_stock",
+            "does": "publishes",
+            "arguments": {
+                "code": { "type": "string", "description": "The product code.", "maxLength": 40, "required": true },
+                "cents": { "type": "integer", "description": "The price in cents.", "minimum": 0, "required": true }
+            }
+        },
+        "probe": {
+            "title": "Probe the shop",
+            "description": "Does what a test asks of it, and takes no arguments.",
+            "ability": "see_stock",
+            "does": "reads"
+        }
+    }
+}
