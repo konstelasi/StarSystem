@@ -113,7 +113,7 @@ class ProfileUpdateTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('login'));
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
@@ -150,7 +150,7 @@ class ProfileUpdateTest extends TestCase
         $former = User::factory()->create(['is_install_owner' => false]);
         User::factory()->create();
 
-        $this->actingAs($former)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('home'));
+        $this->actingAs($former)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('login'));
 
         $this->assertNull($former->fresh());
     }
@@ -171,7 +171,7 @@ class ProfileUpdateTest extends TestCase
         $this->assertSame(0, Activity::query()->count());
 
         SiteUser::withoutGlobalScopes()->where('user_id', $other->id)->update(['suspended_at' => null]);
-        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('home'));
+        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('login'));
         $this->assertNull($user->fresh());
     }
 

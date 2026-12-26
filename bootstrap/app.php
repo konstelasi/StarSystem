@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSiteMember;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepSignedInPagesPrivate;
 use App\Http\Middleware\RequireTwoFactor;
 use App\Http\Middleware\ResolveSite;
 use Illuminate\Foundation\Application;
@@ -76,6 +77,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveSite::class,
         ], append: [
             EndOutdatedSessions::class,
+            KeepSignedInPagesPrivate::class,
             RequireTwoFactor::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,

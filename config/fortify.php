@@ -75,6 +75,12 @@ return [
 
     'home' => '/dashboard',
 
+    // Signing out leads to the login page. It forgets the pages the browser
+    // kept, and `/` is a public page the admin can't show in its own place.
+    'redirects' => [
+        'logout' => '/login',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Fortify Routes Prefix / Subdomain

@@ -102,6 +102,7 @@ class OwnerRecoveryController extends Controller
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        Inertia::clearHistory();
         $request->session()->flash(self::DONE_KEY, ['fileRemoved' => $this->file->delete()]);
 
         return to_route('owner-recovery');
