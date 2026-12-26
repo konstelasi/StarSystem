@@ -14,7 +14,10 @@ use App\Sites\CurrentSite;
 use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PDO;
+use PDOStatement;
 use StarDust\Exception\RetypeInProgressException;
+use StarDust\Filter\Ast\LeafNode;
 use StarDust\Read\Entry;
 use Tests\Concerns\CrossSite;
 use Tests\Concerns\UsesStarDust;
@@ -429,6 +432,30 @@ class EntryManagerTest extends TestCase
         $this->drain();
     }
 
+    public function test_a_lookup_by_a_text_starts_from_the_text_and_not_from_a_flag()
+    {
+        $model = app(SchemaManager::class)->createModel(new ModelSchema('notes', 'Notes', fields: [
+            new FieldSpec((string) Str::uuid(), 'slug', 'Slug', 'text', filterable: true),
+            new FieldSpec((string) Str::uuid(), 'live', 'Live', 'checkbox', filterable: true),
+        ]))->model;
+        $wanted = $this->manager()->create($model, ['slug' => 'wanted', 'live' => 1]);
+        $this->manager()->create($model, ['slug' => 'wanted', 'live' => 0]);
+        $gone = $this->manager()->create($model, ['slug' => 'wanted', 'live' => 1]);
+        $this->manager()->create($model, ['slug' => 'other', 'live' => 1]);
+        $this->drain();
+        $this->manager()->trash($model, $this->manager()->get($model, $gone));
+        $match = [LeafNode::local('slug', 'eq', 'wanted'), LeafNode::local('live', 'eq', 1)];
+        $this->stardust()->engine()->pdo()->setAttribute(PDO::ATTR_STATEMENT_CLASS, [SentStatement::class, []]);
+        SentStatement::$sql = [];
+
+        $ids = fn (bool $trashed) => array_map(fn (Entry $entry) => $entry->id, $this->manager()->page($model, trashed: $trashed, match: $match)->rows);
+
+        $this->assertSame([$wanted], $ids(false));
+        $this->assertSame([$gone], $ids(true));
+        // Driven by a flag's index, the read would walk every entry that has the flag.
+        $this->assertDoesNotMatchRegularExpression('/FORCE INDEX \(`\w+_i_int_/', implode("\n", SentStatement::$sql));
+    }
+
     private function manager(): EntryManager
     {
         return app(EntryManager::class);
@@ -441,5 +468,23 @@ class EntryManagerTest extends TestCase
     private function trashIndexed(SchemaModel $model): bool
     {
         return $this->stardust()->describeModel($model->stardust_model_id)?->field(EntryManager::TRASH_FIELD)?->isIndexed ?? false;
+    }
+}
+
+/**
+ * Keeps the SQL a connection sends.
+ */
+class SentStatement extends PDOStatement
+{
+    /** @var list<string> */
+    public static array $sql = [];
+
+    protected function __construct() {}
+
+    public function execute(?array $params = null): bool
+    {
+        self::$sql[] = $this->queryString;
+
+        return parent::execute($params);
     }
 }

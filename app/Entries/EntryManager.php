@@ -24,6 +24,7 @@ use StarDust\Exception\UncoercibleSlotValueException;
 use StarDust\Filter\Ast\AndNode;
 use StarDust\Filter\Ast\FilterNode;
 use StarDust\Filter\Ast\LeafNode;
+use StarDust\Filter\Ast\TypedValue;
 use StarDust\Read\Cursor;
 use StarDust\Read\Entry;
 use StarDust\Read\EntryPage;
@@ -614,6 +615,10 @@ class EntryManager
             ...(is_array($match) ? $match : [$match]),
         ]));
 
+        if (array_filter($filters, $this->equalsText(...)) !== []) {
+            $filters = array_map($this->asRange(...), $filters);
+        }
+
         $page = $this->stardust->listEntries(
             $model->stardust_model_id,
             filter: match (count($filters)) {
@@ -639,6 +644,26 @@ class EntryManager
             $page->nextCursor,
             $page->pageSize,
         );
+    }
+
+    private function equalsText(FilterNode $filter): bool
+    {
+        return $filter instanceof LeafNode && $filter->operator === 'eq' && is_string($filter->value?->value);
+    }
+
+    /**
+     * StarDust starts a filtered read from the first number a filter asks to
+     * equal. A flag such as "not in the trash" holds for nearly every entry, so
+     * a lookup by a text would read them all. A range from the number to itself
+     * holds for the same entries and lets the read start from the text.
+     */
+    private function asRange(FilterNode $filter): FilterNode
+    {
+        if (! $filter instanceof LeafNode || $filter->operator !== 'eq' || ! is_int($filter->value?->value)) {
+            return $filter;
+        }
+
+        return new LeafNode('between', $filter->field, new TypedValue([$filter->value->value, $filter->value->value]));
     }
 
     /**
