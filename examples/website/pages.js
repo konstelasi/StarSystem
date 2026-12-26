@@ -14,7 +14,7 @@ const toAddress = (address) =>
 
 const toNews = (address) => `/news/${encodeURIComponent(address)}`;
 
-export function layout({ title, main, menu = [] }) {
+export function layout({ title, main, menu = [], bar }) {
     return String(
         html`<!doctype html>
             <html lang="en">
@@ -28,6 +28,7 @@ export function layout({ title, main, menu = [] }) {
                     <link rel="stylesheet" href="/style.css" />
                 </head>
                 <body>
+                    ${bar && html`<p class="bar" role="status">${bar}</p>`}
                     <nav>
                         <a href="/">Home</a>
                         ${menu.map(
@@ -90,14 +91,15 @@ async function byAddress(api, model, address) {
     return entry?.fields.address === address ? entry : null;
 }
 
-function pageContent(entry, options) {
+// What an entry of each model looks like, for visitors and in a preview.
+export function pageContent(entry, options) {
     const { title, body } = entry.fields;
     const headed = body?.[0]?.type === 'hero' && body[0].data?.title;
 
     return html`${!headed && html`<h1>${title}</h1>`}${blocks(body, options)}`;
 }
 
-function newsContent(entry, { starsystem }) {
+export function newsContent(entry, { starsystem }) {
     const { title, picture: file, body } = entry.fields;
 
     return html`<article>

@@ -104,15 +104,21 @@ const TYPES = new Map([
     ['question', question],
 ]);
 
-// A block this website can't show is left out.
-export function blocks(list, { starsystem }) {
+// A visitor doesn't see a block this website can't show. A preview names it,
+// so that you notice and add a function for it above.
+export function blocks(list, { starsystem, preview }) {
     return (list ?? []).map((block, position) => {
         const draw = TYPES.get(block.type);
 
+        if (draw && block.data) {
+            return draw(block.data, { starsystem, first: position === 0 });
+        }
+
         return (
-            draw &&
-            block.data &&
-            draw(block.data, { starsystem, first: position === 0 })
+            preview &&
+            html`<p class="missing">
+                This website can't show a block of the type "${block.type}" yet.
+            </p>`
         );
     });
 }

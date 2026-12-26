@@ -75,10 +75,12 @@ function only(one, fields) {
 
 async function contentApi(table) {
     const requests = [];
+    const tokens = new Map();
 
     const server = createServer(async (request, response) => {
         const url = new URL(request.url, 'http://stand-in');
         const [, , , kind, model, id] = url.pathname.split('/');
+        const header = request.headers['x-starsystem-preview'];
         requests.push(`${request.method} ${decodeURIComponent(request.url)}`);
 
         const send = (status, body) => {
@@ -94,6 +96,34 @@ async function contentApi(table) {
 
         if (table.down) {
             return refuse(500, 'server_error');
+        }
+
+        if (kind === 'preview' && request.method === 'POST') {
+            let body = '';
+
+            for await (const chunk of request) {
+                body += chunk;
+            }
+
+            const code = JSON.parse(body).preview_code;
+            const pass = table.codes?.[code];
+
+            if (!pass) {
+                return refuse(401, 'preview_ended');
+            }
+
+            delete table.codes[code];
+
+            const token = `spt_${tokens.size + 1}.signature`;
+            tokens.set(token, pass);
+
+            return send(200, {
+                data: {
+                    token,
+                    expires_at: new Date(table.expires).toISOString(),
+                    ...pass,
+                },
+            });
         }
 
         const all = table[model];
@@ -116,9 +146,18 @@ async function contentApi(table) {
             });
         }
 
-        const one = all.find((found) => found.id === Number(id));
+        const pass = tokens.get(header);
 
-        return one?.published
+        if (header !== undefined && !pass) {
+            return refuse(401, 'preview_invalid');
+        }
+
+        const one = all.find((found) => found.id === Number(id));
+        const seen =
+            one &&
+            (one.published || (pass?.model === model && pass.id === one.id));
+
+        return seen
             ? send(200, { data: { ...one, model } })
             : refuse(404, 'entry_not_found');
     });
@@ -139,9 +178,11 @@ export async function website(t, table = {}, settings = {}) {
 
     const api = await contentApi(table);
     const clock = { time: Date.parse('2026-12-26T09:00:00Z') };
+    table.expires ??= clock.time + 3_600_000;
     const logged = [];
     const server = start({
         starsystem: api.url,
+        site: 'http://localhost:3000',
         port: 0,
         now: () => clock.time,
         log: (line) => logged.push(line),

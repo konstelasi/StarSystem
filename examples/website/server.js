@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 import { contentApi, Unavailable } from './api.js';
 import * as pages from './pages.js';
+import * as preview from './preview.js';
 
 const STYLE = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
 const READ = ['GET', 'HEAD'];
@@ -30,14 +31,21 @@ function decoded(part) {
 
 // The methods an address takes and what answers it, or null when there is no
 // such address. The fixed words are compared as they were sent.
-function match(app, url) {
+function match(app, request, url) {
     const parts = url.pathname.slice(1).split('/');
-    const [first, second] = parts;
+    const [first, second, third] = parts;
 
     if (parts.length === 2 && first === 'news') {
         const address = decoded(second);
 
         return address ? [READ, () => pages.newsEntry(app, address)] : null;
+    }
+
+    // No HEAD under /preview, so a link checker can't use up a code.
+    if (parts.length === 3 && first === 'preview') {
+        const cookies = request.headers.cookie;
+
+        return [['GET'], () => preview.show(app, second, third, cookies)];
     }
 
     if (parts.length !== 1) {
@@ -56,6 +64,11 @@ function match(app, url) {
             ];
         case 'style.css':
             return [READ, () => stylesheet];
+        case 'preview':
+            return [
+                ['GET'],
+                () => preview.trade(app, url.searchParams.get('preview_code')),
+            ];
         default: {
             const address = decoded(first);
 
@@ -65,7 +78,7 @@ function match(app, url) {
 }
 
 async function answer(app, request, url) {
-    const found = match(app, url);
+    const found = match(app, request, url);
 
     if (!found) {
         return pages.notFound();
@@ -86,7 +99,7 @@ async function answer(app, request, url) {
 function failed(app, request, path, error) {
     const unavailable = error instanceof Unavailable;
 
-    // The path without its query, which anyone can fill with anything.
+    // The path without its query, which can hold a preview code.
     app.log(
         `${request.method} ${path} failed. ${unavailable ? error.message : error.stack}`,
     );
@@ -126,18 +139,24 @@ async function respond(app, request, response) {
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
         ...headers,
+        // A preview is kept by nothing and listed nowhere, its errors too.
+        ...(/^\/preview(\/|$)/.test(path) && {
+            'Cache-Control': 'private, no-store',
+            'X-Robots-Tag': 'noindex',
+        }),
     });
     response.end(body);
 }
 
 export function start({
     starsystem,
+    site,
     port,
     now = Date.now,
     log = console.error,
 }) {
     const api = contentApi(starsystem, now);
-    const app = { starsystem, now, log, api };
+    const app = { starsystem, site, now, log, api };
 
     return createServer((request, response) =>
         respond(app, request, response),
@@ -156,6 +175,7 @@ function settings(env) {
 
     return {
         starsystem: new URL(starsystem).href.replace(/\/+$/, ''),
+        site: env.SITE_URL || 'http://localhost:3000',
         port: Number(env.PORT || 3000),
     };
 }
@@ -164,7 +184,5 @@ function settings(env) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const own = settings(process.env);
 
-    start(own).on('listening', () =>
-        console.log(`Open http://localhost:${own.port}`),
-    );
+    start(own).on('listening', () => console.log(`Open ${own.site}`));
 }

@@ -15,10 +15,12 @@ export class Unavailable extends Error {
 export function contentApi(starsystem, now) {
     const kept = new Map();
 
-    // The answer's body, or null when there is nothing there.
-    async function request(path) {
+    // The answer's body, or null when its status is one of `nothing`.
+    async function request(path, { nothing = [404], ...options } = {}) {
         try {
             const response = await fetch(`${starsystem}/api/v1/${path}`, {
+                ...options,
+                // A redirect would take a preview token to another address.
                 redirect: 'error',
                 signal: AbortSignal.timeout(5000),
             });
@@ -29,7 +31,7 @@ export function contentApi(starsystem, now) {
 
             const { code } = await response.json().catch(() => ({}));
 
-            if (response.status === 404) {
+            if (nothing.includes(response.status)) {
                 return null;
             }
 
@@ -80,6 +82,32 @@ export function contentApi(starsystem, now) {
             kept.set(key, entry);
 
             return entry.answer;
+        },
+
+        // Past the cache, for a preview.
+        ask: (path, query) => request(address(path, query)),
+
+        async tradeCode(code) {
+            const answer = await request('preview', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ preview_code: code }),
+                nothing: [401, 404],
+            });
+
+            return answer?.data ?? null;
+        },
+
+        async readPreview(model, id, token) {
+            const answer = await request(
+                `entries/${encodeURIComponent(model)}/${encodeURIComponent(id)}`,
+                {
+                    headers: { 'X-StarSystem-Preview': token },
+                    nothing: [401, 404],
+                },
+            );
+
+            return answer?.data ?? null;
         },
     };
 }
