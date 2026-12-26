@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { contentApi, Unavailable } from './api.js';
 import * as pages from './pages.js';
 import * as preview from './preview.js';
+import { webhook } from './webhook.js';
 
 const STYLE = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
 const READ = ['GET', 'HEAD'];
@@ -69,6 +70,10 @@ function match(app, request, url) {
                 ['GET'],
                 () => preview.trade(app, url.searchParams.get('preview_code')),
             ];
+        case 'webhook':
+            return app.webhookSecret
+                ? [['POST'], () => webhook(app, request)]
+                : null;
         default: {
             const address = decoded(first);
 
@@ -130,7 +135,10 @@ async function respond(app, request, response) {
     }
 
     const { status, headers = {}, body = '' } = result;
-    const kept = status >= 400 ? 'no-store' : 'public, max-age=60';
+    const kept =
+        status >= 400 || request.method === 'POST'
+            ? 'no-store'
+            : 'public, max-age=60';
 
     response.writeHead(status, {
         'Content-Type': 'text/html; charset=utf-8',
@@ -152,11 +160,12 @@ export function start({
     starsystem,
     site,
     port,
+    webhookSecret = '',
     now = Date.now,
     log = console.error,
 }) {
     const api = contentApi(starsystem, now);
-    const app = { starsystem, site, now, log, api };
+    const app = { starsystem, site, webhookSecret, now, log, api };
 
     return createServer((request, response) =>
         respond(app, request, response),
@@ -177,6 +186,7 @@ function settings(env) {
         starsystem: new URL(starsystem).href.replace(/\/+$/, ''),
         site: env.SITE_URL || 'http://localhost:3000',
         port: Number(env.PORT || 3000),
+        webhookSecret: env.WEBHOOK_SECRET ?? '',
     };
 }
 

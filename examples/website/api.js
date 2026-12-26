@@ -87,6 +87,8 @@ export function contentApi(starsystem, now) {
         // Past the cache, for a preview.
         ask: (path, query) => request(address(path, query)),
 
+        forgetAll: () => kept.clear(),
+
         async tradeCode(code) {
             const answer = await request('preview', {
                 method: 'POST',
