@@ -54,6 +54,9 @@ final class Sitemap
     /** @var array<int, SchemaModel|null> */
     private array $models = [];
 
+    /** @var array<string, string> By the id of the field that holds a route's address. */
+    private array $slugKeys = [];
+
     public function __construct(
         private readonly FrontendSettings $settings,
         private readonly FrontendRouter $router,
@@ -295,7 +298,8 @@ final class Sitemap
 
     private function slugKey(FrontendRoute $route): string
     {
-        return $this->model($route)?->fields->firstWhere('id', $route->slugField)->key ?? '';
+        // Kept, since it is asked twice for every entry of a file.
+        return $this->slugKeys[$route->slugField] ??= $this->model($route)?->fields->firstWhere('id', $route->slugField)->key ?? '';
     }
 
     private function model(FrontendRoute $route): ?SchemaModel
