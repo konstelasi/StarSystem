@@ -72,6 +72,19 @@ class ActivityExportTest extends TestCase
         $this->assertSame(['second', 'first'], array_column(array_slice($rows, 1), 3));
     }
 
+    public function test_every_formula_in_one_cell_is_written_as_plain_text()
+    {
+        $this->row('=1;=1+1', '-;=WEBSERVICE(A1)');
+        $this->row('x;"=1+1;y', "+62\n=1");
+        $this->row('＝1', "Budi\t@sum");
+
+        $rows = array_slice($this->download(), 1);
+
+        $this->assertSame(["'＝1", "Budi\t'@sum"], [$rows[0][1], $rows[0][3]]);
+        $this->assertSame(['x;"\'=1+1;y', "'+62\n'=1"], [$rows[1][1], $rows[1][3]]);
+        $this->assertSame(["'=1;'=1+1", "'-;'=WEBSERVICE(A1)"], [$rows[2][1], $rows[2][3]]);
+    }
+
     public function test_text_a_spreadsheet_would_run_is_written_as_plain_text()
     {
         $this->row('=HYPERLINK("http://evil.example")', '+1');
@@ -82,7 +95,7 @@ class ActivityExportTest extends TestCase
 
         $this->assertSame('a; \'=cmd', $rows[0][3]);
         $this->assertSame("'@sum", $rows[1][1]);
-        $this->assertSame("'  -2+3\"; =cmd", $rows[1][3]);
+        $this->assertSame("'  -2+3\"; '=cmd", $rows[1][3]);
         $this->assertSame('\'=HYPERLINK("http://evil.example")', $rows[2][1]);
         $this->assertSame("'+1", $rows[2][3]);
     }

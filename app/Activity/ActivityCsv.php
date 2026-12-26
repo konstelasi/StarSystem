@@ -42,16 +42,16 @@ final class ActivityCsv
 
     /**
      * The cell with an apostrophe before anything a spreadsheet would read
-     * as the start of a formula.
+     * as the start of a formula, the full-width signs included.
      */
     private static function plain(string $cell): string
     {
-        if (preg_match('/\A\s*[=+\-@]|\A[\t\r\n]/', $cell) === 1) {
-            return "'".$cell;
-        }
-
         // Spreadsheets in some languages split cells at a semicolon or a tab,
-        // which would put what follows at the start of a new one.
-        return (string) preg_replace('/([;\t\r\n]\s*)(?=[=+\-@])/', "$1'", $cell);
+        // which would put what follows at the start of a new one. A quote there
+        // may be dropped, so it doesn't count as a start. This comes first,
+        // since a cell guarded at its start can hold a second formula.
+        $cell = (string) preg_replace('/([;\t\r\n][\s"]*)(?=[=+\-@＝＋－＠])/u', "$1'", mb_scrub($cell, 'UTF-8'));
+
+        return preg_match('/\A\s*[=+\-@＝＋－＠]|\A[\t\r\n]/u', $cell) === 1 ? "'".$cell : $cell;
     }
 }
