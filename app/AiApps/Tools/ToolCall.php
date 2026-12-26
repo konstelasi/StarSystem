@@ -23,6 +23,7 @@ final class ToolCall
     /** @var list<Throwable> */
     private array $refusals = [];
 
+    /** When the call began, in milliseconds. */
     private readonly float $started;
 
     /**
@@ -37,7 +38,7 @@ final class ToolCall
         private readonly ApiCaller $caller,
         private readonly ContentReader $reader,
     ) {
-        $this->started = microtime(true);
+        $this->started = now()->getPreciseTimestamp(3);
     }
 
     /**
@@ -70,7 +71,7 @@ final class ToolCall
 
     public function seconds(): float
     {
-        return microtime(true) - $this->started;
+        return (now()->getPreciseTimestamp(3) - $this->started) / 1000;
     }
 
     /**
