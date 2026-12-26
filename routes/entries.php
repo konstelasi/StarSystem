@@ -3,6 +3,7 @@
 use App\Access\Ability;
 use App\Http\Controllers\Admin\EntryBulkController;
 use App\Http\Controllers\Admin\EntryController;
+use App\Http\Controllers\Admin\EntryPreviewController;
 use App\Http\Controllers\Admin\EntryProposalController;
 use App\Http\Controllers\Admin\EntryVersionController;
 use App\Http\Middleware\RefuseDeletingModel;
@@ -27,6 +28,9 @@ Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class
         Route::post('{entry}/trash', [EntryController::class, 'moveToTrash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('trash.store')->whereNumber(['model', 'entry']);
         Route::post('{entry}/restore', [EntryController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('restore')->whereNumber(['model', 'entry']);
 
+        // Sends the browser to the site's outside website with a preview code.
+        Route::get('{entry}/preview', EntryPreviewController::class)->middleware([$onModel(Ability::ENTRIES_VIEW), 'throttle:30,1,entry-preview'])->name('preview')->whereNumber(['model', 'entry']);
+
         // Deciding on a suggested change.
         Route::post('{entry}/proposals/{proposal}/accept', [EntryProposalController::class, 'accept'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('proposals.accept')->whereNumber(['model', 'entry', 'proposal']);
         Route::delete('{entry}/proposals/{proposal}', [EntryProposalController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('proposals.destroy')->whereNumber(['model', 'entry', 'proposal']);
@@ -35,6 +39,8 @@ Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class
         Route::post('bulk/trash', [EntryBulkController::class, 'trash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('bulk.trash')->whereNumber('model');
         Route::post('bulk/restore', [EntryBulkController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('bulk.restore')->whereNumber('model');
         Route::post('bulk/delete', [EntryBulkController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('bulk.destroy')->whereNumber('model');
+        Route::post('bulk/publish', [EntryBulkController::class, 'publish'])->middleware([$onModel(Ability::ENTRIES_UPDATE), $onModel(Ability::ENTRIES_PUBLISH)])->name('bulk.publish')->whereNumber('model');
+        Route::post('bulk/unpublish', [EntryBulkController::class, 'unpublish'])->middleware([$onModel(Ability::ENTRIES_UPDATE), $onModel(Ability::ENTRIES_PUBLISH)])->name('bulk.unpublish')->whereNumber('model');
 
         Route::get('{entry}/versions', [EntryVersionController::class, 'index'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.index')->whereNumber(['model', 'entry']);
         Route::delete('{entry}/versions', [EntryVersionController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('versions.destroy')->whereNumber(['model', 'entry']);

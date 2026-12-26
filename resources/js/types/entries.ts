@@ -23,3 +23,15 @@ export type EntryFilters = {
     hasState: boolean;
     stateWaits: boolean;
 };
+
+/** What publishing several entries at once left as it was, and why. */
+export type LeftEntries = {
+    title: string;
+    entries: {
+        id: number;
+        name: string;
+        reason: string;
+        /** Where to fix it. Null for an entry that is gone or in the trash. */
+        url: string | null;
+    }[];
+};

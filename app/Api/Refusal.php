@@ -71,6 +71,22 @@ final class Refusal extends RuntimeException implements Responsable, ShouldntRep
     }
 
     /**
+     * For a preview code or token this site didn't make.
+     */
+    public static function previewInvalid(string $pointer): self
+    {
+        return new self('preview_invalid', 401, 'This preview is not one of this site. Press Preview in StarSystem again.', $pointer, headers: ['WWW-Authenticate' => 'Bearer']);
+    }
+
+    /**
+     * For one that was used, is too old, or is no longer allowed.
+     */
+    public static function previewEnded(string $pointer): self
+    {
+        return new self('preview_ended', 401, 'This preview has ended. Press Preview in StarSystem again.', $pointer, headers: ['WWW-Authenticate' => 'Bearer']);
+    }
+
+    /**
      * @param  string  $permission  The word the model's description uses for it, or see_files, upload_files or edit_files.
      */
     public static function permission(string $permission, string $message, ?string $pointer = null): self

@@ -286,7 +286,7 @@ class FrontendRouterTest extends TestCase
         $this->assertStringContainsString('<time datetime="2030-03-10">10 March 2030</time>', app(PageRenderer::class)->html($match));
         $this->assertStringContainsString('/shows/today.md), 10 March 2030', app(PageRenderer::class)->markdown($match));
 
-        // llms.txt and the Newest entries block read the same list.
+        // llms.txt and the "Entries from a list" block read the same list.
         $llms = app(LlmsText::class)->write();
         $this->assertStringNotContainsString('Yesterday', $llms);
         $this->assertStringNotContainsString('Undated', $llms);

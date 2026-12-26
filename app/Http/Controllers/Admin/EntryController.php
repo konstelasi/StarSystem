@@ -24,6 +24,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\Preview\PreviewAddress;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublishRule;
 use App\Schema\FieldSpec;
@@ -250,8 +251,12 @@ class EntryController extends Controller
         $mine = $request->boolean('mine');
         $query = $list->read($model, $request->query(), $this->links->hiddenKeys($model, $this->user($request)));
 
+        // With the version, which a list leaves out unless asked and publishing
+        // several sends back.
+        $select = [...$model->fields->map(fn (SchemaField $field) => $field->key)->values()->all(), EntryManager::VERSION_FIELD];
+
         try {
-            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order);
+            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order, select: $select);
         } catch (InvalidCursorException) {
             abort(404);
         }
@@ -275,6 +280,7 @@ class EntryController extends Controller
             'columns' => $columns->map(fn (SchemaField $field) => $specs[$field->key]->toJson())->values(),
             'entries' => Inertia::merge(collect($page->rows)->map(fn (Entry $entry) => [
                 'id' => $entry->id,
+                'version' => $this->entries->version($entry),
                 'values' => Arr::only($entry->fields, $keys),
                 // Per row rather than per page, so "Load more" brings the
                 // names of the files it appends.
@@ -366,7 +372,7 @@ class EntryController extends Controller
      * form turns them into what each input expects (see formValue() in
      * resources/js/fields).
      */
-    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form, EntryProposals $proposals): Response|RedirectResponse
+    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form, EntryProposals $proposals, PreviewAddress $preview): Response|RedirectResponse
     {
         $found = $this->entryOr404($model, $entry);
 
@@ -395,6 +401,8 @@ class EntryController extends Controller
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
             ...$form->for($model),
+            // The host of the outside website, where it can show this entry.
+            'previewOn' => $preview->hostFor($model),
             'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, $found->id), $request)],
             'entry' => [
                 'id' => $found->id,

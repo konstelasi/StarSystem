@@ -105,6 +105,10 @@ final class ActivityAction
 
     public const AI_REMOVED = 'ai.removed';
 
+    public const PREVIEW_ADDRESS_SET = 'preview.address_set';
+
+    public const PREVIEW_ADDRESS_REMOVED = 'preview.address_removed';
+
     public const ACCOUNT_UPDATED = 'account.updated';
 
     public const ACCOUNT_EMAIL_REQUESTED = 'account.email_requested';
@@ -244,6 +248,8 @@ final class ActivityAction
                 self::PUBLISHED_BOX_CHANGED => 'Changed what publishes a model\'s entries',
                 self::AI_CONNECTED => 'Set up AI help',
                 self::AI_REMOVED => 'Turned off AI help',
+                self::PREVIEW_ADDRESS_SET => 'Set where previews open',
+                self::PREVIEW_ADDRESS_REMOVED => 'Removed the preview address',
             ],
             'Models' => [
                 self::MODEL_CREATED => 'Created a model',

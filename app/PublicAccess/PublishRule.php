@@ -95,6 +95,17 @@ final class PublishRule
     }
 
     /**
+     * The key of the box that publishes an entry of this model, or null on a
+     * model that has none to tick.
+     */
+    public function boxKey(SchemaModel $model): ?string
+    {
+        $public = $this->public->forModel($model);
+
+        return $public === null ? null : $this->box($model, $public)?->key;
+    }
+
+    /**
      * The key of the published box when this account may not change it, for a
      * form to show it switched off. Null when it may, or there is none.
      */

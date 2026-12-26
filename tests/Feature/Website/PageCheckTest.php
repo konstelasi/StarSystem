@@ -176,7 +176,7 @@ class PageCheckTest extends TestCase
         ]]);
         $this->drain();
 
-        $this->assertSame(["Newest entries names a list, blog, that this website doesn't have."], $this->problems($entry));
+        $this->assertSame(["The block Entries from a list names blog, a list that this website doesn't have."], $this->problems($entry));
     }
 
     public function test_no_more_is_asked_than_the_sentences_that_are_shown_need()

@@ -127,7 +127,23 @@ final class CallerView
     public function sees(SchemaModel $model, Entry $entry): bool
     {
         return $this->caller->seesDrafts($model->id)
-            || ($this->caller->sees($model->id) && $this->isPublished($model, $entry));
+            || ($this->caller->sees($model->id) && $this->isPublished($model, $entry))
+            || $this->previews($model, $entry);
+    }
+
+    /**
+     * Whether this is the entry the caller's preview token is for. It doesn't
+     * count as published, so lists and hidden blocks stay as for anyone.
+     */
+    private function previews(SchemaModel $model, Entry $entry): bool
+    {
+        $preview = $this->caller->preview;
+
+        return $preview !== null
+            && $preview->modelId === $model->id
+            && $preview->entryId === $entry->id
+            && $this->public($model) !== null
+            && ! $this->entries->isTrashed($entry);
     }
 
     /**
