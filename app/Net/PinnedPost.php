@@ -41,9 +41,11 @@ final class PinnedPost
                 ->connectTimeout($seconds)
                 ->timeout($seconds)
                 ->withUserAgent('StarSystem')
-                // No "100 Continue" round trip, which would be read as the status.
-                ->withHeaders([...$headers, 'Accept-Encoding' => 'identity', 'Expect' => ''])
+                ->withHeaders([...$headers, 'Accept-Encoding' => 'identity'])
                 ->withOptions([
+                    // No "100 Continue" round trip, which would be read as the status. An empty
+                    // Expect header would do it too, but Node answers 417 to one.
+                    'expect' => false,
                     // A proxy would look the name up itself.
                     'proxy' => '',
                     'decode_content' => false,

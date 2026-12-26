@@ -25,7 +25,9 @@ class PinnedPostTest extends TestCase
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
             && $request->body() === '{"a":1}'
             && $request->hasHeader('X-Test', 'yes')
-            && $request->hasHeader('Content-Type', 'application/json'));
+            && $request->hasHeader('Content-Type', 'application/json')
+            // Node's server answers 417 to an empty one.
+            && ! $request->hasHeader('Expect'));
     }
 
     public function test_a_redirect_is_answered_and_not_followed(): void
