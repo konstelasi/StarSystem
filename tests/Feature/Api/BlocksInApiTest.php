@@ -11,6 +11,7 @@ use App\PublicAccess\PublicModel;
 use App\Schema\FieldSpec;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use stdClass;
 use Tests\Concerns\MakesApiContent;
 use Tests\Concerns\UsesStarDust;
 use Tests\TestCase;
@@ -63,6 +64,7 @@ class BlocksInApiTest extends TestCase
             ->assertStatus(422)->assertJsonPath('pointer', $pointer)->json('message');
 
         $this->assertSame('Title in block 1 (Hero) is required.', $wrong([['type' => 'hero', 'data' => []]], '/body/fields/body/0/data/title'));
+        $this->assertSame('Title in block 1 (Hero) is required.', $wrong([['type' => 'hero', 'data' => new stdClass]], '/body/fields/body/0/data/title'));
         $this->assertSame('"Hero" has no value "subtitle".', $wrong([['type' => 'hero', 'data' => ['title' => 'A', 'subtitle' => 'B']]], '/body/fields/body/0/data/subtitle'));
         $this->assertSame('Title must be text.', $wrong([['type' => 'hero', 'data' => ['title' => 5]]], '/body/fields/body/0/data/title'));
         $this->assertSame('The selected file does not exist.', $wrong([['type' => 'gallery', 'data' => ['pictures' => [(string) Str::uuid()]]]], '/body/fields/body/0/data/pictures'));

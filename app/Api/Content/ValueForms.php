@@ -10,6 +10,7 @@ use App\Schema\FieldTypes\Core\RelationType;
 use App\Schema\FieldTypes\FieldTypeRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use stdClass;
 use Throwable;
 
 /**
@@ -188,6 +189,11 @@ final class ValueForms
         $wrong = [];
 
         foreach ($sent as $position => $block) {
+            // A block without values is sent as {}, which ApiBody keeps as an object.
+            if (is_array($block) && ($block['data'] ?? null) instanceof stdClass) {
+                $block['data'] = $sent[$position]['data'] = (array) $block['data'];
+            }
+
             $type = is_array($block) && is_string($block['type'] ?? null) ? $this->blockTypes->find($block['type']) : null;
 
             if ($type === null || ! is_array($block['data'] ?? null)) {
