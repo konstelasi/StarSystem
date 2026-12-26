@@ -177,6 +177,7 @@ Administrators see the page at once. Any other role needs **See the notes**, whi
 | `manifest`    | The version of this format, `1` when you leave it out.                                                                                         |
 | `points`      | The extension points you attach to, from `entry_written`, `entry_check`, `model_guard`, `view_slot`, `block_type` and `page_check`, each once. |
 | `field_types` | Up to 20 field types you add, each a short name and a label, such as `{"rating": "Rating"}`.                                                   |
+| `tools`       | Up to 10 tools for connected AI apps, as [A tool for AI apps](#a-tool-for-ai-apps) sets out.                                                   |
 
 A module with `field_types` or the point `view_slot` needs `assets` and `ui`, as one with `pages` does. A key StarSystem doesn't know is ignored, and the Modules page names it, so check there if something you wrote has no effect.
 
@@ -250,6 +251,99 @@ $this->app->make(PageChecks::class)->add('notes.page', NotesPageCheck::class);
 ```
 
 Answer with a list of sentences, an empty list when nothing is wrong, or `null` when your module draws no page for the entry. StarSystem asks only about entries the caller may read, and only to report, so a check can't stop a save. If your check throws or answers in another shape, the app reads that the check failed.
+
+### A tool for AI apps
+
+A module can answer what entries can't, such as how many loaves are left in the shop. List each such tool under `tools` in `module.json` and add its class from your provider. Nothing goes under `points`.
+
+```json
+"abilities": { "see_stock": "See the stock" },
+"tools": {
+    "look_up_stock": {
+        "title": "Look up stock",
+        "description": "Gives how many of one product are in the shop right now. Use it when the person asks whether something is available. It takes the product code and does not search by name.",
+        "ability": "see_stock",
+        "does": "reads",
+        "arguments": {
+            "code": { "type": "string", "description": "The product code, such as BREAD-01.", "maxLength": 40, "required": true }
+        }
+    }
+}
+```
+
+```php
+use App\AiApps\Tools\AiTool;
+use App\AiApps\Tools\ModuleTools;
+use App\AiApps\Tools\ToolCall;
+use App\AiApps\Tools\ToolRefused;
+use Illuminate\Support\Facades\DB;
+
+class StockTool implements AiTool
+{
+    public function answer(ToolCall $call): array
+    {
+        $left = DB::table('mod_shop_stock')
+            ->where('site_id', $call->siteId)
+            ->where('code', $call->arguments['code'])
+            ->value('amount');
+
+        if ($left === null) {
+            throw new ToolRefused('No product has this code.', 'code');
+        }
+
+        return ['code' => $call->arguments['code'], 'in_shop' => (int) $left];
+    }
+}
+
+// In your provider's boot():
+$this->app->make(ModuleTools::class)->add('shop.look_up_stock', StockTool::class);
+```
+
+A connected app knows this tool as `shop-look_up_stock`, your slug, a hyphen and the short name, at most 40 characters together. No key can use it until a person ticks it, on the key's page or when connecting an app, and that person needs the permission of yours that `ability` names. Adding a tool you didn't list turns the module off.
+
+| Key           | What it holds                                                                                                          |
+| :------------ | :--------------------------------------------------------------------------------------------------------------------- |
+| `title`       | Up to 60 characters.                                                                                                   |
+| `description` | 20 to 1,000 characters. The app's language model decides from it when to use the tool.                                 |
+| `ability`     | One of the names under `abilities`.                                                                                    |
+| `does`        | `reads`, `changes` or `publishes`, the last when visitors see the change. There is no default.                         |
+| `arguments`   | Up to 10, by name. Each has a `type` and a `description` of up to 300 characters, and `required` when it must be sent. |
+
+| `type`    | It also takes                                                                                    |
+| :-------- | :----------------------------------------------------------------------------------------------- |
+| `string`  | `enum`, `minLength`, `maxLength` (500 when you leave it out, at most 20,000)                     |
+| `integer` | `minimum`, `maximum`                                                                             |
+| `boolean` |                                                                                                  |
+| `array`   | `items` (one of the three types above with its limits), `minItems`, `maxItems` (50, at most 100) |
+
+There is no type for a number with decimals, so take an amount of money in cents. Any key StarSystem doesn't know inside a tool is refused, because a misspelt limit would leave an input unchecked. Titles and descriptions are plain text on one line. They can't hold a word joined by underscores unless it is one of the tool's arguments, so that no description sends an app to another tool.
+
+`answer()` gets a `ToolCall`.
+
+| On `$call`                | What it gives                                                                           |
+| :------------------------ | :-------------------------------------------------------------------------------------- |
+| `siteId`                  | The site the call is for.                                                               |
+| `by`                      | The id of the account the key acts as.                                                  |
+| `arguments`               | What the app sent, checked. One it left out is absent.                                  |
+| `entries($model, $query)` | One page of entries, as the content API gives them, and as far as the key may see them. |
+| `entry($model, $id)`      | One entry, the same way.                                                                |
+| `secondsLeft()`           | What is left of 10 seconds.                                                             |
+
+Return arrays, texts, numbers, booleans and null. An object, such as an Eloquent row, is refused, and so is an answer of more than 39,000 characters, so give back only what the question needs and page a long list with an argument. To say no, throw `ToolRefused` with a sentence and, when one argument was wrong, its name. The app reads all of it as material from your site, never as words of StarSystem. Anything else you throw is noted on the Modules page and the app learns only that the tool failed.
+
+Some rules StarSystem can't enforce, because a module is PHP and can do whatever PHP can. It doesn't check that a tool marked `reads` only reads, and it can't stop one that hangs, so these are yours to keep.
+
+- Say in `does` what the tool really does. A tool that publishes is offered only to a key that may publish.
+- Change only your module's own records. Entries are changed with StarSystem's own tools, where drafts, history and limits hold.
+- Read entries with `$call`. `EntryManager` would skip what the key may see.
+- Put `$call->siteId` in every query of your own.
+- Delete nothing for good, and never touch people, roles or keys.
+- Treat an argument as you would a field of a form.
+- Look at `secondsLeft()`, and give any call to another service a timeout.
+
+One key can call the tools of modules 30 times in a minute. A tool that changes or publishes also counts among what the app may save, and shows on the key's page.
+
+Changing a tool's title, description, inputs, `ability` or `does`, even to fix a typo, switches it off on every site until a person allows it again. A change in your PHP alone goes unnoticed. Set `requires.starsystem` to the version you build against, since an older StarSystem has no `ModuleTools` and turns your module off.
 
 ### A listener for saved entries
 

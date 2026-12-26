@@ -39,7 +39,7 @@ Your site asks before it lets the app in. The page names the address the app com
 
 "Write drafts" is chosen at first. The app then sees every entry of the models you tick, drafts included, and writes new ones, and you decide what goes online. Tick only the models it needs. The connection ends after 90 days unless you pick another time, and the app then asks you to sign in again.
 
-An app can never delete anything for good or empty the trash. It can't change people, roles, models or settings either.
+StarSystem's own tools never delete anything for good or empty the trash, and they can't change people, roles, models or settings.
 
 ## Change something that is already online
 
@@ -83,6 +83,16 @@ Tick "See files" and "Set the alt text of files" when you connect it. Neither is
 Ask the app to "check our pages for dead links and leftover text, and suggest corrections". It gets the same sentences the form of an entry shows, such as a link that leads to no page or "[Your phone number]" that nobody replaced. The check follows up to 20 different links on a page, for up to half a second, and says so when that wasn't all of them. The check changes nothing. A correction is saved or suggested the way any other change is, so what the app may do decides which.
 
 An app is offered this only while the Website module is on, since that is what draws the pages. It checks only entries it may read, and it goes through a long list in several calls.
+
+## Tools from modules
+
+A module can offer tools of its own, such as one that says how much of a product is left. No app gets one by itself. Tick it on the page that connects the app, under "Change single permissions", or later on the app's key under **API keys**. You need the module's permission that the tool asks for, and a tool that changes what visitors see also needs the app to be allowed to publish.
+
+A tick holds for the tool as it read that day. When an update of the module changes its wording or what it takes, the tool stops until somebody ticks it again, and the key's page says so.
+
+Who wrote the module decides what its tools really do. StarSystem checks what an app sends and what comes back, and it can't check what happens in between. A tool that changes something does so without a person looking first, so tick only tools of a module you trust.
+
+The key's page and the AI apps page list the tools an app has. Edit the key and remove the tick to stop one.
 
 ## Good to know
 
