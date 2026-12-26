@@ -82,8 +82,9 @@ final class ConnectedApps
      *
      * @param  list<string>  $files
      * @param  array<int, list<string>>  $models
+     * @param  array<string, string>  $tools  Tools of modules, as KeyTools::sync() takes them.
      */
-    public function mayGive(User $person, array $files, array $models): bool
+    public function mayGive(User $person, array $files, array $models, array $tools = []): bool
     {
         foreach ($models as $abilities) {
             if (array_intersect($abilities, self::NOT_OFFERED) !== []) {
@@ -91,7 +92,7 @@ final class ConnectedApps
             }
         }
 
-        return ! $this->keys->exceeds($person, $files, $models);
+        return ! $this->keys->exceeds($person, $files, $models, $tools);
     }
 
     /**
@@ -113,7 +114,7 @@ final class ConnectedApps
      */
     public function connect(User $person, string $appId, string $appName, Choice $choice): ?array
     {
-        if (! $this->mayConnect($person) || ! $this->mayGive($person, $choice->files, $choice->models)) {
+        if (! $this->mayConnect($person) || ! $this->mayGive($person, $choice->files, $choice->models, $choice->tools)) {
             return null;
         }
 
@@ -126,10 +127,10 @@ final class ConnectedApps
         $name = $this->freeName($choice->name, $key);
 
         if ($key === null) {
-            ['key' => $made, 'token' => $token] = $this->keys->create($person, $name, $choice->files, $choice->models, $choice->expiresAt);
+            ['key' => $made, 'token' => $token] = $this->keys->create($person, $name, $choice->files, $choice->models, $choice->expiresAt, $choice->tools);
         } else {
             $made = $key;
-            $this->keys->update($key, $person, $name, $choice->files, $choice->models, $choice->expiresAt);
+            $this->keys->update($key, $person, $name, $choice->files, $choice->models, $choice->expiresAt, $choice->tools);
             $token = $this->keys->rotate($key, $person);
         }
 

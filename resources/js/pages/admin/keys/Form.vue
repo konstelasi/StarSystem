@@ -3,6 +3,7 @@ import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { Save } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import ModuleToolChoices from '@/components/keys/ModuleToolChoices.vue';
 import PageBody from '@/components/PageBody.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import AbilityChoice from '@/components/roles/AbilityChoice.vue';
@@ -24,6 +25,7 @@ import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { keyPresets, presetFor } from '@/lib/keyPresets';
 import { create, edit, index, show, store, update } from '@/routes/admin/keys';
 import { index as modelsPage } from '@/routes/admin/models';
+import type { KeyTool } from '@/types/keys';
 import type { ModelAbilityRow, ModelChoice, RoleAbility } from '@/types/roles';
 
 const { can } = useAbilities();
@@ -36,6 +38,8 @@ const props = defineProps<{
     models: ModelChoice[];
     modelRows: ModelAbilityRow[];
     modelSelected: Record<number, string[]>;
+    /** The tools modules offer AI apps. */
+    tools: KeyTool[];
     /** Today on the server, which decides when a day is over. */
     today: string;
 }>();
@@ -65,6 +69,11 @@ const form = useForm({
     name: props.apiKey?.name ?? '',
     files: [...props.filesSelected],
     models: { ...props.modelSelected } as Record<number, string[]>,
+    tools: Object.fromEntries(
+        props.tools
+            .filter((tool) => tool.ticked)
+            .map((tool) => [tool.name, tool.mark]),
+    ) as Record<string, string>,
     expires_on: null as string | null,
 });
 
@@ -293,6 +302,11 @@ function submit() {
                 />
                 <InputError :message="form.errors.files" />
             </section>
+
+            <div v-if="tools.length > 0" class="grid gap-3">
+                <ModuleToolChoices v-model="form.tools" :tools="tools" />
+                <InputError :message="form.errors.tools" />
+            </div>
 
             <div class="flex gap-2">
                 <Button type="submit" :disabled="form.processing">

@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $redirect_uri
  * @property string $resource
  * @property string $challenge
- * @property array{files: list<string>, models: array<int, list<string>>} $permissions
+ * @property array{files: list<string>, models: array<int, list<string>>, tools?: array<string, string>} $permissions
  * @property string $key_name
  * @property CarbonImmutable $key_expires_at
  * @property int|null $renews_key_id

@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { Plug } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import ModuleToolChoices from '@/components/keys/ModuleToolChoices.vue';
 import PageBody from '@/components/PageBody.vue';
 import AbilityChoice from '@/components/roles/AbilityChoice.vue';
 import ModelGrants from '@/components/roles/ModelGrants.vue';
@@ -27,6 +28,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { keyPresets, presetFor } from '@/lib/keyPresets';
 import { relativeTime } from '@/lib/time';
 import { store } from '@/routes/admin/connect';
+import type { KeyTool } from '@/types/keys';
 import type { ModelAbilityRow, ModelChoice, RoleAbility } from '@/types/roles';
 
 type Renewable = {
@@ -35,6 +37,8 @@ type Renewable = {
     lastUsedAt: string | null;
     files: string[];
     models: Record<number, string[]>;
+    /** Names of the tools of modules it may still use. */
+    tools: string[];
 };
 
 const props = defineProps<{
@@ -54,6 +58,7 @@ const props = defineProps<{
     models: ModelChoice[];
     modelRows: ModelAbilityRow[];
     files: RoleAbility[];
+    tools: KeyTool[];
 }>();
 
 const NEW = 'new';
@@ -81,6 +86,11 @@ function had(key: Renewable) {
             .filter((file) => file.held && key.files.includes(file.key))
             .map((file) => file.key),
         models,
+        tools: Object.fromEntries(
+            props.tools
+                .filter((tool) => tool.held && key.tools.includes(tool.name))
+                .map((tool) => [tool.name, tool.mark]),
+        ) as Record<string, string>,
     };
 }
 
@@ -92,6 +102,7 @@ const form = useForm({
               name: props.keyName,
               files: [] as string[],
               models: {} as Record<number, string[]>,
+              tools: {} as Record<string, string>,
           }),
 });
 
@@ -103,7 +114,9 @@ function goOnWith(choice: unknown) {
 
     Object.assign(
         form,
-        key ? had(key) : { name: props.keyName, files: [], models: {} },
+        key
+            ? had(key)
+            : { name: props.keyName, files: [], models: {}, tools: {} },
     );
 }
 
@@ -151,7 +164,10 @@ const offers = (model: ModelChoice) =>
     presetFor(preset.value, model, props.modelRows).length > 0;
 
 const nothingTicked = computed(
-    () => Object.keys(form.models).length === 0 && form.files.length === 0,
+    () =>
+        Object.keys(form.models).length === 0 &&
+        form.files.length === 0 &&
+        Object.keys(form.tools).length === 0,
 );
 
 const leaving = ref(false);
@@ -314,6 +330,9 @@ function cancel() {
                 <InputError
                     :message="(form.errors as Record<string, string>).models"
                 />
+                <InputError
+                    :message="(form.errors as Record<string, string>).tools"
+                />
 
                 <Collapsible>
                     <CollapsibleTrigger
@@ -350,6 +369,11 @@ function cancel() {
                                 address. Leave this closed unless you need it.
                             </p>
                         </div>
+                        <ModuleToolChoices
+                            v-model="form.tools"
+                            :tools="tools"
+                            heading="h3"
+                        />
                     </CollapsibleContent>
                 </Collapsible>
             </section>

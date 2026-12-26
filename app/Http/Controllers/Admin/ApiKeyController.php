@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Access\Ability;
 use App\Access\KeyAbility;
 use App\AiApps\SignIn\ClientDocument;
+use App\AiApps\Tools\KeyTools;
 use App\AiApps\Tools\SaveLog;
 use App\Api\ApiKeys;
 use App\Api\KeyChoices;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AiAppSave;
 use App\Models\ApiKey;
 use App\Models\ApiKeySecret;
+use App\Models\ApiKeyTool;
 use App\Models\SchemaModel;
 use App\Models\SiteUser;
 use App\Models\User;
@@ -50,6 +52,7 @@ class ApiKeyController extends Controller
         private readonly KeyChoices $choices,
         private readonly SaveLog $saves,
         private readonly CurrentSite $site,
+        private readonly KeyTools $tools,
     ) {}
 
     public function index(Request $request): Response
@@ -75,7 +78,7 @@ class ApiKeyController extends Controller
     {
         $data = $this->validated($request, null);
 
-        ['key' => $key, 'token' => $token] = $this->keys->create($this->actor($request), $data['name'], $data['files'], $data['models'], $data['expires_at']);
+        ['key' => $key, 'token' => $token] = $this->keys->create($this->actor($request), $data['name'], $data['files'], $data['models'], $data['expires_at'], $data['tools'] ?? []);
 
         return $this->showOnce($request, $key, $token);
     }
@@ -100,6 +103,7 @@ class ApiKeyController extends Controller
                 'may' => KeyAbility::sentences($grants[$id], $label),
             ])->values(),
             'files' => KeyAbility::sentences($key->role->abilities()),
+            'tools' => $this->tools->sentences($key),
             'saves' => $this->saves($key),
             // Someone who lacks part of what it holds may only look and revoke.
             'changeable' => $this->keys->mayChange($this->actor($request), $key),
@@ -120,7 +124,7 @@ class ApiKeyController extends Controller
 
         $data = $this->validated($request, $key);
 
-        $this->keys->update($key, $this->actor($request), $data['name'], $data['files'], $data['models'], $data['expires_at']);
+        $this->keys->update($key, $this->actor($request), $data['name'], $data['files'], $data['models'], $data['expires_at'], $data['tools']);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$key->name} was saved."]);
 
@@ -160,15 +164,19 @@ class ApiKeyController extends Controller
      * What AI apps saved with the key lately. It names an entry by its model
      * and number, since the rows keep nothing of what was written.
      *
-     * @return list<array{tool: string, model: array{id: int, label: string}|null, entry: int|null, at: string}>
+     * @return list<array{tool: string, label: string|null, model: array{id: int, label: string}|null, entry: int|null, at: string}>
      */
     private function saves(ApiKey $key): array
     {
         $saves = $this->saves->latest($key);
         $labels = SchemaModel::query()->whereIn('id', array_filter(array_map(fn (AiAppSave $save) => $save->model_id, $saves)))->pluck('label', 'id');
 
+        // Only a module's tool has a hyphen in its name.
+        $ofModules = $this->tools->savedAs(array_values(array_filter(array_map(fn (AiAppSave $save) => $save->tool, $saves), fn (string $tool) => str_contains($tool, '-'))));
+
         return array_map(fn (AiAppSave $save) => [
             'tool' => $save->tool,
+            'label' => $ofModules[$save->tool] ?? null,
             'model' => isset($labels[$save->model_id]) ? ['id' => (int) $save->model_id, 'label' => $labels[$save->model_id]] : null,
             'entry' => $save->entry_id,
             'at' => $save->created_at->toIso8601String(),
@@ -253,6 +261,7 @@ class ApiKeyController extends Controller
             ],
             'files' => $this->choices->files($actor),
             'filesSelected' => $key?->role->abilities() ?? [],
+            'tools' => $this->tools->choices($actor, $key),
             'models' => $this->choices->models($actor),
             'modelRows' => $this->choices->rows(),
             // An object, so a key with none stays `{}` in JSON.
@@ -262,7 +271,7 @@ class ApiKeyController extends Controller
     }
 
     /**
-     * @return array{name: string, files: list<string>, models: array<int, list<string>>, expires_at: CarbonImmutable|null}
+     * @return array{name: string, files: list<string>, models: array<int, list<string>>, tools: array<string, string>|null, expires_at: CarbonImmutable|null} The tools are null when the form said nothing about them.
      */
     private function validated(Request $request, ?ApiKey $key): array
     {
@@ -275,13 +284,17 @@ class ApiKeyController extends Controller
             'models' => ['present', 'array'],
             'models.*' => ['array'],
             'models.*.*' => ['string', Rule::in(array_keys(KeyAbility::entries()))],
+            // The mark of each ticked tool of a module, by name.
+            'tools' => ['sometimes', 'array', 'max:100'],
+            'tools.*' => ['string', 'size:64'],
             'expires_on' => ['present', 'nullable', 'date_format:Y-m-d', 'before:2100-01-01'],
         ], ['name.unique' => 'Another key of this site has this name. Pick one that tells them apart.']);
 
         $files = array_values(array_unique($data['files']));
         $models = $this->choices->ticked($data['models']);
+        $tools = $data['tools'] ?? null;
 
-        if ($files === [] && $models === []) {
+        if ($files === [] && $models === [] && ($tools ?? ($key === null ? [] : ApiKeyTool::query()->where('key_id', $key->id)->exists())) == []) {
             throw ValidationException::withMessages(['models' => 'Give the key at least one permission.']);
         }
 
@@ -289,10 +302,15 @@ class ApiKeyController extends Controller
             throw ValidationException::withMessages(['models' => 'You can only give permissions you hold yourself.']);
         }
 
+        if ($this->tools->refused($this->actor($request), $tools ?? [])) {
+            throw ValidationException::withMessages(['tools' => "One of these tools changed or can't be given by you. Reload the page and tick it again."]);
+        }
+
         return [
             'name' => trim($data['name']),
             'files' => $files,
             'models' => $models,
+            'tools' => $tools,
             'expires_at' => $this->expiry($data['expires_on'], $key),
         ];
     }

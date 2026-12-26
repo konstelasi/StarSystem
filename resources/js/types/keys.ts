@@ -20,6 +20,8 @@ export type ApiKeyRow = {
 /** One thing an AI app saved with a key. */
 export type KeySave = {
     tool: string;
+    /** How a module's tool is named, when it is still known. */
+    label: string | null;
     /** Null for a file, and for a model that is gone. */
     model: { id: number; label: string } | null;
     entry: number | null;
@@ -30,4 +32,22 @@ export type KeySave = {
 export type KnownKeys = {
     count: number;
     list: { id: number; name: string }[];
+};
+
+/** A tool of a module, as the form of a key shows it. */
+export type KeyTool = {
+    name: string;
+    /** The fingerprint of what is shown, sent back when it is ticked. */
+    mark: string;
+    title: string;
+    description: string;
+    module: string;
+    does: 'reads' | 'changes' | 'publishes';
+    /** Whether this person holds the module's permission it asks for. */
+    held: boolean;
+    /** That permission, by its label. */
+    needs: string;
+    /** The key had it, and the module changed it since. */
+    changed: boolean;
+    ticked: boolean;
 };
