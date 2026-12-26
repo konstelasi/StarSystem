@@ -39,9 +39,12 @@ class FrontendRouter
         private readonly ListOrder $order,
     ) {}
 
-    public function resolve(string $path, ?string $cursor = null): FrontendMatch
+    /**
+     * @param  list<FrontendRoute>|null  $routes  The address table, from a caller that has read it already.
+     */
+    public function resolve(string $path, ?string $cursor = null, ?array $routes = null): FrontendMatch
     {
-        $routes = $this->settings->routes();
+        $routes ??= $this->settings->routes();
 
         return $this->lookup($routes, $path, $cursor)->withRoutes($routes);
     }

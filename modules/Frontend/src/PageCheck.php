@@ -286,7 +286,7 @@ class PageCheck
             }
         }
 
-        return $this->router->resolve($path)->found()
+        return $this->router->resolve($path, routes: $routes)->found()
             || $this->oldAddresses->leadsTo($path) !== null;
     }
 

@@ -227,6 +227,33 @@ class PageCheckTest extends TestCase
         $this->assertSame([], $app->problems($this->pages, $within));
     }
 
+    public function test_the_address_table_is_read_no_more_for_more_links()
+    {
+        $entries = app(EntryManager::class);
+        $write = fn (string $slug, string $body) => $entries->create($this->pages, ['slug' => $slug, 'title' => $slug, 'published' => 1, 'body' => $body]);
+        $links = fn (int $count) => implode('', array_map(fn (int $n) => "<p><a href=\"/target-{$n}\">Read</a></p>", range(1, $count)));
+
+        foreach (range(1, 5) as $number) {
+            $write("target-{$number}", '<p>Here.</p>');
+        }
+
+        $one = $write('one', $links(1));
+        $five = $write('five', $links(5));
+        $this->drain();
+
+        // The table's own read, which asks for the fields of every model in it.
+        $reads = function (int $entry) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->assertSame([], $this->problems($entry));
+            DB::disableQueryLog();
+
+            return count(array_filter(DB::getQueryLog(), fn (array $query) => str_contains($query['query'], 'from `ss_fields` where `model_id` in')));
+        };
+
+        $this->assertSame($reads($one), $reads($five));
+    }
+
     /**
      * How many queries Laravel runs to open the form of an entry.
      */
