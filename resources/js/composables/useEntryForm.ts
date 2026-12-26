@@ -95,6 +95,7 @@ export function useEntryForm(
                       .map((field) => field.label),
                   more: keeper.more.value,
                   replacesTyped: keeper.replacesTyped.value,
+                  replaced: text.replaced === true,
               };
     });
 

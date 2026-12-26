@@ -18,6 +18,8 @@ export type KeptText = {
     fields: Record<string, { type: string; value: unknown }>;
     /** What goes with a save beside the fields. */
     extra: Record<string, unknown>;
+    /** Set on what the form held until another text was put back over it. */
+    replaced?: boolean;
 };
 
 const PREFIX = 'starsystem.kept.';

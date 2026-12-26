@@ -262,7 +262,7 @@ export function useKeptText(keeping: Keeping | undefined, form: Form) {
         const aside =
             Object.keys(replaced).length === 0
                 ? null
-                : textOf(newId(), replaced);
+                : { ...textOf(newId(), replaced), replaced: true };
 
         for (const [key, { value }] of Object.entries(fields)) {
             form.values.value[key] = value;

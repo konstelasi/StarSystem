@@ -520,6 +520,35 @@ test('what was typed before answering outlasts the text put over it', async () =
     ]);
 });
 
+test('words set aside are offered as replaced until one of the two is kept', async () => {
+    const stored = { title: 'Roti', slug: 'roti' };
+    left({ slug: 'monday' }, 1);
+
+    const first = open(stored, 1);
+
+    first.updateValue('slug', 'today');
+    expect(first.keptText.value?.replaced).toBe(false);
+
+    first.putBack();
+    expect(first.keptText.value?.replaced).toBe(true);
+    first.putBack();
+    expect(first.values.value.slug).toBe('today');
+    expect(first.keptText.value?.replaced).toBe(true);
+
+    // A later visit still knows where the other one came from.
+    await wait();
+    const later = open(stored, 1);
+
+    later.putBack();
+    expect(later.keptText.value?.replaced).toBe(true);
+    later.discardKept();
+    await wait();
+
+    expect(later.values.value.slug).toBe('today');
+    expect(later.keptText.value).toBeNull();
+    expect(held()).not.toContain('monday');
+});
+
 test('text set aside keeps what went with it at the time', () => {
     const went = { from: 'earlier' };
     const keep = { key: KEY, extra: () => went };
