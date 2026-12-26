@@ -19,7 +19,12 @@
             "ability": "see_stock",
             "does": "reads",
             "arguments": {
-                "code": { "type": "string", "description": "The product code, such as BREAD-01.", "maxLength": 40, "required": true }
+                "code": {
+                    "type": "string",
+                    "description": "The product code, such as BREAD-01.",
+                    "maxLength": 40,
+                    "required": true
+                }
             }
         },
         "set_stock": {
@@ -28,8 +33,19 @@
             "ability": "change_stock",
             "does": "changes",
             "arguments": {
-                "code": { "type": "string", "description": "The product code.", "maxLength": 40, "required": true },
-                "amount": { "type": "integer", "description": "How many there are.", "minimum": 0, "maximum": 9999, "required": true }
+                "code": {
+                    "type": "string",
+                    "description": "The product code.",
+                    "maxLength": 40,
+                    "required": true
+                },
+                "amount": {
+                    "type": "integer",
+                    "description": "How many there are.",
+                    "minimum": 0,
+                    "maximum": 9999,
+                    "required": true
+                }
             }
         },
         "set_price": {
@@ -38,8 +54,18 @@
             "ability": "change_stock",
             "does": "publishes",
             "arguments": {
-                "code": { "type": "string", "description": "The product code.", "maxLength": 40, "required": true },
-                "cents": { "type": "integer", "description": "The price in cents.", "minimum": 0, "required": true }
+                "code": {
+                    "type": "string",
+                    "description": "The product code.",
+                    "maxLength": 40,
+                    "required": true
+                },
+                "cents": {
+                    "type": "integer",
+                    "description": "The price in cents.",
+                    "minimum": 0,
+                    "required": true
+                }
             }
         },
         "probe": {
