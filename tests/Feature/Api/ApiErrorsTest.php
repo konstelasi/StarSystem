@@ -33,7 +33,7 @@ class ApiErrorsTest extends TestCase
             ]);
             $this->assertStringContainsString('"details":{}', (string) $response->getContent());
             $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-            $response->assertHeader('Vary', 'Authorization')->assertHeader('Access-Control-Allow-Origin', '*');
+            $response->assertHeader('Vary', 'Authorization, X-StarSystem-Preview')->assertHeader('Access-Control-Allow-Origin', '*');
             $this->assertSame([], $response->headers->getCookies());
         }
     }
@@ -63,7 +63,7 @@ class ApiErrorsTest extends TestCase
                 ->assertJsonPath('code', 'temporarily_unavailable')
                 ->assertJsonPath('details.retry_after', 90)
                 ->assertHeader('Retry-After', '90')
-                ->assertHeader('Vary', 'Authorization');
+                ->assertHeader('Vary', 'Authorization, X-StarSystem-Preview');
         } finally {
             $this->artisan('up');
         }
@@ -80,7 +80,7 @@ class ApiErrorsTest extends TestCase
         $asked->assertNoContent()
             ->assertHeader('Access-Control-Allow-Origin', '*')
             ->assertHeader('Access-Control-Allow-Methods', 'GET, HEAD')
-            ->assertHeader('Access-Control-Allow-Headers', 'If-None-Match');
+            ->assertHeader('Access-Control-Allow-Headers', 'If-None-Match, X-StarSystem-Preview');
 
         // An answer to a request that carried a key can't be read by a page.
         $this->get('/api/v1/nothing', ['Authorization' => 'Bearer ssk_x', 'Origin' => 'https://shop.example'])

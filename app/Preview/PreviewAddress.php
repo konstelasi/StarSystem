@@ -7,6 +7,7 @@ use App\Models\SchemaModel;
 use App\PublicAccess\PublicAccess;
 use App\Sites\CurrentSite;
 use Illuminate\Support\Str;
+use SensitiveParameter;
 
 /**
  * The one page of a website built elsewhere that shows drafts, kept in the
@@ -135,7 +136,7 @@ final class PreviewAddress
     /**
      * The address with the code added after what it has already.
      */
-    public function with(string $code): string
+    public function with(#[SensitiveParameter] string $code): string
     {
         $address = (string) $this->get();
 

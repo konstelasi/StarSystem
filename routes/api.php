@@ -3,6 +3,7 @@
 use App\Api\Http\EntryController;
 use App\Api\Http\FileController;
 use App\Api\Http\ModelController;
+use App\Api\Http\PreviewController;
 use App\Api\Http\UnknownAddressController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,8 @@ Route::prefix('api/v1')->name('api.v1.')->group(function () {
     Route::post('files', [FileController::class, 'store'])->name('files.store');
     Route::get('files/{id}', [FileController::class, 'show'])->name('files.show');
     Route::patch('files/{id}', [FileController::class, 'update'])->name('files.update');
+
+    Route::post('preview', PreviewController::class)->name('preview');
 });
 
 // Asked last, for every other address and method under /api, after routes a

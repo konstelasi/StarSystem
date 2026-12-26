@@ -12,14 +12,18 @@ use Symfony\Component\HttpFoundation\Response;
  * read it and how much of the limit is left. It runs around everything else,
  * so an error the framework raises before any route gets them as well.
  *
- * A web page on another domain may read what needs no key and nothing more.
- * The browser asks first whether it may send Authorization, and the answer
- * leaves that header out, so a key put into a page never works there.
+ * A web page on another domain may read what needs no key, and one entry more
+ * with a preview token, so a website without a server can show a preview. The
+ * browser asks first whether it may send Authorization, and the answer leaves
+ * that header out, so a key put into a page never works there.
  */
 final class ApiHeaders
 {
     /** Added to an ETag by a web server that compresses the answer. */
     private const COMPRESSED = '/-(?:gzip|br|deflate|zstd)(?="|$)/';
+
+    /** Keeps a cache from giving one caller's answer to another. */
+    private const VARY = 'Authorization, X-StarSystem-Preview';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -28,15 +32,16 @@ final class ApiHeaders
         }
 
         if ($request->isMethod('OPTIONS')) {
-            return $this->preflight();
+            return $this->preflight($request);
         }
 
-        // Asked before the header is taken off the request.
+        // Asked before the headers are taken off the request.
+        $preview = $request->headers->has('X-StarSystem-Preview');
         $open = preg_match('/^\s*Bearer\b/i', (string) $request->headers->get('Authorization')) !== 1;
         $response = $next($request);
         $headers = $response->headers;
 
-        $headers->set('Vary', 'Authorization');
+        $headers->set('Vary', self::VARY);
         $headers->set('X-Content-Type-Options', 'nosniff');
 
         if ($open) {
@@ -53,7 +58,7 @@ final class ApiHeaders
 
         if ($response->getStatusCode() >= 400) {
             $headers->set('Cache-Control', 'no-store');
-        } elseif (! $open || ! $request->isMethodCacheable()) {
+        } elseif (! $open || $preview || ! $request->isMethodCacheable()) {
             $headers->set('Cache-Control', 'private, no-store');
         } else {
             $this->letItBeKept($request, $response);
@@ -75,15 +80,18 @@ final class ApiHeaders
         }
     }
 
-    private function preflight(): Response
+    private function preflight(Request $request): Response
     {
+        // The one address a page may post to, to trade a preview code.
+        $trade = $request->is('api/v1/preview');
+
         return new Response('', 204, [
             'Access-Control-Allow-Origin' => '*',
-            'Access-Control-Allow-Methods' => 'GET, HEAD',
-            'Access-Control-Allow-Headers' => 'If-None-Match',
+            'Access-Control-Allow-Methods' => $trade ? 'POST' : 'GET, HEAD',
+            'Access-Control-Allow-Headers' => $trade ? 'Content-Type' : 'If-None-Match, X-StarSystem-Preview',
             'Access-Control-Max-Age' => '86400',
             'Cache-Control' => 'public, max-age=86400',
-            'Vary' => 'Authorization',
+            'Vary' => self::VARY,
         ]);
     }
 }
