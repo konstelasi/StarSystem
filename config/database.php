@@ -42,6 +42,7 @@ return [
             'journal_mode' => null,
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'mysql' => [
@@ -59,6 +60,9 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // A failed query's message is logged, and its values may be what
+            // somebody typed.
+            'mask_bindings_in_exception_messages' => true,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
                 PDO::ATTR_EMULATE_PREPARES => (bool) env('DB_EMULATE_PREPARES', false),
@@ -80,6 +84,9 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // A failed query's message is logged, and its values may be what
+            // somebody typed.
+            'mask_bindings_in_exception_messages' => true,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
                 PDO::ATTR_EMULATE_PREPARES => (bool) env('DB_EMULATE_PREPARES', false),

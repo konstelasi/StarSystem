@@ -18,6 +18,11 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
+
+// A stack trace lists what each call was given, which can be what somebody
+// typed, and the log keeps traces.
+ini_set('zend.exception_ignore_args', '1');
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -81,6 +86,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // A form that fails validation keeps its input in the session, where a
         // provider key would sit unencrypted.
         $exceptions->dontFlash('api_key');
+
+        // The mailer quotes an address it refuses, and a visitor typed it.
+        $exceptions->map(fn (RfcComplianceException $e) => new RfcComplianceException('An email address was refused, because it does not follow the rules for addresses.'));
 
         // A signed-in account that follows a link its role doesn't allow gets a
         // page inside the admin, not the framework's bare error screen.
