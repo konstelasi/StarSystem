@@ -142,7 +142,7 @@ A hero at the top of a page is told so by `leads`, and its title has to be the `
 
 `frontend.contact` is the website module's **Contact form** block. Its template is `views/blocks/frontend/contact.blade.php`, and it also gets `$form`, the form with its messages, to print with `{{ $form }}`. It shows only on the page chosen for the form, and only once. `$contact` is then empty, and on every other page the block is left out.
 
-The module also adds **Newest entries**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the first published entries of that list in its order, which you use as the ones on a list page. A Newest entries block inside one of those entries is left out of it, so two lists never draw each other without end. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
+The module also adds **Entries from a list**. Its template is `views/blocks/frontend/newest.blade.php`, a folder deeper because of the dot in `frontend.newest`. It has the values `title`, `list` (the address of a list, such as `news`) and `count`, and it also gets `$entries`, the first published entries of that list in its order, which you use as the ones on a list page. An Entries from a list block inside one of those entries is left out of it, so two lists never draw each other without end. An unknown address or a list with nothing published gives none, and the plain template then prints nothing.
 
 ```blade
 @foreach ($entries as $item)
@@ -183,7 +183,7 @@ A theme brings up to 20 blocks, each with 1 to 20 values. A name of a block or o
 
 The block is stored as `frontend.<folder>.price_table`, so the class around it is `block--frontend-<folder>-price_table`. When a site changes to another theme, blocks it already has are still drawn by your template, though nobody can add one. Keep the template to itself, since `theme::` then names the new theme and your stylesheet isn't loaded.
 
-The default theme has its own templates for the hero, picture, picture with text, gallery, newest entries and contact form in `views/blocks/`, so a copy of it carries them along. Its hero without a picture stands on the site's color, and its lists show the entry's `picture()` beside the title. Delete one of those files to get the plain template back.
+The default theme has its own templates for the hero, picture, picture with text, gallery, entries from a list and contact form in `views/blocks/`, so a copy of it carries them along. Its hero without a picture stands on the site's color, and its lists show the entry's `picture()` beside the title. Delete one of those files to get the plain template back.
 
 A module can add kinds of block too. Your theme draws one of those, such as `notes.opening_hours`, with `views/blocks/notes/opening_hours.blade.php`.
 

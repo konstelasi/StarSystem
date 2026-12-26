@@ -24,7 +24,7 @@ final class NewestBlock extends BlockType implements AddsValues
 
     public function label(): string
     {
-        return 'Newest entries';
+        return 'Entries from a list';
     }
 
     public function description(): string

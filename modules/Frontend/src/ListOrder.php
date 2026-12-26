@@ -21,7 +21,7 @@ use StarDust\Read\SortSpec;
 /**
  * Reads a page of a list in the order its address asks for. Every reader of
  * a list goes through this, so the page, its Markdown copy, llms.txt and the
- * Newest entries block agree.
+ * "Entries from a list" block agree.
  *
  * An order by a field puts entries without a value last, whichever way it
  * runs, and StarDust settles equal values by the entry's id, so no entry is

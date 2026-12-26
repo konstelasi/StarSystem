@@ -58,7 +58,7 @@ class EntryPresenter
     ) {}
 
     /**
-     * @param  bool  $withLists  False leaves out its "Newest entries" blocks and the contact form, for an entry that is itself shown in such a block.
+     * @param  bool  $withLists  False leaves out its "Entries from a list" blocks and the contact form, for an entry that is itself shown in such a block.
      */
     public function present(Entry $entry, SchemaModel $model, FrontendRoute $route, bool $withLists = true): PresentedEntry
     {
