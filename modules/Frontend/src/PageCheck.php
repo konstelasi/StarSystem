@@ -164,7 +164,7 @@ class PageCheck
         $missing = array_filter(array_unique($lists), fn (string $list) => $list !== '' && ! $this->newest->hasList($list));
 
         return array_values(array_map(
-            fn (string $list) => 'Newest entries names a list, '.PlainText::cut($list, self::MOST_QUOTED).", that this website doesn't have.",
+            fn (string $list) => 'The block Entries from a list names '.PlainText::cut($list, self::MOST_QUOTED).", a list that this website doesn't have.",
             $missing,
         ));
     }
