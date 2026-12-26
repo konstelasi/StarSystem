@@ -4,6 +4,7 @@ namespace App\StarDust;
 
 use App\Models\SchemaModel;
 use App\Sites\CurrentSite;
+use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,9 @@ class StarDustService
     /** @var array<string, true> The models already found to be a site's own, as "site:model". */
     private array $registered = [];
 
+    /** @var array<string, ModelDescription|null>|null What describingOnce() has read, as "site:model". Null outside it. */
+    private ?array $described = null;
+
     public function __construct(
         private readonly Container $container,
         private readonly CurrentSite $site,
@@ -74,7 +78,35 @@ class StarDustService
 
     public function describeModel(int $modelId): ?ModelDescription
     {
-        return $this->engine()->describeModel($this->site->tenantId(), $modelId);
+        $tenant = $this->site->tenantId();
+
+        if ($this->described === null) {
+            return $this->engine()->describeModel($tenant, $modelId);
+        }
+
+        return $this->described["{$tenant}:{$modelId}"] ??= $this->engine()->describeModel($tenant, $modelId);
+    }
+
+    /**
+     * Runs $reads, describing each model once however often it is asked for,
+     * for work that looks up many entries in a row. It is only for code that
+     * changes no model. What was described is forgotten on the way out.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $reads
+     * @return TResult
+     */
+    public function describingOnce(Closure $reads): mixed
+    {
+        $outer = $this->described;
+        $this->described ??= [];
+
+        try {
+            return $reads();
+        } finally {
+            $this->described = $outer;
+        }
     }
 
     /**

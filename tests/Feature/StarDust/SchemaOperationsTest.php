@@ -9,6 +9,7 @@ use App\StarDust\FieldConflictException;
 use App\StarDust\NotOwnedException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\Concerns\UsesStarDust;
 use Tests\TestCase;
 
@@ -162,6 +163,39 @@ class SchemaOperationsTest extends TestCase
         $this->drain();
 
         $this->assertTrue($this->stardust()->modelPurged($model->stardust_model_id));
+    }
+
+    public function test_a_description_held_for_a_run_of_reads_is_forgotten_after_it()
+    {
+        $model = $this->registerModel()->stardust_model_id;
+        $ours = $this->site;
+        $fields = fn () => count($this->stardust()->describeModel($model)->fields ?? []);
+        // Past StarDustService, as another process would.
+        $add = fn (string $name) => $this->stardust()->engine()->schemaBuilder()->defineField($model, $name, 'string', false);
+
+        $this->stardust()->describingOnce(function () use ($model, $ours, $fields, $add) {
+            $this->assertSame(0, $fields());
+            $add('title');
+            $this->assertSame(0, $fields());
+
+            $this->asNewSite();
+            $this->assertNull($this->stardust()->describeModel($model));
+            app(CurrentSite::class)->set($ours);
+        });
+
+        $this->assertSame(1, $fields());
+
+        try {
+            $this->stardust()->describingOnce(function () use ($fields) {
+                $fields();
+
+                throw new RuntimeException('Stopped halfway.');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $add('body');
+        $this->assertSame(2, $fields());
     }
 
     private function asNewSite(): Site

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Schema\FieldSpec;
 use App\Schema\ModelSchema;
 use App\Schema\SchemaManager;
+use App\StarDust\StarDustService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -227,7 +228,7 @@ class PageCheckTest extends TestCase
         $this->assertSame([], $app->problems($this->pages, $within));
     }
 
-    public function test_the_address_table_is_read_no_more_for_more_links()
+    public function test_more_links_ask_no_more_about_the_models()
     {
         $entries = app(EntryManager::class);
         $write = fn (string $slug, string $body) => $entries->create($this->pages, ['slug' => $slug, 'title' => $slug, 'published' => 1, 'body' => $body]);
@@ -241,17 +242,45 @@ class PageCheckTest extends TestCase
         $five = $write('five', $links(5));
         $this->drain();
 
-        // The table's own read, which asks for the fields of every model in it.
-        $reads = function (int $entry) {
-            DB::flushQueryLog();
-            DB::enableQueryLog();
-            $this->assertSame([], $this->problems($entry));
-            DB::disableQueryLog();
+        $selects = fn () => (int) app(StarDustService::class)->engine()->pdo()->query("SHOW SESSION STATUS LIKE 'Com_select'")->fetchColumn(1);
+        $asked = function (int $entry) use ($selects) {
+            $before = $selects();
+            $laravel = $this->queries($entry);
 
-            return count(array_filter(DB::getQueryLog(), fn (array $query) => str_contains($query['query'], 'from `ss_fields` where `model_id` in')));
+            return [$laravel, $selects() - $before];
         };
 
-        $this->assertSame($reads($one), $reads($five));
+        // The first request of a test reads things that are then held, so it isn't counted.
+        $asked($one);
+        [$laravelForOne, $stardustForOne] = $asked($one);
+        [$laravelForFive, $stardustForFive] = $asked($five);
+
+        $this->assertSame($laravelForOne, $laravelForFive);
+        // For each of the four further links StarDust looks at its schema version, searches and reads.
+        $this->assertSame(4 * 3, $stardustForFive - $stardustForOne);
+    }
+
+    public function test_a_setting_changed_between_two_checks_is_seen_at_once()
+    {
+        $entries = app(EntryManager::class);
+        $entries->create($this->pages, ['slug' => 'secret', 'title' => 'Secret', 'published' => 0]);
+        $page = $entries->create($this->pages, ['slug' => 'mine', 'title' => 'Mine', 'published' => 1, 'body' => '<p><a href="/secret">Read</a></p>']);
+        $this->drain();
+
+        // One object for every check, so anything it held on to would show.
+        $check = app(PageCheckForApps::class);
+        $reported = ['The link /secret leads to no page that visitors can open.'];
+        $settings = $this->site->settings;
+
+        $this->assertSame($reported, $check->problems($this->pages, $page));
+
+        $everything = $settings;
+        $everything['public_access']['models'][0]['published_field'] = null;
+        $this->site->update(['settings' => $everything]);
+        $this->assertSame([], $check->problems($this->pages, $page));
+
+        $this->site->update(['settings' => $settings]);
+        $this->assertSame($reported, $check->problems($this->pages, $page));
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Modules\Frontend;
 
 use App\Files\File;
 use App\Http\AddressConflicts;
+use App\StarDust\StarDustService;
 use Illuminate\Support\Str;
 use Modules\Frontend\Blocks\NewestBlock;
 use Modules\Frontend\Blocks\NewestEntries;
@@ -33,12 +34,16 @@ class PageCheck
     /** Whether the check at hand left links unfollowed. */
     private bool $cut = false;
 
+    /** What the links of the check at hand were followed with, read for the first that needed it. */
+    private ?AddressedModels $read = null;
+
     public function __construct(
         private readonly EntryPresenter $presenter,
         private readonly FrontendRouter $router,
         private readonly OldAddresses $oldAddresses,
         private readonly AddressConflicts $conflicts,
         private readonly NewestEntries $newest,
+        private readonly StarDustService $stardust,
     ) {}
 
     /**
@@ -49,6 +54,7 @@ class PageCheck
     public function problems(FrontendMatch $match, bool $sayWhenCut = false): array
     {
         $this->cut = false;
+        $this->read = null;
         [$model, $route, $entry] = [$match->model, $match->route, $match->entry];
 
         if ($model === null || $route === null || $entry === null) {
@@ -73,8 +79,13 @@ class PageCheck
             }
         }
 
+        // Each link asks what the models of the site are like, which stands still while they are followed.
+        $links = $this->stardust->describingOnce(
+            fn () => $this->linkProblems($found['links'], (string) $this->oldAddresses->ownPath($page->url), $match->routes),
+        );
+
         $problems = array_slice(array_values(array_unique([
-            ...$this->linkProblems($found['links'], (string) $this->oldAddresses->ownPath($page->url), $match->routes),
+            ...$links,
             ...$this->listProblems($lists),
             ...$this->wordProblems($found['words']),
             ...array_map(
@@ -286,7 +297,7 @@ class PageCheck
             }
         }
 
-        return $this->router->resolve($path, routes: $routes)->found()
+        return $this->router->resolve($path, routes: $routes, read: $this->read ??= $this->router->read($routes))->found()
             || $this->oldAddresses->leadsTo($path) !== null;
     }
 
