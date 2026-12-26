@@ -7,6 +7,7 @@ use App\Access\Grants;
 use App\Access\KeyAbility;
 use App\Models\ApiKey;
 use App\Models\User;
+use App\Preview\PreviewedEntry;
 use Illuminate\Http\Request;
 use LogicException;
 
@@ -16,13 +17,15 @@ use LogicException;
  *
  * A caller without a key is treated as a key that sees the published entries
  * of the public models. It is built here and holds nothing else, so there is
- * no setting that could let it write.
+ * no setting that could let it write. With a preview token it may also read
+ * the one entry the token is for.
  */
 final readonly class ApiCaller
 {
     private function __construct(
         public ?ApiKey $key,
         private Grants $grants,
+        public ?PreviewedEntry $preview = null,
     ) {}
 
     public static function withKey(ApiKey $key): self
@@ -35,7 +38,25 @@ final readonly class ApiCaller
      */
     public static function withoutKey(array $publicModelIds): self
     {
-        return new self(null, new Grants([], array_fill_keys($publicModelIds, [KeyAbility::ENTRIES_VIEW_PUBLISHED])));
+        return new self(null, self::publishedOf($publicModelIds));
+    }
+
+    /**
+     * A caller without a key that also reads one entry as it is saved.
+     *
+     * @param  list<int>  $publicModelIds
+     */
+    public static function previewing(array $publicModelIds, PreviewedEntry $entry): self
+    {
+        return new self(null, self::publishedOf($publicModelIds), $entry);
+    }
+
+    /**
+     * @param  list<int>  $modelIds
+     */
+    private static function publishedOf(array $modelIds): Grants
+    {
+        return new Grants([], array_fill_keys($modelIds, [KeyAbility::ENTRIES_VIEW_PUBLISHED]));
     }
 
     /**

@@ -3,6 +3,7 @@
 use App\Access\Ability;
 use App\Http\Controllers\Admin\EntryBulkController;
 use App\Http\Controllers\Admin\EntryController;
+use App\Http\Controllers\Admin\EntryPreviewController;
 use App\Http\Controllers\Admin\EntryProposalController;
 use App\Http\Controllers\Admin\EntryVersionController;
 use App\Http\Middleware\RefuseDeletingModel;
@@ -26,6 +27,9 @@ Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class
         Route::delete('{entry}', [EntryController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('destroy')->whereNumber(['model', 'entry']);
         Route::post('{entry}/trash', [EntryController::class, 'moveToTrash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('trash.store')->whereNumber(['model', 'entry']);
         Route::post('{entry}/restore', [EntryController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('restore')->whereNumber(['model', 'entry']);
+
+        // Sends the browser to the site's outside website with a preview code.
+        Route::get('{entry}/preview', EntryPreviewController::class)->middleware([$onModel(Ability::ENTRIES_VIEW), 'throttle:30,1,entry-preview'])->name('preview')->whereNumber(['model', 'entry']);
 
         // Deciding on a suggested change.
         Route::post('{entry}/proposals/{proposal}/accept', [EntryProposalController::class, 'accept'])->middleware($onModel(Ability::ENTRIES_UPDATE))->name('proposals.accept')->whereNumber(['model', 'entry', 'proposal']);

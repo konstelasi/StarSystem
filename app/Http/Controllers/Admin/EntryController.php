@@ -24,6 +24,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SchemaField;
 use App\Models\SchemaModel;
 use App\Models\User;
+use App\Preview\PreviewAddress;
 use App\PublicAccess\PublicAccess;
 use App\PublicAccess\PublishRule;
 use App\Schema\FieldSpec;
@@ -371,7 +372,7 @@ class EntryController extends Controller
      * form turns them into what each input expects (see formValue() in
      * resources/js/fields).
      */
-    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form, EntryProposals $proposals): Response|RedirectResponse
+    public function edit(Request $request, SchemaModel $model, int $entry, EntryFormProps $form, EntryProposals $proposals, PreviewAddress $preview): Response|RedirectResponse
     {
         $found = $this->entryOr404($model, $entry);
 
@@ -400,6 +401,8 @@ class EntryController extends Controller
             'model' => ['id' => $model->id, 'label' => $model->label],
             'schema' => $this->schema->export($model),
             ...$form->for($model),
+            // The host of the outside website, where it can show this entry.
+            'previewOn' => $preview->hostFor($model),
             'hookSlots' => fn () => ['entry_form' => $this->parts(new EntryFormSlot($model, $found->id), $request)],
             'entry' => [
                 'id' => $found->id,

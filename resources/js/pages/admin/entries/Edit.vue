@@ -19,7 +19,13 @@ import { useEntryForm } from '@/composables/useEntryForm';
 import type { EntryNames } from '@/lib/entryDiff';
 import { keptKey } from '@/lib/keptText';
 import { builder, index as models } from '@/routes/admin/models';
-import { create, edit, index, update } from '@/routes/admin/models/entries';
+import {
+    create,
+    edit,
+    index,
+    preview,
+    update,
+} from '@/routes/admin/models/entries';
 import type { BlockTypeJson, LinkLabel, ModelSchemaJson } from '@/types/schema';
 
 const props = defineProps<{
@@ -52,6 +58,8 @@ const props = defineProps<{
     links: Record<string, Record<string, LinkLabel>>;
     /** What a blocks field offers, empty for a model without one. */
     blockTypes: BlockTypeJson[];
+    /** The host of the outside website that can show this entry, if any. */
+    previewOn: string | null;
 }>();
 
 provideWritingHelp(props.model.id);
@@ -175,7 +183,9 @@ const description = (() => {
 /** Beside the button, where the eye is after a save. */
 const saveState = computed(() => {
     if (dirty.value) {
-        return 'You have unsaved changes.';
+        return props.previewOn
+            ? 'You have unsaved changes. A preview shows only what is saved.'
+            : 'You have unsaved changes.';
     }
 
     const { saved_at: savedAt, saved_by: savedBy } = props.entry;
@@ -311,6 +321,16 @@ const saveState = computed(() => {
                 <Link :href="index(model.id)">{{
                     dirty ? 'Cancel' : 'Back'
                 }}</Link>
+            </Button>
+            <!-- A plain link: Inertia's Link would load or prefetch it here. -->
+            <Button v-if="previewOn" variant="outline" as-child>
+                <a
+                    :href="preview({ model: model.id, entry: entry.id }).url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Preview on {{ previewOn }}
+                </a>
             </Button>
             <p role="status" class="ml-1 text-sm text-muted-foreground">
                 {{ saveState }}

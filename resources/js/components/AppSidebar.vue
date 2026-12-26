@@ -13,6 +13,7 @@ import {
     KeyRound,
     LayoutGrid,
     Mail,
+    MonitorPlay,
     Puzzle,
     ScrollText,
     Settings,
@@ -54,6 +55,7 @@ import { index as keys } from '@/routes/admin/keys';
 import { index as models } from '@/routes/admin/models';
 import { index as entries } from '@/routes/admin/models/entries';
 import { index as modules } from '@/routes/admin/modules';
+import { edit as previewAddress } from '@/routes/admin/preview-address';
 import { index as publicAccess } from '@/routes/admin/public-access';
 import { index as roles } from '@/routes/admin/roles';
 import { edit as siteSettings } from '@/routes/admin/site-settings';
@@ -192,6 +194,12 @@ const groups = computed<NavGroup[]>(() => {
                     title: 'Webhooks',
                     href: webhooks(),
                     icon: Webhook,
+                    ability: 'keys.view',
+                },
+                {
+                    title: 'Preview address',
+                    href: previewAddress(),
+                    icon: MonitorPlay,
                     ability: 'keys.view',
                 },
                 {

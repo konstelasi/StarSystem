@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\KeepingTimeController;
 use App\Http\Controllers\Admin\MailController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\PasswordResetLinkController;
+use App\Http\Controllers\Admin\PreviewAddressController;
 use App\Http\Controllers\Admin\PublicAccessController;
 use App\Http\Controllers\Admin\ReleaseNoticeController;
 use App\Http\Controllers\Admin\RoleController;
@@ -134,6 +135,18 @@ Route::middleware(['auth', 'site.member', 'verified'])->group(function () {
             Route::put('{key}', 'update')->middleware('can:'.Ability::KEYS_UPDATE)->name('update')->whereNumber('key');
             Route::post('{key}/rotate', 'rotate')->middleware('can:'.Ability::KEYS_UPDATE)->name('rotate')->whereNumber('key');
             Route::delete('{key}', 'revoke')->middleware('can:'.Ability::KEYS_REVOKE)->name('revoke')->whereNumber('key');
+        });
+
+    // Where a website built elsewhere shows drafts. Whoever has that address
+    // receives what is previewed, so it asks for the password too.
+    Route::middleware(RequirePassword::class)
+        ->prefix('admin/preview-address')
+        ->name('admin.preview-address.')
+        ->controller(PreviewAddressController::class)
+        ->group(function () {
+            Route::get('/', 'edit')->middleware('can:'.Ability::KEYS_VIEW)->name('edit');
+            Route::put('/', 'update')->middleware(['can:'.Ability::KEYS_CREATE, 'throttle:10,1,preview-address'])->name('update');
+            Route::delete('/', 'destroy')->middleware('can:'.Ability::KEYS_REVOKE)->name('destroy');
         });
 
     // One mail server serves every site, so it is the install owner's.
