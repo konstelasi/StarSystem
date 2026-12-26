@@ -9,6 +9,7 @@
         "check": "vp check",
         "check:fix": "vp check --fix",
         "test": "vp test",
+        "test:examples": "node --test \"examples/website/test/*.test.js\"",
         "types:check": "vue-tsc --noEmit"
     },
     "dependencies": {

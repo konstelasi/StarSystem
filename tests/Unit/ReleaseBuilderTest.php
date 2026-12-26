@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Update\FeedSignature;
+use App\Update\FileSwap;
 use Build\ReleaseBuilder;
 use Closure;
 use PHPUnit\Framework\TestCase;
@@ -142,7 +143,7 @@ class ReleaseBuilderTest extends TestCase
     public function test_development_files_stay_out(): void
     {
         foreach ([
-            '.env', '.github/', '.gitignore', 'build/', 'docker/', 'node_modules/', 'tests/',
+            '.env', '.github/', '.gitignore', 'build/', 'docker/', 'examples/', 'node_modules/', 'tests/',
             'package.json', 'phpunit.xml', 'vite.config.ts', 'resources/js/', 'resources/css/',
         ] as $path) {
             $matches = str_ends_with($path, '/')
@@ -151,6 +152,21 @@ class ReleaseBuilderTest extends TestCase
 
             $this->assertEmpty(array_filter(self::$entries, $matches), "{$path} should not ship");
         }
+    }
+
+    public function test_the_updater_is_given_no_examples_folder(): void
+    {
+        $dir = self::tempDir();
+        $zip = new ZipArchive;
+        $zip->open(self::$release['zip']);
+        $zip->extractTo($dir);
+        $zip->close();
+
+        // What the updater would put into an install.
+        $units = FileSwap::units($dir.'/starsystem');
+
+        $this->assertContains('app', $units);
+        $this->assertNotContains('examples', $units);
     }
 
     public function test_caches_and_logs_made_while_installing_vendor_stay_out(): void

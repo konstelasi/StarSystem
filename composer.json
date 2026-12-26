@@ -68,6 +68,7 @@
             "npm run check",
             "npm run types:check",
             "npm run test",
+            "npm run test:examples",
             "@test"
         ],
         "types:check": [

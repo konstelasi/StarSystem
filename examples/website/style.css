@@ -1,0 +1,92 @@
+body {
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: 0 1.25rem 4rem;
+    font:
+        1.0625rem/1.6 Charter,
+        Georgia,
+        serif;
+    color: #1d1b16;
+    background: #fcfbf7;
+}
+
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    padding: 1rem 0;
+    border-bottom: 2px solid #1d1b16;
+    font-family: system-ui, sans-serif;
+}
+
+h1,
+h2 {
+    line-height: 1.2;
+    overflow-wrap: break-word;
+}
+
+a {
+    color: #0b4f8a;
+}
+
+main > * {
+    margin-bottom: 2.5rem;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+figure {
+    margin-inline: 0;
+}
+
+figcaption,
+.date {
+    font:
+        0.875rem system-ui,
+        sans-serif;
+    color: #5d594e;
+}
+
+.lines {
+    white-space: pre-line;
+}
+
+.button {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    color: #fcfbf7;
+    background: #1d1b16;
+}
+
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 0.5rem;
+}
+
+.quote {
+    padding-left: 1rem;
+    border-left: 4px solid #c9a227;
+}
+
+/* The picture is above the text on a phone, and beside it with more room. */
+@media (min-width: 36rem) {
+    .beside {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        gap: 1.5rem;
+    }
+
+    .beside.right > img {
+        order: 1;
+    }
+
+    .beside > div > :first-child {
+        margin-top: 0;
+    }
+}
