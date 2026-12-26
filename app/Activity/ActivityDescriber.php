@@ -51,6 +51,8 @@ final class ActivityDescriber
             ActivityAction::MODEL_MADE_PUBLIC,
             ActivityAction::PUBLISHED_BOX_CHANGED => self::publishedBox($with),
             ActivityAction::AI_CONNECTED => self::ai($with),
+            ActivityAction::PREVIEW_ADDRESS_SET,
+            ActivityAction::PREVIEW_ADDRESS_REMOVED => self::preview($with),
             ActivityAction::SESSIONS_ENDED,
             ActivityAction::USER_SIGNED_OUT => self::devices($with),
             ActivityAction::USER_RESET_LINK => self::resetLink($with),
@@ -78,6 +80,17 @@ final class ActivityDescriber
             ...(array_key_exists('active', $with) ? [$with['active'] === true ? 'turned on' : 'turned off'] : []),
             ...($host === null ? [] : ["calls {$host}"]),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $with
+     * @return list<string>
+     */
+    private static function preview(array $with): array
+    {
+        $host = self::string($with, 'host');
+
+        return $host === null ? [] : ["opens on {$host}"];
     }
 
     /**
