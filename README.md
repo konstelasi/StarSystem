@@ -14,7 +14,7 @@ A site shows its entries to visitors through a **theme**, a folder in `themes/` 
 
 Each public page carries a title, a description, a link preview and structured data, made from its entry, and pictures come in sizes that suit a phone. `/sitemap.xml` and `/robots.txt` are kept up to date for search engines. AI assistants can read any page as Markdown by adding `.md` to its address, and `/llms.txt` lists the pages. Two switches on the Website page, both on at first, let the owner keep the site out of search engines and stop offering Markdown.
 
-Apps read and change content over HTTP through the **content API**, without a key for what is public and with a key for the rest. The [content API guide](docs/content-api.md) shows how, with examples to copy.
+Apps read and change content over HTTP through the **content API**, without a key for what is public and with a key for the rest. The [content API guide](docs/content-api.md) shows how, with examples to copy, and [`examples/website`](examples/website) is a small website that reads it.
 
 An AI app such as Claude or ChatGPT can connect to a site and write drafts there for a person to publish. The [AI apps guide](docs/ai-apps.md) shows a site owner how.
 

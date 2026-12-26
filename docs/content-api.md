@@ -2,6 +2,8 @@
 
 An app reads and changes a site's content over HTTP, at addresses that start with `/api/v1/` on the site's own domain. This page gets you to a first answer and a first saved entry. The examples use a site at `http://localhost:8000` with a public model called Posts.
 
+StarSystem's source also has a small website that reads this API, in the folder `examples/website`.
+
 ## Reading without a key
 
 Anyone can read the published entries of a model the site has opened under Public access in the admin.
