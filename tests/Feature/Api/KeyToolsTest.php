@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Access\Ability;
+use App\AiApps\Tools\KeyTools;
 use App\AiApps\Tools\ModuleTools;
 use App\Hooks\HookRegistry;
 use App\Models\Activity;
@@ -161,6 +162,16 @@ class KeyToolsTest extends TestCase
 
         app(ModuleManager::class)->uninstall('shop', deleteData: false);
         $this->assertSame([0, 0], [DB::table('ss_api_key_tools')->count(), Module::query()->count()]);
+    }
+
+    public function test_a_revoked_key_is_still_described_by_what_it_was_given()
+    {
+        $posts = $this->model('posts');
+        $key = $this->keys()->create($this->seller(), 'Stock app', [], [$posts->id => [Ability::ENTRIES_PUBLISH]], null, $this->tick('set_price'))['key'];
+
+        $this->keys()->revoke($key, $this->seller());
+
+        $this->assertSame(['Use "Set the price" from Shop'], app(KeyTools::class)->sentences($key->refresh()));
     }
 
     public function test_a_module_that_adds_a_tool_its_manifest_does_not_list_is_switched_off()

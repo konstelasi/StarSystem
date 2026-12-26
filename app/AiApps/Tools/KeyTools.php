@@ -163,7 +163,8 @@ final class KeyTools
         $tools = $this->all();
         $running = app(ModuleLoader::class)->loaded();
         $names = Module::query()->pluck('name', 'slug');
-        $publishes = $key->grants()->allows(Ability::ENTRIES_PUBLISH);
+        // Asked of the role, since a revoked key holds nothing but is still described.
+        $publishes = in_array(Ability::ENTRIES_PUBLISH, array_merge([], ...array_values($key->role->modelAbilities())), true);
         $sentences = [];
 
         foreach ($rows as $row) {

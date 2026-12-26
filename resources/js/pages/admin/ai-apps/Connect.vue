@@ -274,8 +274,15 @@ function cancel() {
                     v-if="models.length === 0"
                     class="text-sm text-muted-foreground"
                 >
-                    This site has no models yet, so there is nothing to give it.
-                    Build one first, then connect the app again.
+                    This site has no models yet.
+                    <template v-if="tools.length > 0">
+                        You can still give it tools from modules, under "Change
+                        single permissions".
+                    </template>
+                    <template v-else>
+                        So there is nothing to give it. Build one first, then
+                        connect the app again.
+                    </template>
                 </p>
                 <template v-else>
                     <RadioGroup

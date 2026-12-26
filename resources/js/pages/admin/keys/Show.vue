@@ -217,7 +217,7 @@ const full = (iso: string | null) =>
                     "
                     class="text-sm text-muted-foreground"
                 >
-                    Nothing. The models it was made for have been deleted.
+                    Nothing. What it was made for is gone.
                 </p>
                 <p
                     v-if="!changeable && apiKey.status !== 'revoked'"
