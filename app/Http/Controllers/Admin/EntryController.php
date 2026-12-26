@@ -252,7 +252,7 @@ class EntryController extends Controller
 
         // With the version, which a list leaves out unless asked and publishing
         // several sends back.
-        $select = [...$model->fields->pluck('key')->all(), EntryManager::VERSION_FIELD];
+        $select = [...$model->fields->map(fn (SchemaField $field) => $field->key)->values()->all(), EntryManager::VERSION_FIELD];
 
         try {
             $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order, select: $select);

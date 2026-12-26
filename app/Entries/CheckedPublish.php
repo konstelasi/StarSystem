@@ -8,8 +8,6 @@ use App\Schema\FieldTypes\FieldTypeRegistry;
 use App\Schema\SchemaManager;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Validator;
-use StarDust\Exception\EntryNotFoundException;
-use StarDust\Exception\UncoercibleSlotValueException;
 use StarDust\Read\Entry;
 
 /**
@@ -73,10 +71,6 @@ final class CheckedPublish
                 $this->entries->update($model, $entryId, $fields, $by->id, $version);
             } catch (EntryChangedException) {
                 return self::CHANGED;
-            } catch (EntryNotFoundException) {
-                return 'It is no longer there.';
-            } catch (UncoercibleSlotValueException) {
-                return "One of its values doesn't fit its field.";
             }
 
             return null;
