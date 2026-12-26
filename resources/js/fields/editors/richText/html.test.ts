@@ -61,11 +61,7 @@ test.each([
         '<ul><li class="x">a</li></ul>',
         'style classes',
     ],
-    [
-        'a style',
-        '<p style="color:red">a</p>',
-        'colors, sizes and other styles',
-    ],
+    ['a style', '<p style="color:red">a</p>', 'colors, sizes and other styles'],
     ['an anchor', '<p><a id="top"></a>a</p>', 'names that links can point to'],
     [
         'an embed',
