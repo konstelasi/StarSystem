@@ -40,6 +40,8 @@ curl "http://localhost:8000/api/v1/entries/posts?limit=2&fields=title,price"
 
 Leave out `fields` to get every field. A draft is never listed here, and asking for one by its id gives the same 404 as an id that doesn't exist.
 
+A picture from the media library inside a rich text value can have an address that starts with `/files/`, with no domain. Put your StarSystem site's domain in front of it.
+
 `GET /api/v1/models` tells which models you can reach and what their fields are called, so start there on a site you don't know.
 
 ### Finding the right entries
@@ -204,15 +206,27 @@ Nothing is sent when a draft changes. Answer with any status from 200 to 299 wit
 
 ### Checking that a call is genuine
 
-Adding a webhook shows its signing secret once. Each call carries the header `X-StarSystem-Signature`, which reads `t=1798192800,v1=` followed by a code. The code is the HMAC with SHA-256 of the time, a dot and the body exactly as it arrived, with your secret as the key. Refuse a call whose code differs or whose time is more than a few minutes away, so that a copied call can't be sent again later.
+Adding a webhook shows its signing secret once. Each call carries the header `X-StarSystem-Signature`, which reads `t=1798192800,v1=` followed by a code. The code is the HMAC with SHA-256 of the time, a dot and the body exactly as it arrived, with your secret as the key. Refuse a call whose code differs or whose time is more than a few minutes away, so that a copied call can't be sent again later. The header can get more parts, so read each by its name. Split it at commas, take `t`, accept the call when any `v1` matches and ignore the rest.
 
 ```php
 $body = file_get_contents('php://input');
-preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $_SERVER['HTTP_X_STARSYSTEM_SIGNATURE'] ?? '', $parts);
+$time = '';
+$codes = [];
 
-$genuine = $parts !== []
-    && abs(time() - (int) $parts[1]) <= 300
-    && hash_equals(hash_hmac('sha256', "{$parts[1]}.{$body}", $secret), $parts[2]);
+foreach (explode(',', $_SERVER['HTTP_X_STARSYSTEM_SIGNATURE'] ?? '') as $part) {
+    [$name, $value] = explode('=', $part, 2) + [1 => ''];
+
+    if ($name === 't') {
+        $time = $value;
+    } elseif ($name === 'v1') {
+        $codes[] = $value;
+    }
+}
+
+$expected = hash_hmac('sha256', "{$time}.{$body}", $secret);
+$genuine = ctype_digit($time)
+    && abs(time() - (int) $time) <= 300
+    && array_filter($codes, fn ($code) => hash_equals($expected, $code)) !== [];
 ```
 
 ```js
@@ -220,12 +234,66 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // body is the raw text of the request, before any parsing.
 function genuine(body, header, secret) {
-    const [, time, code] =
-        /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? '') ?? [];
-    if (!code || Math.abs(Date.now() / 1000 - Number(time)) > 300) return false;
+    const parts = (header ?? '').split(',').map((part) => part.split('='));
+    const time = parts.find(([name]) => name === 't')?.[1] ?? '';
+    if (!/^\d+$/.test(time) || Math.abs(Date.now() / 1000 - Number(time)) > 300)
+        return false;
     const expected = createHmac('sha256', secret)
         .update(`${time}.${body}`)
         .digest();
-    return timingSafeEqual(expected, Buffer.from(code, 'hex'));
+    return parts.some(
+        ([name, code]) =>
+            name === 'v1' &&
+            /^[0-9a-f]{64}$/.test(code ?? '') &&
+            timingSafeEqual(expected, Buffer.from(code, 'hex')),
+    );
 }
 ```
+
+## Show a draft on your own website
+
+Someone who writes for your site can look at a saved draft on a website you built yourself, before publishing it. This works for the models that are open under Public access.
+
+First write down where your website shows previews, under Connections, Preview address, such as `https://www.example.com/preview`. The form of a saved entry then has a button that opens that page with one query name added, `preview_code`. Nothing else is added, so your address may have a query of its own.
+
+The code works once, within 2 minutes. Your website trades it for a preview token, without a key.
+
+```bash
+curl http://localhost:8000/api/v1/preview \
+  -H "Content-Type: application/json" \
+  -d '{"preview_code": "spc_the_code_from_the_address"}'
+```
+
+```json
+{
+    "data": {
+        "token": "spt_the_token",
+        "expires_at": "2026-12-26T10:00:00Z",
+        "model": "pages",
+        "id": 3
+    }
+}
+```
+
+Then read the entry, with the token in a header of its own.
+
+```bash
+curl http://localhost:8000/api/v1/entries/pages/3 -H "X-StarSystem-Preview: spt_the_token"
+```
+
+The entry comes back as it is saved, in the usual shape, and `published` is `false` for a draft. The token holds no values, so asking again after another save shows the new ones. Any other read with the token gives what a caller without a key gets, and a change is refused. Don't send a key with it. Both requests count toward the limit of a caller without a key.
+
+### What your website has to do
+
+- Trade the code on your server. Keep the token in a cookie that is `HttpOnly`, `Secure`, `SameSite=Lax` and limited to the address of that preview, then redirect to an address without the code. `Strict` would lose the cookie, because the person arrives from another website.
+- Take the model and the id from the answer to the trade, never from the address.
+- Read past your own cache, and send the page with `Cache-Control: private, no-store`, `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`.
+- Leave the code and the token out of your logs.
+
+A website without a server does both requests from the browser, which a page on any domain may do. It takes the code out of the address with `history.replaceState` and keeps the token in a variable, not in the browser's storage. Loading the page again then means pressing the button again.
+
+A preview shows what publishing would show. A linked entry that isn't published has an id and no name, and a hidden block is left out.
+
+### When a preview ends
+
+A token lasts 60 minutes, and `expires_at` says when that is. It ends sooner when the person who pressed the button may no longer view the entry, when the model stops being public, and when the preview address is changed or removed. Signing out doesn't end it. The answer is then 401 with `preview_ended` or `preview_invalid`, so ask the person to press the button again. An entry in the trash is 404 with `entry_not_found`.
