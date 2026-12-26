@@ -440,7 +440,7 @@ const WORDS: Record<string, string> = {
     img: 'pictures',
     a: 'links',
     '@class': 'style classes',
-    '@style': 'colours, sizes and other styles',
+    '@style': 'colors, sizes and other styles',
     '@id': 'names that links can point to',
 };
 

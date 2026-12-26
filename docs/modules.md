@@ -144,7 +144,7 @@ export const NotesPage = {
 
 Notes typed here are lost when you leave the page. Keeping them takes a route and somewhere to store them, which this guide leaves out.
 
-A page can't use StarSystem's utility classes, so `dist/notes.css` holds its own. The colour variables follow the admin's light and dark themes.
+A page can't use StarSystem's utility classes, so `dist/notes.css` holds its own. The color variables follow the admin's light and dark themes.
 
 ```css
 .notes-list {

@@ -28,7 +28,7 @@ const swatch = computed(() =>
                 class="h-9 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-1 disabled:cursor-not-allowed disabled:opacity-50"
                 :value="swatch"
                 :disabled="disabled"
-                :aria-label="`${field.label}: pick a colour`"
+                :aria-label="`${field.label}: pick a color`"
                 @input="
                     emit(
                         'update:modelValue',

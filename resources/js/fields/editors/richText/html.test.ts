@@ -64,7 +64,7 @@ test.each([
     [
         'a style',
         '<p style="color:red">a</p>',
-        'colours, sizes and other styles',
+        'colors, sizes and other styles',
     ],
     ['an anchor', '<p><a id="top"></a>a</p>', 'names that links can point to'],
     [

@@ -6,7 +6,7 @@ use App\Schema\FieldTypes\FieldType;
 use App\Schema\FieldTypes\Setting;
 
 /**
- * A #rrggbb colour, stored lower-case so equal colours filter as equal.
+ * A #rrggbb color, stored lower-case so equal colors filter as equal.
  */
 class ColorType extends FieldType
 {
@@ -17,7 +17,7 @@ class ColorType extends FieldType
 
     public function label(): string
     {
-        return 'Colour';
+        return 'Color';
     }
 
     public function icon(): string
