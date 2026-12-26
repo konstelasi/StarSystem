@@ -28,6 +28,14 @@ use JsonException;
  *         "field_types": {                   // optional, the field types the module adds
  *             "rating": "Rating"             // becomes the type "example.rating"
  *         },
+ *         "tools": {                         // optional, tools for connected AI apps, see ModuleTool
+ *             "count": {                     // apps see it as "example-count"
+ *                 "title": "Count submissions",
+ *                 "description": "Gives how many submissions wait for an answer.",
+ *                 "ability": "view",         // one of "abilities"
+ *                 "does": "reads"
+ *             }
+ *         },
  *         "bundled": false,                  // optional, true in a module that ships with StarSystem
  *         "ui": 1,                           // the UI contract its scripts were built for
  *         "pages": [{                        // optional, admin pages at /admin/pages/example/…
@@ -60,7 +68,7 @@ final class Manifest
     public const POINTS = ['entry_written', 'entry_check', 'model_guard', 'view_slot', 'block_type', 'page_check'];
 
     /** The keys that are read. Any other is ignored and named to the owner. */
-    private const KEYS = ['$schema', 'manifest', 'name', 'slug', 'version', 'description', 'author', 'requires', 'namespace', 'provider', 'assets', 'abilities', 'points', 'field_types', 'ui', 'pages', 'bundled'];
+    private const KEYS = ['$schema', 'manifest', 'name', 'slug', 'version', 'description', 'author', 'requires', 'namespace', 'provider', 'assets', 'abilities', 'points', 'field_types', 'tools', 'ui', 'pages', 'bundled'];
 
     private const PAGE_KEYS = ['key', 'title', 'icon', 'group', 'ability', 'script', 'style', 'component', 'props'];
 
@@ -72,6 +80,9 @@ final class Manifest
 
     /** Most field types one module may add, so the builder's list stays readable. */
     private const MOST_FIELD_TYPES = 20;
+
+    /** Most tools one module may offer, so a person can read them all before ticking one. */
+    private const MOST_TOOLS = 10;
 
     /** Most admin pages one module may add, so the sidebar stays usable. */
     private const MOST_PAGES = 10;
@@ -88,6 +99,7 @@ final class Manifest
      * @param  array<string, string>  $fieldTypes  The field types the module adds, by short name, each with its label.
      * @param  int  $ui  The version of the UI contract its scripts were built for, 0 when it puts none on a page.
      * @param  list<ModulePage>  $pages  The module's admin pages.
+     * @param  array<string, ModuleTool>  $tools  The tools it offers AI apps, by short name.
      * @param  bool  $bundled  Whether the module ships with StarSystem.
      * @param  list<string>  $ignored  Keys in the file that nothing reads.
      * @param  string|null  $package  The Composer package the module is, null for a folder in modules/.
@@ -107,6 +119,7 @@ final class Manifest
         public readonly array $fieldTypes,
         public readonly int $ui,
         public readonly array $pages,
+        public readonly array $tools,
         public readonly bool $bundled,
         public readonly array $ignored,
         public readonly string $path,
@@ -204,6 +217,7 @@ final class Manifest
         }
 
         $pages = self::pages($data['pages'] ?? [], $abilities, $namespace, $assets !== null);
+        $tools = self::tools($data['tools'] ?? [], $abilities, $slug, $name);
         $points = self::points($data['points'] ?? []);
         $fieldTypes = self::fieldTypes($data['field_types'] ?? []);
         $ui = $data['ui'] ?? null;
@@ -238,6 +252,7 @@ final class Manifest
             fieldTypes: $fieldTypes,
             ui: $scripted ? $ui : 0,
             pages: $pages,
+            tools: $tools,
             bundled: $bundled && $package === null,
             ignored: self::ignored($data),
             path: $directory,
@@ -443,6 +458,35 @@ final class Manifest
         }
 
         return $abilities;
+    }
+
+    /**
+     * @param  array<string, string>  $abilities
+     * @return array<string, ModuleTool>
+     *
+     * @throws InvalidManifest
+     */
+    private static function tools(mixed $declared, array $abilities, string $slug, string $module): array
+    {
+        if ($declared === [] || $declared === null) {
+            return [];
+        }
+
+        if (! is_array($declared) || array_is_list($declared)) {
+            throw new InvalidManifest('"tools" must be an object of tools by short name.');
+        }
+
+        if (count($declared) > self::MOST_TOOLS) {
+            throw new InvalidManifest('"tools" can hold at most '.self::MOST_TOOLS.'.');
+        }
+
+        $tools = [];
+
+        foreach ($declared as $name => $data) {
+            $tools[$name] = ModuleTool::read((string) $name, $data, $slug, $module, $abilities);
+        }
+
+        return $tools;
     }
 
     /**
