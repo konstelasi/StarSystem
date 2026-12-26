@@ -152,7 +152,7 @@ class ModuleLoader
 
     private function owner(Manifest $manifest): Owner
     {
-        return new Owner($manifest->slug, $manifest->name, $manifest->points, array_keys($manifest->fieldTypes));
+        return new Owner($manifest->slug, $manifest->name, $manifest->points, array_keys($manifest->fieldTypes), array_keys($manifest->tools));
     }
 
     private function makeProvider(Manifest $manifest): ServiceProvider

@@ -295,6 +295,15 @@ final class ActivityDescriber
     private static function key(array $with): array
     {
         $lines = self::updated(['added' => $with['abilities'] ?? $with['added'] ?? [], ...$with]);
+
+        foreach (['tools_added' => 'allowed the tools', 'tools_removed' => 'took away the tools'] as $key => $did) {
+            $tools = self::strings($with, $key);
+
+            if ($tools !== []) {
+                $lines[] = "{$did} ".self::sentence($tools);
+            }
+        }
+
         $expires = self::string($with, 'expires');
 
         if ($expires !== null) {

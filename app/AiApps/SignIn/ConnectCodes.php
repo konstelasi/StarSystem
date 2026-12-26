@@ -42,7 +42,7 @@ final class ConnectCodes
             'redirect_uri' => $request->redirectUri,
             'resource' => $request->resource,
             'challenge' => $request->challenge,
-            'permissions' => ['files' => $choice->files, 'models' => $choice->models],
+            'permissions' => ['files' => $choice->files, 'models' => $choice->models, 'tools' => $choice->tools],
             'key_name' => $choice->name,
             'key_expires_at' => $choice->expiresAt,
             'renews_key_id' => $choice->renews,
@@ -142,6 +142,8 @@ final class ConnectCodes
             $code->permissions['models'],
             $code->key_expires_at,
             $code->renews_key_id,
+            // A code from before an update has none.
+            $code->permissions['tools'] ?? [],
         ));
 
         if ($made !== null) {

@@ -21,6 +21,8 @@ const props = defineProps<{
     apiKey: ApiKeyRow;
     permissions: { model: string; may: string[] }[];
     files: string[];
+    /** What its tools of modules come to. */
+    tools: string[];
     /** What AI apps saved with it lately, newest first. */
     saves: KeySave[];
     /** Whether this person holds everything the key does. */
@@ -201,11 +203,21 @@ const full = (iso: string | null) =>
                         <li v-for="line in files" :key="line">{{ line }}</li>
                     </ul>
                 </div>
+                <div v-if="tools.length > 0">
+                    <h3 class="text-sm font-medium">Tools from modules</h3>
+                    <ul class="mt-1 text-sm text-muted-foreground">
+                        <li v-for="line in tools" :key="line">{{ line }}</li>
+                    </ul>
+                </div>
                 <p
-                    v-if="permissions.length === 0 && files.length === 0"
+                    v-if="
+                        permissions.length === 0 &&
+                        files.length === 0 &&
+                        tools.length === 0
+                    "
                     class="text-sm text-muted-foreground"
                 >
-                    Nothing. The models it was made for have been deleted.
+                    Nothing. What it was made for is gone.
                 </p>
                 <p
                     v-if="!changeable && apiKey.status !== 'revoked'"
@@ -273,7 +285,7 @@ const full = (iso: string | null) =>
                     class="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2"
                 >
                     <span>
-                        {{ did[save.tool] ?? save.tool }}
+                        {{ save.label ?? did[save.tool] ?? save.tool }}
                         <Link
                             v-if="save.model && save.entry"
                             :href="

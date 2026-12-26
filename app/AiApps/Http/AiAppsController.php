@@ -9,6 +9,7 @@ use App\Activity\ActivityLog;
 use App\AiApps\AiAppsSwitch;
 use App\AiApps\SignIn\ClientDocument;
 use App\AiApps\SiteAddress;
+use App\AiApps\Tools\KeyTools;
 use App\Api\ApiKeys;
 use App\Http\Controllers\Controller;
 use App\Models\ApiKey;
@@ -29,6 +30,7 @@ class AiAppsController extends Controller
         private readonly AiAppsSwitch $switch,
         private readonly ApiKeys $keys,
         private readonly ActivityLog $activity,
+        private readonly KeyTools $tools,
     ) {}
 
     public function index(Request $request): Response
@@ -104,7 +106,7 @@ class AiAppsController extends Controller
             }
         }
 
-        return [...$lines, ...KeyAbility::sentences($key->role->abilities())];
+        return [...$lines, ...KeyAbility::sentences($key->role->abilities()), ...$this->tools->sentences($key)];
     }
 
     private function person(Request $request): User

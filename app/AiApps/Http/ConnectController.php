@@ -12,6 +12,7 @@ use App\AiApps\SignIn\ConnectRefused;
 use App\AiApps\SignIn\ConnectRequest;
 use App\AiApps\SignIn\SendBack;
 use App\AiApps\SiteAddress;
+use App\AiApps\Tools\KeyTools;
 use App\Api\KeyChoices;
 use App\Http\Controllers\Controller;
 use App\Models\ApiKey;
@@ -52,6 +53,7 @@ class ConnectController extends Controller
         private readonly ConnectedApps $apps,
         private readonly KeyChoices $choices,
         private readonly CurrentSite $site,
+        private readonly KeyTools $tools,
     ) {}
 
     public function show(Request $request, ClientDocuments $documents): Response
@@ -143,10 +145,13 @@ class ConnectController extends Controller
                 'lastUsedAt' => $key->secrets->max('last_used_at')?->toIso8601String(),
                 'files' => $key->role->abilities(),
                 'models' => (object) $key->role->modelAbilities(),
+                // The ones that still read as they were allowed.
+                'tools' => array_column(array_filter($this->tools->choices($person, $key), fn (array $tool) => $tool['ticked']), 'name'),
             ])->all(),
             'models' => $this->choices->models($person, ConnectedApps::NOT_OFFERED),
             'modelRows' => $this->choices->rows(ConnectedApps::NOT_OFFERED),
             'files' => $this->choices->files($person),
+            'tools' => $this->tools->choices($person),
         ])->toResponse($request));
     }
 
@@ -162,14 +167,21 @@ class ConnectController extends Controller
             'models' => ['present', 'array'],
             'models.*' => ['array'],
             'models.*.*' => ['string', Rule::in(array_keys(ConnectedApps::entryAbilities()))],
+            'tools' => ['sometimes', 'array', 'max:100'],
+            'tools.*' => ['string', 'size:64'],
             'renews' => ['nullable', 'integer'],
         ]);
 
         $files = array_values(array_unique($data['files']));
         $models = $this->choices->ticked($data['models']);
+        $tools = $data['tools'] ?? [];
 
-        if ($files === [] && $models === []) {
+        if ($files === [] && $models === [] && $tools === []) {
             throw ValidationException::withMessages(['models' => 'Tick at least one model the app may use.']);
+        }
+
+        if ($this->tools->refused($person, $tools)) {
+            throw ValidationException::withMessages(['tools' => "One of these tools changed or can't be given by you. Reload the page and tick it again."]);
         }
 
         if (! $this->apps->mayGive($person, $files, $models)) {
@@ -182,7 +194,7 @@ class ConnectController extends Controller
             throw ValidationException::withMessages(['renews' => 'That connection can\'t be renewed any more. Connect it as another app.']);
         }
 
-        return new Choice(trim($data['name']), $files, $models, now()->addDays((int) $data['days'])->endOfDay()->startOfSecond(), $renews);
+        return new Choice(trim($data['name']), $files, $models, now()->addDays((int) $data['days'])->endOfDay()->startOfSecond(), $renews, $tools);
     }
 
     /**
