@@ -2,6 +2,7 @@
 
 namespace App\Modules;
 
+use App\Access\Ability;
 use App\Models\Module;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Migrations\Migrator;
@@ -456,14 +457,22 @@ class ModuleManager
     /**
      * Removes what the database holds about a removed module, so installing it
      * again brings back nothing nobody looked at again: its row, and on every
-     * site the tools keys were allowed. Pass the slug of a row or a manifest,
-     * not what a request sent.
+     * site the tools keys were allowed and the abilities roles held. A module
+     * that is only switched off keeps both. Pass the slug of a row or a
+     * manifest, not what a request sent, since it goes into a LIKE.
      */
     private function forget(string $slug): void
     {
         DB::transaction(function () use ($slug) {
             Module::query()->where('slug', $slug)->delete();
             DB::table('ss_api_key_tools')->where('module', $slug)->delete();
+
+            // A module's abilities are "slug.name" and are never held for one
+            // model. One that adds none may be named like an area of
+            // StarSystem's own, whose abilities stay.
+            if (! in_array($slug, Ability::areas(), true)) {
+                DB::table('ss_role_abilities')->where('ability', 'like', "{$slug}.%")->delete();
+            }
         });
     }
 

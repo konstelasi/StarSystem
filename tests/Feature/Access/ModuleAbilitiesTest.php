@@ -5,12 +5,15 @@ namespace Tests\Feature\Access;
 use App\Access\Ability;
 use App\Access\AbilityRegistry;
 use App\Access\SiteAccess;
+use App\Models\Module;
 use App\Models\Role;
 use App\Models\SiteUser;
 use App\Models\User;
+use App\Modules\ModuleLoader;
 use App\Modules\ModuleManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CrossSite;
@@ -258,5 +261,49 @@ class ModuleAbilitiesTest extends TestCase
 
         $copy = Role::query()->where('name', 'Copy of Reader')->sole();
         $this->assertSame(['entries.view', 'forms.view'], $copy->abilities());
+    }
+
+    public function test_removing_a_module_takes_its_abilities_out_of_every_role()
+    {
+        $this->runForms();
+        $reviewer = $this->custom('Reviewer', ['forms.view', 'forms.export', Ability::ENTRIES_VIEW]);
+        // A module whose name starts the same way keeps its own.
+        $other = $this->custom('Other', ['forms-archive.view']);
+
+        app(ModuleManager::class)->disable('forms');
+        app(ModuleManager::class)->enable('forms');
+        $this->assertSame([Ability::ENTRIES_VIEW, 'forms.export', 'forms.view'], $reviewer->abilities());
+
+        app(ModuleManager::class)->disable('forms');
+        $this->app->forgetInstance(ModuleLoader::class);
+        app(ModuleManager::class)->uninstall('forms', deleteData: false);
+
+        $this->assertSame([Ability::ENTRIES_VIEW], $reviewer->abilities());
+        $this->assertSame(['forms-archive.view'], $other->abilities());
+
+        $this->addFixtureModule('Forms');
+        $this->runForms();
+        $this->assertFalse(app(SiteAccess::class)->allows($this->memberAs($reviewer), 'forms.view'));
+    }
+
+    public function test_removing_the_record_of_a_module_whose_folder_is_gone_takes_them_too()
+    {
+        $this->runForms();
+        $reviewer = $this->custom('Reviewer', ['forms.view']);
+        File::deleteDirectory($this->modulesPath.'/Forms');
+
+        app(ModuleManager::class)->uninstall('forms', deleteData: false);
+
+        $this->assertSame([], $reviewer->abilities());
+    }
+
+    public function test_removing_a_module_named_like_an_area_of_starsystem_leaves_its_abilities()
+    {
+        Module::create(['slug' => 'media', 'name' => 'Media', 'version' => '1.0.0', 'enabled' => false, 'installed_at' => now()]);
+        $role = $this->custom('Uploader', [Ability::MEDIA_VIEW]);
+
+        app(ModuleManager::class)->uninstall('media', deleteData: false);
+
+        $this->assertSame([[], [Ability::MEDIA_VIEW]], [Module::query()->pluck('slug')->all(), $role->abilities()]);
     }
 }
