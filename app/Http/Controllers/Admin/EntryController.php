@@ -265,6 +265,8 @@ class EntryController extends Controller
         // few links of each cell.
         $relations = $columns->where('type', 'relation');
         $links = $this->links->labels($relations, $page->rows, $this->user($request));
+        // Nothing in the trash is online, whatever its box says.
+        $states = $trashed ? [] : $this->publishing->states($model, $page->rows);
 
         return Inertia::render('admin/entries/Index', [
             'model' => ['id' => $model->id, 'label' => $model->label],
@@ -293,8 +295,7 @@ class EntryController extends Controller
                 // What this account may do to this entry, which depends on who
                 // made it. The server asks again when the action arrives.
                 'can' => $this->can($request, $model, $entry),
-                // Nothing in the trash is online, whatever its box says.
-                'state' => $trashed ? null : $this->publishing->state($model, $entry),
+                'state' => $states[$entry->id] ?? null,
             ])->values()),
             'mine' => $mine,
             'sort' => $query->sort,

@@ -162,10 +162,27 @@ final class PublishRule
      */
     public function state(SchemaModel $model, Entry $entry): ?string
     {
+        return $this->states($model, [$entry])[$entry->id];
+    }
+
+    /**
+     * The state of each of a model's entries, asking once how the model is
+     * public, so that a list costs no more than one entry.
+     *
+     * @param  list<Entry>  $entries
+     * @return array<int, 'draft'|'published'|null> By entry id.
+     */
+    public function states(SchemaModel $model, array $entries): array
+    {
         $public = $this->public->forModel($model);
         $box = $public === null ? null : $this->box($model, $public);
+        $states = [];
 
-        return $box === null ? null : ($this->ticked($entry->fields, $box->key) ? 'published' : 'draft');
+        foreach ($entries as $entry) {
+            $states[$entry->id] = $box === null ? null : ($this->ticked($entry->fields, $box->key) ? 'published' : 'draft');
+        }
+
+        return $states;
     }
 
     /**

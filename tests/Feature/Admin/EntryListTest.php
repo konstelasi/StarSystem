@@ -12,6 +12,7 @@ use App\Schema\ModelSchema;
 use App\Schema\SaveResult;
 use App\Schema\SchemaManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CrossSite;
@@ -39,6 +40,34 @@ class EntryListTest extends TestCase
         $this->drain();
 
         parent::tearDown();
+    }
+
+    public function test_a_longer_list_asks_no_more_than_a_short_one()
+    {
+        $model = $this->menu();
+        $user = User::factory()->create();
+        $this->dish($model, ['title' => 'Soup', 'published' => 1], $user);
+        $this->drain();
+        app(PublicAccess::class)->put(new PublicModel($model->id, $model->fields->firstWhere('key', 'published')->id));
+
+        $queries = function (int $shown) use ($model, $user) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->list($user, $model, [])->assertInertia(fn (Assert $page) => $page->has('entries', $shown));
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        // The first visit also writes when the account was last seen.
+        $queries(1);
+        $one = $queries(1);
+
+        foreach (['Cake', 'Tea', 'Bread'] as $title) {
+            $this->dish($model, ['title' => $title], $user);
+        }
+
+        $this->assertSame($one, $queries(4));
     }
 
     public function test_the_address_narrows_the_list_by_fields_and_state()
