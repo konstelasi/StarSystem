@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Blocks,
@@ -11,6 +11,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import DeleteEntryDialog from '@/components/entries/DeleteEntryDialog.vue';
+import EntriesLeft from '@/components/entries/EntriesLeft.vue';
 import EntryBulkBar from '@/components/entries/EntryBulkBar.vue';
 import EntryListFilters from '@/components/entries/EntryListFilters.vue';
 import HookSlot from '@/components/HookSlot.vue';
@@ -39,11 +40,13 @@ import {
     trash,
 } from '@/routes/admin/models/entries';
 import { store as moveToTrash } from '@/routes/admin/models/entries/trash';
-import type { EntryFilters, FilterValues } from '@/types/entries';
+import type { EntryFilters, FilterValues, LeftEntries } from '@/types/entries';
 import type { FieldSpecJson, LinkLabel } from '@/types/schema';
 
 type EntryRow = {
     id: number;
+    /** Sent back when publishing, so a change made since is not missed. */
+    version: number;
     values: Record<string, unknown>;
     /** Names of the files this row's file columns point at, by uuid. */
     file_names: Record<string, string>;
@@ -174,9 +177,17 @@ const MOST_SELECTED = 50;
 
 const selected = ref<number[]>([]);
 
+/** Whether this account may put the entry online or take it offline. */
+const maySetState = (entry: EntryRow) =>
+    showsState.value &&
+    entry.can.update &&
+    can('entries.publish', props.model.id);
+
 const selectable = computed(() =>
     props.entries.filter((entry) =>
-        inTrash.value ? entry.can.restore || entry.can.delete : entry.can.trash,
+        inTrash.value
+            ? entry.can.restore || entry.can.delete
+            : entry.can.trash || maySetState(entry),
     ),
 );
 
@@ -185,6 +196,39 @@ const ticked = computed(() =>
 );
 
 const full = computed(() => ticked.value.length >= MOST_SELECTED);
+
+const tickedIn = (state: EntryRow['state']) =>
+    ticked.value.filter((entry) => maySetState(entry) && entry.state === state)
+        .length;
+
+/** What publishing several left as it was, until it is closed. */
+const left = ref<LeftEntries | null>(null);
+const page = usePage();
+
+watch(
+    () => page.flash,
+    (flash) => {
+        const sent = (flash as { left?: LeftEntries } | undefined)?.left;
+
+        if (sent) {
+            left.value = sent;
+        }
+    },
+    { immediate: true },
+);
+
+// Compared as one text, since a reload brings the same filters as new objects.
+watch(
+    () =>
+        JSON.stringify([
+            props.model.id,
+            props.view,
+            props.mine,
+            props.sort,
+            props.filters,
+        ]),
+    () => (left.value = null),
+);
 
 const allTicked = computed(
     () =>
@@ -328,12 +372,17 @@ function swatch(entry: EntryRow, column: FieldSpecJson): string | null {
         <EntryBulkBar
             v-if="ticked.length > 0"
             :model-id="model.id"
-            :ids="ticked.map((entry) => entry.id)"
+            :entries="ticked.map(({ id, version }) => ({ id, version }))"
             :in-trash="inTrash"
             :may-restore="ticked.some((entry) => entry.can.restore)"
             :may-delete="ticked.some((entry) => entry.can.delete)"
+            :may-trash="ticked.some((entry) => entry.can.trash)"
+            :drafts="tickedIn('draft')"
+            :online="tickedIn('published')"
+            @start="left = null"
             @clear="selected = []"
         />
+        <EntriesLeft v-if="left" :left="left" @close="left = null" />
         <HookSlot name="entry_list" />
 
         <Card v-if="!hasFields && !inTrash">

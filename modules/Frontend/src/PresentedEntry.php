@@ -443,8 +443,8 @@ final class PresentedEntry
      * The first text in the blocks that says something about the page, taken
      * from a long text when there is one, since a heading or a caption says
      * little. A hero's large title says what the page is called, and the words
-     * on a button say what the button does. A block of newest entries is about
-     * other pages.
+     * on a button say what the button does. A block of entries from a list is
+     * about other pages.
      */
     private function firstWords(string $key): string
     {

@@ -35,6 +35,8 @@ Route::middleware(['auth', 'site.member', 'verified', RefuseDeletingModel::class
         Route::post('bulk/trash', [EntryBulkController::class, 'trash'])->middleware($onModel(Ability::ENTRIES_TRASH))->name('bulk.trash')->whereNumber('model');
         Route::post('bulk/restore', [EntryBulkController::class, 'restore'])->middleware($onModel(Ability::ENTRIES_RESTORE))->name('bulk.restore')->whereNumber('model');
         Route::post('bulk/delete', [EntryBulkController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('bulk.destroy')->whereNumber('model');
+        Route::post('bulk/publish', [EntryBulkController::class, 'publish'])->middleware([$onModel(Ability::ENTRIES_UPDATE), $onModel(Ability::ENTRIES_PUBLISH)])->name('bulk.publish')->whereNumber('model');
+        Route::post('bulk/unpublish', [EntryBulkController::class, 'unpublish'])->middleware([$onModel(Ability::ENTRIES_UPDATE), $onModel(Ability::ENTRIES_PUBLISH)])->name('bulk.unpublish')->whereNumber('model');
 
         Route::get('{entry}/versions', [EntryVersionController::class, 'index'])->middleware($onModel(Ability::ENTRIES_VIEW))->name('versions.index')->whereNumber(['model', 'entry']);
         Route::delete('{entry}/versions', [EntryVersionController::class, 'destroy'])->middleware($onModel(Ability::ENTRIES_DELETE))->name('versions.destroy')->whereNumber(['model', 'entry']);

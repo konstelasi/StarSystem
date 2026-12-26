@@ -250,8 +250,12 @@ class EntryController extends Controller
         $mine = $request->boolean('mine');
         $query = $list->read($model, $request->query(), $this->links->hiddenKeys($model, $this->user($request)));
 
+        // With the version, which a list leaves out unless asked and publishing
+        // several sends back.
+        $select = [...$model->fields->map(fn (SchemaField $field) => $field->key)->values()->all(), EntryManager::VERSION_FIELD];
+
         try {
-            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order);
+            $page = $this->entries->page($model, is_string($cursor) ? $cursor : null, $trashed, $mine ? $request->user()?->id : null, $query->match, sort: $query->order, select: $select);
         } catch (InvalidCursorException) {
             abort(404);
         }
@@ -275,6 +279,7 @@ class EntryController extends Controller
             'columns' => $columns->map(fn (SchemaField $field) => $specs[$field->key]->toJson())->values(),
             'entries' => Inertia::merge(collect($page->rows)->map(fn (Entry $entry) => [
                 'id' => $entry->id,
+                'version' => $this->entries->version($entry),
                 'values' => Arr::only($entry->fields, $keys),
                 // Per row rather than per page, so "Load more" brings the
                 // names of the files it appends.
