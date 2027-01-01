@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use RuntimeException;
 use StarDust\Daemon\PidFileGuard;
 use Tests\TestCase;
@@ -133,6 +135,8 @@ class RunBackgroundWorkTest extends TestCase
         $this->press()->assertTooManyRequests();
     }
 
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function test_it_works_through_queued_jobs_and_a_failing_one_does_not_fail_the_run(): void
     {
         config(['queue.default' => 'database']);

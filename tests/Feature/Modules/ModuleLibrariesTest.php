@@ -8,6 +8,8 @@ use App\Modules\ModuleException;
 use App\Modules\ModuleManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use ReflectionClass;
 use Tests\Concerns\InteractsWithModules;
 use Tests\TestCase;
@@ -24,6 +26,8 @@ class ModuleLibrariesTest extends TestCase
         $this->addFixtureModule('Forms');
     }
 
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function test_a_module_brings_its_own_library_and_cannot_replace_one_of_starsystem()
     {
         $own = 'Acme'.Str::random(8);
