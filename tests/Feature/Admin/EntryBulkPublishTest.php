@@ -70,13 +70,13 @@ class EntryBulkPublishTest extends TestCase
         $this->drain();
         $entries->trash($model, $entries->get($model, $binned));
 
-        app(EntryChecks::class)->add('barred', new class implements EntryCheck
+        app(EntryChecks::class)->add('barred', (new class implements EntryCheck
         {
             public function problems(EntryToCheck $entry): array
             {
                 return $entry->fields['title'] === 'Barred' && $entry->fields['live'] === 1 ? ['title' => ['This one is barred.']] : [];
             }
-        }::class);
+        })::class);
 
         // The list hands over each entry's version, which changing one raises.
         $versions = [];
