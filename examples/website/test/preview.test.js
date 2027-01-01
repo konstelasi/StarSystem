@@ -32,7 +32,7 @@ const withDraft = (t, settings) =>
         settings,
     );
 
-test('a code becomes a cookie and an address without it', async (t) => {
+void test('a code becomes a cookie and an address without it', async (t) => {
     const site = await withDraft(t);
     const answer = await trade(site);
 
@@ -46,13 +46,13 @@ test('a code becomes a cookie and an address without it', async (t) => {
     assert.equal(answer.headers.get('x-robots-tag'), 'noindex');
 });
 
-test('with https the cookie is Secure', async (t) => {
+void test('with https the cookie is Secure', async (t) => {
     const site = await withDraft(t, { site: 'https://www.example.com' });
 
     assert.match((await trade(site)).headers.get('set-cookie'), /; Secure$/);
 });
 
-test('the draft shows with its bar and stays out of the cache', async (t) => {
+void test('the draft shows with its bar and stays out of the cache', async (t) => {
     const site = await withDraft(t);
     const answer = await trade(site);
     const page = await visit(site, answer);
@@ -72,7 +72,7 @@ test('the draft shows with its bar and stays out of the cache', async (t) => {
     assert.equal(site.requests.length, before + 4);
 });
 
-test('a published entry and a news entry are previewed too', async (t) => {
+void test('a published entry and a news entry are previewed too', async (t) => {
     const story = entry(4, { title: 'Story', body: '<p>Text.</p>' });
     const site = await website(t, {
         news: [story],
@@ -84,7 +84,7 @@ test('a published entry and a news entry are previewed too', async (t) => {
     assert.match(page.body, /<p>Text\.<\/p>/);
 });
 
-test('a used code and a missing cookie say the preview has ended', async (t) => {
+void test('a used code and a missing cookie say the preview has ended', async (t) => {
     const site = await withDraft(t);
     await trade(site);
 
@@ -103,7 +103,7 @@ test('a used code and a missing cookie say the preview has ended', async (t) => 
     assert.equal(forged.status, 401);
 });
 
-test('a model this website has no page for is not found', async (t) => {
+void test('a model this website has no page for is not found', async (t) => {
     const site = await website(t, {
         codes: { spc_one: { model: 'recipes', id: 1 } },
     });
@@ -113,7 +113,7 @@ test('a model this website has no page for is not found', async (t) => {
     assert.match(body, /This website has no page for recipes\./);
 });
 
-test('no code, another address and HEAD use nothing up', async (t) => {
+void test('no code, another address and HEAD use nothing up', async (t) => {
     const site = await withDraft(t);
 
     assert.equal((await site.get('/preview')).status, 404);
@@ -127,7 +127,7 @@ test('no code, another address and HEAD use nothing up', async (t) => {
     assert.equal(site.requests.length, 0);
 });
 
-test('a failed preview logs no code', async (t) => {
+void test('a failed preview logs no code', async (t) => {
     const site = await withDraft(t);
     site.table.down = true;
 

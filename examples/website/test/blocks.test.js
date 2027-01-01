@@ -14,7 +14,7 @@ async function drawn(t, body) {
 
 const headings = (body) => body.match(/<h1>.*?<\/h1>/g);
 
-test('every block type of the core is shown', async (t) => {
+void test('every block type of the core is shown', async (t) => {
     const body = await drawn(t, [
         block('hero', {
             title: 'Fresh bread',
@@ -56,7 +56,7 @@ test('every block type of the core is shown', async (t) => {
     assert.match(body, /<h2>Open Sunday\?<\/h2>/);
 });
 
-test('a missing picture leaves no empty box', async (t) => {
+void test('a missing picture leaves no empty box', async (t) => {
     const body = await drawn(t, [
         block('picture', { picture: null, caption: 'Gone' }),
         block('gallery', { pictures: [], caption: 'Gone too' }),
@@ -76,7 +76,7 @@ test('a missing picture leaves no empty box', async (t) => {
     assert.match(body, /<h2>Second<\/h2>/);
 });
 
-test('a block this website does not know is left out', async (t) => {
+void test('a block this website does not know is left out', async (t) => {
     const body = await drawn(t, [
         block('frontend.newest', { heading: 'Newest' }),
         block('constructor', {}),

@@ -23,7 +23,7 @@ const call = (site, header, body = BODY) =>
 
 const now = (site) => Math.floor(site.clock.time / 1000);
 
-test('a genuine call empties the cache', async (t) => {
+void test('a genuine call empties the cache', async (t) => {
     const site = await listening(t);
     await site.get('/');
     const time = now(site);
@@ -36,7 +36,7 @@ test('a genuine call empties the cache', async (t) => {
     assert.equal(site.requests.length, 4);
 });
 
-test('an unknown part and a second code that fits are fine', async (t) => {
+void test('an unknown part and a second code that fits are fine', async (t) => {
     const site = await listening(t);
     const time = now(site);
     const header = `t=${time},v2=abc,v1=${'0'.repeat(64)},v1=${sign(time)}`;
@@ -44,7 +44,7 @@ test('an unknown part and a second code that fits are fine', async (t) => {
     assert.equal((await call(site, header)).status, 204);
 });
 
-test('a call that fails the check changes nothing', async (t) => {
+void test('a call that fails the check changes nothing', async (t) => {
     const site = await listening(t);
     await site.get('/');
     const time = now(site);
@@ -71,21 +71,21 @@ test('a call that fails the check changes nothing', async (t) => {
     assert.equal(site.requests.length, 2);
 });
 
-test('a body over 64 KB is refused', async (t) => {
+void test('a body over 64 KB is refused', async (t) => {
     const site = await listening(t);
 
     assert.equal((await call(site, 'x', 'a'.repeat(65_537))).status, 413);
     assert.equal((await call(site, 'x', 'a'.repeat(65_536))).status, 401);
 });
 
-test('without a secret the address does not exist', async (t) => {
+void test('without a secret the address does not exist', async (t) => {
     const site = await website(t, { pages: [home] });
 
     assert.equal((await call(site, 'x')).status, 404);
     assert.equal((await site.get('/webhook')).status, 404);
 });
 
-test('only POST is taken', async (t) => {
+void test('only POST is taken', async (t) => {
     const site = await listening(t);
     const { status, headers } = await site.get('/webhook');
 

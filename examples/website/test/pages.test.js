@@ -19,7 +19,7 @@ const news = (id) =>
         body: '<p>The whole story.</p>',
     });
 
-test('the home page is shown with its menu', async (t) => {
+void test('the home page is shown with its menu', async (t) => {
     const site = await website(t, { pages: [home, about] });
     const { status, body, headers } = await site.get('/');
 
@@ -31,7 +31,7 @@ test('the home page is shown with its menu', async (t) => {
     assert.equal((await site.get('/home')).headers.get('location'), '/');
 });
 
-test('news comes ten to a page, newest first', async (t) => {
+void test('news comes ten to a page, newest first', async (t) => {
     const all = Array.from({ length: 12 }, (_, i) => news(i + 1));
     const site = await website(t, { news: all });
 
@@ -46,13 +46,13 @@ test('news comes ten to a page, newest first', async (t) => {
     assert.equal((await site.get('/news?cursor=bad')).status, 404);
 });
 
-test('an empty news list says so', async (t) => {
+void test('an empty news list says so', async (t) => {
     const site = await website(t);
 
     assert.match((await site.get('/news')).body, /There is no news yet\./);
 });
 
-test('one news entry has its date, picture and text', async (t) => {
+void test('one news entry has its date, picture and text', async (t) => {
     const story = news(5);
     story.fields.picture = file('oven.png');
     const site = await website(t, { news: [story] });
@@ -68,7 +68,7 @@ test('one news entry has its date, picture and text', async (t) => {
     assert.match(body, /<p>The whole story\.<\/p>/);
 });
 
-test('an address with nothing published is not found', async (t) => {
+void test('an address with nothing published is not found', async (t) => {
     const draft = entry(3, { address: 'plans', title: 'Secret' }, false);
     const site = await website(t, { pages: [home, about, draft] });
 
@@ -89,7 +89,7 @@ test('an address with nothing published is not found', async (t) => {
     }
 });
 
-test('a method an address does not take is refused', async (t) => {
+void test('a method an address does not take is refused', async (t) => {
     const site = await website(t, { pages: [about] });
     const posted = await site.get('/about', { method: 'POST' });
 

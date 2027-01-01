@@ -5,7 +5,7 @@ import { entry, website } from './stand-in.js';
 
 const home = entry(1, { address: 'home', title: 'Welcome', body: [] });
 
-test('an answer is kept for a minute', async (t) => {
+void test('an answer is kept for a minute', async (t) => {
     const site = await website(t, { pages: [home] });
 
     await site.get('/');
@@ -22,7 +22,7 @@ test('an answer is kept for a minute', async (t) => {
     assert.equal(site.requests.length, 4);
 });
 
-test('two visits at once ask once', async (t) => {
+void test('two visits at once ask once', async (t) => {
     const site = await website(t, { pages: [home] });
 
     await Promise.all([site.get('/'), site.get('/'), site.get('/')]);
@@ -30,7 +30,7 @@ test('two visits at once ask once', async (t) => {
     assert.equal(site.requests.length, 2);
 });
 
-test('a failure is not kept, and is answered with 503', async (t) => {
+void test('a failure is not kept, and is answered with 503', async (t) => {
     const site = await website(t, { pages: [home], down: true });
     const { status, headers, body } = await site.get('/?secret=1');
 
@@ -46,7 +46,7 @@ test('a failure is not kept, and is answered with 503', async (t) => {
     assert.equal((await site.get('/')).status, 200);
 });
 
-test('a page still shows when only the menu fails', async (t) => {
+void test('a page still shows when only the menu fails', async (t) => {
     const site = await website(t, { pages: [home], menuDown: true });
     const { status, body } = await site.get('/');
 
@@ -55,7 +55,7 @@ test('a page still shows when only the menu fails', async (t) => {
     assert.match(site.logged.join(), /The menu could not be read/);
 });
 
-test('StarSystem that does not answer at all is a 503', async (t) => {
+void test('StarSystem that does not answer at all is a 503', async (t) => {
     const site = await website(t, {}, { starsystem: 'http://localhost:1' });
 
     assert.equal((await site.get('/')).status, 503);

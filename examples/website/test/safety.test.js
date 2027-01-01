@@ -6,7 +6,7 @@ import { entry, file, website } from './stand-in.js';
 
 const BAD = '<script>alert(1)</script>"\'';
 
-test('every plain value is escaped', async (t) => {
+void test('every plain value is escaped', async (t) => {
     const block = (type, data) => ({ id: type, type, data });
     const picture = file('a.png', { alt: BAD, url: BAD });
     const page = entry(1, {
@@ -31,7 +31,7 @@ test('every plain value is escaped', async (t) => {
     }
 });
 
-test('only addresses that are safe become a link', () => {
+void test('only addresses that are safe become a link', () => {
     for (const address of [
         'https://example.com/a',
         'http://example.com',
@@ -56,7 +56,7 @@ test('only addresses that are safe become a link', () => {
     }
 });
 
-test('every page carries the security headers', async (t) => {
+void test('every page carries the security headers', async (t) => {
     const site = await website(t);
 
     for (const path of ['/news', '/nothing']) {
@@ -71,7 +71,7 @@ test('every page carries the security headers', async (t) => {
     }
 });
 
-test('an address that starts with two slashes stays a path', async (t) => {
+void test('an address that starts with two slashes stays a path', async (t) => {
     const site = await website(t);
 
     assert.equal((await site.get('//evil.example')).status, 404);

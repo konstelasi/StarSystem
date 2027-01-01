@@ -318,9 +318,10 @@ function asText(field: FieldSpecJson, value: unknown): string {
             : JSON.stringify(value);
     }
 
-    return field.type === 'rich_text'
-        ? richTextLines(String(value))
-        : String(value);
+    // Objects were handled above, so this is a single plain value.
+    const text = String(value as string | number | boolean);
+
+    return field.type === 'rich_text' ? richTextLines(text) : text;
 }
 
 function asList(value: unknown): string[] {
